@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react"
 import { Helmet } from 'react-helmet'
-import { Link } from "wouter"
 import { useTranslation } from "react-i18next"
 import { FeedCard } from "../components/feed_card"
 import { Waiting } from "../components/loading"
-import { SolidTagIcon, getTagColorTheme } from "../components/hashtag"
+import { getTagColorTheme } from "../components/hashtag"
+import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header"
 import { client } from "../app/runtime"
 
 import { useSiteConfig } from "../hooks/useSiteConfig";
@@ -41,7 +41,7 @@ export function HashtagPage({ name }: { name: string }) {
     const [status, setStatus] = useState<'loading' | 'idle'>('idle')
     const [hashtag, setHashtag] = useState<FeedsData>()
     const [isSmartSearch, setIsSmartSearch] = useState(false)
-    const feedListClass = siteConfig.feedLayout === "masonry" ? "wauto columns-1 gap-5 md:columns-2" : "wauto flex flex-col";
+    const feedListClass = siteConfig.feedLayout === "masonry" ? "w-full columns-1 gap-5 md:columns-2" : "w-full flex flex-col";
     const hashtagFeeds = Array.isArray(hashtag?.feeds) ? hashtag.feeds : [];
     const ref = useRef("")
 
@@ -119,35 +119,27 @@ export function HashtagPage({ name }: { name: string }) {
                 <meta property="og:url" content={document.URL} />
             </Helmet>
             <Waiting for={hashtag || status === 'idle'}>
-                <main className="w-full flex flex-col justify-center items-center mb-8">
-                    <div className="wauto text-start py-4 border-b border-black/10 dark:border-white/10 flex items-center justify-between">
-                        <div>
-                            <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold mb-2 shadow-2xs ${tagTheme.badgeClass}`}>
-                                <SolidTagIcon color={tagTheme.iconColor} className="w-3.5 h-3.5" />
-                                <span>{t("tag_category", { defaultValue: "标签分类" })}</span>
-                            </div>
-                            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight t-primary flex items-center gap-2">
-                                <SolidTagIcon color={tagTheme.iconColor} className="w-7 h-7 sm:w-8 sm:h-8" />
-                                <span>{tagName}</span>
-                            </h1>
-                            <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1 flex items-center gap-2">
-                                <span>{t('article.total$count', { count: hashtagFeeds.length })}</span>
-                                {isSmartSearch && (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-theme/10 text-theme px-2.5 py-0.5 text-xs font-semibold">
-                                        <i className="ri-sparkling-fill" />
-                                        <span>{t("tag_smart_search_hint", { defaultValue: "已智能关联匹配复合标签内容" })}</span>
-                                    </span>
-                                )}
-                            </p>
-                        </div>
-                        <Link
-                            href="/"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 py-2 text-xs font-semibold t-primary shadow-2xs transition hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-900"
-                        >
-                            <i className="ri-arrow-left-line" />
-                            <span>{t("back_to_gallery", { defaultValue: "返回画廊" })}</span>
-                        </Link>
-                    </div>
+                <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-12 ani-show`}>
+                    <PageHeader
+                        eyebrow={`TAG ARCHIVE · ${hashtagFeeds.length}`}
+                        title={
+                            <span className="inline-flex items-center gap-2.5 flex-wrap">
+                                <span>#{tagName}</span>
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${tagTheme.badgeClass}`}>
+                                    {t("tag_category", { defaultValue: "标签聚合" })}
+                                </span>
+                            </span>
+                        }
+                        subtitle={
+                            isSmartSearch
+                                ? `${t('article.total$count', { count: hashtagFeeds.length })} · ${t("tag_smart_search_hint", { defaultValue: "已智能关联匹配复合标签内容" })}`
+                                : t('article.total$count', { count: hashtagFeeds.length })
+                        }
+                        mode={siteConfig.pageHeaderMode}
+                        titleFont={siteConfig.themeTitleFont as any}
+                        titleEffect={siteConfig.themeTitleEffect}
+                        bannerUrl={siteConfig.pageHeaderBannerUrl}
+                    />
                     <Waiting for={status === 'idle'}>
                         <div className={feedListClass}>
                             {hashtagFeeds.map(({ id, ...feed }: any) => (

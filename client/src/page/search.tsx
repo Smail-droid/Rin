@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Link, useSearch } from "wouter"
 import { FeedCard } from "../components/feed_card"
 import { Waiting } from "../components/loading"
+import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header"
 import { client } from "../app/runtime"
 
 import { useSiteConfig } from "../hooks/useSiteConfig";
@@ -24,7 +25,7 @@ export function SearchPage({ keyword }: { keyword: string }) {
     const [feeds, setFeeds] = useState<FeedsData>()
     const page = tryInt(1, query.get("page"))
     const limit = tryInt(siteConfig.pageSize, query.get("limit"))
-    const feedListClass = siteConfig.feedLayout === "masonry" ? "wauto columns-1 gap-5 md:columns-2" : "wauto flex flex-col";
+    const feedListClass = siteConfig.feedLayout === "masonry" ? "w-full columns-1 gap-5 md:columns-2" : "w-full flex flex-col";
     const feedData = Array.isArray(feeds?.data) ? feeds.data : [];
     const ref = useRef("")
     function fetchFeeds() {
@@ -58,35 +59,23 @@ export function SearchPage({ keyword }: { keyword: string }) {
                 <meta property="og:url" content={document.URL} />
             </Helmet>
             <Waiting for={status === 'idle'}>
-                <main className="w-full flex flex-col justify-center items-center mb-8">
-                    <div className="wauto text-start py-4 border-b border-black/10 dark:border-white/10 flex items-center justify-between">
-                        <div>
-                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 text-xs font-bold mb-2">
-                                <i className="ri-search-line" />
-                                <span>{t("search_explore", { defaultValue: "搜索探索" })}</span>
-                            </div>
-                            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight t-primary">
-                                {t('article.search.title')}: <span className="text-theme font-normal">{keyword}</span>
-                            </h1>
-                            <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-                                {t('article.total$count', { count: feeds?.size || 0 })}
-                            </p>
-                        </div>
-                        <Link
-                            href="/"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 py-2 text-xs font-semibold t-primary shadow-2xs transition hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-900"
-                        >
-                            <i className="ri-arrow-left-line" />
-                            <span>{t("back_to_gallery", { defaultValue: "返回画廊" })}</span>
-                        </Link>
-                    </div>
+                <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-12 ani-show`}>
+                    <PageHeader
+                        eyebrow={`SEARCH · ${feeds?.size || 0}`}
+                        title={`${t('article.search.title')}: ${keyword}`}
+                        subtitle={t('article.total$count', { count: feeds?.size || 0 })}
+                        mode={siteConfig.pageHeaderMode}
+                        titleFont={siteConfig.themeTitleFont as any}
+                        titleEffect={siteConfig.themeTitleEffect}
+                        bannerUrl={siteConfig.pageHeaderBannerUrl}
+                    />
                     <Waiting for={status === 'idle'}>
                         <div className={feedListClass}>
                             {feedData.map(({ id, ...feed }: any) => (
                                 <FeedCard key={id} id={id} {...feed} />
                             ))}
                         </div>
-                        <div className="wauto flex items-center justify-center gap-3 my-8 ani-show select-none text-sm">
+                        <div className="w-full flex items-center justify-center gap-3 my-8 ani-show select-none text-sm">
                             {page > 1 ? (
                                 <Link
                                     href={`?page=${page - 1}&limit=${limit}`}

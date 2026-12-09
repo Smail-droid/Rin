@@ -1845,17 +1845,13 @@ function FriendCard({
 
             {/* 横版名片主体：左侧 48x48 图标 + 右侧信息 */}
             <div className="flex items-start gap-3.5 min-w-0">
-                {/* 左侧：48x48 圆角图标 + 柔和弥散主题光晕 + 可选子母双图角标 */}
+                {/* 左侧：48x48 圆角图标 + 可选子母双图角标 */}
                 <div className="relative shrink-0 mt-0.5">
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -inset-1 rounded-2xl bg-gradient-to-br from-theme/20 via-theme-secondary/15 to-transparent blur-md opacity-70 group-hover:opacity-100 transition-opacity"
-                    />
                     <ImageWithFallback
                         src={sanitizeAvatarUrl(friend.avatar)}
                         alt={friend.name}
                         fallbackText={displayName}
-                        className="relative w-12 h-12 rounded-2xl object-cover border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm group-hover:scale-[1.03] transition-transform"
+                        className="relative w-12 h-12 rounded-xl object-cover border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb))]"
                     />
                     {parsed.nsAvatar && parsed.siteAvatar && parsed.avatarMode === "dual" ? (
                         <ImageWithFallback
@@ -2116,7 +2112,6 @@ function CompactFriendRow({
 // 风格 3: 柔和渐变画廊纵卡 (Gallery Vertical Card)
 function PolaroidFriendCard({
     friend,
-    index,
     categories,
     onEdit,
     onDelete,
@@ -2138,10 +2133,9 @@ function PolaroidFriendCard({
     const cleanHost = friend.url.replace(/^https?:\/\//, "").replace(/\/+$/, "");
     const displayDesc = cleanDesc || "个人技术生活随想";
     const canExpandDesc = displayDesc.length > 68;
-    const tilt = index % 2 === 0 ? "hover:rotate-[0.6deg]" : "hover:-rotate-[0.6deg]";
 
     return (
-        <article className={`group relative pt-3.5 pb-3.5 px-3.5 sm:px-4 bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] shadow-xs hover:shadow-lg hover:border-theme/40 transition-all duration-300 rounded-2xl font-sans flex flex-col justify-between ${tilt}`}>
+        <article className="group relative p-3.5 sm:p-4 bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] shadow-2xs hover:shadow-md hover:border-theme/40 transition-all duration-200 rounded-2xl font-sans flex flex-col justify-between">
             {/* 顶角悬浮管理微胶囊 */}
             {profile?.permission ? (
                 <div
@@ -2179,32 +2173,19 @@ function PolaroidFriendCard({
             ) : null}
 
             <div>
-                {/* 柔彩弥散网格渐变画廊头：居中磨砂徽章托举 56x56 图标 + 右下角域名水印 */}
+                {/* 清透画廊头：柔和单层渐变底托 + 居中头像 + 右下角域名标记 */}
                 <div
                     data-friend-gallery-banner="true"
-                    className="h-28 sm:h-32 w-full rounded-xl bg-gradient-to-br from-theme/15 via-theme-secondary/10 to-transparent overflow-hidden mb-3 border border-[rgb(var(--rin-hairline-rgb)/0.7)] relative flex items-center justify-center select-none group/polaroid"
+                    className="h-24 w-full rounded-xl bg-gradient-to-br from-theme/15 to-transparent overflow-hidden mb-3 border border-[rgb(var(--rin-hairline-rgb)/0.7)] relative flex items-center justify-center select-none"
                 >
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -top-6 -left-6 h-24 w-24 rounded-full bg-theme/15 blur-2xl"
-                    />
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -bottom-6 -right-6 h-24 w-24 rounded-full bg-theme-secondary/20 blur-2xl"
+                    <ImageWithFallback
+                        src={safeAvatar}
+                        alt={friend.name}
+                        fallbackText={displayName}
+                        className="w-12 h-12 rounded-xl object-cover border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-2xs"
                     />
 
-                    {/* 居中磨砂玻璃徽章：托举 56x56 圆角图标 */}
-                    <div className="relative z-10 p-1.5 rounded-2xl bg-white/75 dark:bg-neutral-900/65 backdrop-blur-md border border-white/60 dark:border-white/10 shadow-sm transition-transform duration-300 group-hover/polaroid:scale-105">
-                        <ImageWithFallback
-                            src={safeAvatar}
-                            alt={friend.name}
-                            fallbackText={displayName}
-                            className="w-14 h-14 rounded-xl object-cover"
-                        />
-                    </div>
-
-                    {/* 右下角低饱和域名水印 */}
-                    <span className="pointer-events-none absolute bottom-2 right-2.5 z-10 font-mono text-[10px] opacity-55 text-[rgb(var(--rin-ink-muted-rgb))] truncate max-w-[75%]">
+                    <span className="pointer-events-none absolute bottom-1.5 right-2.5 font-mono text-[10px] opacity-65 text-[rgb(var(--rin-ink-muted-rgb))] truncate max-w-[75%]">
                         {cleanHost}
                     </span>
                 </div>

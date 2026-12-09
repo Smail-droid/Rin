@@ -147,7 +147,7 @@ describe("UserAvatar", () => {
     expect(within(container).getAllByRole("button", { name: "切换日夜模式" })).toHaveLength(1);
   });
 
-  it("exposes AI 助手 link in admin UserAvatar popup menu", () => {
+  it("opens the admin studio drawer from UserAvatar and exposes AI 助手 link", () => {
     const { container } = renderUserAvatar({
       loginEnabled: true,
       profile: {
@@ -161,7 +161,10 @@ describe("UserAvatar", () => {
     const avatarTrigger = within(container).getByRole("button", { name: "profile.title" });
     fireEvent.click(avatarTrigger);
 
-    const aiBtn = within(container).getByRole("button", { name: /AI 助手/ });
+    const drawer = within(document.body).getByRole("dialog", { name: "管理员工作台抽屉" });
+    expect(drawer.isConnected).toBe(true);
+
+    const aiBtn = within(drawer).getByRole("button", { name: /AI 助手/ });
     expect(aiBtn.isConnected).toBe(true);
     fireEvent.click(aiBtn);
     expect(setLocationMock).toHaveBeenCalledWith("/admin/ai");

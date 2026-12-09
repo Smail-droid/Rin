@@ -7,7 +7,7 @@ import { client } from "../app/runtime";
 import { useAlert, useConfirm } from "../components/dialog";
 import { Waiting } from "../components/loading";
 import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header";
-import { SolidTagIcon, getTagColorTheme } from "../components/hashtag";
+import { getTagColorTheme } from "../components/hashtag";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { ProfileContext } from "../state/profile";
 import { siteName } from "../utils/constants";
@@ -27,20 +27,7 @@ type CloudStyle = "hairline" | "washi" | "minimal" | "pill";
 
 const getTagFeeds = (t: Hashtag): number => t.feeds ?? t.count ?? 0;
 
-const TAG_ROTATIONS = [
-  "-rotate-[2deg] translate-y-0",
-  "rotate-[1.5deg] translate-y-1",
-  "-rotate-[1deg] -translate-y-0.5",
-  "rotate-[2.2deg] translate-y-0.5",
-  "-rotate-[1.8deg] translate-y-1",
-  "rotate-[1.2deg] -translate-y-0.5",
-  "-rotate-[2.4deg] translate-y-0.5",
-  "rotate-[2deg] translate-y-0",
-  "-rotate-[1.2deg] translate-y-1",
-  "rotate-[0.8deg] -translate-y-0.5",
-];
-
-// 清亮明快的晶透书签色系
+// 清亮明快的晶透书签色系（无旋转歪斜，保持克制与对齐）
 const TAG_BOOKMARK_STYLES = [
   {
     card: "bg-sky-50/90 text-sky-700 border-sky-200/80 hover:border-sky-300 dark:bg-sky-950/45 dark:text-sky-300 dark:border-sky-800/50",
@@ -783,9 +770,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                   暂无匹配的标签
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                   {sortedHashtagsForCloud.map((hashtag, index) => {
-                    const rot = TAG_ROTATIONS[index % TAG_ROTATIONS.length];
                     const feedCount = getTagFeeds(hashtag);
                     const isSingleArticle = feedCount === 1 && Boolean(hashtag.singleFeedId);
                     const isEmptyTag = feedCount === 0;
@@ -830,14 +816,13 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         <Link
                           key={hashtag.id || index}
                           href={targetHref}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-2xs hover:scale-105 active:scale-95 transition-all select-none cursor-pointer group ${
+                          className={`inline-flex items-center gap-1.5 min-h-[1.6rem] px-3 py-0.5 rounded-full border transition-opacity hover:opacity-85 select-none cursor-pointer group ${
                             isEmptyTag ? bookmarkStyle.card : tagTheme.badgeClass
                           }`}
                           title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
                         >
-                          <SolidTagIcon color={isEmptyTag ? undefined : tagTheme.iconColor} className="w-3.5 h-3.5 shrink-0" />
-                          <span className="font-bold tracking-tight text-xs">{hashtag.name}</span>
-                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-black/5 dark:bg-white/10 opacity-80">
+                          <span className="font-medium tracking-tight text-xs">{hashtag.name}</span>
+                          <span className="text-[10px] font-mono opacity-75">
                             {feedCount}
                           </span>
                         </Link>
@@ -849,13 +834,13 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         <Link
                           key={hashtag.id || index}
                           href={targetHref}
-                          className="inline-flex items-baseline gap-1 text-sm font-medium text-[rgb(var(--rin-ink-rgb))] hover:text-theme transition-all select-none cursor-pointer group px-2.5 py-1 hover:bg-theme/5 rounded-lg"
+                          className="inline-flex items-baseline gap-1 text-sm font-medium text-[rgb(var(--rin-ink-rgb))] hover:text-theme transition-colors select-none cursor-pointer group px-2.5 py-1 hover:bg-theme/5 rounded-lg"
                           title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
                         >
-                          <span className="text-theme font-bold">#</span>
-                          <span className="font-semibold">{hashtag.name}</span>
-                          <span className="text-[10px] font-mono text-[rgb(var(--rin-ink-muted-rgb))] ml-0.5">
-                            ({feedCount})
+                          <span className="text-theme font-semibold">#</span>
+                          <span>{hashtag.name}</span>
+                          <span className="text-[11px] font-mono text-[rgb(var(--rin-ink-muted-rgb))] ml-0.5">
+                            {feedCount}
                           </span>
                         </Link>
                       );
@@ -865,14 +850,14 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       <Link
                         key={hashtag.id || index}
                         href={targetHref}
-                        className={`inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1.5 rounded-md rounded-r-2xl border shadow-2xs text-xs font-medium transform ${rot} hover:rotate-0 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 select-none cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 min-h-[1.6rem] px-3 py-0.5 rounded-full border text-xs font-medium transition-opacity hover:opacity-85 select-none cursor-pointer ${
                           isEmptyTag ? bookmarkStyle.card : tagTheme.badgeClass
                         }`}
                         title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
                       >
-                        <SolidTagIcon color={isEmptyTag ? undefined : tagTheme.iconColor} className="w-3.5 h-3.5 shrink-0" />
-                        <span className="font-bold tracking-tight">{hashtag.name}</span>
-                        <span className="text-[10px] font-mono font-semibold opacity-70 px-1 py-0.2 rounded-full bg-black/5 dark:bg-white/10">
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${bookmarkStyle.dot}`} />
+                        <span className="tracking-tight">{hashtag.name}</span>
+                        <span className="text-[10px] font-mono opacity-75">
                           {feedCount}
                         </span>
                       </Link>
@@ -994,9 +979,9 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                 ) : (
                                   <Link
                                     href={`/hashtag/${encodeURIComponent(tag.name)}`}
-                                    className="font-semibold text-[rgb(var(--rin-ink-rgb))] hover:text-theme transition flex items-center gap-1.5"
+                                    className="font-medium text-[rgb(var(--rin-ink-rgb))] hover:text-theme transition flex items-center gap-2"
                                   >
-                                    <SolidTagIcon color={getTagColorTheme(tag.name).iconColor} className="w-3.5 h-3.5 shrink-0" />
+                                    <span className={`w-2 h-2 rounded-full shrink-0 ${getTagColorTheme(tag.name).dotClass}`} />
                                     <span>{tag.name}</span>
                                     {feedCount === 0 ? (
                                       <span className="text-[10px] text-[rgb(var(--rin-ink-muted-rgb))] font-normal">

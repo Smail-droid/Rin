@@ -587,13 +587,6 @@ export function GlobalMusicPlayer() {
             }`}
             title="点击展开播放器 (按住可拖动，双击复位)"
           >
-            {isPlaying && (
-              <span
-                className="absolute inset-0 rounded-full border border-dashed border-theme/40 animate-ping duration-[2800ms] pointer-events-none motion-reduce:hidden"
-                aria-hidden="true"
-              />
-            )}
-
             <AnimeLuminousNoteSvg
               className="w-6 h-6 pointer-events-none transition-transform"
               isPlaying={isPlaying}

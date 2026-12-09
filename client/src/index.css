@@ -88,103 +88,32 @@ body.no-wallpaper::before {
 }
 
 /* ============================================================
-   图2跃动星芒动效：悬浮与激活时两侧跳跃音符/星芒 (✦ 导航 ✦)
-   ============================================================ */
-@keyframes navHopLeft {
-  0%, 100% {
-    transform: translateY(0) scale(1) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-4px) scale(1.18) rotate(-14deg);
-  }
-}
-
-@keyframes navHopRight {
-  0%, 100% {
-    transform: translateY(0) scale(1) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-4px) scale(1.18) rotate(14deg);
-  }
-}
-
-.nav-hop-left {
-  display: inline-block;
-  animation: navHopLeft 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
-}
-
-.nav-hop-right {
-  display: inline-block;
-  animation: navHopRight 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
-}
-
-/* ============================================================
-   二次元自定义鼠标指针 (支持在美学工坊一键开启/关闭)
-   ============================================================ */
-body.custom-cursor-enabled,
-body.custom-cursor-enabled * {
-  cursor: url('https://npm.elemecdn.com/kang-static/Hexo/img/default.cur'), auto !important;
-}
-
-body.custom-cursor-enabled a,
-body.custom-cursor-enabled button,
-body.custom-cursor-enabled img,
-body.custom-cursor-enabled input,
-body.custom-cursor-enabled select,
-body.custom-cursor-enabled textarea,
-body.custom-cursor-enabled [role="button"],
-body.custom-cursor-enabled .cursor-pointer {
-  cursor: url('https://npm.elemecdn.com/kang-static/Hexo/img/pointer.cur'), pointer !important;
-}
-
-/* ============================================================
-   滚动条美化：45°优雅半透明斜纹糖果棒
+   简洁滚动条与头像细节（去除了外链鼠标指针、糖果斜纹与强白边阴影）
    ============================================================ */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background-color: rgba(200, 200, 200, 0.15);
-  border-radius: 9999px;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: rgb(var(--theme-rgb) / 0.4);
-  background-image: -webkit-linear-gradient(
-    45deg,
-    rgba(255, 255, 255, 0.45) 25%,
-    transparent 25%,
-    transparent 50%,
-    rgba(255, 255, 255, 0.45) 50%,
-    rgba(255, 255, 255, 0.45) 75%,
-    transparent 75%,
-    transparent
-  );
+  background-color: rgb(var(--rin-hairline-rgb) / 0.85);
   border-radius: 9999px;
   transition: background-color 0.2s ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgb(var(--theme-rgb) / 0.7);
+  background-color: rgb(var(--theme-rgb) / 0.6);
 }
 
-/* ============================================================
-   头像立体白边与触觉微阴影
-   ============================================================ */
 .avatar-tactile,
 .brand-avatar,
 [data-avatar="true"] {
-  border: 3px solid #ffffff !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12) !important;
-  border-radius: 20px !important;
-}
-
-[data-color-mode="dark"] .avatar-tactile,
-[data-color-mode="dark"] .brand-avatar,
-[data-color-mode="dark"] [data-avatar="true"] {
-  border-color: rgba(255, 255, 255, 0.25) !important;
+  border: 1px solid rgb(var(--rin-hairline-rgb));
+  border-radius: 14px;
 }
 
 textarea:focus {
@@ -192,50 +121,15 @@ textarea:focus {
 }
 
 /* ============================================================
-   文章正文 Markdown 排版增强（列表标记、折叠详情块）
+   文章正文 Markdown 排版增强（克制单色列表标记与折叠详情块）
    ============================================================ */
 .toc-content ul > li::marker {
-  color: rgb(var(--theme-rgb) / 0.85);
+  color: rgb(var(--theme-rgb) / 0.75);
 }
 
 .toc-content ol > li::marker {
-  color: rgb(var(--theme-rgb));
-  font-weight: 800;
-}
-
-.toc-content ol > li:nth-child(6n + 1)::marker {
-  color: rgb(var(--theme-rgb));
-}
-.toc-content ol > li:nth-child(6n + 2)::marker {
-  color: #3b82f6;
-}
-.toc-content ol > li:nth-child(6n + 3)::marker {
-  color: #10b981;
-}
-.toc-content ol > li:nth-child(6n + 4)::marker {
-  color: #f59e0b;
-}
-.toc-content ol > li:nth-child(6n + 5)::marker {
-  color: #8b5cf6;
-}
-.toc-content ol > li:nth-child(6n + 6)::marker {
-  color: #f43f5e;
-}
-
-[data-color-mode="dark"] .toc-content ol > li:nth-child(6n + 2)::marker {
-  color: #60a5fa;
-}
-[data-color-mode="dark"] .toc-content ol > li:nth-child(6n + 3)::marker {
-  color: #34d399;
-}
-[data-color-mode="dark"] .toc-content ol > li:nth-child(6n + 4)::marker {
-  color: #fbbf24;
-}
-[data-color-mode="dark"] .toc-content ol > li:nth-child(6n + 5)::marker {
-  color: #a78bfa;
-}
-[data-color-mode="dark"] .toc-content ol > li:nth-child(6n + 6)::marker {
-  color: #fb7185;
+  color: rgb(var(--theme-rgb) / 0.85);
+  font-weight: 600;
 }
 
 .toc-content blockquote ul > li::marker,
@@ -682,7 +576,7 @@ select.bg-w {
 }
 
 /* ==========================================================================
-   Danmaku Floating Stream (画廊弹幕飘窗流动动画)
+   Danmaku Ticker Stream (画廊静谧脚注弹幕轨，单行温和滑过)
    ========================================================================== */
 
 @keyframes danmakuMarquee {
@@ -693,40 +587,11 @@ select.bg-w {
 .animate-marquee {
   display: flex;
   width: max-content;
-  animation: danmakuMarquee 35s linear infinite;
+  animation: danmakuMarquee 32s linear infinite;
 }
 
-/* 画廊海报多维空间弹幕系统 (顶部对向交替飞越、两侧大倾角浮动、中央相撞微光破碎消散) */
-@keyframes danmaku-top-rtl {
-  0% { transform: translateX(100vw); opacity: 0; }
-  3% { opacity: 0.95; }
-  97% { opacity: 0.95; }
-  100% { transform: translateX(-120vw); opacity: 0; }
-}
-
-@keyframes danmaku-top-ltr {
-  0% { transform: translateX(-100vw); opacity: 0; }
-  3% { opacity: 0.95; }
-  97% { opacity: 0.95; }
-  100% { transform: translateX(120vw); opacity: 0; }
-}
-
-/* 左侧向中心纵深加速飘动，并在接近中央画框时产生晶体粒子微光破碎消散动效 */
-@keyframes danmaku-collide-left {
-  0% { transform: translateX(-40px); opacity: 0; filter: blur(0px); }
-  12% { opacity: 0.95; filter: blur(0px); }
-  75% { transform: translateX(180px); opacity: 0.95; filter: blur(0px); }
-  88% { transform: translateX(220px) scale(1.12); opacity: 0.75; filter: blur(2px); text-shadow: 0 0 18px currentColor; }
-  100% { transform: translateX(250px) scale(1.25); opacity: 0; filter: blur(10px); }
-}
-
-/* 右侧向中心纵深加速飘动，并在接近中央画框时产生晶体粒子微光破碎消散动效 */
-@keyframes danmaku-collide-right {
-  0% { transform: translateX(40px); opacity: 0; filter: blur(0px); }
-  12% { opacity: 0.95; filter: blur(0px); }
-  75% { transform: translateX(-180px); opacity: 0.95; filter: blur(0px); }
-  88% { transform: translateX(-220px) scale(1.12); opacity: 0.75; filter: blur(2px); text-shadow: 0 0 18px currentColor; }
-  100% { transform: translateX(-250px) scale(1.25); opacity: 0; filter: blur(10px); }
+.animate-marquee:hover {
+  animation-play-state: paused;
 }
 
 /* 全站主题日夜切换平滑过渡 */

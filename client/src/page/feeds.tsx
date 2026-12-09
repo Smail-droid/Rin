@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useAlert } from "../components/dialog";
 import { R2MediaPickerModal } from "../components/r2-media-picker-modal";
 import { VectorIcon } from "../components/vector-icon";
-import { SolidTagIcon, getTagColorTheme } from "../components/hashtag";
+import { getTagColorTheme } from "../components/hashtag";
 import { parseImageUrlMetadata } from "../utils/image-upload";
 import { drawBlurhashToCanvas } from "../utils/blurhash";
 import { useImageLoadState } from "../utils/use-image-load-state";
@@ -69,23 +69,14 @@ function EmptyFeedsState({ listState, canWrite }: { listState: FeedType; canWrit
     );
 }
 
-// Dynamic organic tilt calculation based on configurable continuous degree slider (0° ~ 10°)
-const getTiltStyle = (index: number, tiltOffset: number, baseDegree: number = 1.8): React.CSSProperties => {
-    if (baseDegree <= 0) return { transform: "rotate(0deg)" };
+// Subtle flat gallery tilt helper (0 by default; only active when explicitly configured > 0)
+const getTiltStyle = (index: number, tiltOffset: number, baseDegree: number = 0): React.CSSProperties => {
+    if (baseDegree <= 0) return {};
     const factors = [-1.0, 0.8, -1.2, 1.1, -0.7, 0.9, -1.3, 0.6];
     const factor = factors[(index + tiltOffset) % factors.length];
     const angle = (factor * baseDegree).toFixed(2);
     return { "--card-tilt": `${angle}deg`, transform: `rotate(var(--card-tilt))` } as React.CSSProperties;
 };
-
-// 清亮晶透和纸胶带色系
-const TAPE_COLORS = [
-    "bg-amber-100/85 dark:bg-amber-900/45 text-amber-700 dark:text-amber-300",
-    "bg-sky-100/85 dark:bg-sky-900/45 text-sky-700 dark:text-sky-300",
-    "bg-rose-100/85 dark:bg-rose-900/45 text-rose-700 dark:text-rose-300",
-    "bg-emerald-100/85 dark:bg-emerald-900/45 text-emerald-700 dark:text-emerald-300",
-    "bg-violet-100/85 dark:bg-violet-900/45 text-violet-700 dark:text-violet-300",
-];
 
 /**
  * 原图自然比例画幅容器（支持 BlurHash 占位、宽高比防塌陷与零强裁呈现）
@@ -202,7 +193,6 @@ export function AtelierPhotoCard({
         setImageError(false);
     }, [feed.avatar]);
     const tiltStyle = getTiltStyle(index, tiltOffset, siteConfig.galleryTiltDegree);
-    const tapeColor = TAPE_COLORS[(index + tiltOffset) % TAPE_COLORS.length];
     const readingTime = feed.readingTime || Math.max(1, Math.ceil((feed.summary?.length || 100) / 100));
 
     const handleCardLinkClick = (e: React.MouseEvent) => {
@@ -579,7 +569,7 @@ export function AtelierPhotoCard({
         );
     }
 
-    // 4. 拟物拍立得手账 (Default Polaroid)
+    // 4. 极简画廊卡片 (Default Gallery Card - 平整对齐、无胶带无歪斜、自然原图比例)
     return (
         <Link
             href={`/feed/${feed.id}`}
@@ -589,16 +579,13 @@ export function AtelierPhotoCard({
             onDragOver={onDragOver}
             onDrop={onDrop}
             onDragEnd={onDragEnd}
-            className={`group relative break-inside-avoid block w-full mb-5 sm:mb-6 rounded-[26px] border bg-[rgb(var(--rin-surface-rgb))] p-3 pb-3.5 shadow-md hover:shadow-2xl transition-all duration-400 transform hover:!rotate-0 hover:scale-[1.03] hover:z-30 ${
+            className={`group relative break-inside-avoid block w-full mb-5 sm:mb-6 rounded-2xl border bg-[rgb(var(--rin-surface-rgb))] p-3 pb-3.5 shadow-2xs hover:shadow-md hover:border-theme/35 transition-all duration-200 ${
                 isDragging ? "opacity-35 scale-95 border-theme border-dashed ring-2 ring-theme/40" : ""
             } ${
-                isDragOver ? "ring-4 ring-theme/40 border-theme scale-[1.02] shadow-xl" : "border-[rgb(var(--rin-hairline-rgb))]"
+                isDragOver ? "ring-2 ring-theme/40 border-theme" : "border-[rgb(var(--rin-hairline-rgb))]"
             }`}
             style={tiltStyle}
         >
-            <div
-                className={`absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 ${tapeColor} rounded-xs shadow-2xs rotate-[-2deg] pointer-events-none z-10 opacity-90`}
-            />
 
             {canManage && (
                 <div
@@ -1117,9 +1104,7 @@ function StickyNoteItem({
             <div
                 {...dragHandlers}
                 onClick={type === "search" ? undefined : () => setLocation(spec.url)}
-                className={`group relative break-inside-avoid mb-5 block w-full rounded-2xl shadow-sm hover:shadow-lg transition-all duration-300 transform ${
-                    siteConfig.feedCardVariant === "poster" ? "" : `${spec.tiltClass} hover:rotate-0`
-                } hover:scale-[1.02] cursor-pointer select-none overflow-hidden border border-black/10 dark:border-white/10 bg-neutral-900 ${dragStyleClasses}`}
+                className={`group relative break-inside-avoid mb-5 block w-full rounded-2xl shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer select-none overflow-hidden border border-[rgb(var(--rin-hairline-rgb))] bg-neutral-900 ${dragStyleClasses}`}
             >
                 {renderAdminControls(type)}
                 <img
@@ -1170,16 +1155,13 @@ function StickyNoteItem({
         );
     }
 
-    // 无封面图时的精致克制手账卡片（统一跟随主题色语义令牌，不再强塞五颜六色糖果底）
+    // 无封面图时的克制画廊便签卡片
     return (
         <div
             {...dragHandlers}
             onClick={type === "search" ? undefined : () => setLocation(spec.url)}
-            className={`group relative break-inside-avoid mb-5 block w-full rounded-2xl p-3.5 shadow-2xs hover:shadow-md transition-all duration-300 transform ${
-                siteConfig.feedCardVariant === "poster" ? "" : `${spec.tiltClass} hover:rotate-0`
-            } hover:scale-[1.01] cursor-pointer select-none overflow-hidden border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] ${dragStyleClasses}`}
+            className={`group relative break-inside-avoid mb-5 block w-full rounded-2xl p-3.5 shadow-2xs hover:shadow-md hover:border-theme/35 transition-all duration-200 cursor-pointer select-none overflow-hidden border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] ${dragStyleClasses}`}
         >
-            <div className="absolute -top-1.5 left-5 w-7 h-2.5 bg-theme/20 dark:bg-theme/30 rounded-xs rotate-[-4deg] pointer-events-none" />
             {renderAdminControls(type)}
 
             <div className="relative z-10">
@@ -1339,9 +1321,7 @@ function NextDeckFlipCard({
                     void handleUpload(e.dataTransfer.files[0]);
                 }
             }}
-            className={`group relative break-inside-avoid mb-5 block w-full rounded-2xl text-center select-none shadow-sm hover:shadow-lg transition-all duration-300 transform hover:scale-[1.02] hover:rotate-0 ${
-                siteConfig?.feedCardVariant === "poster" ? "" : "rotate-[0.6deg]"
-            } overflow-hidden border ${
+            className={`group relative break-inside-avoid mb-5 block w-full rounded-2xl text-center select-none shadow-2xs hover:shadow-md transition-all duration-200 overflow-hidden border ${
                 isDragging
                     ? "border-theme ring-4 ring-theme/30 bg-theme/10 scale-105"
                     : deckHasBg
@@ -2420,20 +2400,10 @@ export function FeedsPage() {
                     }
                 />
 
-                {/* 🏷️ Floating Washi Tape Charms (Scattered delicately around the whitespace) */}
+                {/* 首页推荐标签栏：参考 me.niubi.online 莫兰迪胶囊，整齐水平排布 */}
                 {displayTags.length > 0 && listState === "normal" ? (
-                    <div className="flex flex-wrap items-center justify-center gap-3 my-4 px-2 select-none ani-show">
-                        {displayTags.map((tag, i) => {
-                            const rot = [
-                                "rotate-[-3deg]",
-                                "rotate-[2.5deg]",
-                                "-rotate-2",
-                                "rotate-[3deg]",
-                                "-rotate-1",
-                                "rotate-[2deg]",
-                                "rotate-[-2.5deg]",
-                                "rotate-[1.5deg]",
-                            ][i % 8];
+                    <div className="flex flex-wrap items-center justify-start gap-2 my-4 select-none ani-show">
+                        {displayTags.map((tag) => {
                             const tagData = (tags || []).find((t: any) => t.id === tag.id) as any;
                             const isSingleArticle = tagData?.feeds === 1 && Boolean(tagData?.singleFeedId);
                             const targetHref = isSingleArticle
@@ -2445,10 +2415,9 @@ export function FeedsPage() {
                                 <Link
                                     key={tag.id}
                                     href={targetHref}
-                                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border shadow-2xs text-xs font-semibold transform ${rot} hover:rotate-0 hover:scale-110 hover:shadow-md transition-all duration-300 ${tagTheme.badgeClass}`}
-                                    title={isSingleArticle ? `独家文章，点击直达正文！` : `浏览 #${tag.name} 标签聚合`}
+                                    className={`inline-flex items-center gap-1 min-h-[1.45rem] px-2.5 py-0.5 rounded-full border text-xs font-medium leading-[1.35] whitespace-nowrap transition-opacity hover:opacity-85 ${tagTheme.badgeClass}`}
+                                    title={isSingleArticle ? `独家文章，点击直达正文` : `浏览 #${tag.name} 标签聚合`}
                                 >
-                                    <SolidTagIcon color={tagTheme.iconColor} className="w-3.5 h-3.5 shrink-0" />
                                     <span>#{tagDisplayName}</span>
                                 </Link>
                             );

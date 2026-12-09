@@ -222,19 +222,19 @@ export function useSiteConfig() {
             const val = Number.parseInt(String(raw ?? 35), 10);
             return Number.isNaN(val) ? 35 : Math.min(100, Math.max(0, val));
         })(),
-        themeCustomCursor: config.get(SITE_CONFIG_KEYS.themeCustomCursor) !== false && config.get(SITE_CONFIG_KEYS.themeCustomCursor) !== "false",
+        themeCustomCursor: config.getBoolean(SITE_CONFIG_KEYS.themeCustomCursor),
         themeReadingProgress: config.get(SITE_CONFIG_KEYS.themeReadingProgress) !== false && config.get(SITE_CONFIG_KEYS.themeReadingProgress) !== "false",
         galleryTiltDegree: (() => {
             const raw = config.get(SITE_CONFIG_KEYS.galleryTiltDegree);
-            const val = Number.parseFloat(String(raw ?? 1.8));
-            return Number.isNaN(val) ? 1.8 : Math.min(10, Math.max(0, val));
+            const val = Number.parseFloat(String(raw ?? 0));
+            return Number.isNaN(val) ? 0 : Math.min(10, Math.max(0, val));
         })(),
         headerShowNav,
         headerStickyEnabled: config.get(SITE_CONFIG_KEYS.headerStickyEnabled) !== false && config.get(SITE_CONFIG_KEYS.headerStickyEnabled) !== "false",
         headerPosition: config.get<string>(SITE_CONFIG_KEYS.headerPosition) || "top",
         headerNavFontSize: Number.parseInt(String(config.get(SITE_CONFIG_KEYS.headerNavFontSize) ?? 15), 10) || 15,
         headerNavGap: Number.parseInt(String(config.get(SITE_CONFIG_KEYS.headerNavGap) ?? 12), 10) || 12,
-        headerNavOrganicTilt: config.get(SITE_CONFIG_KEYS.headerNavOrganicTilt) !== false && config.get(SITE_CONFIG_KEYS.headerNavOrganicTilt) !== "false",
+        headerNavOrganicTilt: config.getBoolean(SITE_CONFIG_KEYS.headerNavOrganicTilt),
         pageHeaderMode: (config.get<string>(SITE_CONFIG_KEYS.pageHeaderMode) || "clean") as "clean" | "banner" | "hidden",
         pageHeaderBannerUrl: config.get<string>(SITE_CONFIG_KEYS.pageHeaderBannerUrl) || "",
         storageAllowPublicUpload: config.getBoolean(SITE_CONFIG_KEYS.storageAllowPublicUpload),
