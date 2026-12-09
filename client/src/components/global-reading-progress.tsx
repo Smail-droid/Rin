@@ -46,10 +46,11 @@ export function GlobalReadingProgress() {
     <div
       ref={barRef}
       aria-hidden="true"
-      className="fixed top-0 left-0 right-0 h-[2px] z-[9999] pointer-events-none origin-left will-change-transform"
+      className="fixed top-0 left-0 right-0 h-[3px] z-[9999] pointer-events-none origin-left will-change-transform"
       style={{
-        backgroundColor: "rgb(var(--theme-rgb, 216 122 144))",
+        background: `linear-gradient(90deg, rgb(var(--theme-rgb, 252 70 107)) 0%, #38bdf8 55%, #a855f7 100%)`,
         transform: "scaleX(0)",
+        boxShadow: "0 0 10px rgb(var(--theme-rgb, 252 70 107) / 0.45)",
       }}
     />
   );

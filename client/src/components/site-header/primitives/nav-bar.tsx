@@ -97,15 +97,25 @@ export function NavBar({
           rel="noreferrer"
           className={`${
             menu
-              ? "flex items-center w-full px-4 py-2.5 text-sm font-medium rounded-xl transition-colors text-[rgb(var(--rin-ink-rgb))] hover:bg-[rgb(var(--rin-ink-rgb)/0.04)]"
+              ? "flex items-center w-full px-4 py-2.5 text-sm font-medium rounded-xl transition-colors text-neutral-700 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/5"
               : mobile
-              ? "inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors select-none text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))] bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))]"
-              : "inline-flex items-center gap-1 cursor-pointer text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))] px-2 py-1 select-none"
+              ? "group relative inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all select-none text-neutral-700 dark:text-neutral-200 bg-black/[0.03] dark:bg-white/[0.06] border border-black/5 dark:border-white/10 active:scale-95 active:bg-theme/15"
+              : "group relative inline-flex items-center gap-1.5 cursor-pointer text-sm sm:text-[15px] font-medium tracking-wider whitespace-nowrap shrink-0 transition-all duration-200 text-neutral-700 dark:text-neutral-200 hover:text-theme rotate-[0.9deg] hover:rotate-0 px-2.5 py-1 select-none"
           } ${itemClassName}`}
           onClick={onClick}
         >
+          {!mobile && !menu && (
+            <span className="opacity-0 group-hover:opacity-100 group-hover:nav-hop-left transition-opacity text-theme text-xs font-bold">
+              ✦
+            </span>
+          )}
           <span>{siteConfig.openlistNavTitle || t("openlist_nav_title", { defaultValue: "资源列表" })}</span>
           <i className="ri-external-link-line text-xs opacity-60" />
+          {!mobile && !menu && (
+            <span className="opacity-0 group-hover:opacity-100 group-hover:nav-hop-right transition-opacity text-theme text-xs font-bold">
+              ✦
+            </span>
+          )}
         </a>
       )}
     </>
@@ -141,21 +151,25 @@ function NavItem({
   if (menu) {
     baseClass = `flex items-center w-full px-4 py-2.5 text-sm font-medium rounded-xl transition-colors ${
       selected
-        ? "text-theme font-semibold bg-theme/10"
-        : "text-[rgb(var(--rin-ink-rgb))] hover:bg-[rgb(var(--rin-ink-rgb)/0.04)]"
+        ? "text-theme font-bold bg-theme/10"
+        : "text-neutral-700 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/5"
     }`;
   } else if (mobile) {
-    baseClass = `inline-flex items-center justify-center px-3 py-1 rounded-full text-xs whitespace-nowrap shrink-0 transition-colors select-none ${
+    // 🌸 移动端专属：日系二次元轻透手账微光胶囊
+    // 未点击/未选中项：自带温润微透底座与 1px 微光描边，字迹清晰高对比，彻底告别暗黑死黑
+    // 选中项：通透微光樱粉/主题色光芒，自带微光环境发光与轻跃星芒
+    baseClass = `group relative inline-flex items-center justify-center gap-1 px-3 py-1 rounded-full text-xs whitespace-nowrap shrink-0 transition-all select-none active:scale-95 ${
       selected
-        ? "text-theme font-semibold bg-theme/12 border border-theme/30"
-        : "font-medium text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))] bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))]"
+        ? "text-theme font-bold bg-theme/15 dark:bg-theme/20 border border-theme/40 dark:border-theme/50 shadow-[0_2px_10px_rgba(var(--theme-rgb),0.25)]"
+        : "font-semibold text-neutral-700 dark:text-neutral-200 bg-black/[0.03] dark:bg-white/[0.06] border border-black/5 dark:border-white/10 hover:border-theme/30 hover:text-theme shadow-2xs active:bg-theme/15 active:text-theme"
     }`;
   } else {
-    baseClass = `relative inline-flex items-center cursor-pointer whitespace-nowrap shrink-0 transition-colors duration-150 select-none ${tilt} ${
+    // 桌面端自然去容器化流派
+    baseClass = `group relative inline-flex items-center gap-1.5 cursor-pointer tracking-wider whitespace-nowrap shrink-0 transition-all duration-200 select-none ${tilt} hover:rotate-0 hover:scale-105 ${
       selected
-        ? "text-[rgb(var(--rin-ink-rgb))] font-semibold after:content-[''] after:absolute after:left-2 after:right-2 after:bottom-0 after:h-[1.5px] after:bg-theme after:rounded-full"
-        : "font-medium text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
-    } px-2 py-1`;
+        ? "text-theme font-bold drop-shadow-xs"
+        : "font-medium text-neutral-700 dark:text-neutral-200 hover:text-theme"
+    } px-2.5 py-1`;
   }
 
   return when ? (
@@ -166,7 +180,50 @@ function NavItem({
       state={{ animate: true }}
       onClick={onClick}
     >
-      <span>{title}</span>
+      {/* 1. 左侧跃动星芒 (桌面端全状态响应，移动端选中时精致点缀) */}
+      {!menu && (
+        <span
+          aria-hidden="true"
+          className={`font-bold text-theme transition-all duration-300 ${
+            mobile
+              ? selected
+                ? "text-[10px] opacity-100 scale-105"
+                : "hidden"
+              : `text-[11px] ${
+                  selected
+                    ? "opacity-100 nav-hop-left scale-110"
+                    : "opacity-0 -translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:nav-hop-left"
+                }`
+          }`}
+        >
+          ✦
+        </span>
+      )}
+
+      {/* 2. 居中标题文字 */}
+      <span className="relative z-10 transition-colors duration-200">
+        {title}
+      </span>
+
+      {/* 3. 右侧跃动星芒 */}
+      {!menu && (
+        <span
+          aria-hidden="true"
+          className={`font-bold text-theme transition-all duration-300 ${
+            mobile
+              ? selected
+                ? "text-[10px] opacity-100 scale-105"
+                : "hidden"
+              : `text-[11px] ${
+                  selected
+                    ? "opacity-100 nav-hop-right scale-110"
+                    : "opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:nav-hop-right"
+                }`
+          }`}
+        >
+          ✦
+        </span>
+      )}
     </Link>
   ) : null;
 }

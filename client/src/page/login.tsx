@@ -2,6 +2,7 @@ import { t } from "i18next";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { ButtonWithLoading } from "../components/button";
+import { Icon } from "../components/icon";
 import { Input } from "../components/input";
 import { client, oauth_url } from "../app/runtime";
 import { setAuthToken } from "../utils/auth";
@@ -60,16 +61,13 @@ export function LoginPage() {
     };
 
     return (
-        <div className="flex items-center justify-center my-10 px-4">
-            <div className="w-full max-w-md flex flex-col items-center justify-between p-7 sm:p-8 space-y-4 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] shadow-xs">
-                <div className="text-center space-y-1">
-                    <h1 className="text-xl font-bold">{t('login.title')}</h1>
-                    <p className="text-xs text-[rgb(var(--rin-ink-muted-rgb))]">登录画廊工作台或关联 GitHub 账号</p>
-                </div>
+        <div className="flex items-center justify-center my-8">
+            <div className="bg-w w-full max-w-md flex flex-col items-center justify-between p-8 space-y-4 t-primary rounded-2xl shadow-lg">
+                <p className="text-2xl font-bold">{t('login.title')}</p>
 
                 {/* Error message */}
                 {error && (
-                    <p className="text-xs text-rose-500">{error}</p>
+                    <p className="text-sm text-red-500">{error}</p>
                 )}
 
                 {/* Password login form */}
@@ -90,7 +88,7 @@ export function LoginPage() {
                             onSubmit={handleLogin}
                             disabled={isLoading}
                         />
-                        <div className="flex flex-row items-center pt-1 w-full justify-center">
+                        <div className="flex flex-row items-center space-x-4 pt-2">
                             <ButtonWithLoading
                                 title={isLoading ? t("login.loading") : t("login.title")}
                                 onClick={handleLogin}
@@ -102,25 +100,20 @@ export function LoginPage() {
 
                 {/* OAuth options */}
                 {authStatus.github && (
-                    <div className="flex flex-col justify-center items-center space-y-2.5 pt-2 w-full border-t border-[rgb(var(--rin-hairline-rgb)/0.65)]">
-                        {authStatus.password && <p className="text-xs text-[rgb(var(--rin-ink-muted-rgb))]">{t('login.or')}</p>}
-                        {!authStatus.password && <p className="text-xs text-[rgb(var(--rin-ink-muted-rgb))]">{t('login.oauth_only')}</p>}
-                        <button
-                            type="button"
-                            onClick={() => {
-                                window.location.href = `${oauth_url}`;
-                            }}
-                            className="inline-flex items-center justify-center gap-2 w-full rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb))] px-4 py-2 text-xs font-medium text-[rgb(var(--rin-ink-rgb))] hover:border-theme/45 hover:text-theme transition-colors cursor-pointer"
-                        >
-                            <i className="ri-github-fill text-base" />
-                            <span>{t('github_login')}</span>
-                        </button>
+                    <div className="flex flex-col justify-center items-center space-y-2 pt-2">
+                        {authStatus.password && <p className="text-xs t-secondary">{t('login.or')}</p>}
+                        {!authStatus.password && <p className="text-xs t-secondary">{t('login.oauth_only')}</p>}
+                        <div className="flex flex-row items-center space-x-4">
+                            <Icon label={t('github_login')} name="ri-github-line" onClick={() => {
+                                window.location.href = `${oauth_url}`
+                            }} hover={true} />
+                        </div>
                     </div>
                 )}
 
                 {/* No auth methods available */}
                 {!authStatus.github && !authStatus.password && (
-                    <p className="text-xs text-rose-500">{t('login.no_methods')}</p>
+                    <p className="text-sm text-red-500">{t('login.no_methods')}</p>
                 )}
             </div>
         </div>

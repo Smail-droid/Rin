@@ -1,6 +1,5 @@
 import type { Feed } from "@rin/api";
 import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Helmet } from "react-helmet";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "wouter";
@@ -9,7 +8,6 @@ import { HashTag, ActionTag, ArticleTagBar } from "../components/hashtag";
 import { ImageWithFallback } from "../components/image-with-fallback";
 import { Waiting } from "../components/loading";
 import { Markdown } from "../components/markdown";
-import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header";
 import { client } from "../app/runtime";
 import { ClientConfigContext } from "../state/config";
 import { ProfileContext } from "../state/profile";
@@ -63,8 +61,22 @@ function stripLeadingDuplicateImage(content: string, coverImage?: string): strin
   return content;
 }
 
+// 弹幕与诗意字幕纯文本清洗函数（彻底去除 Emoji、漫游精选/访客等前缀、URL链接）
+function cleanCaptionText(raw: string): string {
+  if (!raw) return "";
+  let text = raw;
+  // 1. 去除 URL 链接
+  text = text.replace(/https?:\/\/[^\s]+/gi, "");
+  text = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  // 2. 去除所有 Emoji 与特殊字符
+  text = text.replace(/[\u{1F300}-\u{1FAD6}\u{1F600}-\u{1F64F}\u{2600}-\u{27BF}\u{1F900}-\u{1F9FF}\u{1FA70}-\u{1FAFF}]/gu, "");
+  // 3. 去除额外前缀与标签
+  text = text.replace(/^(漫游精选|精选|访客|留言|评论|文章|随想)[:：\s]*/gi, "");
+  text = text.replace(/^[\s#*~-]+/, "");
+  return text.trim();
+}
+
 export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Element, clean: (id: string) => void }) {
-  const isAboutPage = id === "about";
   const { t } = useTranslation();
   const siteConfig = useSiteConfig();
   const [copiedLink, setCopiedLink] = useState(false);
@@ -142,6 +154,33 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [isShareMenuOpen]);
 
+  // 视频级海报弹幕控制状态
+  const [isDanmakuEnabled, setIsDanmakuEnabled] = useState<boolean>(() => {
+    try {
+      const val = localStorage.getItem("rin_poster_danmaku_enabled");
+      return val !== "false";
+    } catch {
+      return true;
+    }
+  });
+
+  // 纯净左右多维流弹幕模型 (取消生硬顶轨，随机倾角、随机速度、随机字号 12px~15px，相遇微光消融)
+  const [dualFlankDanmaku, setDualFlankDanmaku] = useState<{
+    leftItems: Array<{ text: string; delay: string; duration: string; color: string; rot: string; size: string; top: string }>;
+    rightItems: Array<{ text: string; delay: string; duration: string; color: string; rot: string; size: string; top: string }>;
+  }>({ leftItems: [], rightItems: [] });
+
+  const toggleDanmaku = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsDanmakuEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("rin_poster_danmaku_enabled", String(next));
+      } catch {}
+      return next;
+    });
+  };
+
   const handleCopyLink = () => {
     void navigator.clipboard.writeText(window.location.href);
     setCopiedLink(true);
@@ -189,6 +228,93 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
     return feed?.content?.replace(/\s+/g, "").length || 0;
   }, [feed?.content]);
   const readingMinutes = Math.max(1, Math.ceil(wordCount / 400));
+
+  useEffect(() => {
+    if (!feed?.id) return;
+    const fetchDanmakuData = async () => {
+      try {
+        const commentRes = await client.comment.list(feed.id);
+
+        // 1. 真实读者纯文字留言提取
+        const commentsList: string[] = [];
+        if (commentRes.data && Array.isArray(commentRes.data)) {
+          commentRes.data.forEach((c: any) => {
+            const clean = cleanCaptionText(c.content || "");
+            if (clean && clean.length >= 4) {
+              commentsList.push(clean.slice(0, 32));
+            }
+          });
+        }
+        if (commentsList.length === 0) {
+          commentsList.push(
+            "漫步在画廊随想记忆工坊",
+            "留下足迹与思想火花",
+            "每一篇随笔都是长河里静止的微光",
+            "二次元微光美学真舒服",
+            "随性画廊风采，静候知音"
+          );
+        }
+
+        // 随机洗牌真实留言
+        const shuffledComments = [...commentsList].sort(() => 0.5 - Math.random());
+
+        // 2. 清爽开场白短语（彻底移除长篇大段文章内容，回归纯净）
+        const aestheticIntros = [
+          "一页一世界 · 随性画廊风采",
+          "二次元微光美学 · 浮游微光",
+          "岁月不语 · 惟石能言",
+          "记录每一次灵感火花在此凝结",
+        ];
+
+        // 3. 区域 2 与 3：以清爽美学开场，后续 100% 衔接真实读者留言（绝不放长文章内容）
+        const leftStream = [
+          aestheticIntros[0],
+          ...shuffledComments.slice(0, 3),
+        ];
+
+        const rightStream = [
+          aestheticIntros[1],
+          ...shuffledComments.slice(3, 6),
+        ];
+
+        // 3. 柔和微光字号与克制低饱和配色（告别高饱和霓虹硬黑描边）
+        const fontSizes = ["text-xs", "text-[12.5px]", "text-[13px]"];
+        const verticalPositions = ["16%", "38%", "60%", "78%"];
+        const leftColors = ["rgba(255,255,255,0.88)", "rgba(253,164,175,0.92)", "rgba(186,230,253,0.92)", "rgba(233,213,255,0.9)"];
+        const rightColors = ["rgba(255,255,255,0.88)", "rgba(186,230,253,0.92)", "rgba(253,230,138,0.88)", "rgba(253,164,175,0.92)"];
+        
+        // 轻柔微倾角 (-3° ~ +3°)，保持画廊安静氛围
+        const randomRots = [
+          "rotate-[-2.5deg]", "rotate-[2.2deg]", "rotate-[-1.8deg]", "rotate-[2.8deg]",
+          "rotate-[-2deg]", "rotate-[1.5deg]", "rotate-[-2.8deg]", "rotate-[2deg]"
+        ];
+
+        // 提速后的灵动流速 (加快游动节奏，深入中心才消散，字号与倾角完全随机)
+        setDualFlankDanmaku({
+          leftItems: leftStream.map((text, i) => ({
+            text,
+            delay: `${(i * 2.2).toFixed(1)}s`,
+            duration: `${(4.2 + (i % 3) * 1.2).toFixed(1)}s`,
+            color: leftColors[i % leftColors.length],
+            rot: randomRots[i % randomRots.length],
+            size: fontSizes[i % fontSizes.length],
+            top: verticalPositions[i % verticalPositions.length],
+          })),
+          rightItems: rightStream.map((text, i) => ({
+            text,
+            delay: `${(0.8 + i * 2.3).toFixed(1)}s`,
+            duration: `${(4.5 + (i % 3) * 1.3).toFixed(1)}s`,
+            color: rightColors[i % rightColors.length],
+            rot: randomRots[(i + 3) % randomRots.length],
+            size: fontSizes[(i + 1) % fontSizes.length],
+            top: verticalPositions[(i + 2) % verticalPositions.length],
+          })),
+        });
+      } catch {}
+    };
+
+    void fetchDanmakuData();
+  }, [feed?.id]);
 
   function deleteFeed() {
     // Confirm
@@ -308,84 +434,176 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
           </>
         )}
         {feed && !error && (
-          <div className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 flex flex-col lg:flex-row items-start gap-8`}>
-            <main className="flex-1 min-w-0 w-full">
-              {isAboutPage ? (
-                <PageHeader
-                  eyebrow="ABOUT"
-                  title={feed.title || t("about.title")}
-                  subtitle={siteConfig.description}
-                  avatar={siteConfig.avatar}
-                  mode={siteConfig.pageHeaderMode === "hidden" ? "clean" : siteConfig.pageHeaderMode}
-                  titleFont={siteConfig.themeTitleFont as any}
-                  titleEffect={siteConfig.themeTitleEffect}
-                  bannerUrl={siteConfig.pageHeaderBannerUrl}
-                  actions={
-                    profile?.permission ? (
-                      <button
-                        type="button"
-                        onClick={openQuickEdit}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-3.5 py-1.5 text-xs font-medium text-[rgb(var(--rin-ink-rgb))] hover:border-theme hover:text-theme transition-colors cursor-pointer"
-                      >
-                        <i className="ri-edit-2-line" />
-                        <span>编辑关于页</span>
-                      </button>
-                    ) : undefined
-                  }
-                />
-              ) : null}
+          <>
+            <div className="xl:w-64" />
+            <main className="wauto">
+              {/* Gallery Top SPA Navigation Bar */}
+              <div className="mb-3 mx-0 sm:mx-2 flex items-center justify-between">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-w px-4 py-2 text-xs font-bold t-primary shadow-2xs hover:shadow-md hover:border-theme transition"
+                >
+                  <i className="ri-arrow-left-line text-theme" />
+                  <span>{t("back_to_gallery", { defaultValue: "返回画廊随想" })}</span>
+                </Link>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 text-xs text-neutral-400">
+                  <i className="ri-gallery-line text-theme" />
+                  <span>{t("art_exhibition_hall", { defaultValue: "艺术画廊展厅" })}</span>
+                </div>
+              </div>
 
               <article
-                className="rounded-2xl bg-[rgb(var(--rin-surface-rgb))] px-4 py-6 sm:px-8 sm:py-8 border border-[rgb(var(--rin-hairline-rgb))] overflow-hidden"
+                className="rounded-2xl sm:rounded-3xl bg-w m-0 sm:m-2 px-3.5 py-5 sm:px-8 sm:py-8 border border-black/5 dark:border-white/5 shadow-sm overflow-hidden"
                 aria-label={feed.title ?? "Unnamed"}
               >
-                {/* 清透画幅展框：原比例无裁切呈现，点击灯箱放大，无模糊重影与撞击弹幕 */}
+                {/* Adaptive Artistic Exhibition Poster Frame (自适应完整画幅，绝对无裁切，带环境弥散底色) */}
                 {(() => {
                   const coverImage = (feed as any).avatar || (feed.content ? extractFirstMarkdownImageUrl(feed.content) : undefined);
-                  if (!coverImage || isAboutPage) return null;
+                  if (!coverImage) return null;
                   return (
                     <div
                       onClick={() => setLightboxImage(coverImage)}
-                      className="mb-6 rounded-xl overflow-hidden border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb))] flex items-center justify-center p-2 cursor-zoom-in group select-none"
+                      className="relative mb-5 sm:mb-6 -mx-3.5 -mt-5 sm:-mx-8 sm:-mt-8 max-h-[380px] overflow-hidden border-b border-black/10 dark:border-white/10 group cursor-zoom-in bg-black/[0.04] dark:bg-white/[0.03] flex items-center justify-center p-3 sm:p-5 select-none"
                     >
+                      {/* 背景环境弥散光晕 (取自封面图本身) */}
                       <img
                         src={coverImage}
-                        alt={feed.title || "Cover"}
-                        className="max-h-[420px] w-auto max-w-full object-contain rounded-lg transition-transform duration-500 group-hover:scale-[1.01]"
-                        loading="lazy"
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 w-full h-full object-cover filter blur-2xl opacity-40 scale-125 pointer-events-none select-none"
                       />
+                      <div className="absolute inset-0 bg-black/15 dark:bg-black/35 pointer-events-none" />
+
+                      {/* 顶层无损完整高清海报画幅 (自适应居中包含，绝不裁切文字与构图) */}
+                      <div className="relative z-10 max-h-[340px] max-w-full flex items-center justify-center rounded-2xl overflow-hidden shadow-2xl border border-white/40 dark:border-white/20">
+                        <img
+                          src={coverImage}
+                          alt={feed.title || "Cover"}
+                          className="max-h-[340px] w-auto max-w-full object-contain transition-transform duration-700 group-hover:scale-[1.02]"
+                          loading="lazy"
+                        />
+                      </div>
+
+                      {/* 纯净左右双向微光流动弹幕系统：全端自适应流动，手机竖屏横屏均可随心漫游 */}
+                      {isDanmakuEnabled && (
+                        <div className="block absolute inset-0 z-20 pointer-events-none select-none overflow-hidden">
+                          {/* 左翼微光灵感区 (显著随机手绘大倾角、随机字号 12~15px，向中心加速游动并粒子消散) */}
+                          <div className="absolute left-1.5 sm:left-4 inset-y-6 sm:inset-y-10 w-36 sm:w-64 pointer-events-none">
+                            {dualFlankDanmaku.leftItems.map((dm, i) => (
+                              <div
+                                key={`left-${i}`}
+                                style={{
+                                  top: dm.top,
+                                  animation: `danmaku-collide-left ${
+                                    siteConfig.danmakuSpeed === "fast" ? "3.2s" : siteConfig.danmakuSpeed === "slow" ? "6.5s" : dm.duration
+                                  } ease-in-out infinite`,
+                                  animationDelay: dm.delay,
+                                  color: dm.color,
+                                  textShadow: "0 1px 6px rgba(0,0,0,0.45)",
+                                }}
+                                className={`absolute left-0 transform ${dm.rot} ${dm.size} font-medium tracking-wide whitespace-nowrap pointer-events-auto hover:[animation-play-state:paused] hover:scale-105 transition-transform cursor-default`}
+                                title={t("danmaku.reader_inspiration", { defaultValue: "画廊随想读者灵感 · 悬停定格" })}
+                              >
+                                {dm.text}
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* 右翼读者留言微光区 (显著随机手绘大倾角、随机字号 12~15px，向中心加速游动并粒子消散) */}
+                          <div className="absolute right-1.5 sm:right-4 inset-y-6 sm:inset-y-10 w-36 sm:w-64 pointer-events-none text-right">
+                            {dualFlankDanmaku.rightItems.map((dm, i) => (
+                              <div
+                                key={`right-${i}`}
+                                style={{
+                                  top: dm.top,
+                                  animation: `danmaku-collide-right ${
+                                    siteConfig.danmakuSpeed === "fast" ? "3.4s" : siteConfig.danmakuSpeed === "slow" ? "6.8s" : dm.duration
+                                  } ease-in-out infinite`,
+                                  animationDelay: dm.delay,
+                                  color: dm.color,
+                                  textShadow: "0 1px 6px rgba(0,0,0,0.45)",
+                                }}
+                                className={`absolute right-0 transform ${dm.rot} ${dm.size} font-medium tracking-wide whitespace-nowrap pointer-events-auto hover:[animation-play-state:paused] hover:scale-105 transition-transform cursor-default`}
+                                title={t("danmaku.reader_comment", { defaultValue: "画廊随想读者留言 · 悬停定格" })}
+                              >
+                                {dm.text}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 弹幕开关控制胶囊 (精致小巧圆盘，避开遮挡，移动端舒适) */}
+                      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-30 flex items-center">
+                        <button
+                          type="button"
+                          onClick={toggleDanmaku}
+                          aria-pressed={isDanmakuEnabled}
+                          title={isDanmakuEnabled ? "点击关闭海报弹幕" : "点击开启海报弹幕"}
+                          className={`h-7 px-2 sm:px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 backdrop-blur-md shadow-md transition-all select-none active:scale-95 ${
+                            isDanmakuEnabled
+                              ? "bg-theme/90 text-white hover:bg-theme"
+                              : "bg-black/60 text-neutral-300 hover:bg-black/80 hover:text-white"
+                          }`}
+                        >
+                          <i className={isDanmakuEnabled ? "ri-chat-voice-line text-xs" : "ri-chat-off-line text-xs"} />
+                          <span className="hidden sm:inline">{isDanmakuEnabled ? "弹幕" : "开启弹幕"}</span>
+                        </button>
+                      </div>
+
+                      {/* 左下角小展签 */}
+                      <div className="absolute bottom-3 left-3 sm:left-4 z-20 flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-bold text-white shadow-2xs font-mono">
+                          EXHIBIT #{String(feed.id).padStart(4, "0")}
+                        </span>
+                      </div>
                     </div>
                   );
                 })()}
 
-                {!isAboutPage ? (
-                  <div className="flex flex-col gap-3 mb-6">
-                    <h1 className="rin-page-title text-2xl sm:text-3xl font-bold text-[rgb(var(--rin-ink-rgb))] [overflow-wrap:anywhere] leading-snug">
-                      {feed.title}
-                    </h1>
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[rgb(var(--rin-hairline-rgb)/0.7)]">
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-[rgb(var(--rin-ink-muted-rgb))]">
-                        <span className="font-mono">#{feed.id}</span>
+                <div className="flex flex-col gap-3">
+                  <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-extrabold t-primary [overflow-wrap:anywhere] leading-snug">
+                    {feed.title}
+                  </h1>
+                    {/* 独立操作工具栏 (复制直链、分享、置顶、编辑、删除)，在小屏上自然独立成行，绝不压缩标题 */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-black/5 dark:border-white/5">
+                      {/* 左侧元信息条 (字数、时间、阅读量) */}
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-neutral-400">
+                        <span className="inline-flex items-center gap-1 font-mono font-bold text-theme">
+                          #{String(feed.id).padStart(4, "0")}
+                        </span>
                         <span>·</span>
-                        <span>约 {readingMinutes} 分钟</span>
+                        <span className="inline-flex items-center gap-1">
+                          <i className="ri-time-line text-theme" />
+                          <span>约 {readingMinutes} 分钟</span>
+                        </span>
                         <span>·</span>
-                        <span title={new Date(feed.createdAt).toLocaleString()}>
-                          {timeago(feed.createdAt)}
+                        <span
+                          className="inline-flex items-center gap-1"
+                          title={new Date(feed.createdAt).toLocaleString()}
+                        >
+                          <i className="ri-calendar-line text-theme" />
+                          <span>{timeago(feed.createdAt)}</span>
                         </span>
 
                         {feed.createdAt !== feed.updatedAt && (
                           <>
                             <span>·</span>
-                            <span title={new Date(feed.updatedAt).toLocaleString()}>
-                              更新于 {timeago(feed.updatedAt)}
+                            <span
+                              className="inline-flex items-center gap-1"
+                              title={new Date(feed.updatedAt).toLocaleString()}
+                            >
+                              <i className="ri-refresh-line" />
+                              <span>更新于 {timeago(feed.updatedAt)}</span>
                             </span>
                           </>
                         )}
 
                         {counterEnabled && (
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
-                            <span>· {t("count.pv")} {feed.pv}</span>
-                            <span>/ {t("count.uv")} {feed.uv}</span>
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 font-mono text-[11px]">
+                            <span>{t("count.pv")} {feed.pv}</span>
+                            <span>·</span>
+                            <span>{t("count.uv")} {feed.uv}</span>
                           </span>
                         )}
                       </div>
@@ -526,7 +744,6 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                       </div>
                     )}
                   </div>
-                ) : null}
 
                 {(hasAISummary || showAISummaryState) && (
                   <div className="my-5 p-4 sm:p-5 rounded-2xl border border-theme/20 dark:border-white/10 bg-theme/[0.03] dark:bg-white/[0.02] shadow-2xs transition-all duration-300">
@@ -623,27 +840,33 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                     )}
                   />
                 )}
-                {!isAboutPage && (
-                  <div className="mt-6 flex flex-col gap-2">
-                    <div className="flex min-w-0 flex-row items-center">
-                      <ImageWithFallback
-                        src={feed.user.avatar || "/avatar.png"}
-                        alt={feed.user.username}
-                        className="h-8 w-8 rounded-full border border-[rgb(var(--rin-hairline-rgb))]"
-                      />
-                      <div className="ml-2 min-w-0">
-                        <span className="block truncate text-sm text-[rgb(var(--rin-ink-muted-rgb))] cursor-default">
-                          {feed.user.username}
-                        </span>
-                      </div>
+                <div className="mt-6 flex flex-col gap-2">
+                  <div className="flex min-w-0 flex-row items-center">
+                    <ImageWithFallback
+                      src={feed.user.avatar || "/avatar.png"}
+                      alt={feed.user.username}
+                      className="h-8 w-8 rounded-full"
+                    />
+                    <div className="ml-2 min-w-0">
+                      <span className="block truncate text-sm text-gray-400 cursor-default">
+                        {feed.user.username}
+                      </span>
                     </div>
                   </div>
-                )}
+                </div>
 
-                {/* 底部：标签与漫游动作栏（仅正文文章展示） */}
-                {!isAboutPage && hashtags.length > 0 && (
-                  <div className="mt-8 p-4 rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb)/0.6)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ani-show">
-                    <span className="font-medium text-[rgb(var(--rin-ink-muted-rgb))] shrink-0">相关标签</span>
+                {/* 底部：灵感标签与漫游动作栏 */}
+                {hashtags.length > 0 && (
+                  <div className="mt-8 p-3.5 sm:p-4 rounded-2xl border border-black/5 dark:border-white/5 bg-black/[0.015] dark:bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ani-show">
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-theme/10 text-theme text-sm">
+                        <i className="ri-compass-3-line" />
+                      </span>
+                      <div>
+                        <span className="font-bold t-primary block">灵感漫步与跳转</span>
+                        <span className="text-[10px] text-neutral-400 block">点击标签可查看或直达，点击按钮可快速切入</span>
+                      </div>
+                    </div>
                     <ArticleTagBar
                       tags={hashtags}
                       currentFeedId={feed.id}
@@ -653,29 +876,25 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                   </div>
                 )}
 
-                {/* 原创版权与底部分享条（仅正文文章展示） */}
-                {!isAboutPage && (
-                  <div className="mt-6 p-4 rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb)/0.6)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="font-medium text-[rgb(var(--rin-ink-rgb))] truncate">
-                        本文链接：{typeof window !== "undefined" ? window.location.href : ""}
-                      </span>
-                      <span className="text-[rgb(var(--rin-ink-muted-rgb))] text-[11px]">
-                        本作品采用 CC BY-NC-SA 4.0 国际许可协议进行许可，转载请保留出处。
-                      </span>
-                    </div>
+                {/* 原创版权与底部分享条 */}
+                <div className="mt-8 p-4 rounded-2xl border border-black/5 dark:border-white/5 bg-black/[0.015] dark:bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-bold t-primary">本文链接：{typeof window !== "undefined" ? window.location.href : ""}</span>
+                    <span className="text-neutral-400 text-[11px]">本作品采用 CC BY-NC-SA 4.0 国际许可协议进行许可，转载请保留出处。</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={handleCopyLink}
-                      className="px-3.5 py-1.5 rounded-full bg-theme text-white font-medium hover:bg-theme-hover transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-theme text-white font-bold hover:bg-theme-hover active:scale-95 transition flex items-center gap-1 shadow-2xs"
                     >
                       <i className="ri-file-copy-line" />
-                      <span>{copiedLink ? "已复制" : "复制分享链接"}</span>
+                      <span>{copiedLink ? "已复制!" : "复制分享链接"}</span>
                     </button>
                   </div>
-                )}
+                </div>
               </article>
-              {!isAboutPage && <AdjacentSection id={id} setError={setError} />}
+              {id !== "about" && <AdjacentSection id={id} setError={setError} />}
               {feed && (
                 <GalleryComments
                   feedId={`${feed.id}`}
@@ -683,64 +902,67 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                   profile={profile}
                 />
               )}
-              <div className="h-12" />
+              <div className="h-16" />
             </main>
-            {!isAboutPage && (
-              <div className="w-72 hidden lg:block relative shrink-0">
-                <div className="top-[5.5rem] sticky flex flex-col gap-4 max-h-[calc(100vh-7rem)] overflow-y-auto scrollbar-none">
-                  <TOC />
+            <div className="w-80 hidden lg:block relative">
+              <div
+                className={`start-0 end-0 top-[5.5rem] sticky flex flex-col gap-4 max-h-[calc(100vh-7rem)] overflow-y-auto scrollbar-none`}
+              >
+                <TOC />
 
-                  {recommendedTags.length > 0 && (
-                    <div className="p-4 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] space-y-3 ani-show">
-                      <div className="flex items-center justify-between pb-2 border-b border-[rgb(var(--rin-hairline-rgb)/0.7)]">
-                        <span className="text-xs font-semibold text-[rgb(var(--rin-ink-rgb))]">标签索引</span>
-                        <Link href="/hashtags" className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme transition">
-                          全部 &rarr;
-                        </Link>
+                {/* 灵感标签漫游推荐卡片 (仅 PC 端右侧宽屏呈现) */}
+                {recommendedTags.length > 0 && (
+                  <div className="p-4 rounded-3xl border border-black/5 dark:border-white/5 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md shadow-xs space-y-3 ani-show">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-black/5 dark:border-white/5">
+                      <div className="flex items-center gap-1.5 text-xs font-bold t-primary">
+                        <i className="ri-price-tag-3-line text-theme text-sm" />
+                        <span>灵感标签漫游</span>
                       </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        {recommendedTags.map((tag) => (
-                          <HashTag
-                            key={tag.id}
-                            name={tag.name}
-                            currentFeedId={feed?.id}
-                          />
-                        ))}
-                        <ActionTag type="random" currentFeedId={feed?.id} />
-                      </div>
+                      <Link href="/hashtags" className="text-[11px] text-neutral-400 hover:text-theme transition">
+                        星云 ➔
+                      </Link>
                     </div>
-                  )}
-                </div>
+
+                    {/* 原生圆润极简彩胶囊流 + 附加漫游功能标签 */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs pt-0.5">
+                      {recommendedTags.map((tag) => (
+                        <HashTag
+                          key={tag.id}
+                          name={tag.name}
+                          currentFeedId={feed?.id}
+                        />
+                      ))}
+                      <ActionTag type="random" currentFeedId={feed?.id} />
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          </>
         )}
       </div>
-      {/* Lightbox 大图全屏画廊预览（Portal z-[9999]） */}
-      {lightboxImage && typeof document !== "undefined" &&
-        createPortal(
-          <div
+      {/* Lightbox 大图全屏画廊预览 */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-xl p-4 ani-show cursor-zoom-out"
+        >
+          <button
+            type="button"
             onClick={() => setLightboxImage(null)}
-            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 ani-show cursor-zoom-out"
+            className="absolute top-5 right-5 h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-xl transition"
+            title="关闭大图预览"
           >
-            <button
-              type="button"
-              onClick={() => setLightboxImage(null)}
-              className="absolute top-5 right-5 h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-xl transition cursor-pointer"
-              title="关闭大图预览"
-            >
-              <i className="ri-close-line" />
-            </button>
-            <img
-              src={lightboxImage}
-              alt="Enlarged Cover"
-              className="max-h-[90vh] max-w-[92vw] object-contain rounded-xl shadow-2xl border border-white/15"
-              onClick={(e) => e.stopPropagation()}
-            />
-          </div>,
-          document.body,
-        )}
+            <i className="ri-close-line" />
+          </button>
+          <img
+            src={lightboxImage}
+            alt="Enlarged Cover"
+            className="max-h-[90vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl border border-white/20"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
 
       {/* 就地文章快速编辑弹窗 (无需跳转后台，零额外重型分包开销) */}
       {isQuickEditOpen && (

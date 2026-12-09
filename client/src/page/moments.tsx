@@ -272,9 +272,12 @@ export function MomentsPage() {
             {profile?.permission && isPublisherOpen && (
               <div
                 ref={publisherRef}
-                className="relative mb-6 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-4 sm:p-5 shadow-2xs ani-show overflow-hidden"
+                className="relative mb-6 rounded-3xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-4 sm:p-6 shadow-md ani-show overflow-hidden"
               >
-                <div className="flex items-center justify-between pb-3 border-b border-[rgb(var(--rin-hairline-rgb)/0.65)] mb-3">
+                {/* 顶部胶带微装饰 */}
+                <div className="absolute -top-2.5 left-10 w-12 h-3.5 bg-theme/20 dark:bg-theme/30 backdrop-blur-xs rounded-xs rotate-[-2deg] pointer-events-none" />
+
+                <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5 mb-3">
                   <div className="flex items-center gap-2">
                     <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-sm">
                       <i className="ri-quill-pen-line" />

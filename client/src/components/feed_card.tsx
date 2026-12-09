@@ -95,35 +95,35 @@ export function FeedCard({ id, title, avatar, draft, listed, top, summary, readi
     // =========================================================================
     if (activeVariant === "compact") {
         const compactBody = (
-            <div className="group my-1.5 flex items-center justify-between gap-3 rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-4 py-2.5 transition-colors hover:border-theme/40">
+            <div className="group my-1.5 flex items-center justify-between gap-3 rounded-xl border border-black/5 bg-w px-4 py-2.5 transition-all hover:border-black/20 hover:bg-neutral-50/80 dark:border-white/5 dark:hover:border-white/20 dark:hover:bg-neutral-800/40">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <span className="text-xs font-mono text-[rgb(var(--rin-ink-muted-rgb))] shrink-0 tabular-nums" title={dateTooltip}>
+                    <span className="text-xs font-mono text-neutral-400 shrink-0" title={dateTooltip}>
                         {timeago(createdAt)}
                     </span>
                     {listed === 0 ? (
-                        <span className="shrink-0 rounded-full bg-neutral-500/10 px-2 py-0.5 text-[11px] font-medium text-neutral-500">
+                        <span className="shrink-0 rounded-md bg-neutral-500/10 px-1.5 py-0.5 text-[11px] font-bold text-neutral-400">
                             {t("unlisted")}
                         </span>
                     ) : null}
                     {top === 1 ? (
-                        <span className="shrink-0 rounded-full bg-theme/12 px-2 py-0.5 text-[11px] font-medium text-theme">
+                        <span className="shrink-0 rounded-md bg-theme/10 px-1.5 py-0.5 text-[11px] font-bold text-theme">
                             {t('article.top.title')}
                         </span>
                     ) : null}
                     {draft === 1 ? (
-                        <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                        <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-bold text-amber-500">
                             {t("draft")}
                         </span>
                     ) : null}
-                    <h2 className="text-sm font-semibold text-[rgb(var(--rin-ink-rgb))] truncate group-hover:text-theme transition-colors">
+                    <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200 truncate group-hover:text-theme transition-colors">
                         {title}
                     </h2>
                 </div>
-                <div className="hidden sm:flex items-center gap-2 shrink-0 text-xs text-[rgb(var(--rin-ink-muted-rgb))]">
+                <div className="hidden sm:flex items-center gap-3 shrink-0 text-xs text-neutral-400">
                     {safeHashtags.slice(0, 2).map(({ name }, i) => (
-                        <span key={i} className="rounded-full bg-[rgb(var(--rin-ink-rgb)/0.05)] px-2 py-0.5 text-[11px]">{name}</span>
+                        <span key={i} className="text-neutral-400 dark:text-neutral-500">#{name}</span>
                     ))}
-                    <span className="text-[11px] font-mono opacity-75">
+                    <span className="text-[11px] font-mono opacity-70">
                         {finalReadingMinutes}m
                     </span>
                 </div>
@@ -210,31 +210,31 @@ export function FeedCard({ id, title, avatar, draft, listed, top, summary, readi
     // 4. 拍立得拟物手账 (Polaroid Default) - 真实白边留白、微倾斜暗角与拟物温度
     // =========================================================================
     const polaroidBody = (
-        <div className="group my-3 break-inside-avoid rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-3.5 shadow-2xs hover:shadow-md hover:border-theme/35 transition-all duration-200">
+        <div className="group my-3 break-inside-avoid rounded-2xl border border-black/10 bg-w p-3.5 shadow-sm hover:shadow-xl transition-all duration-300 dark:border-white/10 hover:-translate-y-1">
             {avatar ? (
-                <div className="overflow-hidden rounded-xl border border-[rgb(var(--rin-hairline-rgb)/0.6)] bg-neutral-100 dark:bg-neutral-800">
+                <div className="overflow-hidden rounded-xl border border-black/5 dark:border-white/5 bg-neutral-100 dark:bg-neutral-800">
                     <FeedCardImage src={avatar} variant="default" />
                 </div>
             ) : null}
             <div className="px-1 pt-3 pb-1">
                 {safeHashtags.length > 0 ? (
-                    <div className="text-[11px] font-medium text-[rgb(var(--rin-ink-muted-rgb))] mb-1 flex items-center gap-1.5 flex-wrap">
+                    <div className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 mb-1 flex items-center gap-1.5 flex-wrap">
                         {safeHashtags.map(({ name }, i) => (
                             <span key={i}>#{name}</span>
                         ))}
                     </div>
                 ) : null}
-                <h2 className="text-base sm:text-lg font-bold text-[rgb(var(--rin-ink-rgb))] group-hover:text-theme transition-colors line-clamp-2">
+                <h2 className="text-lg font-bold text-neutral-900 dark:text-neutral-100 group-hover:text-theme transition-colors line-clamp-2">
                     {title}
                 </h2>
-                <p className="mt-1.5 line-clamp-3 text-xs text-[rgb(var(--rin-ink-muted-rgb))] leading-relaxed">
+                <p className="mt-1.5 line-clamp-3 text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
                     {summary}
                 </p>
-                <div className="flex items-center justify-between text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] mt-3 pt-2 border-t border-[rgb(var(--rin-hairline-rgb)/0.7)]">
-                    <div className="flex items-center gap-1.5 font-mono">
+                <div className="flex items-center justify-between text-[11px] text-neutral-400 mt-3 pt-2 border-t border-black/5 dark:border-white/5">
+                    <div className="flex items-center gap-1.5">
                         <span>{timeago(createdAt)}</span>
-                        {top === 1 ? <span className="text-theme font-sans font-semibold">· {t('article.top.title')}</span> : null}
-                        {draft === 1 ? <span className="text-amber-600 dark:text-amber-400 font-sans font-semibold">· {t("draft")}</span> : null}
+                        {top === 1 ? <span className="text-theme font-bold">· {t('article.top.title')}</span> : null}
+                        {draft === 1 ? <span className="text-amber-500 font-bold">· {t("draft")}</span> : null}
                     </div>
                     <span>{finalReadingMinutes} 分钟</span>
                 </div>

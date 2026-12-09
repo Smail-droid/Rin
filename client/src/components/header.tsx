@@ -4,7 +4,7 @@ import { ProfileContext } from "../state/profile";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { GALLERY_CONTAINER_CLASS } from "./page-header";
 import { normalizeHeaderBehavior, normalizeHeaderLayout } from "./site-header/layout-options";
-import { AppearancePopover, BrandLink, HeaderActions, LanguageSwitch, NavBar, ThemeToggle, UserAvatar } from "./site-header";
+import { AppearancePopover, BrandLink, HeaderActions, LanguageSwitch, NavBar, ThemeToggle } from "./site-header";
 
 export function Header({ children }: { children?: React.ReactNode }) {
   const [location] = useLocation();
@@ -73,7 +73,6 @@ export function Header({ children }: { children?: React.ReactNode }) {
         <AppearancePopover plain />
         <ThemeToggle plain />
         <LanguageSwitch plain />
-        <UserAvatar profile={profile} plain />
       </div>
     );
   }

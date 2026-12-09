@@ -1345,7 +1345,7 @@ export function AdminDashboardPage() {
           isOpen={Boolean(editingTarget)}
           onRequestClose={() => !isSavingEdit && setEditingTarget(null)}
           contentLabel="就地快速编辑文章"
-          panelClassName="p-5 sm:p-6 max-w-3xl w-full bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] border border-[rgb(var(--rin-hairline-rgb))] rounded-2xl shadow-2xl"
+          panelClassName="p-5 sm:p-6 max-w-3xl w-full bg-w dark:bg-neutral-900 border border-black/10 dark:border-white/10 rounded-3xl shadow-2xl"
         >
           <div className="flex flex-col gap-3.5 max-h-[85vh]">
             <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
@@ -1440,10 +1440,10 @@ export function AdminDashboardPage() {
       {permissionTarget && (
         <>
           <div
-            className="fixed inset-0 z-[9998] bg-black/40 backdrop-blur-xs transition-opacity ani-show"
+            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs transition-opacity ani-show"
             onClick={() => setPermissionTarget(null)}
           />
-          <div className="fixed inset-y-0 right-0 z-[9999] w-full max-w-md bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] border-l border-[rgb(var(--rin-hairline-rgb))] shadow-2xl p-6 flex flex-col justify-between select-none">
+          <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-[rgb(var(--rin-surface-rgb))] border-l border-[rgb(var(--rin-hairline-rgb))] shadow-2xl p-6 flex flex-col justify-between select-none">
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5">
                 <div className="flex items-center gap-2.5">

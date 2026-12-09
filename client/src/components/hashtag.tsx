@@ -12,65 +12,151 @@ export interface TagColorMeta {
   dotClass: string;
 }
 
-/**
- * 参考 me.niubi.online/servers/ 的克制莫兰迪胶囊色系：
- * 浅色模式用柔和清透底色 + 高对比同色系深字；暗黑模式自动切换为 20% 半透明底 + 柔和亮字
- * 零阴影、零旋转、零花哨描边，信噪比清晰克制
- */
+/** 16 套柔和明快、温润水灵的马卡龙多彩调色盘 (Macaron Pastel Palettes) */
 export const TAG_COLOR_PALETTES: TagColorMeta[] = [
   {
-    id: "slate-blue",
-    name: "纸墨晴蓝",
-    iconColor: "#1b4d72",
-    textColor: "text-[#1b4d72] dark:text-[#acd4dd]",
-    bgLight: "bg-[#9abdd6]/35 dark:bg-[#52a9c2]/20",
-    badgeClass: "bg-[#9abdd6]/45 text-[#1b4d72] border-transparent hover:bg-[#9abdd6]/70 dark:bg-[#52a9c2]/20 dark:text-[#acd4dd] dark:hover:bg-[#52a9c2]/30",
-    dotClass: "bg-[#52a9c2]",
+    id: "sakura-pink",
+    name: "樱粉马卡龙",
+    iconColor: "#f472b6",
+    textColor: "text-pink-600 dark:text-pink-300",
+    bgLight: "bg-pink-400/10 border-pink-400/20 dark:bg-pink-400/15 dark:border-pink-300/25",
+    badgeClass: "bg-pink-400/[0.08] text-pink-600 border-pink-300/30 hover:border-pink-400/50 hover:bg-pink-400/15 dark:bg-pink-400/[0.12] dark:text-pink-300 dark:border-pink-400/30",
+    dotClass: "bg-pink-400",
   },
   {
-    id: "rose-mauve",
-    name: "微醺藕粉",
-    iconColor: "#741b47",
-    textColor: "text-[#741b47] dark:text-[#f0a8cf]",
-    bgLight: "bg-[#d69ab8]/35 dark:bg-[#bf3989]/20",
-    badgeClass: "bg-[#d69ab8]/45 text-[#741b47] border-transparent hover:bg-[#d69ab8]/70 dark:bg-[#bf3989]/20 dark:text-[#f0a8cf] dark:hover:bg-[#bf3989]/30",
-    dotClass: "bg-[#bf3989]",
+    id: "sea-salt-blue",
+    name: "海盐奶蓝",
+    iconColor: "#38bdf8",
+    textColor: "text-sky-600 dark:text-sky-300",
+    bgLight: "bg-sky-400/10 border-sky-400/20 dark:bg-sky-400/15 dark:border-sky-300/25",
+    badgeClass: "bg-sky-400/[0.08] text-sky-600 border-sky-300/30 hover:border-sky-400/50 hover:bg-sky-400/15 dark:bg-sky-400/[0.12] dark:text-sky-300 dark:border-sky-400/30",
+    dotClass: "bg-sky-400",
   },
   {
-    id: "sage-mint",
-    name: "青苔薄荷",
-    iconColor: "#175f22",
-    textColor: "text-[#175f22] dark:text-[#b7d9bf]",
-    bgLight: "bg-[#a4d6ac]/35 dark:bg-[#5bb575]/20",
-    badgeClass: "bg-[#a4d6ac]/45 text-[#175f22] border-transparent hover:bg-[#a4d6ac]/70 dark:bg-[#5bb575]/20 dark:text-[#b7d9bf] dark:hover:bg-[#5bb575]/30",
-    dotClass: "bg-[#5bb575]",
+    id: "mint-cream",
+    name: "薄荷清乳",
+    iconColor: "#34d399",
+    textColor: "text-emerald-600 dark:text-emerald-300",
+    bgLight: "bg-emerald-400/10 border-emerald-400/20 dark:bg-emerald-400/15 dark:border-emerald-300/25",
+    badgeClass: "bg-emerald-400/[0.08] text-emerald-600 border-emerald-300/30 hover:border-emerald-400/50 hover:bg-emerald-400/15 dark:bg-emerald-400/[0.12] dark:text-emerald-300 dark:border-emerald-400/30",
+    dotClass: "bg-emerald-400",
   },
   {
-    id: "lavender-mist",
-    name: "雾霭淡紫",
-    iconColor: "#471b74",
-    textColor: "text-[#471b74] dark:text-[#d0bce2]",
-    bgLight: "bg-[#b89ad6]/35 dark:bg-[#a374cf]/20",
-    badgeClass: "bg-[#b89ad6]/45 text-[#471b74] border-transparent hover:bg-[#b89ad6]/70 dark:bg-[#a374cf]/20 dark:text-[#d0bce2] dark:hover:bg-[#a374cf]/30",
-    dotClass: "bg-[#a374cf]",
+    id: "peach-coral",
+    name: "蜜桃珊瑚",
+    iconColor: "#fb923c",
+    textColor: "text-orange-600 dark:text-orange-300",
+    bgLight: "bg-orange-400/10 border-orange-400/20 dark:bg-orange-400/15 dark:border-orange-300/25",
+    badgeClass: "bg-orange-400/[0.08] text-orange-600 border-orange-300/30 hover:border-orange-400/50 hover:bg-orange-400/15 dark:bg-orange-400/[0.12] dark:text-orange-300 dark:border-orange-400/30",
+    dotClass: "bg-orange-400",
   },
   {
-    id: "apricot-sand",
-    name: "暖杏赤陶",
-    iconColor: "#703e1a",
-    textColor: "text-[#703e1a] dark:text-[#edbea4]",
-    bgLight: "bg-[#d6b39a]/35 dark:bg-[#db7a46]/20",
-    badgeClass: "bg-[#d6b39a]/45 text-[#703e1a] border-transparent hover:bg-[#d6b39a]/70 dark:bg-[#db7a46]/20 dark:text-[#edbea4] dark:hover:bg-[#db7a46]/30",
-    dotClass: "bg-[#db7a46]",
+    id: "taro-purple",
+    name: "香芋奶紫",
+    iconColor: "#c084fc",
+    textColor: "text-purple-600 dark:text-purple-300",
+    bgLight: "bg-purple-400/10 border-purple-400/20 dark:bg-purple-400/15 dark:border-purple-300/25",
+    badgeClass: "bg-purple-400/[0.08] text-purple-600 border-purple-300/30 hover:border-purple-400/50 hover:bg-purple-400/15 dark:bg-purple-400/[0.12] dark:text-purple-300 dark:border-purple-400/30",
+    dotClass: "bg-purple-400",
   },
   {
-    id: "warm-ochre",
-    name: "麦芽赭石",
-    iconColor: "#655218",
-    textColor: "text-[#655218] dark:text-[#ddcca4]",
-    bgLight: "bg-[#d6c79a]/35 dark:bg-[#c49b43]/20",
-    badgeClass: "bg-[#d6c79a]/45 text-[#655218] border-transparent hover:bg-[#d6c79a]/70 dark:bg-[#c49b43]/20 dark:text-[#ddcca4] dark:hover:bg-[#c49b43]/30",
-    dotClass: "bg-[#c49b43]",
+    id: "cream-lemon",
+    name: "奶油柠檬",
+    iconColor: "#fbbf24",
+    textColor: "text-amber-600 dark:text-amber-300",
+    bgLight: "bg-amber-400/10 border-amber-400/20 dark:bg-amber-400/15 dark:border-amber-300/25",
+    badgeClass: "bg-amber-400/[0.08] text-amber-600 border-amber-300/30 hover:border-amber-400/50 hover:bg-amber-400/15 dark:bg-amber-400/[0.12] dark:text-amber-300 dark:border-amber-400/30",
+    dotClass: "bg-amber-400",
+  },
+  {
+    id: "cyan-glaze",
+    name: "冰滴湖青",
+    iconColor: "#22d3ee",
+    textColor: "text-cyan-600 dark:text-cyan-300",
+    bgLight: "bg-cyan-400/10 border-cyan-400/20 dark:bg-cyan-400/15 dark:border-cyan-300/25",
+    badgeClass: "bg-cyan-400/[0.08] text-cyan-600 border-cyan-300/30 hover:border-cyan-400/50 hover:bg-cyan-400/15 dark:bg-cyan-400/[0.12] dark:text-cyan-300 dark:border-cyan-400/30",
+    dotClass: "bg-cyan-400",
+  },
+  {
+    id: "lilac-violet",
+    name: "丁香轻紫",
+    iconColor: "#a78bfa",
+    textColor: "text-violet-600 dark:text-violet-300",
+    bgLight: "bg-violet-400/10 border-violet-400/20 dark:bg-violet-400/15 dark:border-violet-300/25",
+    badgeClass: "bg-violet-400/[0.08] text-violet-600 border-violet-300/30 hover:border-violet-400/50 hover:bg-violet-400/15 dark:bg-violet-400/[0.12] dark:text-violet-300 dark:border-violet-400/30",
+    dotClass: "bg-violet-400",
+  },
+  {
+    id: "rose-petal",
+    name: "落樱花瓣",
+    iconColor: "#fb7185",
+    textColor: "text-rose-600 dark:text-rose-300",
+    bgLight: "bg-rose-400/10 border-rose-400/20 dark:bg-rose-400/15 dark:border-rose-300/25",
+    badgeClass: "bg-rose-400/[0.08] text-rose-600 border-rose-300/30 hover:border-rose-400/50 hover:bg-rose-400/15 dark:bg-rose-400/[0.12] dark:text-rose-300 dark:border-rose-400/30",
+    dotClass: "bg-rose-400",
+  },
+  {
+    id: "matcha-lime",
+    name: "抹茶微绿",
+    iconColor: "#4ade80",
+    textColor: "text-emerald-600 dark:text-emerald-300",
+    bgLight: "bg-emerald-400/10 border-emerald-400/20 dark:bg-emerald-400/15 dark:border-emerald-300/25",
+    badgeClass: "bg-emerald-400/[0.08] text-emerald-600 border-emerald-300/30 hover:border-emerald-400/50 hover:bg-emerald-400/15 dark:bg-emerald-400/[0.12] dark:text-emerald-300 dark:border-emerald-400/30",
+    dotClass: "bg-emerald-400",
+  },
+  {
+    id: "indigo-dew",
+    name: "晨星靛蓝",
+    iconColor: "#818cf8",
+    textColor: "text-indigo-600 dark:text-indigo-300",
+    bgLight: "bg-indigo-400/10 border-indigo-400/20 dark:bg-indigo-400/15 dark:border-indigo-300/25",
+    badgeClass: "bg-indigo-400/[0.08] text-indigo-600 border-indigo-300/30 hover:border-indigo-400/50 hover:bg-indigo-400/15 dark:bg-indigo-400/[0.12] dark:text-indigo-300 dark:border-indigo-400/30",
+    dotClass: "bg-indigo-400",
+  },
+  {
+    id: "apricot-tea",
+    name: "杏仁奶茶",
+    iconColor: "#f59e0b",
+    textColor: "text-amber-600 dark:text-amber-300",
+    bgLight: "bg-amber-400/10 border-amber-400/20 dark:bg-amber-400/15 dark:border-amber-300/25",
+    badgeClass: "bg-amber-400/[0.08] text-amber-600 border-amber-300/30 hover:border-amber-400/50 hover:bg-amber-400/15 dark:bg-amber-400/[0.12] dark:text-amber-300 dark:border-amber-400/30",
+    dotClass: "bg-amber-400",
+  },
+  {
+    id: "teal-mint",
+    name: "琉璃湖绿",
+    iconColor: "#2dd4bf",
+    textColor: "text-teal-600 dark:text-teal-300",
+    bgLight: "bg-teal-400/10 border-teal-400/20 dark:bg-teal-400/15 dark:border-teal-300/25",
+    badgeClass: "bg-teal-400/[0.08] text-teal-600 border-teal-300/30 hover:border-teal-400/50 hover:bg-teal-400/15 dark:bg-teal-400/[0.12] dark:text-teal-300 dark:border-teal-400/30",
+    dotClass: "bg-teal-400",
+  },
+  {
+    id: "raspberry-velvet",
+    name: "覆盆慕斯",
+    iconColor: "#e879f9",
+    textColor: "text-fuchsia-600 dark:text-fuchsia-300",
+    bgLight: "bg-fuchsia-400/10 border-fuchsia-400/20 dark:bg-fuchsia-400/15 dark:border-fuchsia-300/25",
+    badgeClass: "bg-fuchsia-400/[0.08] text-fuchsia-600 border-fuchsia-300/30 hover:border-fuchsia-400/50 hover:bg-fuchsia-400/15 dark:bg-fuchsia-400/[0.12] dark:text-fuchsia-300 dark:border-fuchsia-400/30",
+    dotClass: "bg-fuchsia-400",
+  },
+  {
+    id: "sunrise-amber",
+    name: "晨曦柔橙",
+    iconColor: "#fb923c",
+    textColor: "text-orange-600 dark:text-orange-300",
+    bgLight: "bg-orange-400/10 border-orange-400/20 dark:bg-orange-400/15 dark:border-orange-300/25",
+    badgeClass: "bg-orange-400/[0.08] text-orange-600 border-orange-300/30 hover:border-orange-400/50 hover:bg-orange-400/15 dark:bg-orange-400/[0.12] dark:text-orange-300 dark:border-orange-400/30",
+    dotClass: "bg-orange-400",
+  },
+  {
+    id: "mist-blue",
+    name: "云雾轻蓝",
+    iconColor: "#60a5fa",
+    textColor: "text-blue-600 dark:text-blue-300",
+    bgLight: "bg-blue-400/10 border-blue-400/20 dark:bg-blue-400/15 dark:border-blue-300/25",
+    badgeClass: "bg-blue-400/[0.08] text-blue-600 border-blue-300/30 hover:border-blue-400/50 hover:bg-blue-400/15 dark:bg-blue-400/[0.12] dark:text-blue-300 dark:border-blue-400/30",
+    dotClass: "bg-blue-400",
   },
 ];
 
@@ -86,9 +172,12 @@ export function getTagColorTheme(name: string): TagColorMeta {
   return TAG_COLOR_PALETTES[index];
 }
 
+/**
+ * 🏷️ 苹果 Finder / 现代笔记同款彩色实心倾斜标签图标
+ */
 export function SolidTagIcon({
   color,
-  className = "w-3 h-3 shrink-0",
+  className = "w-3.5 h-3.5 shrink-0",
 }: {
   color?: string;
   className?: string;
@@ -99,7 +188,9 @@ export function SolidTagIcon({
       className={className}
       fill={color || "currentColor"}
       xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
+      style={{
+        filter: color ? `drop-shadow(0 1px 2px ${color}35)` : undefined,
+      }}
     >
       <path d="M10.9 2.1c-.6-.6-1.4-.9-2.2-.9H3.5C2.1 1.2 1 2.3 1 3.7v5.2c0 .8.3 1.6.9 2.2l9.8 9.8c1.2 1.2 3.2 1.2 4.4 0l6-6c1.2-1.2 1.2-3.2 0-4.4L10.9 2.1zM5.5 7C4.7 7 4 6.3 4 5.5S4.7 4 5.5 4 7 4.7 7 5.5 6.3 7 5.5 7z" />
     </svg>
@@ -115,16 +206,19 @@ interface HashTagProps {
 }
 
 /**
- * 极简莫兰迪语义胶囊标签（对标 me.niubi.online/servers/ .test-tag）：
- * - 柔和低饱和底色 + 同色系清晰字体，无重阴影、无旋转歪斜
- * - 单篇独家标签直接直达文章，多篇进入聚合页
+ * 🌸 现代彩色灵感标签 (Finder / Modern Notes Styled Topic Tag)
+ * - 左侧内嵌彩色实心倾斜标签小图标 (Finder 质感)
+ * - 纯净圆润极简胶囊美学（rounded-full、自适应对应温润浅色底与细微边界）
+ * - 属性：
+ *   - 单篇独家标签 -> 点击直接直达文章正文
+ *   - 多篇标签 -> 点击进入标签星云聚合列表
  */
 export function HashTag({
   name,
   currentFeedId,
   className = "",
   colorClass = "",
-  showIcon = false,
+  showIcon = true,
 }: HashTagProps) {
   const [, setLocation] = useLocation();
   const theme = getTagColorTheme(name);
@@ -150,13 +244,13 @@ export function HashTag({
     <button
       type="button"
       onClick={handleClick}
-      className={`inline-flex items-center gap-1 min-h-[1.45rem] px-2.5 py-0.5 rounded-full text-xs font-medium leading-[1.35] whitespace-nowrap border transition-colors duration-150 select-none cursor-pointer ${
+      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all duration-200 select-none cursor-pointer group/tag hover:scale-105 active:scale-95 shadow-2xs ${
         colorClass || theme.badgeClass
       } ${className}`}
       title={`查看「${name}」标签所有随想`}
     >
-      {showIcon && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${theme.dotClass}`} aria-hidden="true" />}
-      <span>{name}</span>
+      {showIcon && <SolidTagIcon color={theme.iconColor} className="w-3.5 h-3.5" />}
+      <span className="tracking-tight">{name}</span>
     </button>
   );
 }

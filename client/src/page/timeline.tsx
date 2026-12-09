@@ -151,6 +151,16 @@ export function TimelinePage() {
         return Object.keys(monthGroups).sort((a, b) => b.localeCompare(a));
     }, [monthGroups]);
 
+    // 显著可见且自然的左右错落倾角 (避免水平死板)
+    const rotations = [
+        "-rotate-[1.8deg]",
+        "rotate-[1.6deg]",
+        "-rotate-[1.4deg]",
+        "rotate-[1.9deg]",
+        "-rotate-[1.6deg]",
+        "rotate-[1.5deg]",
+    ];
+
     return (
         <>
             <Helmet>
@@ -174,45 +184,52 @@ export function TimelinePage() {
                         bannerUrl={siteConfig.pageHeaderBannerUrl}
                     />
 
-                    {/* 克制画廊编年目录：极细左侧发丝刻度线 + 整齐分月网格 */}
-                    <div className="relative pl-4 sm:pl-6 border-l border-[rgb(var(--rin-hairline-rgb))] space-y-8">
+                    {/* Timeline River Container */}
+                    <div className="relative">
+                        {/* Central Flowing River Beam (动态光晕流动线条) */}
+                        <div className="hidden sm:block absolute left-1/2 -translate-x-1/2 top-3 bottom-4 w-1 rounded-full bg-gradient-to-b from-theme via-theme/40 to-theme/10 dark:from-theme/80 dark:via-theme/30 dark:to-transparent pointer-events-none shadow-[0_0_8px_rgba(var(--theme-rgb),0.35)] animate-pulse" />
+
                         {sortedMonthKeys.map((key) => {
                             const group = monthGroups[key];
                             const monthItems = group.items;
                             const isCollapsed = Boolean(collapsedMonths[key]);
 
                             return (
-                                <section key={key} className="relative">
-                                    <span
-                                        aria-hidden="true"
-                                        className="absolute -left-[21px] sm:-left-[29px] top-2.5 h-2.5 w-2.5 rounded-full border-2 border-theme bg-[rgb(var(--rin-canvas-rgb))]"
-                                    />
-
-                                    <div className="flex items-center justify-between mb-3.5">
+                                <div key={key} className="mb-6 relative">
+                                    {/* Year-Month Dial: 移除沙漏 Emoji，左侧年月，右侧月份篇幅，点击支持折叠展开 */}
+                                    <div className="flex items-center justify-center mb-3.5 relative z-10">
                                         <button
                                             type="button"
                                             onClick={() => toggleMonthCollapse(key)}
-                                            className="group inline-flex items-center gap-2.5 rounded-full bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] px-3.5 py-1 hover:border-theme/45 transition-colors cursor-pointer"
+                                            className="group inline-flex items-center gap-2.5 rounded-2xl bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] px-4 py-1.5 shadow-xs hover:shadow-md hover:border-theme/40 transition-all cursor-pointer dark:shadow-none"
                                             title={isCollapsed ? "点击展开该月记事" : "点击折叠该月记事"}
                                         >
-                                            <span className="text-sm font-semibold font-mono tracking-wide text-[rgb(var(--rin-ink-rgb))]">
-                                                {group.label}
+                                            <div className="flex items-center gap-1 text-theme font-bold">
+                                                <i className="ri-calendar-event-line text-sm" />
+                                                <span className="text-sm sm:text-base font-extrabold font-mono tracking-wider text-[rgb(var(--rin-ink-rgb))]">
+                                                    {group.label}
+                                                </span>
+                                            </div>
+
+                                            <span className="h-3 w-[1px] bg-[rgb(var(--rin-hairline-rgb))]" />
+
+                                            <span className="text-xs text-[rgb(var(--rin-ink-muted-rgb))] font-medium">
+                                                {group.month}月份 · {monthItems.length} 篇记事
                                             </span>
-                                            <span className="h-3 w-px bg-[rgb(var(--rin-hairline-rgb))]" />
-                                            <span className="text-xs text-[rgb(var(--rin-ink-muted-rgb))]">
-                                                {group.month}月 · {monthItems.length} 篇
-                                            </span>
+
                                             <i
-                                                className={`ri-arrow-down-s-line text-sm text-[rgb(var(--rin-ink-muted-rgb))] group-hover:text-theme transition-transform duration-150 ${
-                                                    isCollapsed ? "-rotate-90" : "rotate-0 text-theme"
+                                                className={`ri-arrow-down-s-line text-sm text-[rgb(var(--rin-ink-muted-rgb))] group-hover:text-theme transition-transform duration-200 ${
+                                                    isCollapsed ? "rotate-[-90deg]" : "rotate-0 text-theme"
                                                 }`}
                                             />
                                         </button>
                                     </div>
 
+                                    {/* 展开/折叠的文章卡片网格 */}
                                     {!isCollapsed && (
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 ani-show">
-                                            {monthItems.map((item) => {
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 relative z-10 ani-show">
+                                            {monthItems.map((item, idx) => {
+                                                const rot = rotations[idx % rotations.length];
                                                 const exactDate = formatExactDate(getEffectiveDate(item));
                                                 const isFeed = item.type === "feed";
 
@@ -220,35 +237,36 @@ export function TimelinePage() {
                                                     <Link
                                                         key={item.id}
                                                         href={isFeed ? `/feed/${item.id}` : "/moments"}
-                                                        className="group flex flex-col justify-between gap-2 rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-4 py-3 hover:border-theme/45 transition-colors"
+                                                        className={`group block rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-3.5 shadow-2xs hover:shadow-xl hover:border-theme/40 transition-all duration-300 transform ${rot} hover:rotate-0 hover:scale-[1.02] hover:z-20 dark:hover:shadow-[0_12px_30px_rgba(0,0,0,0.4)] select-none`}
                                                     >
-                                                        <div className="flex items-center justify-between gap-2 text-xs">
-                                                            <span className="font-mono tabular-nums text-[rgb(var(--rin-ink-muted-rgb))]">
-                                                                {exactDate}
-                                                            </span>
-                                                            <span
-                                                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                                                                    isFeed
-                                                                        ? "bg-[#9abdd6]/40 text-[#1b4d72] dark:bg-[#52a9c2]/20 dark:text-[#acd4dd]"
-                                                                        : "bg-[#a4d6ac]/40 text-[#175f22] dark:bg-[#5bb575]/20 dark:text-[#b7d9bf]"
-                                                                }`}
-                                                            >
-                                                                {isFeed ? `文章 #${item.id}` : "动态随记"}
+                                                        {/* Top Date & ID Header */}
+                                                        <div className="flex items-center justify-between text-xs text-[rgb(var(--rin-ink-muted-rgb))] mb-1.5">
+                                                            <div className="inline-flex items-center gap-1.5 font-mono font-semibold text-theme">
+                                                                <i className={isFeed ? "ri-article-line text-xs" : "ri-chat-smile-2-line text-xs text-emerald-500"} />
+                                                                <span>{exactDate}</span>
+                                                            </div>
+                                                            <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-bold ${
+                                                                isFeed ? "bg-theme/10 text-theme" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                                            }`}>
+                                                                {isFeed ? `文章 #${item.id}` : "岁月记事"}
                                                             </span>
                                                         </div>
 
-                                                        <div className="flex items-center justify-between gap-2">
-                                                            <h2 className="text-sm font-semibold text-[rgb(var(--rin-ink-rgb))] group-hover:text-theme transition-colors line-clamp-1 flex-1">
+                                                        {/* Article / Moment Title With Inline Arrow */}
+                                                        <div className="flex items-start justify-between gap-2">
+                                                            <h2 className="text-sm font-bold text-[rgb(var(--rin-ink-rgb))] group-hover:text-theme transition-colors line-clamp-2 leading-snug flex-1">
                                                                 {item.title || (isFeed ? t("unlisted") : "生活随笔记录")}
                                                             </h2>
-                                                            <i className="ri-arrow-right-s-line text-sm text-[rgb(var(--rin-ink-muted-rgb))] group-hover:text-theme shrink-0 transition-colors" />
+                                                            <span className="text-[rgb(var(--rin-ink-muted-rgb))] group-hover:text-theme group-hover:translate-x-1 transition-all shrink-0 text-base font-bold leading-snug">
+                                                                &rarr;
+                                                            </span>
                                                         </div>
                                                     </Link>
                                                 );
                                             })}
                                         </div>
                                     )}
-                                </section>
+                                </div>
                             );
                         })}
                     </div>

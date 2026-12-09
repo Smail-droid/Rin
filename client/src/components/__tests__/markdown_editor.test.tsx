@@ -134,7 +134,7 @@ describe("MarkdownEditor fill-height & layout chain", () => {
     const previewPane = container.querySelector("[data-markdown-editor-preview-pane]") as HTMLElement;
 
     expect(root.className).not.toContain("h-full");
-    expect(["calc(100vh - 240px)", "calc(-240px + 100vh)"]).toContain(previewPane.style.height);
+    expect(previewPane.style.height).toBe("calc(100vh - 240px)");
     expect(lastEditorProps?.height).toBe("calc(100vh - 240px)");
     expect(lastEditorProps?.options?.automaticLayout).toBe(true);
   });

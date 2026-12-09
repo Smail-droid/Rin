@@ -1,5 +1,4 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import Popup from "reactjs-popup";
 import { useLocation } from "wouter";
@@ -408,231 +407,175 @@ export function UserAvatar({
   const [isOpen, setIsOpen] = useState(false);
   const shouldShowEntry = Boolean(profile) || config.getBoolean("login.enabled");
 
-  useEffect(() => {
-    if (!isOpen || !profile?.permission) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, profile?.permission]);
-
-  const navigateTo = (path: string) => {
-    setIsOpen(false);
-    setLocation(path);
-  };
-
-  const handleLogout = async () => {
-    setIsOpen(false);
-    try {
-      sessionStorage.removeItem("cached_profile");
-    } catch {}
-    await client.user.logout();
-    removeAuthToken();
-    window.location.reload();
-  };
-
-  const adminTriggerButton = (
-    <button
-      type="button"
-      onClick={() => setIsOpen((prev) => !prev)}
-      title={profile?.permission ? (t("admin.title") || "管理员工作台") : t("profile.title")}
-      aria-label={t("profile.title")}
-      aria-expanded={isOpen}
-      className={
-        plain
-          ? "group flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-[rgb(var(--rin-ink-muted-rgb))] transition-colors hover:bg-[rgb(var(--rin-ink-rgb)/0.06)] hover:text-[rgb(var(--rin-ink-rgb))] cursor-pointer"
-          : `flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border bg-[rgb(var(--rin-surface-rgb))] transition cursor-pointer ${
-              profile?.permission
-                ? "border-theme/45 hover:border-theme"
-                : "border-[rgb(var(--rin-hairline-rgb))] hover:border-theme"
-            }`
-      }
-    >
-      {profile?.avatar ? (
-        <ImageWithFallback
-          src={profile.avatar}
-          alt={profile.name || t("profile.title")}
-          className="h-8 w-8 cursor-pointer rounded-full"
-          imageClassName="transition duration-200 group-hover:brightness-95"
-        />
-      ) : (
-        <div className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-theme/12 text-theme">
-          <i className={profile?.permission ? "ri-layout-grid-line text-sm" : "ri-user-line text-sm"} />
-        </div>
-      )}
-    </button>
-  );
-
-  const adminDrawerPortal =
-    profile?.permission && isOpen && typeof document !== "undefined"
-      ? createPortal(
-          <div className="fixed inset-0 z-[9999] flex justify-end">
-            <div
-              onClick={() => setIsOpen(false)}
-              className="fixed inset-0 bg-black/30 backdrop-blur-[2px] ani-show"
-              aria-hidden="true"
-            />
-            <aside
-              role="dialog"
-              aria-modal="true"
-              aria-label="管理员工作台抽屉"
-              className="relative z-10 h-full w-[min(90vw,340px)] border-l border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] shadow-2xl flex flex-col justify-between ani-show"
-            >
-              <div className="flex flex-col min-h-0 flex-1 overflow-y-auto p-5 space-y-5">
-                <div className="flex items-center justify-between gap-3 pb-4 border-b border-[rgb(var(--rin-hairline-rgb)/0.75)]">
-                  <button
-                    type="button"
-                    onClick={() => navigateTo("/profile")}
-                    className="flex items-center gap-3 min-w-0 text-left group cursor-pointer"
-                  >
-                    {profile.avatar ? (
-                      <ImageWithFallback
-                        src={profile.avatar}
-                        alt={profile.name || t("profile.title")}
-                        className="h-10 w-10 rounded-full border border-[rgb(var(--rin-hairline-rgb))] shrink-0"
-                      />
-                    ) : (
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-theme/12 text-theme shrink-0">
-                        <i className="ri-user-line text-base" />
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold group-hover:text-theme transition-colors">
-                        {profile.name || t("profile.title")}
-                      </p>
-                      <span className="inline-flex items-center gap-1 mt-0.5 px-2 py-0.2 rounded-full bg-theme/12 text-theme text-[10px] font-medium">
-                        画廊管理员
-                      </span>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsOpen(false)}
-                    aria-label="关闭管理抽屉"
-                    className="h-8 w-8 rounded-full flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:bg-[rgb(var(--rin-ink-rgb)/0.06)] hover:text-[rgb(var(--rin-ink-rgb))] transition-colors cursor-pointer"
-                  >
-                    <i className="ri-close-line text-lg" />
-                  </button>
-                </div>
-
-                {/* 快速创作区 */}
-                <div className="space-y-2">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))]">
-                    快速创作
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => navigateTo("/writing")}
-                      className="flex items-center gap-2 rounded-xl border border-theme/30 bg-theme/10 px-3 py-2.5 text-xs font-semibold text-theme hover:bg-theme/15 transition-colors cursor-pointer"
-                    >
-                      <i className="ri-quill-pen-line text-sm" />
-                      <span>撰写工坊</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigateTo("/moments")}
-                      className="flex items-center gap-2 rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb))] px-3 py-2.5 text-xs font-medium hover:border-theme/45 hover:text-theme transition-colors cursor-pointer"
-                    >
-                      <i className="ri-chat-heart-line text-sm" />
-                      <span>记录动态</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 资产与内容工作台 */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))]">
-                    画廊工作台
-                  </div>
-                  {[
-                    { path: "/admin/dashboard", icon: "ri-dashboard-3-line", label: "概览大盘", desc: "文章与留言审核" },
-                    { path: "/gallery", icon: "ri-folder-image-line", label: "云端图床", desc: "R2 相册与直链" },
-                    { path: "/music", icon: "ri-disc-line", label: "微光音廊", desc: "曲库与播放队列" },
-                    { path: "/hashtags", icon: "ri-price-tag-3-line", label: "标签表格", desc: "聚合索引整理" },
-                    { path: "/admin/ai", icon: "ri-sparkling-2-line", label: "AI 助手", desc: "模型与导读预设" },
-                    { path: "/admin/settings", icon: "ri-settings-4-line", label: "系统设置", desc: "外观与站点配置" },
-                  ].map((item) => (
-                    <button
-                      key={item.path}
-                      type="button"
-                      onClick={() => navigateTo(item.path)}
-                      className="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-[rgb(var(--rin-ink-rgb)/0.04)] transition-colors cursor-pointer group"
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <i className={`${item.icon} text-base text-[rgb(var(--rin-ink-muted-rgb))] group-hover:text-theme transition-colors`} />
-                        <span className="text-xs font-medium group-hover:text-theme transition-colors">{item.label}</span>
-                      </span>
-                      <span className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] truncate">{item.desc}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="p-4 border-t border-[rgb(var(--rin-hairline-rgb)/0.75)] flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigateTo("/profile")}
-                  className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs text-[rgb(var(--rin-ink-muted-rgb))] hover:bg-[rgb(var(--rin-ink-rgb)/0.05)] hover:text-[rgb(var(--rin-ink-rgb))] transition-colors cursor-pointer"
-                >
-                  <i className="ri-user-settings-line" />
-                  <span>资料设置</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                >
-                  <i className="ri-logout-circle-line" />
-                  <span>{t("logout")}</span>
-                </button>
-              </div>
-            </aside>
-          </div>,
-          document.body,
-        )
-      : null;
-
   return shouldShowEntry ? (
     <div className={className + " flex flex-row items-center"}>
       {profile ? (
-        profile.permission ? (
-          <>
-            {adminTriggerButton}
-            {adminDrawerPortal}
-          </>
-        ) : (
-          <Popup
-            arrow={false}
-            position={popoverUp ? "top left" : "bottom right"}
-            closeOnDocumentClick
-            open={isOpen}
-            onOpen={() => setIsOpen(true)}
-            onClose={() => setIsOpen(false)}
-            trigger={adminTriggerButton}
-          >
-            <div className="mt-3 flex min-w-44 flex-col rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-elevated-rgb)/0.96)] p-2 text-[rgb(var(--rin-ink-rgb))] shadow-lg backdrop-blur-xl">
-              <button
-                type="button"
-                onClick={() => navigateTo("/profile")}
-                className="mb-1 flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-[rgb(var(--rin-ink-rgb)/0.05)]"
-              >
-                <i className="ri-user-line text-sm" />
-                <span>{profile.name || t("profile.title")}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-rose-600 dark:text-rose-400 transition-colors hover:bg-rose-500/10"
-              >
-                <i className="ri-logout-circle-line text-sm" />
-                <span>{t("logout")}</span>
-              </button>
-            </div>
-          </Popup>
-        )
+        <Popup
+          arrow={false}
+          position={popoverUp ? "top left" : "bottom right"}
+          closeOnDocumentClick
+          open={isOpen}
+          onOpen={() => setIsOpen(true)}
+          onClose={() => setIsOpen(false)}
+          trigger={
+            <button
+              type="button"
+              title={profile.permission ? (t("admin.title") || "管理员工作台") : t("profile.title")}
+              aria-label={t("profile.title")}
+              className={
+                plain
+                  ? "group flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-neutral-500 transition-all hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-100"
+                  : `flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border bg-w shadow-2xs transition ${
+                      profile.permission
+                        ? "border-theme/40 hover:border-theme ring-2 ring-theme/15"
+                        : "border-black/10 dark:border-white/10 hover:border-theme"
+                    }`
+              }
+            >
+              {profile.avatar ? (
+                <ImageWithFallback
+                  src={profile.avatar}
+                  alt={profile.name || t("profile.title")}
+                  className="h-8 w-8 cursor-pointer rounded-full"
+                  imageClassName="transition duration-200 group-hover:brightness-95"
+                />
+              ) : (
+                <div className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-theme/10 text-theme transition-colors">
+                  <i className={profile.permission ? "ri-dashboard-line text-sm" : "ri-user-line text-sm"} />
+                </div>
+              )}
+            </button>
+          }
+        >
+          <div className="mt-3 flex min-w-48 flex-col rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-elevated-rgb)/0.96)] p-2 text-[rgb(var(--rin-ink-rgb))] shadow-lg shadow-black/5 backdrop-blur-xl dark:shadow-black/30">
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                setLocation("/profile");
+              }}
+              className="mb-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+            >
+              {profile.avatar ? (
+                <ImageWithFallback src={profile.avatar} alt={profile.name || t("profile.title")} className="h-9 w-9 rounded-full ring-1 ring-black/5 dark:ring-white/10" />
+              ) : (
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary">
+                  <i className="ri-user-line text-base t-secondary" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold t-primary">{profile.name || t("profile.title")}</p>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                    profile.permission ? "bg-theme/10 text-theme border border-theme/20" : "text-neutral-500 dark:text-neutral-400"
+                  }`}>
+                    {profile.permission ? "画廊博主" : t("profile.title")}
+                  </span>
+                </div>
+              </div>
+            </button>
+            {profile.permission ? (
+              <>
+                <div className="my-1 h-px bg-[rgb(var(--rin-hairline-rgb)/0.7)]" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setLocation("/writing");
+                  }}
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs t-primary transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <i className="ri-quill-pen-line text-theme" />
+                  <span className="font-semibold">撰写工坊</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setLocation("/gallery");
+                  }}
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs t-primary transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <i className="ri-folder-image-line text-sky-500" />
+                  <span>云端图床</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setLocation("/music");
+                  }}
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs t-primary transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <i className="ri-disc-line text-pink-500" />
+                  <span>微光音廊</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setLocation("/hashtags");
+                  }}
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs t-primary transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <i className="ri-price-tag-3-line text-amber-500" />
+                  <span>标签表格</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setLocation("/admin/ai");
+                  }}
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs t-primary transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <i className="ri-sparkling-2-line text-theme" />
+                  <span>AI 助手</span>
+                </button>
+                <div className="my-1 h-px bg-[rgb(var(--rin-hairline-rgb)/0.7)]" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setLocation("/admin/settings");
+                  }}
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs t-primary transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <i className="ri-settings-4-line text-neutral-500 dark:text-neutral-400" />
+                  <span>系统设置</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setLocation("/admin/dashboard");
+                  }}
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs t-primary transition-colors hover:bg-black/5 dark:hover:bg-white/10 pb-1.5"
+                >
+                  <i className="ri-dashboard-3-line text-neutral-500 dark:text-neutral-400" />
+                  <span>概览大盘</span>
+                </button>
+                <div className="my-1 h-px bg-[rgb(var(--rin-hairline-rgb)/0.7)]" />
+              </>
+            ) : null}
+            <button
+              type="button"
+              onClick={async () => {
+                setIsOpen(false);
+                try {
+                  sessionStorage.removeItem("cached_profile");
+                } catch {}
+                await client.user.logout();
+                removeAuthToken();
+                window.location.reload();
+              }}
+              className="flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/30"
+            >
+              <i className="ri-logout-circle-line" />
+              <span>{t("logout")}</span>
+            </button>
+          </div>
+        </Popup>
       ) : (
         <button
           onClick={() => setLocation("/login")}
@@ -640,8 +583,8 @@ export function UserAvatar({
           aria-label={label}
           className={
             plain
-              ? "flex h-8 w-8 items-center justify-center rounded-full text-[rgb(var(--rin-ink-muted-rgb))] transition-colors hover:bg-[rgb(var(--rin-ink-rgb)/0.06)] hover:text-[rgb(var(--rin-ink-rgb))]"
-              : "flex rounded-full border border-[rgb(var(--rin-hairline-rgb))] px-2 bg-[rgb(var(--rin-surface-rgb))] aspect-[1] items-center justify-center text-[rgb(var(--rin-ink-rgb))]"
+              ? "flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-100"
+              : "flex rounded-full border dark:border-neutral-600 px-2 bg-w aspect-[1] items-center justify-center t-primary bg-button"
           }
         >
           <i className="ri-user-received-line" />

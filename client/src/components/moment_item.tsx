@@ -7,7 +7,6 @@ import { useSiteConfig } from "../hooks/useSiteConfig";
 import { client } from "../app/runtime";
 import { ProfileContext } from "../state/profile";
 import {
-  DanmakuTicker,
   UnifiedCommentComposer,
   UnifiedCommentItem,
   type CommentData,
@@ -60,10 +59,9 @@ export function MomentItem({
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
 
-  // 弹幕与留言统一展开状态
+  // 弹幕与统一画廊留言板展开状态
   const [danmakuEnabled, setDanmakuEnabled] = useState(true);
   const [showComments, setShowComments] = useState(false);
-  const [highlightedCommentId, setHighlightedCommentId] = useState<number | null>(null);
 
   const [commentsList, setCommentsList] = useState<MomentComment[]>(
     Array.isArray(moment.comments) ? moment.comments : []
@@ -131,30 +129,37 @@ export function MomentItem({
   };
 
   const approvedComments = commentsList.filter((c) => c.approved === 1);
-  const danmakuItems = approvedComments.map((cm) => ({
-    id: cm.id,
-    author: cm.user?.username || cm.guestName || "访客",
-    content: cm.content,
-  }));
-
-  const handleSelectDanmaku = (commentId: number) => {
-    setShowComments(true);
-    setHighlightedCommentId(commentId);
-    setTimeout(() => {
-      document.getElementById(`comment-${commentId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 60);
-    setTimeout(() => setHighlightedCommentId((cur) => (cur === commentId ? null : cur)), 2200);
-  };
 
   return (
-    <article className="group relative break-inside-avoid flex flex-col justify-between rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-4 sm:p-5 transition-colors hover:border-theme/35">
-      {/* 1. Header: 简洁头像、昵称与发表时间 */}
-      <div className="flex items-center justify-between gap-3 mb-2.5">
-        <div className="flex items-center gap-2.5 min-w-0">
+    <article className="group relative break-inside-avoid flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-w dark:border-white/[0.08] shadow-2xs hover:shadow-lg hover:border-theme/30 transition-all duration-300 p-3.5 sm:p-4 overflow-hidden">
+      {/* 顶部手账和纸微光装饰条 */}
+      <div className="absolute -top-1.5 left-7 w-8 h-2 bg-theme/20 dark:bg-theme/30 rounded-xs rotate-[-3deg] pointer-events-none z-10" />
+
+      {/* 浮动飘屏弹幕轨道 (当开启且有留言时丝滑流转) */}
+      {danmakuEnabled && approvedComments.length > 0 ? (
+        <div className="absolute top-10 left-0 right-0 overflow-hidden pointer-events-none h-6 z-20">
+          <div className="animate-marquee whitespace-nowrap flex items-center gap-6">
+            {approvedComments.map((cm) => (
+              <span
+                key={cm.id}
+                className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-theme/90 text-white font-medium shadow-xs backdrop-blur-xs"
+              >
+                <i className="ri-chat-voice-line text-[9px]" />
+                <span className="opacity-90">{cm.user?.username || cm.guestName || "访客"}:</span>
+                <span>{cm.content}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* 1. Header: 用户信息、发表时间与管理动作 */}
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <div className="flex items-center gap-2 min-w-0">
           <ImageWithFallback
             src={authorAvatar}
             alt={moment.user.username}
-            className="h-8 w-8 rounded-full object-cover border border-[rgb(var(--rin-hairline-rgb))] shrink-0"
+            className="h-7 w-7 sm:h-8 sm:w-8 rounded-xl object-cover ring-1 ring-white dark:ring-white/10 shadow-2xs shrink-0"
           />
           <div className="min-w-0 flex items-center gap-2">
             <span className="font-bold text-xs t-primary truncate">
@@ -198,51 +203,55 @@ export function MomentItem({
         <Markdown content={moment.content} />
       </div>
 
-      {/* 3. Footer: 弹幕与留言互通条 + 操作按钮 */}
-      <div className="mt-3 pt-2.5 border-t border-[rgb(var(--rin-hairline-rgb)/0.65)] space-y-2.5 text-xs">
-        {approvedComments.length > 0 ? (
-          <DanmakuTicker
-            items={danmakuItems}
-            enabled={danmakuEnabled}
-            onToggle={() => setDanmakuEnabled((p) => !p)}
-            onSelectComment={handleSelectDanmaku}
-            speed={siteConfig.danmakuSpeed}
-            compact
-          />
-        ) : null}
+      {/* 3. Footer: 弹幕开关、留言展开与心动点赞 */}
+      <div className="mt-2 pt-2 flex items-center justify-between border-t border-black/5 dark:border-white/5 text-xs">
+        <button
+          type="button"
+          onClick={() => setDanmakuEnabled((p) => !p)}
+          title={danmakuEnabled ? "点击关闭飘屏弹幕" : "点击开启飘屏弹幕"}
+          className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-lg transition cursor-pointer ${
+            danmakuEnabled
+              ? "text-theme font-bold bg-theme/10"
+              : "text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+          }`}
+        >
+          <i className={danmakuEnabled ? "ri-chat-voice-line" : "ri-chat-off-line"} />
+          <span>{danmakuEnabled ? "弹幕" : "已关弹幕"}</span>
+          {approvedComments.length > 0 ? <span className="font-mono">({approvedComments.length})</span> : null}
+        </button>
 
-        <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setShowComments((p) => !p)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] transition select-none cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] transition select-none cursor-pointer ${
               showComments
-                ? "bg-theme text-white font-medium"
-                : "bg-[rgb(var(--rin-ink-rgb)/0.05)] text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme"
+                ? "bg-theme text-white font-bold shadow-2xs"
+                : "bg-black/[0.03] text-neutral-600 hover:text-theme hover:bg-black/5 dark:bg-white/5 dark:text-neutral-300"
             }`}
           >
             <i className="ri-chat-3-line" />
-            <span>{commentsList.length > 0 ? `${commentsList.length} 留言 / 弹幕` : "留言 / 发弹幕"}</span>
+            <span>{commentsList.length > 0 ? `${commentsList.length} 留言` : "留言"}</span>
           </button>
 
           <button
             type="button"
             onClick={toggleLike}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] transition select-none cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] transition select-none cursor-pointer ${
               liked
-                ? "bg-rose-500/12 text-rose-500 font-medium"
-                : "bg-[rgb(var(--rin-ink-rgb)/0.05)] text-[rgb(var(--rin-ink-muted-rgb))] hover:text-rose-500"
+                ? "bg-rose-50 text-rose-500 dark:bg-rose-950/40 font-semibold shadow-2xs"
+                : "bg-black/[0.03] text-neutral-500 hover:bg-black/5 hover:text-rose-500 dark:bg-white/5 dark:text-neutral-400"
             }`}
           >
             <i className={liked ? "ri-heart-fill text-rose-500" : "ri-heart-line"} />
-            <span>{liked ? likeCount || 1 : "共鸣"}</span>
+            <span>{liked ? likeCount || 1 : "心动"}</span>
           </button>
         </div>
       </div>
 
-      {/* 4. 统一画廊留言板（提交即同步弹幕） */}
+      {/* 4. 联动复用全站统一画廊留言板（自动继承登录身份 / 随机头像 / 宽敞多行 Markdown 编辑器） */}
       {showComments ? (
-        <div className="mt-3 pt-3 border-t border-[rgb(var(--rin-hairline-rgb)/0.65)] space-y-3 ani-show">
+        <div className="mt-3 pt-3 border-t border-black/5 dark:border-white/5 space-y-3 ani-show">
           {commentsList.length > 0 ? (
             <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
               {commentsList.map((cm, index) => (
@@ -253,20 +262,19 @@ export function MomentItem({
                   canManage={canManage}
                   onApprove={handleApproveComment}
                   onDelete={handleDeleteComment}
-                  highlighted={highlightedCommentId === cm.id}
                   compact
                 />
               ))}
             </div>
           ) : (
-            <p className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] py-1 text-center">暂无留言，发一条即可同步飘上弹幕轨</p>
+            <p className="text-[11px] text-neutral-400 py-1.5 text-center">暂无留言，快来留下第一句回复吧~</p>
           )}
 
           <UnifiedCommentComposer
             profile={profile}
             onSubmit={handlePostComment}
-            placeholder="发送留言并同步上弹幕...（支持 Markdown）"
-            submitLabel="发送"
+            placeholder="回复这条日常随想...（支持 Markdown，含外链将进入审核）"
+            submitLabel="发送留言"
             compact
           />
         </div>
