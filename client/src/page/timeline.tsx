@@ -9,269 +9,369 @@ import { siteName } from "../utils/constants";
 import { useTranslation } from "react-i18next";
 
 interface TimelineUnifiedItem {
-    id: number | string;
-    type: "feed" | "moment";
-    title?: string | null;
-    content?: string;
-    createdAt: any;
-    updatedAt?: any;
+  id: number | string;
+  type: "feed" | "moment";
+  title?: string | null;
+  content?: string;
+  createdAt: any;
+  updatedAt?: any;
 }
 
+type TimelineFilter = "all" | "feed" | "moment";
+
 function parseSafeDate(val: any): Date {
-    if (!val) return new Date();
-    if (val instanceof Date) return val;
-    if (typeof val === "number") {
-        return new Date(val < 10000000000 ? val * 1000 : val);
+  if (!val) return new Date();
+  if (val instanceof Date) return val;
+  if (typeof val === "number") {
+    return new Date(val < 10000000000 ? val * 1000 : val);
+  }
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const num = parseInt(trimmed, 10);
+      return new Date(num < 10000000000 ? num * 1000 : num);
     }
-    if (typeof val === "string") {
-        const trimmed = val.trim();
-        if (/^\d+$/.test(trimmed)) {
-            const num = parseInt(trimmed, 10);
-            return new Date(num < 10000000000 ? num * 1000 : num);
-        }
-        // 关键时区防丢算法：SQLite 经常输出形如 "2026-10-31 22:28:26" 缺失时区标识的 UTC 字符串
-        // 必须规范化为 "2026-10-31T22:28:26Z"，防止浏览器作为本地时间解析而损失 8 小时导致被误归为 10 月份
-        let normalized = trimmed;
-        if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}/.test(normalized)) {
-            normalized = normalized.replace(" ", "T") + "Z";
-        } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(normalized)) {
-            normalized = normalized + "Z";
-        }
-        const parsed = new Date(normalized);
-        return isNaN(parsed.getTime()) ? new Date(val) : parsed;
+    // 关键时区防丢算法：SQLite 经常输出形如 "2026-10-31 22:28:26" 缺失时区标识的 UTC 字符串
+    let normalized = trimmed;
+    if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}/.test(normalized)) {
+      normalized = normalized.replace(" ", "T") + "Z";
+    } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(normalized)) {
+      normalized = normalized + "Z";
     }
-    const d = new Date(val);
-    return isNaN(d.getTime()) ? new Date() : d;
+    const parsed = new Date(normalized);
+    return isNaN(parsed.getTime()) ? new Date(val) : parsed;
+  }
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? new Date() : d;
 }
 
 // 获取在时间轴上的有效展示时间（优先取最新更新或发表时间）
 function getEffectiveDate(item: TimelineUnifiedItem): Date {
-    const cDate = parseSafeDate(item.createdAt);
-    if (!item.updatedAt) return cDate;
-    const uDate = parseSafeDate(item.updatedAt);
-    return uDate > cDate ? uDate : cDate;
+  const cDate = parseSafeDate(item.createdAt);
+  if (!item.updatedAt) return cDate;
+  const uDate = parseSafeDate(item.updatedAt);
+  return uDate > cDate ? uDate : cDate;
 }
 
-function formatExactDate(date: any) {
-    const d = parseSafeDate(date);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${year}年${month}月${day}日`;
+function formatMonthDay(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${month}-${day}`;
+}
+
+function formatFullDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}年${month}月${day}日`;
+}
+
+function stripMarkdownTitle(raw?: string | null): string {
+  if (!raw) return "";
+  return raw
+    .replace(/```[\s\S]*?```/g, " [代码] ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " [图片] ")
+    .replace(/<img[^>]*>/gi, " [图片] ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s{0,3}>\s?/gm, "")
+    .replace(/[*_~]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function TimelinePage() {
-    const [timelineItems, setTimelineItems] = useState<TimelineUnifiedItem[]>([]);
-    const [loading, setLoading] = useState(true);
-    const { t } = useTranslation();
-    const siteConfig = useSiteConfig();
+  const [timelineItems, setTimelineItems] = useState<TimelineUnifiedItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filterType, setFilterType] = useState<TimelineFilter>("all");
+  const [collapsedMonths, setCollapsedMonths] = useState<Record<string, boolean>>({});
+  const [hasInitializedCollapse, setHasInitializedCollapse] = useState(false);
 
-    // 记录折叠/展开状态，默认全部展开
-    const [collapsedMonths, setCollapsedMonths] = useState<Record<string, boolean>>({});
+  const { t } = useTranslation();
+  const siteConfig = useSiteConfig();
 
-    const toggleMonthCollapse = (key: string) => {
-        setCollapsedMonths((prev) => ({
-            ...prev,
-            [key]: !prev[key],
-        }));
-    };
-
-    useEffect(() => {
-        // 聚合全站文章与朋友圈记事动态，完整还原岁月长河刻度
-        Promise.all([
-            client.feed.timeline(),
-            client.moments.list({ limit: 60 }).catch(() => ({ data: [] })),
-        ])
-            .then(([feedRes, momentRes]) => {
-                const combined: TimelineUnifiedItem[] = [];
-                if (feedRes.data && Array.isArray(feedRes.data)) {
-                    feedRes.data.forEach((f: any) => {
-                        combined.push({
-                            id: f.id,
-                            type: "feed",
-                            title: f.title,
-                            createdAt: f.createdAt,
-                            updatedAt: f.updatedAt,
-                        });
-                    });
-                }
-                const momentList = Array.isArray((momentRes.data as any)?.data)
-                    ? (momentRes.data as any).data
-                    : Array.isArray(momentRes.data)
-                    ? momentRes.data
-                    : [];
-                momentList.forEach((m: any) => {
-                    combined.push({
-                        id: `m_${m.id}`,
-                        type: "moment",
-                        title: m.content?.slice(0, 36) || t("moments.default_entry_title", { defaultValue: "生活记事" }),
-                        content: m.content,
-                        createdAt: m.createdAt,
-                    });
-                });
-                setTimelineItems(combined);
-            })
-            .catch((err) => {
-                console.error("fetch timeline error:", err);
-            })
-            .finally(() => {
-                setLoading(false);
+  useEffect(() => {
+    // 聚合全站文章与日常随想动态，完整还原岁月年历索引
+    Promise.all([
+      client.feed.timeline(),
+      client.moments.list({ limit: 60 }).catch(() => ({ data: [] })),
+    ])
+      .then(([feedRes, momentRes]) => {
+        const combined: TimelineUnifiedItem[] = [];
+        if (feedRes.data && Array.isArray(feedRes.data)) {
+          feedRes.data.forEach((f: any) => {
+            combined.push({
+              id: f.id,
+              type: "feed",
+              title: f.title,
+              createdAt: f.createdAt,
+              updatedAt: f.updatedAt,
             });
-    }, []);
-
-    // Group items by Year-Month (以本地有效发表/更新时间为基准，确保 11 月独立成组)
-    const monthGroups = useMemo(() => {
-        const groups: Record<string, { year: number; month: number; label: string; items: TimelineUnifiedItem[] }> = {};
-        timelineItems.forEach((item) => {
-            const d = getEffectiveDate(item);
-            const yr = d.getFullYear();
-            const mo = d.getMonth() + 1;
-            const moStr = String(mo).padStart(2, "0");
-            const key = `${yr}-${moStr}`;
-            if (!groups[key]) {
-                groups[key] = {
-                    year: yr,
-                    month: mo,
-                    label: key,
-                    items: [],
-                };
-            }
-            groups[key].items.push(item);
+          });
+        }
+        const momentList = Array.isArray((momentRes.data as any)?.data)
+          ? (momentRes.data as any).data
+          : Array.isArray(momentRes.data)
+          ? momentRes.data
+          : [];
+        momentList.forEach((m: any) => {
+          const clean = stripMarkdownTitle(m.content);
+          combined.push({
+            id: `m_${m.id}`,
+            type: "moment",
+            title:
+              clean.length > 64
+                ? `${clean.slice(0, 64).trimEnd()}...`
+                : clean || t("moments.default_entry_title", { defaultValue: "生活记事" }),
+            content: m.content,
+            createdAt: m.createdAt,
+          });
         });
+        setTimelineItems(combined);
+      })
+      .catch((err) => {
+        console.error("fetch timeline error:", err);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [t]);
 
-        // 组内按最新时间倒序排列
-        Object.values(groups).forEach((g) => {
-            g.items.sort((a, b) => getEffectiveDate(b).getTime() - getEffectiveDate(a).getTime());
-        });
+  const filteredItems = useMemo(() => {
+    if (filterType === "all") return timelineItems;
+    return timelineItems.filter((item) => item.type === filterType);
+  }, [timelineItems, filterType]);
 
-        return groups;
-    }, [timelineItems]);
+  // 按年月归组（以有效发表/更新时间为准，倒序排列）
+  const monthGroups = useMemo(() => {
+    const groups: Record<
+      string,
+      { year: number; month: number; monthStr: string; items: TimelineUnifiedItem[] }
+    > = {};
 
-    const sortedMonthKeys = useMemo(() => {
-        return Object.keys(monthGroups).sort((a, b) => b.localeCompare(a));
-    }, [monthGroups]);
+    filteredItems.forEach((item) => {
+      const d = getEffectiveDate(item);
+      const yr = d.getFullYear();
+      const mo = d.getMonth() + 1;
+      const moStr = String(mo).padStart(2, "0");
+      const key = `${yr}-${moStr}`;
+      if (!groups[key]) {
+        groups[key] = {
+          year: yr,
+          month: mo,
+          monthStr: moStr,
+          items: [],
+        };
+      }
+      groups[key].items.push(item);
+    });
 
-    // 显著可见且自然的左右错落倾角 (避免水平死板)
-    const rotations = [
-        "-rotate-[1.8deg]",
-        "rotate-[1.6deg]",
-        "-rotate-[1.4deg]",
-        "rotate-[1.9deg]",
-        "-rotate-[1.6deg]",
-        "rotate-[1.5deg]",
-    ];
+    Object.values(groups).forEach((g) => {
+      g.items.sort((a, b) => getEffectiveDate(b).getTime() - getEffectiveDate(a).getTime());
+    });
 
-    return (
-        <>
-            <Helmet>
-                <title>{`${t("timeline_title", { defaultValue: "时光长河" })} - ${siteConfig.name}`}</title>
-                <meta property="og:site_name" content={siteName} />
-                <meta property="og:title" content={t("timeline_title", { defaultValue: "时光长河" })} />
-                <meta property="og:image" content={siteConfig.avatar} />
-                <meta property="og:type" content="article" />
-                <meta property="og:url" content={document.URL} />
-            </Helmet>
+    return groups;
+  }, [filteredItems]);
 
-            <Waiting for={!loading}>
-                <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-16 ani-show select-none`}>
-                    <PageHeader
-                        eyebrow={`CHRONICLE · ${timelineItems.length}`}
-                        title={t("timeline_title", { defaultValue: "时光长河" })}
-                        subtitle={t("timeline_desc", { defaultValue: "流年有声，岁序常易。静候每一程漫行与落笔。" })}
-                        mode={siteConfig.pageHeaderMode}
-                        titleFont={siteConfig.themeTitleFont as any}
-                        titleEffect={siteConfig.themeTitleEffect}
-                        bannerUrl={siteConfig.pageHeaderBannerUrl}
+  const sortedMonthKeys = useMemo(() => {
+    return Object.keys(monthGroups).sort((a, b) => b.localeCompare(a));
+  }, [monthGroups]);
+
+  // 首次数据就绪后：默认展开最新 2 个月，其余月份干净折叠，支持一键全部展开/收起
+  useEffect(() => {
+    if (hasInitializedCollapse || sortedMonthKeys.length === 0) return;
+    if (sortedMonthKeys.length > 2) {
+      const initial: Record<string, boolean> = {};
+      sortedMonthKeys.slice(2).forEach((key) => {
+        initial[key] = true;
+      });
+      setCollapsedMonths(initial);
+    }
+    setHasInitializedCollapse(true);
+  }, [sortedMonthKeys, hasInitializedCollapse]);
+
+  const allExpanded = useMemo(() => {
+    if (sortedMonthKeys.length === 0) return true;
+    return sortedMonthKeys.every((key) => !collapsedMonths[key]);
+  }, [sortedMonthKeys, collapsedMonths]);
+
+  const toggleMonthCollapse = (key: string) => {
+    setCollapsedMonths((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
+
+  const handleToggleExpandAll = () => {
+    if (allExpanded) {
+      const next: Record<string, boolean> = {};
+      sortedMonthKeys.forEach((key) => {
+        next[key] = true;
+      });
+      setCollapsedMonths(next);
+    } else {
+      setCollapsedMonths({});
+    }
+  };
+
+  return (
+    <>
+      <Helmet>
+        <title>{`${t("timeline_title", { defaultValue: "时光长河" })} - ${siteConfig.name}`}</title>
+        <meta property="og:site_name" content={siteName} />
+        <meta property="og:title" content={t("timeline_title", { defaultValue: "时光长河" })} />
+        <meta property="og:image" content={siteConfig.avatar} />
+        <meta property="og:type" content="article" />
+        <meta property="og:url" content={document.URL} />
+      </Helmet>
+
+      <Waiting for={!loading}>
+        <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-16 ani-show`}>
+          <PageHeader
+            eyebrow={`CHRONICLE · ${filteredItems.length}`}
+            title={t("timeline_title", { defaultValue: "时光长河" })}
+            subtitle={t("timeline_desc", { defaultValue: "流年有声，岁序常易。静候每一程漫行与落笔。" })}
+            mode={siteConfig.pageHeaderMode}
+            titleFont={siteConfig.themeTitleFont as any}
+            titleEffect={siteConfig.themeTitleEffect}
+            bannerUrl={siteConfig.pageHeaderBannerUrl}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {/* 分段筛选条：全部 / 文章 / 动态 */}
+                <div
+                  role="group"
+                  aria-label="时光轴内容筛选"
+                  className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs"
+                >
+                  {[
+                    { id: "all" as const, label: "全部" },
+                    { id: "feed" as const, label: "文章" },
+                    { id: "moment" as const, label: "动态" },
+                  ].map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => setFilterType(option.id)}
+                      className={`rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer select-none ${
+                        filterType === option.id
+                          ? "bg-theme text-white font-medium"
+                          : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* 全部展开 / 全部收起 */}
+                {sortedMonthKeys.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={handleToggleExpandAll}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:border-theme/40 transition-colors cursor-pointer"
+                  >
+                    <i
+                      className={
+                        allExpanded
+                          ? "ri-contract-up-down-line text-sm"
+                          : "ri-expand-up-down-line text-sm"
+                      }
                     />
+                    <span>{allExpanded ? "全部收起" : "全部展开"}</span>
+                  </button>
+                ) : null}
+              </div>
+            }
+          />
 
-                    {/* Timeline River Container */}
-                    <div className="relative">
-                        {/* Central Flowing River Beam (动态光晕流动线条) */}
-                        <div className="hidden sm:block absolute left-1/2 -translate-x-1/2 top-3 bottom-4 w-1 rounded-full bg-gradient-to-b from-theme via-theme/40 to-theme/10 dark:from-theme/80 dark:via-theme/30 dark:to-transparent pointer-events-none shadow-[0_0_8px_rgba(var(--theme-rgb),0.35)] animate-pulse" />
+          {/* 端正清透的编辑部刊物年历索引 */}
+          {sortedMonthKeys.length === 0 ? (
+            <div className="w-full rounded-2xl border border-hairline bg-surface/60 py-16 text-center text-sm text-ink-muted">
+              当前筛选条件下暂无记录
+            </div>
+          ) : (
+            <div className="space-y-8">
+              {sortedMonthKeys.map((key) => {
+                const group = monthGroups[key];
+                const monthItems = group.items;
+                const isCollapsed = Boolean(collapsedMonths[key]);
 
-                        {sortedMonthKeys.map((key) => {
-                            const group = monthGroups[key];
-                            const monthItems = group.items;
-                            const isCollapsed = Boolean(collapsedMonths[key]);
+                return (
+                  <section key={key} className="space-y-3">
+                    {/* 横向编辑部月份分割线标题 */}
+                    <button
+                      type="button"
+                      onClick={() => toggleMonthCollapse(key)}
+                      aria-expanded={!isCollapsed}
+                      className="group w-full flex items-center gap-3 py-1 text-left cursor-pointer select-none"
+                      title={isCollapsed ? "点击展开该月记录" : "点击收起该月记录"}
+                    >
+                      <span className="font-mono text-sm sm:text-base font-semibold tracking-tight text-ink group-hover:text-theme transition-colors shrink-0 tabular-nums">
+                        {group.year} · {group.monthStr}月
+                      </span>
 
-                            return (
-                                <div key={key} className="mb-6 relative">
-                                    {/* Year-Month Dial: 移除沙漏 Emoji，左侧年月，右侧月份篇幅，点击支持折叠展开 */}
-                                    <div className="flex items-center justify-center mb-3.5 relative z-10">
-                                        <button
-                                            type="button"
-                                            onClick={() => toggleMonthCollapse(key)}
-                                            className="group inline-flex items-center gap-2.5 rounded-2xl bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] px-4 py-1.5 shadow-xs hover:shadow-md hover:border-theme/40 transition-all cursor-pointer dark:shadow-none"
-                                            title={isCollapsed ? "点击展开该月记事" : "点击折叠该月记事"}
-                                        >
-                                            <div className="flex items-center gap-1 text-theme font-bold">
-                                                <i className="ri-calendar-event-line text-sm" />
-                                                <span className="text-sm sm:text-base font-extrabold font-mono tracking-wider text-[rgb(var(--rin-ink-rgb))]">
-                                                    {group.label}
-                                                </span>
-                                            </div>
+                      <span className="font-mono text-xs text-ink-muted shrink-0 tabular-nums">
+                        {monthItems.length} 篇
+                      </span>
 
-                                            <span className="h-3 w-[1px] bg-[rgb(var(--rin-hairline-rgb))]" />
+                      <span className="flex-1 h-px bg-hairline group-hover:bg-theme/30 transition-colors" />
 
-                                            <span className="text-xs text-[rgb(var(--rin-ink-muted-rgb))] font-medium">
-                                                {group.month}月份 · {monthItems.length} 篇记事
-                                            </span>
+                      <i
+                        className={`ri-arrow-down-s-line text-base text-ink-muted group-hover:text-theme transition-transform duration-200 shrink-0 ${
+                          isCollapsed ? "-rotate-90" : "rotate-0"
+                        }`}
+                      />
+                    </button>
 
-                                            <i
-                                                className={`ri-arrow-down-s-line text-sm text-[rgb(var(--rin-ink-muted-rgb))] group-hover:text-theme transition-transform duration-200 ${
-                                                    isCollapsed ? "rotate-[-90deg]" : "rotate-0 text-theme"
-                                                }`}
-                                            />
-                                        </button>
-                                    </div>
+                    {/* 端正无倾角（0°）双列/单列发丝线索引条目 */}
+                    {!isCollapsed ? (
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3 ani-show-fast">
+                        {monthItems.map((item) => {
+                          const effectiveDate = getEffectiveDate(item);
+                          const shortDate = formatMonthDay(effectiveDate);
+                          const fullDate = formatFullDate(effectiveDate);
+                          const isFeed = item.type === "feed";
 
-                                    {/* 展开/折叠的文章卡片网格 */}
-                                    {!isCollapsed && (
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 relative z-10 ani-show">
-                                            {monthItems.map((item, idx) => {
-                                                const rot = rotations[idx % rotations.length];
-                                                const exactDate = formatExactDate(getEffectiveDate(item));
-                                                const isFeed = item.type === "feed";
+                          return (
+                            <Link
+                              key={item.id}
+                              href={isFeed ? `/feed/${item.id}` : "/moments"}
+                              className="group flex items-center gap-3 rounded-xl border border-hairline bg-surface/75 px-3.5 py-2.5 sm:px-4 sm:py-3 transition-colors hover:border-theme/40 hover:bg-surface"
+                            >
+                              <time
+                                className="font-mono text-xs text-ink-muted tabular-nums shrink-0 w-11"
+                                title={fullDate}
+                              >
+                                {shortDate}
+                              </time>
 
-                                                return (
-                                                    <Link
-                                                        key={item.id}
-                                                        href={isFeed ? `/feed/${item.id}` : "/moments"}
-                                                        className={`group block rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-3.5 shadow-2xs hover:shadow-xl hover:border-theme/40 transition-all duration-300 transform ${rot} hover:rotate-0 hover:scale-[1.02] hover:z-20 dark:hover:shadow-[0_12px_30px_rgba(0,0,0,0.4)] select-none`}
-                                                    >
-                                                        {/* Top Date & ID Header */}
-                                                        <div className="flex items-center justify-between text-xs text-[rgb(var(--rin-ink-muted-rgb))] mb-1.5">
-                                                            <div className="inline-flex items-center gap-1.5 font-mono font-semibold text-theme">
-                                                                <i className={isFeed ? "ri-article-line text-xs" : "ri-chat-smile-2-line text-xs text-emerald-500"} />
-                                                                <span>{exactDate}</span>
-                                                            </div>
-                                                            <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-bold ${
-                                                                isFeed ? "bg-theme/10 text-theme" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                                                            }`}>
-                                                                {isFeed ? `文章 #${item.id}` : "岁月记事"}
-                                                            </span>
-                                                        </div>
+                              <span
+                                className={`me-tag shrink-0 ${
+                                  isFeed ? "me-tag--blue" : "me-tag--sage"
+                                }`}
+                              >
+                                {isFeed ? "文章" : "动态"}
+                              </span>
 
-                                                        {/* Article / Moment Title With Inline Arrow */}
-                                                        <div className="flex items-start justify-between gap-2">
-                                                            <h2 className="text-sm font-bold text-[rgb(var(--rin-ink-rgb))] group-hover:text-theme transition-colors line-clamp-2 leading-snug flex-1">
-                                                                {item.title || (isFeed ? t("unlisted") : "生活随笔记录")}
-                                                            </h2>
-                                                            <span className="text-[rgb(var(--rin-ink-muted-rgb))] group-hover:text-theme group-hover:translate-x-1 transition-all shrink-0 text-base font-bold leading-snug">
-                                                                &rarr;
-                                                            </span>
-                                                        </div>
-                                                    </Link>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-                            );
+                              <span className="text-sm font-medium text-ink group-hover:text-theme transition-colors truncate flex-1 min-w-0">
+                                {item.title || (isFeed ? t("unlisted") : "生活随笔记录")}
+                              </span>
+
+                              <i className="ri-arrow-right-line text-sm text-ink-muted/60 group-hover:text-theme group-hover:translate-x-0.5 transition-all shrink-0" />
+                            </Link>
+                          );
                         })}
-                    </div>
-                </main>
-            </Waiting>
-        </>
-    );
+                      </div>
+                    ) : null}
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </main>
+      </Waiting>
+    </>
+  );
 }

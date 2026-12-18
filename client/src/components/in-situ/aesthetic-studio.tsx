@@ -2,12 +2,18 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { useSiteConfig } from "../../hooks/useSiteConfig";
-import { AmbientEffectsCanvas, normalizeAmbienceMode, type AmbienceMode } from "../ambient-effects-canvas";
+import {
+  AmbientEffectsCanvas,
+  normalizeAmbienceIntensity,
+  normalizeAmbienceMode,
+  type AmbienceIntensity,
+  type AmbienceMode,
+} from "../ambient-effects-canvas";
 
 /**
- * 全站环境氛围画布宿主（遵守《美化章程》第五章）：
- * - 支持后台默认配置 (`theme.ambience`) 与访客在顶部居中微工具栏的独立实时开关；
- * - 零侧滑抽屉、零悬浮轨、零重复日夜按钮。
+ * 全站环境氛围画布宿主：
+ * - 支持后台默认配置 (`theme.ambience` / `theme.ambience_intensity`) 与工作台/访客实时调节；
+ * - 极简克制渲染，当模式为 none 或密度为 off 时不挂载画布。
  */
 export function InSituAestheticStudio() {
   const [location] = useLocation();
@@ -22,6 +28,14 @@ export function InSituAestheticStudio() {
     return normalizeAmbienceMode(siteConfig.themeAmbience);
   });
 
+  const [ambienceIntensity, setAmbienceIntensity] = useState<AmbienceIntensity>(() => {
+    try {
+      const visitorSaved = sessionStorage.getItem("rin_visitor_ambience_intensity");
+      if (visitorSaved !== null) return normalizeAmbienceIntensity(visitorSaved);
+    } catch {}
+    return normalizeAmbienceIntensity(siteConfig.themeAmbienceIntensity);
+  });
+
   useEffect(() => {
     try {
       if (sessionStorage.getItem("rin_visitor_ambience") !== null) return;
@@ -30,19 +44,32 @@ export function InSituAestheticStudio() {
   }, [siteConfig.themeAmbience]);
 
   useEffect(() => {
+    try {
+      if (sessionStorage.getItem("rin_visitor_ambience_intensity") !== null) return;
+    } catch {}
+    setAmbienceIntensity(normalizeAmbienceIntensity(siteConfig.themeAmbienceIntensity));
+  }, [siteConfig.themeAmbienceIntensity]);
+
+  useEffect(() => {
     const handleAmbienceChange = (e: Event) => {
-      const next = (e as CustomEvent<{ mode?: AmbienceMode }>).detail?.mode;
-      if (next !== undefined) {
-        setAmbienceMode(normalizeAmbienceMode(next));
+      const detail = (e as CustomEvent<{ mode?: AmbienceMode; intensity?: AmbienceIntensity }>).detail;
+      if (detail?.mode !== undefined) {
+        setAmbienceMode(normalizeAmbienceMode(detail.mode));
+      }
+      if (detail?.intensity !== undefined) {
+        setAmbienceIntensity(normalizeAmbienceIntensity(detail.intensity));
       }
     };
     window.addEventListener("rin:ambience-updated", handleAmbienceChange);
     return () => window.removeEventListener("rin:ambience-updated", handleAmbienceChange);
   }, []);
 
-  if (isAdminRoute || ambienceMode === "none") {
+  if (isAdminRoute || ambienceMode === "none" || ambienceIntensity === "off") {
     return null;
   }
 
-  return createPortal(<AmbientEffectsCanvas mode={ambienceMode} />, document.body);
+  return createPortal(
+    <AmbientEffectsCanvas mode={ambienceMode} intensity={ambienceIntensity} />,
+    document.body
+  );
 }

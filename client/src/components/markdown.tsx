@@ -317,7 +317,7 @@ function MarkdownCodeBlock({
   language: string;
   rawCode: string;
   linesCount: number;
-  colorMode: "light" | "dark";
+  colorMode: "light" | "dusk" | "dark";
   codeBlockStyle: React.CSSProperties;
 }) {
   const [copied, setCopied] = React.useState(false);

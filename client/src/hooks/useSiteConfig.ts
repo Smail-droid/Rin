@@ -6,9 +6,65 @@ import { normalizeFeedLayout } from "../components/feed-layout-options";
 import { normalizeThemeOpacity } from "../utils/theme-color";
 import { normalizeBlobUrl } from "../utils/url";
 
+export interface SidebarNavItemConfig {
+    id: string;
+    label: string;
+    href: string;
+    icon: string;
+    enabled: boolean;
+}
+
+export const DEFAULT_SIDEBAR_NAV_ITEMS: SidebarNavItemConfig[] = [
+    { id: "home", label: "星廊", href: "/", icon: "ri-planet-line", enabled: true },
+    { id: "articles", label: "文章", href: "/articles", icon: "ri-article-line", enabled: true },
+    { id: "moments", label: "动态", href: "/moments", icon: "ri-quill-pen-line", enabled: true },
+    { id: "timeline", label: "时间轴", href: "/timeline", icon: "ri-time-line", enabled: true },
+    { id: "hashtags", label: "标签", href: "/hashtags", icon: "ri-price-tag-3-line", enabled: true },
+    { id: "gallery", label: "图床", href: "/gallery", icon: "ri-gallery-line", enabled: true },
+    { id: "music", label: "音廊", href: "/music", icon: "ri-disc-line", enabled: true },
+    { id: "friends", label: "友邻", href: "/friends", icon: "ri-compass-3-line", enabled: true },
+    { id: "about", label: "关于", href: "/about", icon: "ri-user-3-line", enabled: true },
+];
+
+export function parseSidebarNavItems(raw: unknown): SidebarNavItemConfig[] {
+    if (!raw) return DEFAULT_SIDEBAR_NAV_ITEMS;
+    try {
+        const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_SIDEBAR_NAV_ITEMS;
+        const valid = parsed.filter(
+            (item): item is SidebarNavItemConfig =>
+                item &&
+                typeof item === "object" &&
+                typeof item.id === "string" &&
+                typeof item.href === "string" &&
+                typeof item.label === "string"
+        );
+        if (valid.length === 0) return DEFAULT_SIDEBAR_NAV_ITEMS;
+        const existingIds = new Set(valid.map((v) => v.id));
+        const missing = DEFAULT_SIDEBAR_NAV_ITEMS.filter((d) => !existingIds.has(d.id));
+        return [...valid.map((v) => ({ ...v, enabled: v.enabled !== false })), ...missing];
+    } catch {
+        return DEFAULT_SIDEBAR_NAV_ITEMS;
+    }
+}
+
 // Site configuration keys
 export const SITE_CONFIG_KEYS = {
     headerBehavior: "header.behavior",
+    navSidebarEnabled: "nav.sidebar_enabled",
+    navSidebarCollapsed: "nav.sidebar_collapsed",
+    navItemsConfig: "nav.items_config",
+    homepageMode: "homepage.mode", // "bubbles" | "articles"
+    musicDockPosition: "music.dock_position", // "bottom" | "top"
+    musicDefaultExpanded: "music.default_expanded",
+    themeColorMode: "theme.color_mode", // "light" | "dusk" | "dark" | "system"
+    themeCustomPalettes: "theme.custom_palettes",
+    themeCustomPalettesEnabled: "theme.custom_palettes_enabled",
+    themeAmbienceIntensity: "theme.ambience_intensity", // "off" | "subtle" | "standard"
+    workbenchOrbVisible: "workbench.orb_visible",
+    workbenchOrbIconMode: "workbench.orb_icon_mode", // "default" | "avatar" | "custom"
+    workbenchOrbCustomUrl: "workbench.orb_custom_url",
+    aboutProfileConfig: "about.profile_config",
     name: "site.name",
     description: "site.description",
     avatar: "site.avatar",
@@ -213,8 +269,12 @@ export function useSiteConfig() {
           config.get<string>(SITE_CONFIG_KEYS.themeTitleEffect) ||
           config.get<string>(SITE_CONFIG_KEYS.atelierTitleStyle) ||
           "clean",
-        themePreset: config.get<string>(SITE_CONFIG_KEYS.themePreset) || "sakura_paper",
+        themePreset: config.get<string>(SITE_CONFIG_KEYS.themePreset) || "mac_default",
+        themeColorMode: (config.get<string>(SITE_CONFIG_KEYS.themeColorMode) || "light") as "light" | "dusk" | "dark" | "system",
+        themeCustomPalettes: config.get<string>(SITE_CONFIG_KEYS.themeCustomPalettes) || "",
+        themeCustomPalettesEnabled: config.get(SITE_CONFIG_KEYS.themeCustomPalettesEnabled) === true || config.get(SITE_CONFIG_KEYS.themeCustomPalettesEnabled) === "true",
         themeAmbience: config.get<string>(SITE_CONFIG_KEYS.themeAmbience) || "none",
+        themeAmbienceIntensity: (config.get<string>(SITE_CONFIG_KEYS.themeAmbienceIntensity) || "subtle") as "off" | "subtle" | "standard",
         themeCustomColorEnabled: config.getBoolean(SITE_CONFIG_KEYS.themeCustomColorEnabled),
         themeWallpaper: config.get<string>(SITE_CONFIG_KEYS.themeWallpaper) || "none",
         themeWallpaperOpacity: (() => {
@@ -222,8 +282,18 @@ export function useSiteConfig() {
             const val = Number.parseInt(String(raw ?? 35), 10);
             return Number.isNaN(val) ? 35 : Math.min(100, Math.max(0, val));
         })(),
-        themeCustomCursor: config.get(SITE_CONFIG_KEYS.themeCustomCursor) !== false && config.get(SITE_CONFIG_KEYS.themeCustomCursor) !== "false",
+        themeCustomCursor: config.get(SITE_CONFIG_KEYS.themeCustomCursor) === true || config.get(SITE_CONFIG_KEYS.themeCustomCursor) === "true",
         themeReadingProgress: config.get(SITE_CONFIG_KEYS.themeReadingProgress) !== false && config.get(SITE_CONFIG_KEYS.themeReadingProgress) !== "false",
+        navSidebarEnabled: config.get(SITE_CONFIG_KEYS.navSidebarEnabled) !== false && config.get(SITE_CONFIG_KEYS.navSidebarEnabled) !== "false",
+        navSidebarCollapsed: config.get(SITE_CONFIG_KEYS.navSidebarCollapsed) === true || config.get(SITE_CONFIG_KEYS.navSidebarCollapsed) === "true",
+        navItemsConfig: parseSidebarNavItems(config.get(SITE_CONFIG_KEYS.navItemsConfig)),
+        homepageMode: (config.get<string>(SITE_CONFIG_KEYS.homepageMode) === "articles" ? "articles" : "bubbles") as "bubbles" | "articles",
+        musicDockPosition: (config.get<string>(SITE_CONFIG_KEYS.musicDockPosition) === "top" ? "top" : "bottom") as "top" | "bottom",
+        musicDefaultExpanded: config.get(SITE_CONFIG_KEYS.musicDefaultExpanded) !== false && config.get(SITE_CONFIG_KEYS.musicDefaultExpanded) !== "false",
+        workbenchOrbVisible: config.get(SITE_CONFIG_KEYS.workbenchOrbVisible) !== false && config.get(SITE_CONFIG_KEYS.workbenchOrbVisible) !== "false",
+        workbenchOrbIconMode: (config.get<string>(SITE_CONFIG_KEYS.workbenchOrbIconMode) || "avatar") as "default" | "avatar" | "custom",
+        workbenchOrbCustomUrl: config.get<string>(SITE_CONFIG_KEYS.workbenchOrbCustomUrl) || "",
+        aboutProfileConfig: config.get<string>(SITE_CONFIG_KEYS.aboutProfileConfig) || "",
         galleryTiltDegree: (() => {
             const raw = config.get(SITE_CONFIG_KEYS.galleryTiltDegree);
             const val = Number.parseFloat(String(raw ?? 1.8));

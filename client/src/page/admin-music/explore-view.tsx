@@ -47,18 +47,18 @@ export function ExploreView({
   playlist,
 }: ExploreViewProps) {
   return (
-    <div className="flex flex-col gap-3.5 ani-show">
-      <div className="p-4 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-xs space-y-3.5">
+    <div className="flex flex-col gap-4 ani-show">
+      <div className="rounded-2xl border border-hairline bg-surface p-4 sm:p-5 space-y-4">
         {/* 顶层切换与设置 */}
-        <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-hairline">
           <div className="flex items-center gap-2">
-            <i className="ri-compass-3-line text-theme" />
-            <h3 className="font-bold text-xs t-primary">全网音乐探索</h3>
+            <i className="ri-compass-3-line text-theme" aria-hidden="true" />
+            <h3 className="text-xs font-semibold text-ink">发现曲目</h3>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             {isAdmin ? (
-              <label className="inline-flex items-center gap-1 cursor-pointer select-none text-[11px] text-neutral-500 hover:text-theme transition">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] text-ink-muted hover:text-ink transition">
                 <input
                   type="checkbox"
                   checked={autoPersistR2}
@@ -69,12 +69,14 @@ export function ExploreView({
               </label>
             ) : null}
 
-            <div className="flex items-center gap-1 rounded-xl bg-black/5 dark:bg-white/5 p-0.5 text-xs">
+            <div className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-canvas/70 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setSearchMode("song")}
-                className={`px-2.5 py-0.5 rounded-lg font-semibold transition ${
-                  searchMode === "song" ? "bg-w text-theme font-bold shadow-2xs" : "text-neutral-400"
+                className={`rounded-lg px-2.5 py-1 font-medium transition cursor-pointer ${
+                  searchMode === "song"
+                    ? "bg-elevated text-theme font-semibold shadow-2xs"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
                 单曲
@@ -82,8 +84,10 @@ export function ExploreView({
               <button
                 type="button"
                 onClick={() => setSearchMode("album")}
-                className={`px-2.5 py-0.5 rounded-lg font-semibold transition ${
-                  searchMode === "album" ? "bg-w text-theme font-bold shadow-2xs" : "text-neutral-400"
+                className={`rounded-lg px-2.5 py-1 font-medium transition cursor-pointer ${
+                  searchMode === "album"
+                    ? "bg-elevated text-theme font-semibold shadow-2xs"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
                 专辑歌单
@@ -92,87 +96,105 @@ export function ExploreView({
           </div>
         </div>
 
-        {/* 搜索框与嗅探按钮 */}
+        {/* 搜索框与可用性嗅探 */}
         <div className="flex flex-col sm:flex-row gap-2.5 text-xs">
           <input
             type="text"
             value={searchKeyword}
             onChange={(e) => setSearchKeyword(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && onSearch()}
-            placeholder={searchMode === "album" ? "输入专辑/歌单名称快速检索..." : "输入曲名或歌手名称快速检索..."}
-            className="flex-1 rounded-xl border border-black/10 bg-w dark:border-white/10 dark:bg-neutral-800 px-3.5 py-2 text-xs t-primary outline-none focus:border-theme transition"
+            placeholder={searchMode === "album" ? "输入专辑或歌单名称检索..." : "输入曲名或歌手名称检索..."}
+            className="flex-1 rounded-xl border border-hairline bg-canvas/60 px-3.5 py-2 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme transition"
           />
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onSearch()}
               disabled={isSearching || deepScanning}
-              className="px-4 py-2 rounded-xl bg-black/5 dark:bg-white/5 hover:bg-black/10 text-xs font-bold transition flex items-center gap-1.5 select-none"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-elevated px-4 py-2 text-xs font-semibold text-ink hover:border-theme/50 hover:text-theme disabled:opacity-50 transition cursor-pointer select-none"
             >
-              {isSearching ? <i className="ri-loader-4-line animate-spin" /> : <i className="ri-search-line" />}
-              <span>{isSearching ? "检索..." : "搜索"}</span>
+              {isSearching ? (
+                <i className="ri-loader-4-line animate-spin" aria-hidden="true" />
+              ) : (
+                <i className="ri-search-line" aria-hidden="true" />
+              )}
+              <span>{isSearching ? "检索中…" : "搜索"}</span>
             </button>
             <button
               type="button"
               onClick={() => onDeepScanAndVerify(3)}
               disabled={deepScanning || isSearching}
-              className="px-4 py-2 rounded-xl bg-theme text-white text-xs font-bold shadow-xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition flex items-center gap-1.5 select-none"
-              title="连续翻页检索并探测可用性，自动剔除受限失效曲目"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer select-none"
+              title="连续翻页检索并探测可用性，自动剔除失效曲目"
             >
-              {deepScanning ? <i className="ri-loader-4-line animate-spin" /> : <i className="ri-shield-check-line" />}
-              <span>{deepScanning ? "嗅探中..." : "嗅探"}</span>
+              {deepScanning ? (
+                <i className="ri-loader-4-line animate-spin" aria-hidden="true" />
+              ) : (
+                <i className="ri-shield-check-line" aria-hidden="true" />
+              )}
+              <span>{deepScanning ? "校验中…" : "深度校验"}</span>
             </button>
           </div>
         </div>
 
-        {/* 嗅探进度与一键导入栏 */}
-        {scanProgress && (
-          <div className="p-3 rounded-2xl bg-theme/5 border border-theme/20 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ani-show">
+        {/* 校验进度与一键导入栏 */}
+        {scanProgress ? (
+          <div className="rounded-xl border border-theme/25 bg-theme/[0.06] p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ani-show">
             <div className="flex items-center gap-2">
               {deepScanning ? (
-                <i className="ri-loader-4-line animate-spin text-theme text-sm" />
+                <i className="ri-loader-4-line animate-spin text-theme text-sm" aria-hidden="true" />
               ) : (
-                <i className="ri-checkbox-circle-fill text-emerald-500 text-sm" />
+                <i className="ri-checkbox-circle-fill text-emerald-500 text-sm" aria-hidden="true" />
               )}
-              <span className="text-neutral-700 dark:text-neutral-200">
-                共探测 {scanProgress.totalFound} 首候选 · <strong className="text-emerald-600 dark:text-emerald-400">{scanProgress.verified} 首 100% 可播</strong> · <span className="text-neutral-400">已排除 {scanProgress.excluded} 首受限</span>
+              <span className="text-ink">
+                共探测 {scanProgress.totalFound} 首候选 ·{" "}
+                <strong className="text-emerald-600 dark:text-emerald-400">{scanProgress.verified} 首可播</strong> ·{" "}
+                <span className="text-ink-muted">已排除 {scanProgress.excluded} 首受限</span>
               </span>
             </div>
             {isAdmin && deepVerifiedTracks.length > 0 && !deepScanning ? (
               <button
                 type="button"
                 onClick={onImportAllVerified}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-white font-bold text-xs shadow-2xs hover:bg-emerald-600 transition flex items-center gap-1.5 shrink-0 self-end sm:self-auto"
+                className="inline-flex items-center gap-1.5 self-end sm:self-auto shrink-0 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer"
               >
-                <i className="ri-play-list-add-line" />
-                <span>一键全量入库 ({deepVerifiedTracks.length} 首)</span>
+                <i className="ri-play-list-add-line" aria-hidden="true" />
+                <span>全部加入队列 ({deepVerifiedTracks.length})</span>
               </button>
             ) : null}
           </div>
-        )}
+        ) : null}
 
         {/* 搜索结果列表 */}
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-w overflow-hidden text-xs">
-          <div className="p-2.5 bg-black/[0.02] dark:bg-white/[0.02] border-b border-black/5 dark:border-white/5 flex items-center justify-between text-neutral-400">
-            <span className="font-mono text-[11px]">{searchResults.length > 0 ? `${searchResults.length} 条匹配 (按相关度置顶)` : "搜索结果"}</span>
+        <div className="overflow-hidden rounded-xl border border-hairline bg-surface text-xs">
+          <div className="flex items-center justify-between border-b border-hairline bg-canvas/50 px-3.5 py-2.5 text-ink-muted">
+            <span className="font-mono text-[11px]">
+              {searchResults.length > 0 ? `${searchResults.length} 条匹配` : "检索结果"}
+            </span>
             {isAdmin && searchResults.length > 0 ? (
               <button
                 type="button"
                 onClick={onBatchCollect}
                 disabled={batchStatus === "batching"}
-                className="text-xs font-bold text-theme hover:underline flex items-center gap-1"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-theme hover:underline cursor-pointer"
               >
-                {batchStatus === "batching" && <i className="ri-loader-4-line animate-spin" />}
-                <span>{batchStatus === "batching" ? "正在批量收录..." : batchStatus === "done" ? "已收录 ✓" : "批量收录前8首"}</span>
+                {batchStatus === "batching" ? <i className="ri-loader-4-line animate-spin" aria-hidden="true" /> : null}
+                <span>
+                  {batchStatus === "batching"
+                    ? "正在收录…"
+                    : batchStatus === "done"
+                    ? "已收录"
+                    : "批量收录前8首"}
+                </span>
               </button>
             ) : null}
           </div>
 
-          <div className="divide-y divide-black/5 dark:divide-white/5 max-h-[50vh] overflow-y-auto">
+          <div className="divide-y divide-hairline/70 max-h-[54vh] overflow-y-auto">
             {searchResults.length === 0 ? (
-              <div className="py-16 text-center text-neutral-400 flex flex-col items-center gap-2">
-                <i className="ri-music-2-line text-2xl opacity-40" />
-                <span>输入歌曲名称或歌手快速全网检索</span>
+              <div className="py-16 text-center text-ink-muted flex flex-col items-center gap-2">
+                <i className="ri-music-2-line text-2xl opacity-45" aria-hidden="true" />
+                <span>输入曲名或歌手名称开始检索</span>
               </div>
             ) : (
               searchResults.map((item) => {
@@ -183,33 +205,37 @@ export function ExploreView({
                 return (
                   <div
                     key={item.id}
-                    className="p-3 hover:bg-black/[0.015] dark:hover:bg-white/[0.015] flex items-center justify-between gap-3 transition"
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-ink/[0.025] transition"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {(item as any).pic ? (
-                        <img src={(item as any).pic} alt="" className="h-8 w-8 rounded-lg object-cover shrink-0" />
+                        <img src={(item as any).pic} alt="" className="h-9 w-9 rounded-lg object-cover shrink-0 border border-hairline" />
                       ) : (
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-theme/10 text-theme text-xs font-bold">
-                          <i className="ri-music-fill" />
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-theme/10 text-theme text-xs">
+                          <i className="ri-music-fill" aria-hidden="true" />
                         </span>
                       )}
-                      <div className="truncate">
-                        <span className="font-bold text-xs t-primary block truncate">{item.name}</span>
-                        <span className="text-[10px] text-neutral-400 block truncate">{artistStr}</span>
+                      <div className="min-w-0 truncate">
+                        <span className="block truncate text-xs font-semibold text-ink">{item.name}</span>
+                        <span className="block truncate text-[11px] text-ink-muted">{artistStr}</span>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-black/5 dark:bg-white/5 text-neutral-400">
+                      <span className="rounded-md border border-hairline bg-canvas/70 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
                         {item.source}
                       </span>
                       <button
                         type="button"
                         onClick={() => onResolveAndPlay(item, true)}
                         disabled={isResolving}
-                        className="px-2.5 py-1 rounded-lg bg-theme/10 hover:bg-theme/20 text-theme text-xs font-semibold transition flex items-center gap-1"
+                        className="inline-flex items-center gap-1 rounded-lg bg-theme/10 px-2.5 py-1 text-xs font-semibold text-theme hover:bg-theme/20 transition cursor-pointer"
                       >
-                        {isResolving ? <i className="ri-loader-4-line animate-spin" /> : <i className="ri-play-fill" />}
+                        {isResolving ? (
+                          <i className="ri-loader-4-line animate-spin" aria-hidden="true" />
+                        ) : (
+                          <i className="ri-play-fill" aria-hidden="true" />
+                        )}
                         <span>试听</span>
                       </button>
                       {isAdmin ? (
@@ -217,11 +243,13 @@ export function ExploreView({
                           type="button"
                           onClick={() => onResolveAndPlay(item, false)}
                           disabled={isResolving}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1 ${
-                            isQueued ? "bg-emerald-500 text-white font-bold" : "bg-black/5 dark:bg-white/5 hover:bg-theme hover:text-white"
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                            isQueued
+                              ? "bg-emerald-600 text-white"
+                              : "border border-hairline bg-elevated text-ink hover:border-theme hover:text-theme"
                           }`}
                         >
-                          <i className={isQueued ? "ri-check-line" : "ri-add-line"} />
+                          <i className={isQueued ? "ri-check-line" : "ri-add-line"} aria-hidden="true" />
                           <span>{isQueued ? "已收录" : "收录"}</span>
                         </button>
                       ) : null}

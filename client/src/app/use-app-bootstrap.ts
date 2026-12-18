@@ -3,6 +3,7 @@ import { ConfigWrapper } from "@rin/config";
 import type { Profile } from "../state/profile";
 import { defaultClientConfig } from "../state/config";
 import {
+  applyCustomPalettes,
   applyGalleryTiltDegree,
   applyThemeColor,
   applyThemeCustomCursor,
@@ -34,13 +35,35 @@ type AppliedDomSnapshot = {
   wallpaperOpacity?: number;
   customCursor?: boolean;
   tiltDegree?: number;
+  customPalettes?: string;
+  customPalettesEnabled?: boolean;
 };
 
 /** 增量脏检查应用 DOM/CSS 副作用，避免改一个颜色时重刷全站字体/字号/壁纸引发整页重排 */
 function applyDomConfigIncremental(nextConfig: Record<string, unknown>, prev: AppliedDomSnapshot) {
+  const customPalettesRaw =
+    typeof nextConfig["theme.custom_palettes"] === "string"
+      ? nextConfig["theme.custom_palettes"]
+      : nextConfig["theme.custom_palettes"]
+      ? JSON.stringify(nextConfig["theme.custom_palettes"])
+      : "";
+  const customPalettesEnabled =
+    nextConfig["theme.custom_palettes_enabled"] === true ||
+    nextConfig["theme.custom_palettes_enabled"] === "true";
+
   const color = typeof nextConfig["theme.color"] === "string" ? nextConfig["theme.color"] : undefined;
   const secondary = typeof nextConfig["theme.secondary_color"] === "string" ? nextConfig["theme.secondary_color"] : undefined;
-  const preset = typeof nextConfig["theme.preset"] === "string" ? nextConfig["theme.preset"] : undefined;
+  const preset = typeof nextConfig["theme.preset"] === "string" ? nextConfig["theme.preset"] : "mac_default";
+
+  if (
+    customPalettesRaw !== prev.customPalettes ||
+    customPalettesEnabled !== prev.customPalettesEnabled
+  ) {
+    prev.customPalettes = customPalettesRaw;
+    prev.customPalettesEnabled = customPalettesEnabled;
+    applyCustomPalettes(customPalettesRaw, customPalettesEnabled);
+  }
+
   if (color !== prev.color || secondary !== prev.secondary || preset !== prev.preset) {
     applyThemeColor(color, secondary, preset);
     prev.color = color;
@@ -91,7 +114,7 @@ function applyDomConfigIncremental(nextConfig: Record<string, unknown>, prev: Ap
     prev.wallpaperOpacity = wallpaperOpacity;
   }
 
-  const customCursor = nextConfig["theme.custom_cursor"] !== false && nextConfig["theme.custom_cursor"] !== "false";
+  const customCursor = nextConfig["theme.custom_cursor"] === true || nextConfig["theme.custom_cursor"] === "true";
   if (customCursor !== prev.customCursor) {
     applyThemeCustomCursor(customCursor);
     prev.customCursor = customCursor;
@@ -172,17 +195,19 @@ export function useAppBootstrap() {
       } catch {}
     }
 
-    // 异步向边缘服务端同步最新的 D1 真实配置
+    // 异步向边缘服务端同步最新的 D1 真实配置（以服务端权威配置为主，仅叠加显式会话级访客覆盖）
     client.config
       .get("client")
       .then(({ data }) => {
         if (data && typeof data === "object") {
           let merged = data as Record<string, unknown>;
           try {
-            const visitorCached = sessionStorage.getItem("config");
-            if (visitorCached) {
-              const parsed = JSON.parse(visitorCached);
-              merged = { ...merged, ...parsed };
+            const visitorOverrides = sessionStorage.getItem("rin_visitor_overrides");
+            if (visitorOverrides) {
+              const parsed = JSON.parse(visitorOverrides);
+              if (parsed && typeof parsed === "object") {
+                merged = { ...merged, ...parsed };
+              }
             }
           } catch {}
           updateClientConfig(merged, true);

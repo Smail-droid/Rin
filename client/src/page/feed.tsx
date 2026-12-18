@@ -437,19 +437,18 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
           <>
             <div className="xl:w-64" />
             <main className="wauto">
-              {/* Gallery Top SPA Navigation Bar */}
-              <div className="mb-3 mx-0 sm:mx-2 flex items-center justify-between">
+              {/* Minimal Editorial Breadcrumb */}
+              <div className="mb-3 mx-0 sm:mx-2 flex items-center justify-between text-xs text-ink-muted">
                 <Link
-                  href="/"
-                  className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-w px-4 py-2 text-xs font-bold t-primary shadow-2xs hover:shadow-md hover:border-theme transition"
+                  href="/articles"
+                  className="inline-flex items-center gap-1.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors"
                 >
-                  <i className="ri-arrow-left-line text-theme" />
-                  <span>{t("back_to_gallery", { defaultValue: "返回画廊随想" })}</span>
+                  <i className="ri-arrow-left-line text-sm" />
+                  <span>{t("back_to_articles", { defaultValue: "返回文章列表" })}</span>
                 </Link>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 text-xs text-neutral-400">
-                  <i className="ri-gallery-line text-theme" />
-                  <span>{t("art_exhibition_hall", { defaultValue: "艺术画廊展厅" })}</span>
-                </div>
+                <span className="font-mono text-[11px] tracking-wider uppercase opacity-70">
+                  ARTICLE #{feed.id}
+                </span>
               </div>
 
               <article

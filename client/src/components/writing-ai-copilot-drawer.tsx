@@ -127,7 +127,7 @@ export function WritingAICopilotDrawer({
     if (aiConfig.provider !== "worker-ai" && !hasEffectiveApiKey) {
       setAiTestResult({
         success: false,
-        message: `⚠️ 已切换服务商为 ${aiConfig.provider}，请先填写该服务商的 API Key`,
+        message: `已切换服务商为 ${aiConfig.provider}，请先填写该服务商的 API Key`,
       });
       return;
     }
@@ -147,11 +147,11 @@ export function WritingAICopilotDrawer({
       } else {
         setAiTestResult({
           success: false,
-          message: `⚠️ 拉取模型失败: ${data?.error || error?.value || "请检查接口地址与密钥"}`,
+          message: `拉取模型失败: ${data?.error || error?.value || "请检查接口地址与密钥"}`,
         });
       }
     } catch (e: any) {
-      setAiTestResult({ success: false, message: `⚠️ 拉取模型异常: ${e.message}` });
+      setAiTestResult({ success: false, message: `拉取模型异常: ${e.message}` });
     } finally {
       setFetchingModels(false);
     }
@@ -196,12 +196,12 @@ export function WritingAICopilotDrawer({
         "ai_summary.prompt_presets": serialized,
       });
       if (updateRes?.error) {
-        showToast("⚠️ 提示词预设同步服务端失败");
+        showToast("提示词预设同步服务端失败");
       } else {
         showToast("✓ 提示词预设已同步至服务端");
       }
     } catch {
-      showToast("⚠️ 提示词预设同步服务端失败");
+      showToast("提示词预设同步服务端失败");
     }
   };
 
@@ -222,7 +222,7 @@ export function WritingAICopilotDrawer({
       if (updateRes?.error) {
         setAiTestResult({
           success: false,
-          message: `⚠️ 保存配置失败: ${updateRes.error.value || "请检查权限或网络"}`,
+          message: `保存配置失败: ${updateRes.error.value || "请检查权限或网络"}`,
         });
         return;
       }
@@ -242,11 +242,11 @@ export function WritingAICopilotDrawer({
       } else {
         setAiTestResult({
           success: false,
-          message: `⚠️ 连通失败: ${testRes.data?.error || testRes.error?.value || "请检查网络或密钥"}`,
+          message: `连通失败: ${testRes.data?.error || testRes.error?.value || "请检查网络或密钥"}`,
         });
       }
     } catch (e: any) {
-      setAiTestResult({ success: false, message: `⚠️ 发生异常: ${e.message}` });
+      setAiTestResult({ success: false, message: `发生异常: ${e.message}` });
     } finally {
       setTestingAi(false);
     }

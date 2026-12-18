@@ -17,32 +17,56 @@
 }
 
 :root {
-  --theme-rgb: 216 122 144;
-  --theme-hover-rgb: 196 101 124;
-  --theme-active-rgb: 174 82 105;
-  --theme-secondary-rgb: 231 161 176;
-  --rin-canvas-rgb: 253 251 252;
+  --theme-rgb: 0 122 255;
+  --theme-hover-rgb: 0 102 214;
+  --theme-active-rgb: 0 85 184;
+  --theme-secondary-rgb: 90 200 250;
+  --rin-canvas-rgb: 245 246 248;
   --rin-surface-rgb: 255 255 255;
   --rin-elevated-rgb: 255 255 255;
-  --rin-ink-rgb: 45 38 40;
-  --rin-ink-muted-rgb: 142 130 134;
-  --rin-hairline-rgb: 232 213 219;
+  --rin-sidebar-rgb: 238 240 244;
+  --rin-ink-rgb: 29 29 31;
+  --rin-ink-muted-rgb: 110 110 115;
+  --rin-hairline-rgb: 226 229 234;
+  --rin-code-bg-rgb: 241 245 249;
+  --rin-code-ink-rgb: 30 41 59;
   --rin-text-rgb: var(--rin-ink-rgb);
   --rin-text-muted-rgb: var(--rin-ink-muted-rgb);
   --rin-title-font-family: "Noto Serif SC", "Source Han Serif CN", "Source Han Serif CN VF", "Songti SC", "STSong", serif;
 }
 
+[data-color-mode="dusk"] {
+  --theme-rgb: 184 98 28;
+  --theme-hover-rgb: 158 82 20;
+  --theme-active-rgb: 132 68 16;
+  --theme-secondary-rgb: 217 138 78;
+  --rin-canvas-rgb: 239 230 214;
+  --rin-surface-rgb: 250 244 232;
+  --rin-elevated-rgb: 255 253 248;
+  --rin-sidebar-rgb: 231 220 201;
+  --rin-ink-rgb: 58 48 37;
+  --rin-ink-muted-rgb: 110 94 77;
+  --rin-hairline-rgb: 216 201 178;
+  --rin-code-bg-rgb: 232 222 201;
+  --rin-code-ink-rgb: 45 38 31;
+  --rin-text-rgb: var(--rin-ink-rgb);
+  --rin-text-muted-rgb: var(--rin-ink-muted-rgb);
+}
+
 [data-color-mode="dark"] {
-  --theme-rgb: 228 143 163;
-  --theme-hover-rgb: 236 164 181;
-  --theme-active-rgb: 243 185 198;
-  --theme-secondary-rgb: 231 161 176;
-  --rin-canvas-rgb: 20 18 21;
-  --rin-surface-rgb: 28 25 29;
-  --rin-elevated-rgb: 36 32 38;
-  --rin-ink-rgb: 244 239 241;
-  --rin-ink-muted-rgb: 161 152 156;
-  --rin-hairline-rgb: 53 44 49;
+  --theme-rgb: 10 132 255;
+  --theme-hover-rgb: 56 156 255;
+  --theme-active-rgb: 92 174 255;
+  --theme-secondary-rgb: 100 210 255;
+  --rin-canvas-rgb: 22 24 29;
+  --rin-surface-rgb: 33 36 44;
+  --rin-elevated-rgb: 42 46 56;
+  --rin-sidebar-rgb: 27 30 37;
+  --rin-ink-rgb: 242 242 247;
+  --rin-ink-muted-rgb: 159 164 176;
+  --rin-hairline-rgb: 50 55 68;
+  --rin-code-bg-rgb: 28 32 40;
+  --rin-code-ink-rgb: 226 232 240;
   --rin-text-rgb: var(--rin-ink-rgb);
   --rin-text-muted-rgb: var(--rin-ink-muted-rgb);
 }
@@ -88,86 +112,66 @@ body.no-wallpaper::before {
 }
 
 /* ============================================================
-   图2跃动星芒动效：悬浮与激活时两侧跳跃音符/星芒 (✦ 导航 ✦)
+   莫兰迪哑光纯文字标签 (me.niubi.online/servers 风格)
    ============================================================ */
-@keyframes navHopLeft {
-  0%, 100% {
-    transform: translateY(0) scale(1) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-4px) scale(1.18) rotate(-14deg);
-  }
+.me-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.45rem;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  color: var(--me-tag-fg, rgb(var(--rin-ink-muted-rgb)));
+  background: var(--me-tag-bg, rgb(var(--rin-code-bg-rgb)));
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0;
+  white-space: nowrap;
+  transition: filter 0.16s ease, transform 0.16s ease, opacity 0.16s ease;
 }
 
-@keyframes navHopRight {
-  0%, 100% {
-    transform: translateY(0) scale(1) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-4px) scale(1.18) rotate(14deg);
-  }
+.me-tag:hover {
+  filter: brightness(0.95);
 }
 
-.nav-hop-left {
-  display: inline-block;
-  animation: navHopLeft 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+[data-color-mode="dark"] .me-tag:hover {
+  filter: brightness(1.12);
 }
 
-.nav-hop-right {
-  display: inline-block;
-  animation: navHopRight 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
-}
+.me-tag--blue { --me-tag-bg: #9abdd6; --me-tag-fg: #1b4d72; }
+.me-tag--rose { --me-tag-bg: #d69ab8; --me-tag-fg: #741b47; }
+.me-tag--terracotta { --me-tag-bg: #d6b39a; --me-tag-fg: #703e1a; }
+.me-tag--sage { --me-tag-bg: #a4d6ac; --me-tag-fg: #175f22; }
+.me-tag--lilac { --me-tag-bg: #b89ad6; --me-tag-fg: #471b74; }
+.me-tag--ochre { --me-tag-bg: #d6c79a; --me-tag-fg: #655218; }
+
+[data-color-mode="dark"] .me-tag--blue { --me-tag-bg: rgba(82, 169, 194, 0.22); --me-tag-fg: #acd4dd; }
+[data-color-mode="dark"] .me-tag--rose { --me-tag-bg: rgba(191, 57, 137, 0.22); --me-tag-fg: #f0a8cf; }
+[data-color-mode="dark"] .me-tag--terracotta { --me-tag-bg: rgba(219, 122, 70, 0.22); --me-tag-fg: #edbea4; }
+[data-color-mode="dark"] .me-tag--sage { --me-tag-bg: rgba(91, 181, 117, 0.22); --me-tag-fg: #b7d9bf; }
+[data-color-mode="dark"] .me-tag--lilac { --me-tag-bg: rgba(163, 116, 207, 0.22); --me-tag-fg: #d0bce2; }
+[data-color-mode="dark"] .me-tag--ochre { --me-tag-bg: rgba(196, 155, 67, 0.22); --me-tag-fg: #ddcca4; }
 
 /* ============================================================
-   二次元自定义鼠标指针 (支持在美学工坊一键开启/关闭)
-   ============================================================ */
-body.custom-cursor-enabled,
-body.custom-cursor-enabled * {
-  cursor: url('https://npm.elemecdn.com/kang-static/Hexo/img/default.cur'), auto !important;
-}
-
-body.custom-cursor-enabled a,
-body.custom-cursor-enabled button,
-body.custom-cursor-enabled img,
-body.custom-cursor-enabled input,
-body.custom-cursor-enabled select,
-body.custom-cursor-enabled textarea,
-body.custom-cursor-enabled [role="button"],
-body.custom-cursor-enabled .cursor-pointer {
-  cursor: url('https://npm.elemecdn.com/kang-static/Hexo/img/pointer.cur'), pointer !important;
-}
-
-/* ============================================================
-   滚动条美化：45°优雅半透明斜纹糖果棒
+   滚动条美化：macOS 极简克制半透明滑块
    ============================================================ */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background-color: rgba(200, 200, 200, 0.15);
-  border-radius: 9999px;
+  background-color: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: rgb(var(--theme-rgb) / 0.4);
-  background-image: -webkit-linear-gradient(
-    45deg,
-    rgba(255, 255, 255, 0.45) 25%,
-    transparent 25%,
-    transparent 50%,
-    rgba(255, 255, 255, 0.45) 50%,
-    rgba(255, 255, 255, 0.45) 75%,
-    transparent 75%,
-    transparent
-  );
+  background-color: rgb(var(--rin-ink-muted-rgb) / 0.26);
   border-radius: 9999px;
   transition: background-color 0.2s ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgb(var(--theme-rgb) / 0.7);
+  background-color: rgb(var(--rin-ink-muted-rgb) / 0.48);
 }
 
 /* ============================================================
@@ -192,50 +196,21 @@ textarea:focus {
 }
 
 /* ============================================================
-   文章正文 Markdown 排版增强（列表标记、折叠详情块）
+   文章正文 Markdown 排版增强（统一语义墨色标记与代码块护眼令牌）
    ============================================================ */
 .toc-content ul > li::marker {
-  color: rgb(var(--theme-rgb) / 0.85);
+  color: rgb(var(--rin-ink-muted-rgb));
 }
 
 .toc-content ol > li::marker {
   color: rgb(var(--theme-rgb));
-  font-weight: 800;
+  font-weight: 600;
 }
 
-.toc-content ol > li:nth-child(6n + 1)::marker {
-  color: rgb(var(--theme-rgb));
-}
-.toc-content ol > li:nth-child(6n + 2)::marker {
-  color: #3b82f6;
-}
-.toc-content ol > li:nth-child(6n + 3)::marker {
-  color: #10b981;
-}
-.toc-content ol > li:nth-child(6n + 4)::marker {
-  color: #f59e0b;
-}
-.toc-content ol > li:nth-child(6n + 5)::marker {
-  color: #8b5cf6;
-}
-.toc-content ol > li:nth-child(6n + 6)::marker {
-  color: #f43f5e;
-}
-
-[data-color-mode="dark"] .toc-content ol > li:nth-child(6n + 2)::marker {
-  color: #60a5fa;
-}
-[data-color-mode="dark"] .toc-content ol > li:nth-child(6n + 3)::marker {
-  color: #34d399;
-}
-[data-color-mode="dark"] .toc-content ol > li:nth-child(6n + 4)::marker {
-  color: #fbbf24;
-}
-[data-color-mode="dark"] .toc-content ol > li:nth-child(6n + 5)::marker {
-  color: #a78bfa;
-}
-[data-color-mode="dark"] .toc-content ol > li:nth-child(6n + 6)::marker {
-  color: #fb7185;
+.toc-content pre,
+.toc-content code:not(pre code) {
+  background-color: rgb(var(--rin-code-bg-rgb));
+  color: rgb(var(--rin-code-ink-rgb));
 }
 
 .toc-content blockquote ul > li::marker,
@@ -547,7 +522,29 @@ select.bg-w {
 
 /* 现代前台抽屉统一表单控件原语 */
 .rin-field {
-  @apply w-full rounded-lg border border-neutral-200/90 bg-white px-3 py-2 text-xs text-neutral-800 placeholder:text-neutral-400 outline-none transition-colors focus:border-theme focus:ring-2 focus:ring-theme/15 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-100 dark:placeholder:text-neutral-500;
+  @apply w-full rounded-lg border px-3 py-2 text-xs outline-none transition-colors focus:border-theme focus:ring-2 focus:ring-theme/15;
+  border-color: rgb(var(--rin-hairline-rgb));
+  background-color: rgb(var(--rin-surface-rgb));
+  color: rgb(var(--rin-ink-rgb));
+}
+
+/* 星廊气泡轻盈有机呼吸动效 */
+@keyframes bubbleFloatA {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -10px, 0); }
+}
+
+@keyframes bubbleFloatB {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(6px, -8px, 0); }
+}
+
+.animate-bubble-float-a {
+  animation: bubbleFloatA 7s ease-in-out infinite;
+}
+
+.animate-bubble-float-b {
+  animation: bubbleFloatB 9s ease-in-out infinite;
 }
 
 /* ==========================================================================

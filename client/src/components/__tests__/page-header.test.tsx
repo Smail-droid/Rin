@@ -11,7 +11,7 @@ afterEach(() => {
 
 describe("PageHeader", () => {
   it("exports unified GALLERY_CONTAINER_CLASS aligned to max-w-6xl", () => {
-    expect(GALLERY_CONTAINER_CLASS).toContain("max-w-6xl");
+    expect(GALLERY_CONTAINER_CLASS).toContain("max-w-[1440px]");
     expect(GALLERY_CONTAINER_CLASS).toContain("mx-auto");
   });
 

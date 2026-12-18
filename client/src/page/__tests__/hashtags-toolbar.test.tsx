@@ -131,7 +131,7 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     );
 
     const main = container.querySelector("main");
-    expect(main?.className).toContain("max-w-6xl");
+    expect(main?.className).toContain("max-w-[1440px]");
 
     const header = container.querySelector("header[data-page-header-mode]");
     expect(header).not.toBeNull();

@@ -4,11 +4,12 @@ import type { DefaultParams, PathPattern } from "wouter";
 import { Redirect, Route, Switch } from "wouter";
 import { AdminLayout } from "../components/admin-layout";
 import Footer from "../components/footer";
-import { Header } from "../components/header";
 import { Padding } from "../components/padding";
+import { SidebarShell } from "../components/sidebar-nav";
 import { GlobalReadingProgress } from "../components/global-reading-progress";
 import { Tips, TipsPage } from "../components/tips";
 import { TOCHeader } from "../components/toc-header";
+import { useSiteConfig } from "../hooks/useSiteConfig";
 import useTableOfContents from "../hooks/useTableOfContents";
 import { ErrorPage } from "../page/error";
 import { ProfileContext } from "../state/profile";
@@ -16,6 +17,8 @@ import { tryInt } from "../utils/int";
 import { useTranslation } from "react-i18next";
 
 // Route-level code splitting & lazy loading
+const HomeHubPage = lazy(() => import("../page/home-hub").then((m) => ({ default: m.HomeHubPage })));
+const AboutPage = lazy(() => import("../page/about").then((m) => ({ default: m.AboutPage })));
 const FeedsPage = lazy(() => import("../page/feeds").then((m) => ({ default: m.FeedsPage })));
 const TimelinePage = lazy(() => import("../page/timeline").then((m) => ({ default: m.TimelinePage })));
 const MomentsPage = lazy(() => import("../page/moments").then((m) => ({ default: m.MomentsPage })));
@@ -54,14 +57,28 @@ function GalleryPageWithAuth() {
   return <AdminFilesPage readOnly={!profile?.permission} />;
 }
 
+function HomeSwitchPage() {
+  const siteConfig = useSiteConfig();
+  return siteConfig.homepageMode === "articles" ? <FeedsPage /> : <HomeHubPage />;
+}
+
 export function AppRoutes() {
   const { t } = useTranslation();
   const profile = useContext(ProfileContext);
+  const siteConfig = useSiteConfig();
 
   return (
     <Switch>
-      <AppRoute path="/">
+      <AppRoute path="/" hideFooter={siteConfig.homepageMode !== "articles"}>
+        <HomeSwitchPage />
+      </AppRoute>
+
+      <AppRoute path="/articles">
         <FeedsPage />
+      </AppRoute>
+
+      <AppRoute path="/about">
+        <AboutPage />
       </AppRoute>
 
       <AppRoute path="/timeline">
@@ -100,7 +117,7 @@ export function AppRoutes() {
         <AdminOpenListPage />
       </AdminRoute>
 
-      <AdminRoute path="/admin/music" requirePermission title="音廊电台" description="全站沉浸式微光音乐电台与 R2 云端资产中枢">
+      <AdminRoute path="/admin/music" requirePermission title="音廊电台" description="全站沉浸式音乐电台与 R2 云端资产中枢">
         <AdminMusicPage />
       </AdminRoute>
 
@@ -120,7 +137,6 @@ export function AppRoutes() {
         <HashtagsPage embeddedInAdmin />
       </AdminRoute>
 
-      {/* 运维中心 (三合一：健康诊断 + 增量回填 + SEO引擎 左右双拼同屏展示) */}
       <AdminRoute path="/admin/ops" requirePermission title="运维" description="系统健康巡检 · 离线增量数据回填 · SEO全网收录中枢">
         <AdminOpsHubPage />
       </AdminRoute>
@@ -166,7 +182,7 @@ export function AppRoutes() {
             return <ErrorPage error={t("error.permission_denied")} />;
           }
           return (
-            <div className="min-h-screen p-3 sm:p-5 bg-stone-50/70 dark:bg-[#0c0e14] transition-colors">
+            <div className="min-h-screen bg-canvas text-ink transition-colors">
               <Suspense fallback={<RouteLoadingFallback />}>
                 <WritingPage />
               </Suspense>
@@ -188,7 +204,7 @@ export function AppRoutes() {
             return <ErrorPage error={t("error.permission_denied")} />;
           }
           return (
-            <div className="min-h-screen p-3 sm:p-5 bg-stone-50/70 dark:bg-[#0c0e14] transition-colors">
+            <div className="min-h-screen bg-canvas text-ink transition-colors">
               <Suspense fallback={<RouteLoadingFallback />}>
                 <WritingPage id={tryInt(0, id)} />
               </Suspense>
@@ -201,11 +217,11 @@ export function AppRoutes() {
         <AdminFilesPage readOnly={false} />
       </AdminRoute>
 
-      <AppRoute path="/gallery" paddingClassName="px-1.5 sm:px-4 md:px-6">
+      <AppRoute path="/gallery">
         <GalleryPageWithAuth />
       </AppRoute>
 
-      <AppRoute path="/music" paddingClassName="px-1.5 sm:px-4 md:px-6">
+      <AppRoute path="/music">
         <AdminMusicPage />
       </AppRoute>
 
@@ -260,12 +276,14 @@ function AppRoute({
   headerComponent,
   paddingClassName,
   requirePermission,
+  hideFooter = false,
 }: {
   path?: PathPattern;
   children: ReactNode | ((params: DefaultParams) => ReactNode);
   headerComponent?: ReactNode;
   paddingClassName?: string;
   requirePermission?: boolean;
+  hideFooter?: boolean;
 }) {
   const profile = useContext(ProfileContext);
   const { t } = useTranslation();
@@ -290,13 +308,17 @@ function AppRoute({
         return (
           <>
             <GlobalReadingProgress />
-            <Header>{headerComponent}</Header>
-            <Padding className={paddingClassName}>
-              <Suspense fallback={<RouteLoadingFallback />}>
-                {resolvedContent}
-              </Suspense>
-            </Padding>
-            <Footer />
+            <SidebarShell>
+              {headerComponent ? (
+                <div className="fixed top-3 right-3 z-40 lg:hidden">{headerComponent}</div>
+              ) : null}
+              <Padding className={paddingClassName}>
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  {resolvedContent}
+                </Suspense>
+              </Padding>
+              {!hideFooter ? <Footer /> : null}
+            </SidebarShell>
           </>
         );
       }}
@@ -322,13 +344,12 @@ function AdminRoute({
   return (
     <Route path={path}>
       {(params) => {
-        // While checking authentication, show a clean loading spinner inside AdminLayout
         if (requirePermission && profile === undefined) {
           return (
             <AdminLayout title={title} description={description}>
               <div className="flex flex-col items-center justify-center py-24 ani-show">
                 <i className="ri-loader-4-line animate-spin text-3xl text-theme mb-3" />
-                <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                <p className="text-sm text-ink-muted">
                   {t("loading") || "Loading..."}
                 </p>
               </div>
@@ -336,7 +357,6 @@ function AdminRoute({
           );
         }
 
-        // If verified without permission, show permission denied
         if (requirePermission && !profile?.permission) {
           return <ErrorPage error={t("error.permission_denied")} />;
         }
@@ -364,7 +384,7 @@ function TocRoute({
   const { TOC, cleanup } = useTableOfContents(".toc-content");
 
   return (
-    <AppRoute path={path} headerComponent={TOCHeader({ TOC })} paddingClassName="px-1 sm:px-4">
+    <AppRoute path={path} headerComponent={TOCHeader({ TOC })} paddingClassName="w-full">
       {(params) => children(params, TOC, cleanup)}
     </AppRoute>
   );

@@ -1,14 +1,15 @@
 import { useState, useEffect } from "react";
 
-export type ThemeMode = "light" | "system" | "dark";
+export type ResolvedColorMode = "light" | "dusk" | "dark";
+export type ThemeMode = ResolvedColorMode | "system";
 
 export function getStoredThemeMode(): ThemeMode {
-  if (typeof localStorage === "undefined") return "system";
+  if (typeof localStorage === "undefined") return "light";
   const stored = localStorage.getItem("theme");
-  if (stored === "light" || stored === "dark" || stored === "system") {
+  if (stored === "light" || stored === "dusk" || stored === "dark" || stored === "system") {
     return stored;
   }
-  return "system";
+  return "light";
 }
 
 export function isNightTime(): boolean {
@@ -16,78 +17,84 @@ export function isNightTime(): boolean {
   return hour >= 18 || hour < 6;
 }
 
+export function resolveColorMode(mode: ThemeMode): ResolvedColorMode {
+  if (mode === "light" || mode === "dusk" || mode === "dark") {
+    return mode;
+  }
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  return "light";
+}
+
 export function setThemeMode(mode: ThemeMode) {
   if (typeof window === "undefined") return;
-  localStorage.setItem("theme", mode);
+  try {
+    localStorage.setItem("theme", mode);
+  } catch {}
 
-  // 注入平滑过渡类
-  document.documentElement.classList.add("theme-transitioning");
+  const root = document.documentElement;
+  root.classList.add("theme-transitioning");
 
-  if (mode !== "system") {
-    document.documentElement.setAttribute("data-color-mode", mode);
-  } else {
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const autoDark = mediaQuery.matches || isNightTime();
-    document.documentElement.setAttribute("data-color-mode", autoDark ? "dark" : "light");
-  }
+  const resolved = resolveColorMode(mode);
+  root.setAttribute("data-color-mode", resolved);
+  root.setAttribute("data-theme-pref", mode);
+  root.style.colorScheme = resolved === "dark" ? "dark" : "light";
+
   window.dispatchEvent(new Event("colorSchemeChange"));
 
   setTimeout(() => {
-    document.documentElement.classList.remove("theme-transitioning");
-  }, 450);
+    root.classList.remove("theme-transitioning");
+  }, 380);
 }
 
 export function listenSystemMode() {
-  const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  if (typeof window === "undefined") return;
+  const mediaQuery =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)")
+      : null;
 
-  function darkModeHandler() {
-    const mode = localStorage.getItem("theme");
-    if (mode === null || mode === "system") {
-      const autoDark = mediaQuery.matches || isNightTime();
-      const target = autoDark ? "dark" : "light";
-      if (document.documentElement.getAttribute("data-color-mode") !== target) {
-        document.documentElement.setAttribute("data-color-mode", target);
-        window.dispatchEvent(new Event("colorSchemeChange"));
-      }
+  function applyCurrentMode() {
+    const stored = getStoredThemeMode();
+    const target = resolveColorMode(stored);
+    const root = document.documentElement;
+    if (root.getAttribute("data-color-mode") !== target) {
+      root.setAttribute("data-color-mode", target);
+      root.setAttribute("data-theme-pref", stored);
+      root.style.colorScheme = target === "dark" ? "dark" : "light";
+      window.dispatchEvent(new Event("colorSchemeChange"));
     }
   }
 
-  // 判断当前模式
-  darkModeHandler();
-  // 监听系统偏好变化
-  mediaQuery.addEventListener("change", darkModeHandler);
+  applyCurrentMode();
+  mediaQuery?.addEventListener("change", () => {
+    if (getStoredThemeMode() === "system") {
+      applyCurrentMode();
+    }
+  });
+}
 
-  // 每 60 秒检查一次，若处于系统自动模式且跨越了日出/日落时间，自动平滑切换
-  if (typeof window !== "undefined") {
-    setInterval(darkModeHandler, 60000);
+export function getCurrentColorMode(): ResolvedColorMode {
+  if (typeof document === "undefined") return "light";
+  const attr = document.documentElement.getAttribute("data-color-mode");
+  if (attr === "dark" || attr === "dusk" || attr === "light") {
+    return attr;
   }
+  return "light";
 }
 
-export function getCurrentColorMode(): "light" | "dark" {
-  return (
-    (document.documentElement.getAttribute("data-color-mode") as
-      | "light"
-      | "dark") || "light"
-  );
-}
-
-export function useColorMode() {
-  const [colorMode, setColorMode] = useState<"light" | "dark">(
-    getCurrentColorMode()
-  );
+export function useColorMode(): ResolvedColorMode {
+  const [colorMode, setColorMode] = useState<ResolvedColorMode>(getCurrentColorMode);
 
   useEffect(() => {
     const updateColorMode = () => {
       setColorMode(getCurrentColorMode());
     };
 
-    // 初始设置
     updateColorMode();
-
-    // 监听颜色模式变化事件
     window.addEventListener("colorSchemeChange", updateColorMode);
 
-    // 清理函数
     return () => {
       window.removeEventListener("colorSchemeChange", updateColorMode);
     };

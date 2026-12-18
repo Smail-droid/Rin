@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useAlert } from "../components/dialog";
 import { R2MediaPickerModal } from "../components/r2-media-picker-modal";
 import { VectorIcon } from "../components/vector-icon";
-import { SolidTagIcon, getTagColorTheme } from "../components/hashtag";
+import { getTagColorTheme } from "../components/hashtag";
 import { parseImageUrlMetadata } from "../utils/image-upload";
 import { drawBlurhashToCanvas } from "../utils/blurhash";
 import { useImageLoadState } from "../utils/use-image-load-state";
@@ -2420,20 +2420,10 @@ export function FeedsPage() {
                     }
                 />
 
-                {/* 🏷️ Floating Washi Tape Charms (Scattered delicately around the whitespace) */}
+                {/* 莫兰迪哑光标签快捷索引行 */}
                 {displayTags.length > 0 && listState === "normal" ? (
-                    <div className="flex flex-wrap items-center justify-center gap-3 my-4 px-2 select-none ani-show">
-                        {displayTags.map((tag, i) => {
-                            const rot = [
-                                "rotate-[-3deg]",
-                                "rotate-[2.5deg]",
-                                "-rotate-2",
-                                "rotate-[3deg]",
-                                "-rotate-1",
-                                "rotate-[2deg]",
-                                "rotate-[-2.5deg]",
-                                "rotate-[1.5deg]",
-                            ][i % 8];
+                    <div className="flex flex-wrap items-center gap-2 my-4 select-none ani-show">
+                        {displayTags.map((tag) => {
                             const tagData = (tags || []).find((t: any) => t.id === tag.id) as any;
                             const isSingleArticle = tagData?.feeds === 1 && Boolean(tagData?.singleFeedId);
                             const targetHref = isSingleArticle
@@ -2445,11 +2435,10 @@ export function FeedsPage() {
                                 <Link
                                     key={tag.id}
                                     href={targetHref}
-                                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border shadow-2xs text-xs font-semibold transform ${rot} hover:rotate-0 hover:scale-110 hover:shadow-md transition-all duration-300 ${tagTheme.badgeClass}`}
-                                    title={isSingleArticle ? `独家文章，点击直达正文！` : `浏览 #${tag.name} 标签聚合`}
+                                    className={`me-tag ${tagTheme.meTagClass}`}
+                                    title={isSingleArticle ? `独家文章，点击直达正文` : `浏览 ${tag.name} 标签聚合`}
                                 >
-                                    <SolidTagIcon color={tagTheme.iconColor} className="w-3.5 h-3.5 shrink-0" />
-                                    <span>#{tagDisplayName}</span>
+                                    {tagDisplayName}
                                 </Link>
                             );
                         })}

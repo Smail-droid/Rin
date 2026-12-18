@@ -1,11 +1,11 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet";
-import { Link } from "wouter";
 import { client } from "../app/runtime";
 import { ProfileContext } from "../state/profile";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { useMusicPlayer } from "../components/music-player/music-player-context";
-import { BottomPlayerDock } from "../components/music-player/bottom-player-dock";
+import { VinylDiscArt } from "../components/music-player/vinyl-disc-art";
+import { GALLERY_CONTAINER_CLASS } from "../components/page-header";
 import { R2MediaPickerModal } from "../components/r2-media-picker-modal";
 import {
   gdMusicService,
@@ -42,10 +42,7 @@ export function AdminMusicPage() {
   const profile = useContext(ProfileContext);
   const isAdmin = Boolean(profile?.permission);
 
-  // 核心四大视界：专辑封面墙 (Navidrome) | 音廊 (R2云端资产) | 播放列表 (前台歌单) | 曲库探索 (全网检索)
-  const [activeTab, setActiveTab] = useState<"albums" | "gallery" | "playlist" | "explore">(() =>
-    isAdmin ? "gallery" : "albums"
-  );
+  const [activeTab, setActiveTab] = useState<"albums" | "playlist" | "explore" | "gallery">("albums");
 
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [batchStatus, setBatchStatus] = useState<"idle" | "batching" | "done">("idle");
@@ -68,7 +65,7 @@ export function AdminMusicPage() {
   };
   const [persistR2Status, setPersistR2Status] = useState<"idle" | "saving" | "done">("idle");
 
-  // 音廊专属状态
+  // 资产库状态（仅管理员加载）
   const [displayLayout, setDisplayLayout] = useState<"grid" | "list">("grid");
   const [gridColumns, setGridColumns] = useState<6 | 8 | 10>(() => {
     try {
@@ -92,7 +89,7 @@ export function AdminMusicPage() {
   const [coverInputUrl, setCoverInputUrl] = useState<string>("");
   const [isR2MediaPickerOpen, setIsR2MediaPickerOpen] = useState<boolean>(false);
 
-  // 播放列表状态
+  // 曲目队列状态
   const [selectedTrackIds, setSelectedTrackIds] = useState<Set<string | number>>(new Set());
   const [playlistFilterMode, setPlaylistFilterMode] = useState<"all" | "group" | "artist" | "album">("all");
   const [selectedGroupTag, setSelectedGroupTag] = useState<string>("");
@@ -101,7 +98,7 @@ export function AdminMusicPage() {
   const [persistingTrackId, setPersistingTrackId] = useState<string | number | null>(null);
   const [customTrackExpanded, setCustomTrackExpanded] = useState<boolean>(false);
 
-  // 全局设置抽屉
+  // 设置抽屉
   const [settingsExpanded, setSettingsExpanded] = useState<boolean>(false);
   const [musicEnabled, setMusicEnabled] = useState(() => siteConfig.musicEnabled);
   const [musicAutoPlay, setMusicAutoPlay] = useState(() => siteConfig.musicAutoPlay);
@@ -111,7 +108,7 @@ export function AdminMusicPage() {
   const [gdSource, setGdSource] = useState(() => siteConfig.musicGdSource || "all");
   const [openlistMusicUrl, setOpenlistMusicUrl] = useState(() => siteConfig.musicOpenlistUrl || "");
 
-  // 在线搜索状态
+  // 发现检索状态
   const [searchKeyword, setSearchKeyword] = useState("");
   const [searchMode, setSearchMode] = useState<"song" | "album">("song");
   const [isSearching, setIsSearching] = useState(false);
@@ -121,12 +118,12 @@ export function AdminMusicPage() {
   const [scanProgress, setScanProgress] = useState<{ totalFound: number; verified: number; excluded: number } | null>(null);
   const [deepVerifiedTracks, setDeepVerifiedTracks] = useState<MusicTrack[]>([]);
 
-  // 手动录入
+  // 直链导入
   const [customName, setCustomName] = useState("");
   const [customArtist, setCustomArtist] = useState("");
   const [customUrl, setCustomUrl] = useState("");
 
-  // 加载音廊 R2 文件列表与容量统计（仅管理员拉取资产明细，避免访客看到 0 首 / MB 错位）
+  // 仅管理员加载 R2 资产列表与容量统计
   const loadR2Files = async () => {
     if (!isAdmin) return;
     setLoadingR2(true);
@@ -152,10 +149,8 @@ export function AdminMusicPage() {
     void loadR2Files();
   }, [isAdmin]);
 
-  // 上传队列深模块状态机
   const uploadQueue = useAudioUploadQueue(r2Files, loadR2Files);
 
-  // 过滤后的 R2 音乐文件列表
   const filteredR2Files = useMemo(() => {
     let list = [...r2Files];
     if (searchR2Query.trim()) {
@@ -179,7 +174,6 @@ export function AdminMusicPage() {
     return list;
   }, [r2Files, searchR2Query, sortR2By]);
 
-  // 播放列表分类分组统计
   const albumCount = useMemo(() => {
     const set = new Set<string>();
     player.playlist.forEach((t) => set.add(resolveTrackAlbumTitle(t)));
@@ -203,7 +197,6 @@ export function AdminMusicPage() {
     return player.playlist;
   }, [player.playlist, playlistFilterMode, selectedGroupTag]);
 
-  // 保存全局配置
   const handleSave = async () => {
     setSaveStatus("saving");
     try {
@@ -218,7 +211,7 @@ export function AdminMusicPage() {
         "music.playlist": JSON.stringify(player.playlist),
       });
       if (error) {
-        throw new Error(typeof error.value === "string" ? error.value : "保存电台配置失败");
+        throw new Error(typeof error.value === "string" ? error.value : "保存音廊配置失败");
       }
       setSaveStatus("saved");
       setTimeout(() => setSaveStatus("idle"), 2500);
@@ -228,10 +221,9 @@ export function AdminMusicPage() {
     }
   };
 
-  // 输入数字直接跳转序号
   const handleMoveTrackToIndex = (fromIdx: number, targetNumStr: string) => {
     const targetNum = parseInt(targetNumStr.trim(), 10);
-    if (isNaN(targetNum) || targetNum < 1) return;
+    if (Number.isNaN(targetNum) || targetNum < 1) return;
     const targetIdx = Math.min(player.playlist.length, targetNum) - 1;
     if (targetIdx === fromIdx) return;
 
@@ -245,7 +237,6 @@ export function AdminMusicPage() {
     } catch {}
   };
 
-  // 单曲置顶
   const handleMoveToTop = (trackId: string | number) => {
     const list = [...player.playlist];
     const idx = list.findIndex((t) => t.id === trackId);
@@ -259,7 +250,6 @@ export function AdminMusicPage() {
     }
   };
 
-  // 批量置顶
   const handleBatchMoveToTop = () => {
     if (!selectedTrackIds.size) return;
     const selected = player.playlist.filter((t) => selectedTrackIds.has(t.id));
@@ -271,7 +261,6 @@ export function AdminMusicPage() {
     } catch {}
   };
 
-  // 单曲手动转存至音廊
   const handleSingleTrackPersist = async (track: MusicTrack) => {
     if (track.source === "r2" || track.url.includes("/api/blob/music/")) return;
     setPersistingTrackId(track.id);
@@ -301,7 +290,6 @@ export function AdminMusicPage() {
     }
   };
 
-  // 一键将播放列表中所有非 R2 的动态外链歌曲全部下载转存至音廊
   const handleBatchPersistR2 = async () => {
     const list = [...player.playlist];
     const targets = list.filter((t) => t.source !== "r2" && !t.url.includes("/api/blob/"));
@@ -340,7 +328,6 @@ export function AdminMusicPage() {
     await loadR2Files();
   };
 
-  // 重命名音廊文件
   const handleSaveRenameR2 = async (key: string) => {
     if (!editingR2Name.trim()) {
       setEditingR2Key(null);
@@ -355,7 +342,6 @@ export function AdminMusicPage() {
     setEditingR2Key(null);
   };
 
-  // 封面更换与持久化保存
   const handleSaveCover = async (file: R2MusicFileItem, newCoverUrl: string) => {
     if (!newCoverUrl.trim()) return;
     const ok = await updateR2TrackCover(file.key, newCoverUrl.trim());
@@ -372,7 +358,6 @@ export function AdminMusicPage() {
     setCoverInputUrl("");
   };
 
-  // 自动为单个音廊歌曲嗅探封面 (优先从音频本身提取嵌入元数据封面，无元数据才联网寻找)
   const handleAutoFetchSingleCover = async (file: R2MusicFileItem) => {
     try {
       const metaRes = await sniffR2AudioCover(file.key);
@@ -403,7 +388,6 @@ export function AdminMusicPage() {
     } catch {}
   };
 
-  // 一键自动补全全部无封面的音廊曲目
   const handleAutoFetchAllMissingCovers = async () => {
     const missing = r2Files.filter((f) => !f.pic);
     if (!missing.length) return;
@@ -414,7 +398,6 @@ export function AdminMusicPage() {
     setAutoFetchingAllCovers(false);
   };
 
-  // 从音廊中物理删除文件
   const handleDeleteR2PhysicalFile = async (file: R2MusicFileItem) => {
     const success = await deleteR2Track(file.key);
     if (success) {
@@ -426,7 +409,6 @@ export function AdminMusicPage() {
     }
   };
 
-  // 将音廊文件单首导入播放列表
   const handleImportR2ToQueue = (file: R2MusicFileItem) => {
     const rawTitle = cleanDisplayTitle(file.displayName);
     const rawArtist = cleanDisplayTitle(file.artist || "");
@@ -437,7 +419,7 @@ export function AdminMusicPage() {
       id: `r2_${file.key}`,
       name: songName,
       artist,
-      album: "云端音廊",
+      album: "音廊精选",
       url: file.url,
       pic: file.pic,
       source: "r2",
@@ -447,7 +429,6 @@ export function AdminMusicPage() {
     player.addTrack(track, false);
   };
 
-  // 将全部音廊歌曲导入播放列表
   const handleImportAllR2ToQueue = () => {
     if (r2Files.length === 0) return;
     const newTracks: MusicTrack[] = r2Files.map((file) => {
@@ -460,7 +441,7 @@ export function AdminMusicPage() {
         id: `r2_${file.key}`,
         name: songName,
         artist,
-        album: "云端音廊",
+        album: "音廊精选",
         url: file.url,
         pic: file.pic,
         source: "r2",
@@ -471,7 +452,6 @@ export function AdminMusicPage() {
     player.setPlaylist([...player.playlist, ...newTracks]);
   };
 
-  // 批量入库选中的音廊曲目
   const handleBatchImportR2Selected = () => {
     if (!selectedR2Keys.size) return;
     r2Files
@@ -480,7 +460,6 @@ export function AdminMusicPage() {
     setSelectedR2Keys(new Set());
   };
 
-  // 搜索曲目
   const handleSearch = async (kwOverride?: string, srcOverride?: string) => {
     const kw = (kwOverride ?? searchKeyword).trim();
     if (!kw) return;
@@ -498,7 +477,6 @@ export function AdminMusicPage() {
     }
   };
 
-  // 嗅探（探测多页并自动排除受限）
   const handleDeepScanAndVerify = async (pages = 3) => {
     const kw = searchKeyword.trim();
     if (!kw) return;
@@ -536,7 +514,6 @@ export function AdminMusicPage() {
     setScanProgress(null);
   };
 
-  // 试听或收录 (试听模式绝不擅自转存R2、绝不永久篡改播放列表)
   const handleResolveAndPlay = async (item: GdSearchResultItem, playNow = true) => {
     setResolvingId(item.id);
     gdMusicService.setEndpoint(gdApi.trim());
@@ -545,12 +522,10 @@ export function AdminMusicPage() {
       if (!track || !track.url) return;
 
       if (playNow) {
-        // 试听模式：仅载入临时试听音轨，绝对不写入播放列表，更不转存R2
         player.playTemporaryTrack(track);
         return;
       }
 
-      // 显式收录模式：在开启自动转存时写入R2，并正式加入播放列表
       if (autoPersistR2 && track.url && !track.url.includes("/api/blob/")) {
         const res = await persistTrackToR2({
           url: track.url,
@@ -624,7 +599,6 @@ export function AdminMusicPage() {
     }
   };
 
-  // 批量操作
   const handleToggleSelectAll = () => {
     if (selectedTrackIds.size === displayedPlaylist.length && displayedPlaylist.length > 0) setSelectedTrackIds(new Set());
     else setSelectedTrackIds(new Set(displayedPlaylist.map((t) => t.id)));
@@ -632,7 +606,9 @@ export function AdminMusicPage() {
 
   const handleInvertSelect = () => {
     const s = new Set<string | number>();
-    displayedPlaylist.forEach((t) => { if (!selectedTrackIds.has(t.id)) s.add(t.id); });
+    displayedPlaylist.forEach((t) => {
+      if (!selectedTrackIds.has(t.id)) s.add(t.id);
+    });
     setSelectedTrackIds(s);
   };
 
@@ -674,12 +650,12 @@ export function AdminMusicPage() {
     const t: MusicTrack = {
       id: `custom_${Date.now()}`,
       name: customName.trim(),
-      artist: customArtist.trim() || "未知",
+      artist: customArtist.trim() || "未知歌手",
       url: customUrl.trim(),
       pic: "",
       lyric: "",
       source: "custom",
-      sourceName: "自定义",
+      sourceName: "直链",
       group: selectedGroupTag || "默认",
     };
     player.addTrack(t, true);
@@ -690,471 +666,460 @@ export function AdminMusicPage() {
     setTimeout(() => setCustomStatus("idle"), 2500);
   };
 
+  const handleShufflePlay = () => {
+    if (player.playlist.length > 0) {
+      const randomTrack = player.playlist[Math.floor(Math.random() * player.playlist.length)];
+      if (randomTrack) player.play(randomTrack);
+      return;
+    }
+    if (isAdmin && r2Files.length > 0) {
+      const randomFile = r2Files[Math.floor(Math.random() * r2Files.length)];
+      handleImportR2ToQueue(randomFile);
+    }
+  };
+
+  const tabs: Array<{
+    id: "albums" | "playlist" | "explore" | "gallery";
+    label: string;
+    icon: string;
+    count?: number;
+  }> = [
+    { id: "albums", label: "唱片墙", icon: "ri-album-line", count: albumCount },
+    { id: "playlist", label: "曲目队列", icon: "ri-play-list-line", count: player.playlist.length },
+    { id: "explore", label: "发现", icon: "ri-compass-3-line" },
+    ...(isAdmin ? [{ id: "gallery" as const, label: "资产库", icon: "ri-archive-line", count: r2Files.length }] : []),
+  ];
+
+  const activeTrack = player.currentTrack;
+
   return (
-    <div className="flex w-full flex-col gap-4 ani-show pb-28">
-      <Helmet><title>{`音廊 · 云端音乐资产中枢 - ${siteConfig.name}`}</title></Helmet>
+    <div className={`${GALLERY_CONTAINER_CLASS} flex flex-col gap-6 py-6 sm:py-8 pb-24 ani-show`}>
+      <Helmet>
+        <title>{`音廊 - ${siteConfig.name}`}</title>
+      </Helmet>
 
-      {/* 隐藏的文件输入组件 */}
-      <input
-        ref={uploadQueue.audioFilesInputRef}
-        type="file"
-        accept="audio/*, .mp3, .flac, .wav, .m4a"
-        multiple
-        onChange={(e) => {
-          if (e.target.files) uploadQueue.handleEnqueueFiles(Array.from(e.target.files));
-          if (uploadQueue.audioFilesInputRef.current) uploadQueue.audioFilesInputRef.current.value = "";
-        }}
-        className="hidden"
-      />
-      <input
-        ref={uploadQueue.audioFolderInputRef}
-        type="file"
-        // @ts-expect-error webkitdirectory is standard in browser
-        webkitdirectory=""
-        directory=""
-        multiple
-        onChange={(e) => {
-          if (e.target.files) uploadQueue.handleEnqueueFiles(Array.from(e.target.files));
-          if (uploadQueue.audioFolderInputRef.current) uploadQueue.audioFolderInputRef.current.value = "";
-        }}
-        className="hidden"
-      />
+      {/* 隐藏的音频文件与目录选择器（仅管理员使用） */}
+      {isAdmin ? (
+        <>
+          <input
+            ref={uploadQueue.audioFilesInputRef}
+            type="file"
+            accept="audio/*, .mp3, .flac, .wav, .m4a"
+            multiple
+            onChange={(e) => {
+              if (e.target.files) uploadQueue.handleEnqueueFiles(Array.from(e.target.files));
+              if (uploadQueue.audioFilesInputRef.current) uploadQueue.audioFilesInputRef.current.value = "";
+            }}
+            className="hidden"
+          />
+          <input
+            ref={uploadQueue.audioFolderInputRef}
+            type="file"
+            // @ts-expect-error webkitdirectory is standard in browser
+            webkitdirectory=""
+            directory=""
+            multiple
+            onChange={(e) => {
+              if (e.target.files) uploadQueue.handleEnqueueFiles(Array.from(e.target.files));
+              if (uploadQueue.audioFolderInputRef.current) uploadQueue.audioFolderInputRef.current.value = "";
+            }}
+            className="hidden"
+          />
+        </>
+      ) : null}
 
-      {/* =========================================================================
-          MHub & Navidrome 专业音乐电台工作台 (双栏画廊架构)
-          ========================================================================= */}
-      <div className="flex flex-col lg:flex-row gap-5 w-full items-start">
-        {/* 左侧：专业音乐导航侧边栏 (MHub / Navidrome Sub-Sidebar) */}
-        <aside className="w-full lg:w-60 shrink-0 rounded-3xl border border-black/10 dark:border-white/10 bg-w p-4 space-y-4 shadow-xs select-none">
-          {/* 资产与中枢概览 */}
-          <div className="flex items-center gap-3 p-1 pb-3.5 border-b border-black/5 dark:border-white/5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-theme/10 text-theme text-xl shadow-2xs">
-              <i className="ri-disc-line" />
+      {/* Editorial Listening Room Header */}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-muted">
+            LISTENING ROOM
+          </p>
+          <div className="flex items-baseline gap-3 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
+              音廊
+            </h1>
+            <span className="font-mono text-xs text-ink-muted">
+              {albumCount} 张唱片 · {player.playlist.length} 首曲目
+              {isAdmin && r2Stats
+                ? ` · ${(r2Stats.musicBytes / (1024 * 1024)).toFixed(1)} MB`
+                : ""}
             </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-xs t-primary truncate">云端音廊</span>
-                <span className={`text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-full ${
-                  musicEnabled ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-neutral-500/10 text-neutral-400"
-                }`}>
-                  {musicEnabled ? "已就绪" : "未开启"}
-                </span>
-              </div>
-              <p className="text-[10px] text-neutral-400 font-mono mt-0.5">
-                {isAdmin
-                  ? `${r2Files.length} 首 · ${r2Stats ? (r2Stats.musicBytes / (1024 * 1024)).toFixed(1) : "0"} MB`
-                  : `${player.playlist.length} 首曲目 · 公开试听`}
-              </p>
-            </div>
           </div>
+        </div>
 
-          {/* 分组 1: 发现与探索 (Discovery) */}
-          <div className="space-y-1">
-            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider px-2">发现与探索</span>
-            <button
-              type="button"
-              onClick={() => setActiveTab("explore")}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                activeTab === "explore"
-                  ? "bg-theme text-white shadow-2xs font-bold"
-                  : "text-neutral-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/5"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <i className="ri-compass-3-line text-sm" />
-                <span>全网曲库探索</span>
-              </div>
-              <i className="ri-arrow-right-s-line text-xs opacity-60" />
-            </button>
+        {/* Clean Inline Action Toolbar */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleShufflePlay}
+            disabled={player.playlist.length === 0 && (!isAdmin || r2Files.length === 0)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-theme-hover active:scale-95 disabled:opacity-40 transition cursor-pointer"
+          >
+            <i className="ri-shuffle-line text-sm" aria-hidden="true" />
+            <span>随机播放</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (isAdmin && r2Files.length > 0) {
-                  const randomFile = r2Files[Math.floor(Math.random() * r2Files.length)];
-                  const found = player.playlist.find((t) => t.url === randomFile.url);
-                  if (found) player.play(found);
-                  else {
-                    handleImportR2ToQueue(randomFile);
-                    setTimeout(() => {
-                      const f = player.playlist.find((t) => t.url === randomFile.url);
-                      if (f) player.play(f);
-                    }, 80);
-                  }
-                } else if (player.playlist.length > 0) {
-                  const randomTrack = player.playlist[Math.floor(Math.random() * player.playlist.length)];
-                  if (randomTrack) player.play(randomTrack);
-                }
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer"
-            >
-              <i className="ri-shuffle-line text-sm text-theme" />
-              <span>随心漫游试听</span>
-            </button>
-          </div>
-
-          {/* 分组 2: 音乐资料库 (Library) */}
-          <div className="space-y-1">
-            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider px-2">我的资料库</span>
-            <button
-              type="button"
-              onClick={() => setActiveTab("albums")}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                activeTab === "albums"
-                  ? "bg-theme text-white shadow-2xs font-bold"
-                  : "text-neutral-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/5"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <i className="ri-album-line text-sm" />
-                <span>专辑封面墙</span>
-              </div>
-              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-md ${
-                activeTab === "albums" ? "bg-white/20 text-white" : "bg-black/5 dark:bg-white/5 text-neutral-400"
-              }`}>
-                {albumCount}
-              </span>
-            </button>
-
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("gallery")}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  activeTab === "gallery"
-                    ? "bg-theme text-white shadow-2xs font-bold"
-                    : "text-neutral-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/5"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <i className="ri-archive-line text-sm" />
-                  <span>音廊资产 (R2)</span>
-                </div>
-                <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-md ${
-                  activeTab === "gallery" ? "bg-white/20 text-white" : "bg-black/5 dark:bg-white/5 text-neutral-400"
-                }`}>
-                  {r2Files.length}
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("playlist")}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                activeTab === "playlist"
-                  ? "bg-theme text-white shadow-2xs font-bold"
-                  : "text-neutral-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/5"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <i className="ri-play-list-line text-sm" />
-                <span>播放列表</span>
-              </div>
-              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-md ${
-                activeTab === "playlist" ? "bg-white/20 text-white" : "bg-black/5 dark:bg-white/5 text-neutral-400"
-              }`}>
-                {player.playlist.length}
-              </span>
-            </button>
-
-            {isAdmin && Boolean(openlistMusicUrl) && (
-              <button
-                type="button"
-                onClick={handleSyncOpenList}
-                disabled={openListSyncStatus === "syncing"}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <i className={`ri-refresh-line text-sm ${openListSyncStatus === "syncing" ? "animate-spin text-theme" : ""}`} />
-                  <span>5T 网盘同步</span>
-                </div>
-                {syncCount > 0 && <span className="text-[10px] text-emerald-500 font-mono">+{syncCount}</span>}
-              </button>
-            )}
-          </div>
-
-          {/* 分组 3: 资产与管理 (Operations - 仅管理员可见) */}
           {isAdmin ? (
-            <div className="space-y-1.5 pt-2.5 border-t border-black/5 dark:border-white/5">
-              <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider px-2">资产管理</span>
+            <>
               <button
                 type="button"
                 onClick={() => uploadQueue.audioFilesInputRef.current?.click()}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-theme/10 hover:bg-theme/20 text-theme transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer"
               >
-                <i className="ri-upload-cloud-2-line text-sm" />
-                <span>上传音频到 R2</span>
+                <i className="ri-upload-cloud-2-line text-sm" aria-hidden="true" />
+                <span>上传音频</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => uploadQueue.audioFolderInputRef.current?.click()}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-black/5 hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10 text-neutral-700 dark:text-neutral-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-2.5 py-2 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer"
+                title="批量导入本地音频目录"
               >
-                <i className="ri-folder-upload-line text-sm text-amber-500" />
-                <span>导入文件夹</span>
+                <i className="ri-folder-upload-line text-sm" aria-hidden="true" />
+                <span className="hidden md:inline">导入目录</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setCustomTrackExpanded(!customTrackExpanded)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                onClick={() => setCustomTrackExpanded((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition cursor-pointer ${
                   customTrackExpanded
-                    ? "border-theme bg-theme/10 text-theme"
-                    : "border-black/5 dark:border-white/5 hover:border-theme/40 text-neutral-600 dark:text-neutral-300"
+                    ? "border-theme/60 bg-theme/10 text-theme"
+                    : "border-hairline bg-surface text-ink hover:border-theme/50 hover:text-theme"
                 }`}
-                title="手动录入 OpenList / CDN / 外部音频直链"
               >
-                <div className="flex items-center gap-2">
-                  <i className="ri-link text-xs" />
-                  <span>录入直链 (OpenList/CDN)</span>
-                </div>
-                <i className={`ri-arrow-${customTrackExpanded ? "up" : "down"}-s-line text-xs`} />
+                <i className="ri-link text-sm" aria-hidden="true" />
+                <span>直链导入</span>
               </button>
 
-              {customTrackExpanded && (
-                <div className="p-3 rounded-2xl border border-dashed border-theme/40 bg-theme/[0.025] space-y-2 text-xs ani-show">
-                  <span className="font-bold text-[11px] text-theme block flex items-center gap-1">
-                    <i className="ri-music-2-line" />
-                    <span>添加外部音频直链</span>
-                  </span>
-                  <input
-                    type="text"
-                    value={customName}
-                    onChange={(e) => setCustomName(e.target.value)}
-                    placeholder="歌曲名称 (必填)"
-                    className="w-full rounded-xl border border-black/10 bg-w dark:border-white/10 dark:bg-neutral-800 px-2.5 py-1.5 text-xs outline-none focus:border-theme"
+              {openlistMusicUrl ? (
+                <button
+                  type="button"
+                  onClick={handleSyncOpenList}
+                  disabled={openListSyncStatus === "syncing"}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer"
+                  title="同步外部存储曲库"
+                >
+                  <i
+                    className={`ri-refresh-line text-sm ${openListSyncStatus === "syncing" ? "animate-spin text-theme" : ""}`}
+                    aria-hidden="true"
                   />
-                  <input
-                    type="text"
-                    value={customArtist}
-                    onChange={(e) => setCustomArtist(e.target.value)}
-                    placeholder="歌手 (选填)"
-                    className="w-full rounded-xl border border-black/10 bg-w dark:border-white/10 dark:bg-neutral-800 px-2.5 py-1.5 text-xs outline-none focus:border-theme"
-                  />
-                  <input
-                    type="url"
-                    value={customUrl}
-                    onChange={(e) => setCustomUrl(e.target.value)}
-                    placeholder="音频直链 URL (必填)"
-                    className="w-full rounded-xl border border-black/10 bg-w dark:border-white/10 dark:bg-neutral-800 px-2.5 py-1.5 font-mono text-[11px] outline-none focus:border-theme"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddCustomTrack}
-                    className={`w-full py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
-                      customStatus === "done"
-                        ? "bg-emerald-500 text-white"
-                        : "bg-theme text-white hover:bg-theme-hover shadow-2xs"
-                    }`}
-                  >
-                    <i className={customStatus === "done" ? "ri-check-line" : "ri-add-line"} />
-                    <span>{customStatus === "done" ? "已收录进歌单" : "加入待播歌单"}</span>
-                  </button>
-                </div>
-              )}
+                  <span>同步曲库</span>
+                  {syncCount > 0 ? <span className="font-mono text-[10px] text-theme">+{syncCount}</span> : null}
+                </button>
+              ) : null}
 
               <button
                 type="button"
-                onClick={() => setSettingsExpanded(!settingsExpanded)}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border border-black/5 dark:border-white/5 hover:border-theme/40 text-neutral-600 dark:text-neutral-300 transition cursor-pointer"
+                onClick={() => setSettingsExpanded((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition cursor-pointer ${
+                  settingsExpanded
+                    ? "border-theme/60 bg-theme/10 text-theme"
+                    : "border-hairline bg-surface text-ink-muted hover:border-theme/50 hover:text-ink"
+                }`}
               >
-                <div className="flex items-center gap-2">
-                  <i className="ri-settings-4-line text-xs" />
-                  <span>电台参数设置</span>
-                </div>
-                <i className={`ri-arrow-${settingsExpanded ? "up" : "down"}-s-line text-xs`} />
+                <i className="ri-settings-4-line text-sm" aria-hidden="true" />
+                <span>设置</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleSave}
                 disabled={saveStatus === "saving"}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-theme hover:bg-theme-hover shadow-xs active:scale-95 transition cursor-pointer"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                  saveStatus === "saved"
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                    : saveStatus === "error"
+                    ? "border-rose-500/40 bg-rose-500/10 text-rose-500"
+                    : "border-hairline bg-surface text-ink hover:border-theme/50 hover:text-theme"
+                }`}
               >
-                {saveStatus === "saving" && <i className="ri-loader-4-line animate-spin text-xs" />}
-                {saveStatus === "saved" && <i className="ri-check-line text-xs" />}
-                <span>{saveStatus === "saving" ? "保存中..." : saveStatus === "saved" ? "已保存" : "保存电台配置"}</span>
+                {saveStatus === "saving" ? (
+                  <i className="ri-loader-4-line animate-spin text-sm" aria-hidden="true" />
+                ) : saveStatus === "saved" ? (
+                  <i className="ri-check-line text-sm" aria-hidden="true" />
+                ) : (
+                  <i className="ri-save-3-line text-sm" aria-hidden="true" />
+                )}
+                <span>
+                  {saveStatus === "saving"
+                    ? "保存中…"
+                    : saveStatus === "saved"
+                    ? "已保存"
+                    : saveStatus === "error"
+                    ? "保存失败"
+                    : "保存"}
+                </span>
               </button>
-            </div>
+            </>
           ) : null}
-          <div className="pt-2 border-t border-black/5 dark:border-white/5">
-            <Link
-              href="/"
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-neutral-600 dark:text-neutral-300 hover:text-theme hover:bg-theme/5 transition cursor-pointer"
+        </div>
+      </header>
+
+      {/* Expandable Inline Custom URL Bar (Admin-only) */}
+      {isAdmin && customTrackExpanded ? (
+        <section className="rounded-2xl border border-hairline bg-surface p-4 ani-show">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+              <i className="ri-link text-theme" aria-hidden="true" />
+              <span>导入外部音频直链</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setCustomTrackExpanded(false)}
+              aria-label="收起直链导入"
+              className="rounded-md p-1 text-ink-muted hover:text-ink transition cursor-pointer"
             >
-              <i className="ri-arrow-left-line" />
-              <span>返回画廊首页</span>
-            </Link>
+              <i className="ri-close-line text-sm" aria-hidden="true" />
+            </button>
           </div>
-        </aside>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+            <input
+              type="text"
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              placeholder="曲名（必填）"
+              className="sm:col-span-3 rounded-xl border border-hairline bg-canvas/60 px-3 py-2 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme transition"
+            />
+            <input
+              type="text"
+              value={customArtist}
+              onChange={(e) => setCustomArtist(e.target.value)}
+              placeholder="歌手（选填）"
+              className="sm:col-span-3 rounded-xl border border-hairline bg-canvas/60 px-3 py-2 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme transition"
+            />
+            <input
+              type="url"
+              value={customUrl}
+              onChange={(e) => setCustomUrl(e.target.value)}
+              placeholder="音频直链 URL（必填）"
+              className="sm:col-span-4 rounded-xl border border-hairline bg-canvas/60 px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme transition"
+            />
+            <button
+              type="button"
+              onClick={handleAddCustomTrack}
+              className={`sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-white transition cursor-pointer ${
+                customStatus === "done"
+                  ? "bg-emerald-600"
+                  : "bg-theme hover:bg-theme-hover"
+              }`}
+            >
+              <i className={customStatus === "done" ? "ri-check-line" : "ri-add-line"} aria-hidden="true" />
+              <span>{customStatus === "done" ? "已加入队列" : "加入队列"}</span>
+            </button>
+          </div>
+        </section>
+      ) : null}
 
-        {/* 右侧：主体音乐画布 (Cover Art Grid / Queue Table / Explore Stream) */}
-        <main className="flex-1 min-w-0 w-full space-y-4">
-          {/* 🌟 1. 顶部全功能微光音乐播放底座 (置顶常显，进入即见，绝不下滚) */}
-          <BottomPlayerDock mode="top" />
-
-          {/* 2. 电台参数折叠设置抽屉 */}
-      <MusicSettingsDrawer
-        expanded={settingsExpanded}
-        onClose={() => setSettingsExpanded(false)}
-        musicEnabled={musicEnabled}
-        setMusicEnabled={setMusicEnabled}
-        musicAutoPlay={musicAutoPlay}
-        setMusicAutoPlay={setMusicAutoPlay}
-        musicPosition={musicPosition}
-        setMusicPosition={setMusicPosition}
-        openlistMusicUrl={openlistMusicUrl}
-        setOpenlistMusicUrl={setOpenlistMusicUrl}
-        gdSource={gdSource}
-        setGdSource={setGdSource}
-        onSyncOpenList={handleSyncOpenList}
-        openListSyncStatus={openListSyncStatus}
-        syncCount={syncCount}
-      />
-
-      {/* 3.5 视界 0: Navidrome 级专辑封面墙 */}
-      {activeTab === "albums" && (
-        <AlbumWallView
-          tracks={player.playlist}
-          currentTrack={player.currentTrack}
-          isPlaying={player.isPlaying}
-          onPlay={(t: MusicTrack) => player.play(t)}
-          onPause={() => player.pause()}
-          onPlayAlbum={(tracks: MusicTrack[]) => {
-            if (tracks[0]) player.play(tracks[0]);
-          }}
+      {/* Settings Drawer (Admin-only) */}
+      {isAdmin ? (
+        <MusicSettingsDrawer
+          expanded={settingsExpanded}
+          onClose={() => setSettingsExpanded(false)}
+          musicEnabled={musicEnabled}
+          setMusicEnabled={setMusicEnabled}
+          musicAutoPlay={musicAutoPlay}
+          setMusicAutoPlay={setMusicAutoPlay}
+          musicPosition={musicPosition}
+          setMusicPosition={setMusicPosition}
+          openlistMusicUrl={openlistMusicUrl}
+          setOpenlistMusicUrl={setOpenlistMusicUrl}
+          gdSource={gdSource}
+          setGdSource={setGdSource}
+          onSyncOpenList={handleSyncOpenList}
+          openListSyncStatus={openListSyncStatus}
+          syncCount={syncCount}
         />
-      )}
+      ) : null}
 
-      {/* 4. 视界 A: 音廊资产 */}
-      {isAdmin && activeTab === "gallery" && (
-        <div
-          onDragEnter={uploadQueue.handleDragEnter}
-          onDragOver={uploadQueue.handleDragOver}
-          onDragLeave={uploadQueue.handleDragLeave}
-          onDrop={uploadQueue.handleDrop}
-          className={`flex flex-col gap-3.5 ani-show relative ${uploadQueue.isDragOverGallery ? "ring-2 ring-theme/50 rounded-2xl bg-theme/5" : ""}`}
+      {/* Ambient Now Playing Hero Strip (shown when a track is active) */}
+      {activeTrack ? (
+        <section
+          aria-label="当前播放"
+          className="relative overflow-hidden rounded-2xl border border-hairline bg-surface/90 px-5 py-4 sm:px-6 sm:py-5"
         >
-          {uploadQueue.isDragOverGallery && (
-            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center rounded-2xl bg-w/80 backdrop-blur-md border-2 border-dashed border-theme ani-show pointer-events-none">
-              <i className="ri-folder-music-line text-4xl text-theme animate-bounce" />
-              <p className="mt-2 text-sm font-bold t-primary">松开即可导入所有音频文件与文件夹...</p>
-              <p className="text-xs text-neutral-400 mt-1">自动识别音频格式 · 自动递归解析子目录 · 自动重复排重</p>
-            </div>
-          )}
-
-          {/* 上传任务状态中枢面板 */}
-          {(uploadQueue.showUploadPanel || uploadQueue.uploadTasks.length > 0) && (
-            <AudioUploadCenter
-              uploadTasks={uploadQueue.uploadTasks}
-              filteredUploadTasks={uploadQueue.filteredUploadTasks}
-              uploadStats={uploadQueue.uploadStats}
-              uploadFilterTab={uploadQueue.uploadFilterTab}
-              setUploadFilterTab={uploadQueue.setUploadFilterTab}
-              onStartAll={uploadQueue.handleStartAllUploads}
-              onPauseAll={uploadQueue.handlePauseAllUploads}
-              onRetryFailed={uploadQueue.handleRetryAllFailed}
-              onClearPanel={uploadQueue.handleClearTaskPanel}
-              onClosePanel={() => uploadQueue.setShowUploadPanel(false)}
-              onPauseTask={uploadQueue.handlePauseTask}
-              onResumeTask={uploadQueue.handleResumeTask}
-              onCancelTask={uploadQueue.handleCancelTask}
+          {/* Softly blurred artwork ambient backdrop */}
+          {activeTrack.pic ? (
+            <img
+              src={activeTrack.pic}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-[0.14] blur-3xl saturate-150"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-theme/[0.08] via-transparent to-theme/[0.04]"
             />
           )}
 
-          <GalleryView
-            displayLayout={displayLayout}
-            setDisplayLayout={setDisplayLayout}
-            gridColumns={gridColumns}
-            setGridColumns={setGridColumns}
-            r2Files={r2Files}
-            filteredR2Files={filteredR2Files}
-            searchR2Query={searchR2Query}
-            setSearchR2Query={setSearchR2Query}
-            sortR2By={sortR2By}
-            setSortR2By={setSortR2By}
-            selectedR2Keys={selectedR2Keys}
-            setSelectedR2Keys={setSelectedR2Keys}
-            editingR2Key={editingR2Key}
-            setEditingR2Key={setEditingR2Key}
-            editingR2Name={editingR2Name}
-            setEditingR2Name={setEditingR2Name}
-            onSaveRenameR2={handleSaveRenameR2}
-            autoFetchingAllCovers={autoFetchingAllCovers}
-            onAutoFetchAllMissingCovers={handleAutoFetchAllMissingCovers}
-            onBatchImportR2Selected={handleBatchImportR2Selected}
-            onImportAllR2ToQueue={handleImportAllR2ToQueue}
-            onImportR2ToQueue={handleImportR2ToQueue}
-            onDeleteR2PhysicalFile={handleDeleteR2PhysicalFile}
-            onOpenCoverModal={(file: R2MusicFileItem) => {
-              setCoverTargetFile(file);
-              setCoverInputUrl(file.pic || "");
-            }}
-            onTriggerUploadClick={() => uploadQueue.audioFilesInputRef.current?.click()}
-            onRefreshR2={loadR2Files}
-            loadingR2={loadingR2}
-            playlist={player.playlist}
-            currentTrack={player.currentTrack}
-            isPlaying={player.isPlaying}
-            onPlayTrack={(t: MusicTrack) => player.play(t)}
-            onPauseTrack={() => player.pause()}
-          />
-        </div>
-      )}
+          <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl border border-hairline bg-canvas shadow-md">
+                {activeTrack.pic ? (
+                  <img
+                    src={activeTrack.pic}
+                    alt={activeTrack.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="h-full w-full p-2">
+                    <VinylDiscArt isPlaying={player.isPlaying} className="h-full w-full" />
+                  </div>
+                )}
+              </div>
 
-      {/* 5. 视界 B: 播放列表 */}
-      {activeTab === "playlist" && (
-        <div className="flex flex-col gap-3.5 ani-show">
-          <PlaylistDataGrid
-            isAdmin={isAdmin}
-            displayedPlaylist={displayedPlaylist}
-            fullPlaylist={player.playlist}
+              <div className="min-w-0 space-y-1">
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-theme">
+                  {player.isPlaying ? "NOW PLAYING" : "PAUSED"}
+                </p>
+                <h2 className="truncate text-base sm:text-xl font-semibold text-ink">
+                  {activeTrack.name}
+                </h2>
+                <p className="truncate text-xs sm:text-sm text-ink-muted">
+                  {activeTrack.artist || "未知歌手"}
+                  {activeTrack.album ? ` · ${activeTrack.album}` : ""}
+                </p>
+                {player.currentLyricText ? (
+                  <p className="truncate pt-0.5 text-xs text-theme/90">
+                    {player.currentLyricText}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <button
+                type="button"
+                onClick={player.prev}
+                aria-label="上一曲"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-elevated/80 text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer backdrop-blur-md"
+              >
+                <i className="ri-skip-back-fill text-sm" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={player.togglePlay}
+                aria-label={player.isPlaying ? "暂停" : "播放"}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-theme text-white shadow-sm hover:bg-theme-hover active:scale-95 transition cursor-pointer"
+              >
+                <i
+                  className={player.isPlaying ? "ri-pause-fill text-lg" : "ri-play-fill text-lg translate-x-0.5"}
+                  aria-hidden="true"
+                />
+              </button>
+              <button
+                type="button"
+                onClick={player.next}
+                aria-label="下一曲"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-elevated/80 text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer backdrop-blur-md"
+              >
+                <i className="ri-skip-forward-fill text-sm" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Hairline Horizontal Tab Bar */}
+      <nav
+        aria-label="音廊视图切换"
+        className="flex items-center gap-1 sm:gap-6 overflow-x-auto no-scrollbar border-b border-hairline"
+      >
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative inline-flex shrink-0 items-center gap-1.5 px-2.5 sm:px-1 pb-3 pt-1 text-xs sm:text-sm font-medium transition cursor-pointer ${
+                isActive ? "text-ink font-semibold" : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              <i className={`${tab.icon} text-sm ${isActive ? "text-theme" : ""}`} aria-hidden="true" />
+              <span>{tab.label}</span>
+              {typeof tab.count === "number" ? (
+                <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                  {tab.count}
+                </span>
+              ) : null}
+              {isActive ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-theme"
+                />
+              ) : null}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Spacious Full-Width Stage */}
+      <main className="w-full min-w-0">
+        {activeTab === "albums" ? (
+          <AlbumWallView
+            tracks={player.playlist}
             currentTrack={player.currentTrack}
             isPlaying={player.isPlaying}
-            selectedTrackIds={selectedTrackIds}
-            onSelectTrack={(id: string | number, selected: boolean) => {
-              const s = new Set(selectedTrackIds);
-              if (selected) s.add(id);
-              else s.delete(id);
-              setSelectedTrackIds(s);
-            }}
-            onToggleSelectAll={handleToggleSelectAll}
-            onInvertSelect={handleInvertSelect}
-            playlistFilterMode={playlistFilterMode}
-            setPlaylistFilterMode={setPlaylistFilterMode}
-            selectedGroupTag={selectedGroupTag}
-            setSelectedGroupTag={setSelectedGroupTag}
-            customGroups={customGroups}
-            showNewGroupInput={showNewGroupInput}
-            setShowNewGroupInput={setShowNewGroupInput}
-            newGroupName={newGroupName}
-            setNewGroupName={setNewGroupName}
-            onAssignGroup={handleAssignGroup}
-            onBatchMoveToTop={handleBatchMoveToTop}
-            onBatchPersistR2={handleBatchPersistR2}
-            onBatchDelete={handleBatchDelete}
-            onResetPlaylist={async () => {
-              player.clearPlaylist();
-              try {
-                await client.config.update("client", { "music.playlist": "[]" });
-              } catch {}
-            }}
-            persistR2Status={persistR2Status}
-            persistingTrackId={persistingTrackId}
-            onSingleTrackPersist={handleSingleTrackPersist}
-            onMoveTrackToIndex={handleMoveTrackToIndex}
-            onMoveToTop={handleMoveToTop}
             onPlay={(t: MusicTrack) => player.play(t)}
             onPause={() => player.pause()}
-            onDeleteTrack={handleDeleteTrack}
+            onPlayAlbum={(tracks: MusicTrack[]) => {
+              if (tracks[0]) player.play(tracks[0]);
+            }}
           />
-        </div>
-      )}
+        ) : null}
 
-        {/* 6. 视界 C: 曲库探索 */}
-        {activeTab === "explore" && (
+        {activeTab === "playlist" ? (
+          <div className="flex flex-col gap-4 ani-show">
+            <PlaylistDataGrid
+              isAdmin={isAdmin}
+              displayedPlaylist={displayedPlaylist}
+              fullPlaylist={player.playlist}
+              currentTrack={player.currentTrack}
+              isPlaying={player.isPlaying}
+              selectedTrackIds={selectedTrackIds}
+              onSelectTrack={(id: string | number, selected: boolean) => {
+                const s = new Set(selectedTrackIds);
+                if (selected) s.add(id);
+                else s.delete(id);
+                setSelectedTrackIds(s);
+              }}
+              onToggleSelectAll={handleToggleSelectAll}
+              onInvertSelect={handleInvertSelect}
+              playlistFilterMode={playlistFilterMode}
+              setPlaylistFilterMode={setPlaylistFilterMode}
+              selectedGroupTag={selectedGroupTag}
+              setSelectedGroupTag={setSelectedGroupTag}
+              customGroups={customGroups}
+              showNewGroupInput={showNewGroupInput}
+              setShowNewGroupInput={setShowNewGroupInput}
+              newGroupName={newGroupName}
+              setNewGroupName={setNewGroupName}
+              onAssignGroup={handleAssignGroup}
+              onBatchMoveToTop={handleBatchMoveToTop}
+              onBatchPersistR2={handleBatchPersistR2}
+              onBatchDelete={handleBatchDelete}
+              onResetPlaylist={async () => {
+                player.clearPlaylist();
+                try {
+                  await client.config.update("client", { "music.playlist": "[]" });
+                } catch {}
+              }}
+              persistR2Status={persistR2Status}
+              persistingTrackId={persistingTrackId}
+              onSingleTrackPersist={handleSingleTrackPersist}
+              onMoveTrackToIndex={handleMoveTrackToIndex}
+              onMoveToTop={handleMoveToTop}
+              onPlay={(t: MusicTrack) => player.play(t)}
+              onPause={() => player.pause()}
+              onDeleteTrack={handleDeleteTrack}
+            />
+          </div>
+        ) : null}
+
+        {activeTab === "explore" ? (
           <ExploreView
             isAdmin={isAdmin}
             autoPersistR2={autoPersistR2}
@@ -1177,23 +1142,99 @@ export function AdminMusicPage() {
             onResolveAndPlay={handleResolveAndPlay}
             playlist={player.playlist}
           />
-        )}
+        ) : null}
+
+        {isAdmin && activeTab === "gallery" ? (
+          <div
+            onDragEnter={uploadQueue.handleDragEnter}
+            onDragOver={uploadQueue.handleDragOver}
+            onDragLeave={uploadQueue.handleDragLeave}
+            onDrop={uploadQueue.handleDrop}
+            className={`relative flex flex-col gap-4 ani-show ${
+              uploadQueue.isDragOverGallery ? "rounded-2xl bg-theme/5 ring-2 ring-theme/40" : ""
+            }`}
+          >
+            {uploadQueue.isDragOverGallery ? (
+              <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-theme bg-elevated/85 backdrop-blur-md ani-show">
+                <i className="ri-folder-music-line text-4xl text-theme" aria-hidden="true" />
+                <p className="mt-2 text-sm font-semibold text-ink">松开以导入音频文件与目录</p>
+                <p className="mt-1 text-xs text-ink-muted">自动解析子目录并过滤重复曲目</p>
+              </div>
+            ) : null}
+
+            {uploadQueue.showUploadPanel || uploadQueue.uploadTasks.length > 0 ? (
+              <AudioUploadCenter
+                uploadTasks={uploadQueue.uploadTasks}
+                filteredUploadTasks={uploadQueue.filteredUploadTasks}
+                uploadStats={uploadQueue.uploadStats}
+                uploadFilterTab={uploadQueue.uploadFilterTab}
+                setUploadFilterTab={uploadQueue.setUploadFilterTab}
+                onStartAll={uploadQueue.handleStartAllUploads}
+                onPauseAll={uploadQueue.handlePauseAllUploads}
+                onRetryFailed={uploadQueue.handleRetryAllFailed}
+                onClearPanel={uploadQueue.handleClearTaskPanel}
+                onClosePanel={() => uploadQueue.setShowUploadPanel(false)}
+                onPauseTask={uploadQueue.handlePauseTask}
+                onResumeTask={uploadQueue.handleResumeTask}
+                onCancelTask={uploadQueue.handleCancelTask}
+              />
+            ) : null}
+
+            <GalleryView
+              displayLayout={displayLayout}
+              setDisplayLayout={setDisplayLayout}
+              gridColumns={gridColumns}
+              setGridColumns={setGridColumns}
+              r2Files={r2Files}
+              filteredR2Files={filteredR2Files}
+              searchR2Query={searchR2Query}
+              setSearchR2Query={setSearchR2Query}
+              sortR2By={sortR2By}
+              setSortR2By={setSortR2By}
+              selectedR2Keys={selectedR2Keys}
+              setSelectedR2Keys={setSelectedR2Keys}
+              editingR2Key={editingR2Key}
+              setEditingR2Key={setEditingR2Key}
+              editingR2Name={editingR2Name}
+              setEditingR2Name={setEditingR2Name}
+              onSaveRenameR2={handleSaveRenameR2}
+              autoFetchingAllCovers={autoFetchingAllCovers}
+              onAutoFetchAllMissingCovers={handleAutoFetchAllMissingCovers}
+              onBatchImportR2Selected={handleBatchImportR2Selected}
+              onImportAllR2ToQueue={handleImportAllR2ToQueue}
+              onImportR2ToQueue={handleImportR2ToQueue}
+              onDeleteR2PhysicalFile={handleDeleteR2PhysicalFile}
+              onOpenCoverModal={(file: R2MusicFileItem) => {
+                setCoverTargetFile(file);
+                setCoverInputUrl(file.pic || "");
+              }}
+              onTriggerUploadClick={() => uploadQueue.audioFilesInputRef.current?.click()}
+              onRefreshR2={loadR2Files}
+              loadingR2={loadingR2}
+              playlist={player.playlist}
+              currentTrack={player.currentTrack}
+              isPlaying={player.isPlaying}
+              onPlayTrack={(t: MusicTrack) => player.play(t)}
+              onPauseTrack={() => player.pause()}
+            />
+          </div>
+        ) : null}
       </main>
-    </div>
 
-      {/* 封面修改 Portal 弹窗 */}
-      <CoverEditModal
-        coverTargetFile={coverTargetFile}
-        coverInputUrl={coverInputUrl}
-        setCoverInputUrl={setCoverInputUrl}
-        onClose={() => setCoverTargetFile(null)}
-        onSave={handleSaveCover}
-        onAutoSniff={handleAutoFetchSingleCover}
-        onOpenMediaPicker={() => setIsR2MediaPickerOpen(true)}
-      />
+      {/* 封面修改弹窗（仅管理员） */}
+      {isAdmin ? (
+        <CoverEditModal
+          coverTargetFile={coverTargetFile}
+          coverInputUrl={coverInputUrl}
+          setCoverInputUrl={setCoverInputUrl}
+          onClose={() => setCoverTargetFile(null)}
+          onSave={handleSaveCover}
+          onAutoSniff={handleAutoFetchSingleCover}
+          onOpenMediaPicker={() => setIsR2MediaPickerOpen(true)}
+        />
+      ) : null}
 
-      {/* R2 媒体库图片选择器 */}
-      {isR2MediaPickerOpen && (
+      {isAdmin && isR2MediaPickerOpen ? (
         <R2MediaPickerModal
           isOpen={isR2MediaPickerOpen}
           onClose={() => setIsR2MediaPickerOpen(false)}
@@ -1201,9 +1242,9 @@ export function AdminMusicPage() {
             setCoverInputUrl(url);
             setIsR2MediaPickerOpen(false);
           }}
-          title="挑选专辑封面图片"
+          title="选择唱片封面"
         />
-      )}
+      ) : null}
     </div>
   );
 }

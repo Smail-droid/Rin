@@ -180,7 +180,7 @@ describe("Shared PageHeader & container alignment", () => {
       });
 
       const main = container.querySelector("main") as HTMLElement;
-      expect(main.className).toContain("max-w-6xl");
+      expect(main.className).toContain("max-w-[1440px]");
 
       const header = container.querySelector("header[data-page-header-mode='clean']") as HTMLElement;
       expect(header).not.toBeNull();
@@ -239,7 +239,7 @@ describe("Shared PageHeader & container alignment", () => {
     await waitFor(() => {
       expect(timelineRender.container.querySelector("header[data-page-header-mode]")).not.toBeNull();
     });
-    expect(timelineRender.container.querySelector("main")?.className).toContain("max-w-6xl");
+    expect(timelineRender.container.querySelector("main")?.className).toContain("max-w-[1440px]");
     expect(timelineRender.getByText("CHRONICLE · 2").isConnected).toBe(true);
     timelineRender.unmount();
 
@@ -256,7 +256,7 @@ describe("Shared PageHeader & container alignment", () => {
     await waitFor(() => {
       expect(momentsRender.container.querySelector("header[data-page-header-mode]")).not.toBeNull();
     });
-    expect(momentsRender.container.querySelector("main")?.className).toContain("max-w-6xl");
+    expect(momentsRender.container.querySelector("main")?.className).toContain("max-w-[1440px]");
     expect(momentsRender.getByText("MOMENTS · 1").isConnected).toBe(true);
     expect(momentsRender.queryByText(/返回画廊|back_to_gallery/)).toBeNull();
     expect(momentsRender.getByRole("button", { name: /记录新灵感|moments\.new_moment/ }).isConnected).toBe(true);

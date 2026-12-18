@@ -54,7 +54,7 @@ export function AdminLayout({
 
   const toggleTheme = () => {
     const current = getStoredThemeMode();
-    const next: ThemeMode = current === "dark" ? "light" : "dark";
+    const next: ThemeMode = current === "light" ? "dusk" : current === "dusk" ? "dark" : "light";
     setThemeMode(next);
   };
 

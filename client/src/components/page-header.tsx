@@ -7,7 +7,8 @@ import {
 } from "../utils/theme-color";
 import { ImageWithFallback } from "./image-with-fallback";
 
-export const GALLERY_CONTAINER_CLASS = "w-full max-w-6xl mx-auto px-4 sm:px-6";
+export const GALLERY_CONTAINER_CLASS =
+  "w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8";
 
 export type PageHeaderMode = "clean" | "banner" | "hidden";
 
@@ -60,22 +61,22 @@ export function PageHeader({
     <h1
       data-title-font={resolvedFont}
       data-title-effect={resolvedEffect}
-      className={`rin-page-title text-2xl sm:text-3xl font-bold tracking-tight text-[rgb(var(--rin-ink-rgb))] ${fontClass} ${effectClass}`.trim()}
+      className={`rin-page-title text-2xl sm:text-[1.875rem] leading-tight font-bold tracking-tight text-ink ${fontClass} ${effectClass}`.trim()}
     >
       {title}
     </h1>
   );
 
   const metaBlock = (
-    <div className="min-w-0 space-y-1.5">
+    <div className="min-w-0 space-y-1">
       {eyebrow ? (
-        <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-[rgb(var(--rin-ink-muted-rgb))]">
+        <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-ink-muted">
           {eyebrow}
         </p>
       ) : null}
       {headingNode}
       {subtitle ? (
-        <div className="text-xs sm:text-sm text-[rgb(var(--rin-ink-muted-rgb))] leading-relaxed">
+        <div className="text-xs sm:text-sm text-ink-muted leading-relaxed pt-0.5">
           {subtitle}
         </div>
       ) : null}
@@ -86,7 +87,7 @@ export function PageHeader({
     return (
       <header
         data-page-header-mode="banner"
-        className={`relative w-full rounded-3xl overflow-hidden mb-6 p-6 sm:p-7 border rin-hairline bg-[rgb(var(--rin-surface-rgb))] bg-gradient-to-br from-theme/[0.08] via-theme-secondary/[0.04] to-transparent shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${className}`.trim()}
+        className={`relative w-full rounded-2xl overflow-hidden mb-5 p-5 sm:p-6 border border-hairline bg-surface bg-gradient-to-br from-theme/[0.06] via-theme-secondary/[0.03] to-transparent flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${className}`.trim()}
       >
         {bannerUrl ? (
           <img
@@ -102,13 +103,13 @@ export function PageHeader({
               src={avatar}
               alt={typeof title === "string" ? title : ""}
               fallbackText={typeof title === "string" ? title : undefined}
-              className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl border rin-hairline shrink-0 shadow-xs"
+              className="h-12 w-12 sm:h-14 sm:w-14 rounded-xl border border-hairline shrink-0"
             />
           ) : null}
           {metaBlock}
         </div>
         {actions ? (
-          <div className="relative z-10 flex items-center gap-2.5 flex-wrap shrink-0 self-start sm:self-center">
+          <div className="relative z-10 flex items-center gap-2 flex-wrap shrink-0 self-start sm:self-center">
             {actions}
           </div>
         ) : null}
@@ -119,11 +120,11 @@ export function PageHeader({
   return (
     <header
       data-page-header-mode="clean"
-      className={`w-full border-b border-black/[0.06] dark:border-white/[0.08] pb-5 mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 ${className}`.trim()}
+      className={`w-full border-b border-hairline pb-4 mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3.5 ${className}`.trim()}
     >
       {metaBlock}
       {actions ? (
-        <div className="flex items-center gap-2.5 flex-wrap shrink-0 self-start sm:self-end">
+        <div className="flex items-center gap-2 flex-wrap shrink-0 self-start sm:self-end">
           {actions}
         </div>
       ) : null}

@@ -26,7 +26,7 @@ export function resolveTrackAlbumTitle(track: MusicTrack): string {
   const album = track.album?.trim();
   if (album) return album;
   if (track.source === "r2" || (track.url && track.url.includes("/api/blob/"))) {
-    return "云端音廊";
+    return "音廊精选";
   }
   return "精选单曲";
 }
@@ -116,7 +116,7 @@ export function AlbumWallView({
                 ? `${entry.artists.slice(0, 2).join(" / ")} 等`
                 : entry.artists.join(" / ")
             } · ${entry.tracks.length} 首`
-          : `${entry.albums.length} 张专辑 · ${entry.tracks.length} 首`;
+          : `${entry.albums.length} 张唱片 · ${entry.tracks.length} 首`;
 
       return {
         key,
@@ -162,18 +162,18 @@ export function AlbumWallView({
   };
 
   return (
-    <div className="flex flex-col gap-4 ani-show">
-      {/* 顶部聚合与瞬时筛选控制栏 */}
-      <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex flex-col gap-5 ani-show">
+      {/* 聚合模式与筛选条 */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-[rgb(var(--rin-hairline-rgb)/0.65)] bg-[rgb(var(--rin-ink-rgb)/0.04)] p-0.5 text-xs">
+          <div className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-surface p-0.5 text-xs">
             <button
               type="button"
               onClick={() => handleGroupModeChange("album")}
-              className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
+              className={`rounded-lg px-3 py-1 font-medium transition cursor-pointer ${
                 groupBy === "album"
-                  ? "bg-[rgb(var(--rin-surface-rgb))] text-theme font-bold shadow-2xs"
-                  : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                  ? "bg-elevated text-theme font-semibold shadow-2xs"
+                  : "text-ink-muted hover:text-ink"
               }`}
             >
               按专辑聚合
@@ -181,52 +181,52 @@ export function AlbumWallView({
             <button
               type="button"
               onClick={() => handleGroupModeChange("artist")}
-              className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
+              className={`rounded-lg px-3 py-1 font-medium transition cursor-pointer ${
                 groupBy === "artist"
-                  ? "bg-[rgb(var(--rin-surface-rgb))] text-theme font-bold shadow-2xs"
-                  : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                  ? "bg-elevated text-theme font-semibold shadow-2xs"
+                  : "text-ink-muted hover:text-ink"
               }`}
             >
               按歌手聚合
             </button>
           </div>
 
-          <span className="text-[11px] font-mono text-[rgb(var(--rin-ink-muted-rgb))]">
+          <span className="font-mono text-[11px] text-ink-muted">
             {filteredGroups.length} {groupBy === "album" ? "张专辑" : "位歌手"} · {tracks.length} 首曲目
           </span>
         </div>
 
         <div className="relative w-full sm:w-64">
-          <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[rgb(var(--rin-ink-muted-rgb))] pointer-events-none" />
+          <i className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted" aria-hidden="true" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={groupBy === "album" ? "筛选专辑、歌手或曲名..." : "筛选歌手、专辑或曲名..."}
-            className="w-full rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb)/0.65)] pl-8 pr-7 py-1.5 text-xs text-[rgb(var(--rin-ink-rgb))] placeholder:text-[rgb(var(--rin-ink-muted-rgb))] outline-none focus:border-theme transition"
+            className="w-full rounded-xl border border-hairline bg-surface pl-8 pr-7 py-1.5 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme transition"
           />
           {searchQuery ? (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="清空筛选"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))] cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-muted hover:text-ink cursor-pointer"
             >
-              <i className="ri-close-line" />
+              <i className="ri-close-line" aria-hidden="true" />
             </button>
           ) : null}
         </div>
       </div>
 
-      {/* 展开的专辑 / 歌手内联曲目面板 */}
+      {/* 展开的专辑 / 歌手曲目面板 */}
       {selectedGroup ? (
         <section
           aria-label={`专辑详情：${selectedGroup.title}`}
-          className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-4 sm:p-5 shadow-xs space-y-4 ani-show"
+          className="rounded-2xl border border-hairline bg-surface p-4 sm:p-5 space-y-4 ani-show"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[rgb(var(--rin-hairline-rgb)/0.65)]">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb)/0.65)] overflow-hidden shrink-0 flex items-center justify-center">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-hairline">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl border border-hairline bg-canvas overflow-hidden shrink-0 flex items-center justify-center">
                 {selectedGroup.coverUrl ? (
                   <img
                     src={selectedGroup.coverUrl}
@@ -240,14 +240,14 @@ export function AlbumWallView({
                 )}
               </div>
               <div className="min-w-0 space-y-1">
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-theme">
-                  <i className={groupBy === "album" ? "ri-album-line" : "ri-user-voice-line"} />
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-theme">
+                  <i className={groupBy === "album" ? "ri-album-line" : "ri-user-voice-line"} aria-hidden="true" />
                   <span>{groupBy === "album" ? "专辑曲目" : "歌手作品集"}</span>
                 </span>
-                <h3 className="text-sm sm:text-base font-bold text-[rgb(var(--rin-ink-rgb))] truncate">
+                <h3 className="text-sm sm:text-base font-semibold text-ink truncate">
                   {selectedGroup.title}
                 </h3>
-                <p className="text-xs text-[rgb(var(--rin-ink-muted-rgb))] truncate">
+                <p className="text-xs text-ink-muted truncate">
                   {selectedGroup.subtitle}
                 </p>
               </div>
@@ -263,23 +263,23 @@ export function AlbumWallView({
                     onPlay(selectedGroup.tracks[0]);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-theme text-white text-xs font-bold shadow-2xs hover:bg-theme-hover active:scale-95 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-theme-hover active:scale-95 transition cursor-pointer"
               >
-                <i className="ri-play-fill text-sm" />
+                <i className="ri-play-fill text-sm" aria-hidden="true" />
                 <span>全部播放</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedGroupKey(null)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-xs font-semibold text-[rgb(var(--rin-ink-rgb))] hover:border-theme/50 hover:text-theme transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-elevated px-3 py-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer"
               >
-                <i className="ri-arrow-left-line text-sm" />
-                <span>返回全部专辑</span>
+                <i className="ri-arrow-left-line text-sm" aria-hidden="true" />
+                <span>返回唱片墙</span>
               </button>
             </div>
           </div>
 
-          <div className="divide-y divide-[rgb(var(--rin-hairline-rgb)/0.55)] rounded-xl border border-[rgb(var(--rin-hairline-rgb))] overflow-hidden">
+          <div className="divide-y divide-hairline/70 rounded-xl border border-hairline overflow-hidden">
             {selectedGroup.tracks.map((track, idx) => {
               const isTrackCurrent = currentTrack ? isSameTrack(currentTrack, track) : false;
               const isTrackPlaying = isTrackCurrent && isPlaying;
@@ -289,18 +289,16 @@ export function AlbumWallView({
                 <div
                   key={`${track.id}-${idx}`}
                   className={`flex items-center justify-between gap-3 px-3 py-2.5 text-xs transition ${
-                    isTrackCurrent
-                      ? "bg-theme/[0.06]"
-                      : "hover:bg-[rgb(var(--rin-ink-rgb)/0.025)]"
+                    isTrackCurrent ? "bg-theme/[0.06]" : "hover:bg-ink/[0.03]"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span
                       className={`w-5 text-center font-mono text-[11px] tabular-nums shrink-0 ${
-                        isTrackCurrent ? "text-theme font-bold" : "text-[rgb(var(--rin-ink-muted-rgb))]"
+                        isTrackCurrent ? "text-theme font-semibold" : "text-ink-muted"
                       }`}
                     >
-                      {isTrackPlaying ? "▶" : idx + 1}
+                      {isTrackPlaying ? <i className="ri-volume-up-line text-xs" aria-hidden="true" /> : idx + 1}
                     </span>
 
                     <button
@@ -317,18 +315,17 @@ export function AlbumWallView({
                           : "bg-theme/10 text-theme hover:bg-theme hover:text-white"
                       }`}
                     >
-                      <i className={isTrackPlaying ? "ri-pause-fill text-xs" : "ri-play-fill text-xs translate-x-0.5"} />
+                      <i
+                        className={isTrackPlaying ? "ri-pause-fill text-xs" : "ri-play-fill text-xs translate-x-0.5"}
+                        aria-hidden="true"
+                      />
                     </button>
 
                     <div className="min-w-0 flex-1">
-                      <div
-                        className={`font-semibold truncate ${
-                          isTrackCurrent ? "text-theme" : "text-[rgb(var(--rin-ink-rgb))]"
-                        }`}
-                      >
+                      <div className={`font-medium truncate ${isTrackCurrent ? "text-theme" : "text-ink"}`}>
                         {track.name}
                       </div>
-                      <div className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] truncate">
+                      <div className="text-[11px] text-ink-muted truncate">
                         {resolveTrackArtist(track)}
                         {groupBy === "artist" ? ` · ${resolveTrackAlbumTitle(track)}` : ""}
                       </div>
@@ -337,11 +334,11 @@ export function AlbumWallView({
 
                   <div className="flex items-center gap-2 shrink-0">
                     {durationText ? (
-                      <span className="font-mono text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] tabular-nums">
+                      <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                         {durationText}
                       </span>
                     ) : null}
-                    <span className="px-2 py-0.5 rounded-md border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb)/0.6)] font-mono text-[10px] text-[rgb(var(--rin-ink-muted-rgb))]">
+                    <span className="rounded-md border border-hairline bg-canvas/70 px-2 py-0.5 font-mono text-[10px] text-ink-muted">
                       {formatCleanSourceName(track)}
                     </span>
                   </div>
@@ -352,27 +349,27 @@ export function AlbumWallView({
         </section>
       ) : null}
 
-      {/* Navidrome 风格专辑封面墙网格 */}
+      {/* 唱片封面墙网格 */}
       {filteredGroups.length === 0 ? (
-        <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] py-16 px-4 text-center space-y-2">
-          <i className="ri-album-line text-3xl text-[rgb(var(--rin-ink-muted-rgb))] opacity-50" />
-          <p className="text-xs font-medium text-[rgb(var(--rin-ink-muted-rgb))]">
+        <div className="rounded-2xl border border-hairline bg-surface py-16 px-4 text-center space-y-2">
+          <i className="ri-album-line text-3xl text-ink-muted opacity-50" aria-hidden="true" />
+          <p className="text-xs font-medium text-ink-muted">
             {searchQuery.trim()
               ? `未找到匹配 “${searchQuery.trim()}” 的${groupBy === "album" ? "专辑" : "歌手"}`
-              : "当前曲库暂无可展示的专辑"}
+              : "当前曲库暂无可展示的唱片"}
           </p>
           {searchQuery.trim() ? (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="mt-1 inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-[rgb(var(--rin-hairline-rgb))] text-xs text-[rgb(var(--rin-ink-rgb))] hover:border-theme hover:text-theme transition cursor-pointer"
+              className="mt-1 inline-flex items-center gap-1 rounded-lg border border-hairline px-3 py-1 text-xs text-ink hover:border-theme hover:text-theme transition cursor-pointer"
             >
               清空筛选条件
             </button>
           ) : null}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
           {filteredGroups.map((group) => {
             const isSelected = selectedGroup?.key === group.key;
             const isGroupCurrent = Boolean(
@@ -386,14 +383,12 @@ export function AlbumWallView({
                 className={`group flex flex-col rounded-2xl p-1.5 -m-1.5 transition ${
                   isSelected
                     ? "ring-2 ring-theme/45 bg-theme/[0.04]"
-                    : "hover:bg-[rgb(var(--rin-ink-rgb)/0.025)]"
+                    : "hover:bg-ink/[0.025]"
                 }`}
               >
                 <div
-                  className={`relative aspect-square rounded-2xl border bg-[rgb(var(--rin-surface-rgb))] overflow-hidden ${
-                    isGroupCurrent
-                      ? "border-theme/70 shadow-sm"
-                      : "border-[rgb(var(--rin-hairline-rgb))]"
+                  className={`relative aspect-square rounded-xl border bg-surface overflow-hidden ${
+                    isGroupCurrent ? "border-theme/70 shadow-sm" : "border-hairline"
                   }`}
                 >
                   <button
@@ -409,7 +404,7 @@ export function AlbumWallView({
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="h-full w-full p-3 flex items-center justify-center bg-[rgb(var(--rin-canvas-rgb)/0.65)]">
+                      <div className="h-full w-full p-3 flex items-center justify-center bg-canvas/70">
                         <VinylDiscArt isPlaying={isGroupPlaying} className="h-full w-full" />
                       </div>
                     )}
@@ -418,7 +413,7 @@ export function AlbumWallView({
                   {isGroupPlaying ? (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-2 right-2 px-2 py-1 rounded-full bg-black/65 backdrop-blur-sm flex items-center gap-0.5 border border-white/15"
+                      className="pointer-events-none absolute top-2 right-2 px-2 py-1 rounded-full bg-black/60 backdrop-blur-sm flex items-center gap-0.5 border border-white/15"
                     >
                       <span className="w-0.5 h-2 bg-theme rounded-full animate-bounce [animation-delay:0ms]" />
                       <span className="w-0.5 h-3 bg-theme rounded-full animate-bounce [animation-delay:150ms]" />
@@ -447,6 +442,7 @@ export function AlbumWallView({
                             ? "ri-pause-fill text-lg"
                             : "ri-play-fill text-lg translate-x-0.5"
                         }
+                        aria-hidden="true"
                       />
                     </button>
                   </div>
@@ -455,18 +451,18 @@ export function AlbumWallView({
                 <button
                   type="button"
                   onClick={() => setSelectedGroupKey(isSelected ? null : group.key)}
-                  className="mt-2 px-0.5 text-left space-y-0.5 cursor-pointer focus:outline-none"
+                  className="mt-2.5 px-0.5 text-left space-y-0.5 cursor-pointer focus:outline-none"
                 >
                   <div
                     className={`truncate font-semibold text-xs ${
-                      isGroupCurrent ? "text-theme" : "text-[rgb(var(--rin-ink-rgb))]"
+                      isGroupCurrent ? "text-theme" : "text-ink"
                     }`}
                     title={group.title}
                   >
                     {group.title}
                   </div>
                   <div
-                    className="truncate text-[11px] text-[rgb(var(--rin-ink-muted-rgb))]"
+                    className="truncate text-[11px] text-ink-muted"
                     title={group.subtitle}
                   >
                     {group.subtitle}

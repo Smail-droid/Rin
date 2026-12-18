@@ -296,7 +296,7 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
 
         const main = container.querySelector("main");
         expect(main).not.toBeNull();
-        expect(main?.className).toContain("max-w-6xl");
+        expect(main?.className).toContain("max-w-[1440px]");
 
         const header = container.querySelector("header[data-page-header-mode]");
         expect(header).not.toBeNull();

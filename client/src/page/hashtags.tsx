@@ -7,7 +7,7 @@ import { client } from "../app/runtime";
 import { useAlert, useConfirm } from "../components/dialog";
 import { Waiting } from "../components/loading";
 import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header";
-import { SolidTagIcon, getTagColorTheme } from "../components/hashtag";
+import { getTagColorTheme } from "../components/hashtag";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { ProfileContext } from "../state/profile";
 import { siteName } from "../utils/constants";
@@ -27,52 +27,11 @@ type CloudStyle = "hairline" | "washi" | "minimal" | "pill";
 
 const getTagFeeds = (t: Hashtag): number => t.feeds ?? t.count ?? 0;
 
-const TAG_ROTATIONS = [
-  "-rotate-[2deg] translate-y-0",
-  "rotate-[1.5deg] translate-y-1",
-  "-rotate-[1deg] -translate-y-0.5",
-  "rotate-[2.2deg] translate-y-0.5",
-  "-rotate-[1.8deg] translate-y-1",
-  "rotate-[1.2deg] -translate-y-0.5",
-  "-rotate-[2.4deg] translate-y-0.5",
-  "rotate-[2deg] translate-y-0",
-  "-rotate-[1.2deg] translate-y-1",
-  "rotate-[0.8deg] -translate-y-0.5",
-];
-
-// 清亮明快的晶透书签色系
-const TAG_BOOKMARK_STYLES = [
-  {
-    card: "bg-sky-50/90 text-sky-700 border-sky-200/80 hover:border-sky-300 dark:bg-sky-950/45 dark:text-sky-300 dark:border-sky-800/50",
-    dot: "bg-sky-400",
-  },
-  {
-    card: "bg-rose-50/90 text-rose-600 border-rose-200/80 hover:border-rose-300 dark:bg-rose-950/45 dark:text-rose-300 dark:border-rose-800/50",
-    dot: "bg-rose-400",
-  },
-  {
-    card: "bg-emerald-50/90 text-emerald-700 border-emerald-200/80 hover:border-emerald-300 dark:bg-emerald-950/45 dark:text-emerald-300 dark:border-emerald-800/50",
-    dot: "bg-emerald-400",
-  },
-  {
-    card: "bg-violet-50/90 text-violet-700 border-violet-200/80 hover:border-violet-300 dark:bg-violet-950/45 dark:text-violet-300 dark:border-violet-800/50",
-    dot: "bg-violet-400",
-  },
-  {
-    card: "bg-amber-50/90 text-amber-700 border-amber-200/80 hover:border-amber-300 dark:bg-amber-950/45 dark:text-amber-300 dark:border-amber-800/50",
-    dot: "bg-amber-400",
-  },
-  {
-    card: "bg-cyan-50/90 text-cyan-700 border-cyan-200/80 hover:border-cyan-300 dark:bg-cyan-950/45 dark:text-cyan-300 dark:border-cyan-800/50",
-    dot: "bg-cyan-400",
-  },
-];
-
 const CLOUD_STYLE_OPTIONS: Array<{ id: CloudStyle; label: string }> = [
   { id: "hairline", label: "素雅描边" },
   { id: "washi", label: "晶透书签" },
   { id: "minimal", label: "极简排印" },
-  { id: "pill", label: "微光胶囊" },
+  { id: "pill", label: "紧凑哑光" },
 ];
 
 export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: boolean }) {
@@ -88,7 +47,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
   // 视图模式：云图 (cloud) / 表格 (datagrid)
   const [viewMode, setViewMode] = useState<"cloud" | "datagrid">("cloud");
 
-  // 云图风格：素雅描边 (hairline) / 晶透书签 (washi) / 极简排印 (minimal) / 微光胶囊 (pill)
+  // 云图风格：素雅描边 (默认莫兰迪哑光目录) / 晶透书签 / 极简排印 / 紧凑哑光
   const [cloudStyle, setCloudStyle] = useState<CloudStyle>(() => {
     try {
       const saved = localStorage.getItem("rin_tag_cloud_style");
@@ -184,7 +143,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
     const domVal = formEl?.querySelector?.("input")?.value || "";
     const trimmed = newTagName.trim() || domVal.trim();
     if (!trimmed) {
-      showAlert("请输入想要添加的标签名称~");
+      showAlert("请输入想要添加的标签名称");
       return;
     }
     setCreating(true);
@@ -509,7 +468,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
 
       <Waiting for={hashtags}>
         <main className={embeddedInAdmin ? "w-full ani-show" : `${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-16 ani-show`}>
-          {!embeddedInAdmin && (
+          {!embeddedInAdmin ? (
             <PageHeader
               eyebrow={`HASHTAG ARCHIVE · ${hashtags?.length || 0}`}
               title={t("hashtags_index", { defaultValue: "标签索引" })}
@@ -519,18 +478,18 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
               titleEffect={siteConfig.themeTitleEffect}
               bannerUrl={siteConfig.pageHeaderBannerUrl}
             />
-          )}
+          ) : null}
 
           {/* 单层均衡控制工具栏 */}
           <section
             data-hashtags-toolbar="true"
-            className="w-full mb-6 pb-4 border-b border-[rgb(var(--rin-hairline-rgb)/0.8)] space-y-2.5"
+            className="w-full mb-6 pb-4 border-b border-hairline/80 space-y-2.5"
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
               {/* 左侧：检索 + 分段筛选/排序 */}
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <div className="relative w-full sm:w-52">
-                  <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--rin-ink-muted-rgb))] text-xs pointer-events-none" />
+                  <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
@@ -539,7 +498,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       setCurrentPage(1);
                     }}
                     placeholder="搜索标签或 ID..."
-                    className="w-full rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] pl-8 pr-7 py-1.5 text-xs text-[rgb(var(--rin-ink-rgb))] placeholder:text-[rgb(var(--rin-ink-muted-rgb))] outline-none focus:border-theme/55 transition-colors"
+                    className="w-full rounded-lg border border-hairline bg-surface pl-8 pr-7 py-1.5 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme/55 transition-colors"
                   />
                   {searchQuery ? (
                     <button
@@ -548,7 +507,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         setSearchQuery("");
                         setCurrentPage(1);
                       }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))] cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
                       aria-label="清空搜索"
                     >
                       <i className="ri-close-circle-line text-xs" />
@@ -558,7 +517,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
 
                 {isAdmin ? (
                   <>
-                    <div className="inline-flex items-center rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-0.5 text-xs">
+                    <div className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs">
                       {[
                         { id: "all" as const, label: "全部" },
                         { id: "linked" as const, label: "有文章" },
@@ -571,10 +530,10 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                             setFilterMode(f.id);
                             setCurrentPage(1);
                           }}
-                          className={`rounded-full px-2.5 py-1 text-[11px] transition cursor-pointer select-none whitespace-nowrap ${
+                          className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
                             filterMode === f.id
-                              ? "bg-theme text-white font-semibold shadow-2xs"
-                              : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                              ? "bg-theme text-white font-medium"
+                              : "text-ink-muted hover:text-ink"
                           }`}
                         >
                           {f.label}
@@ -583,14 +542,14 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     </div>
 
                     {effectiveViewMode === "cloud" ? (
-                      <div className="inline-flex items-center rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-0.5 text-xs">
+                      <div className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs">
                         <button
                           type="button"
                           onClick={() => setSortBy("latest")}
-                          className={`rounded-full px-2.5 py-1 text-[11px] transition cursor-pointer select-none whitespace-nowrap ${
+                          className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
                             sortBy === "latest"
-                              ? "bg-theme/15 text-theme font-semibold"
-                              : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                              ? "bg-theme/15 text-theme font-medium"
+                              : "text-ink-muted hover:text-ink"
                           }`}
                         >
                           {t("sort_latest", { defaultValue: "最新" })}
@@ -598,10 +557,10 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         <button
                           type="button"
                           onClick={() => setSortBy("popular")}
-                          className={`rounded-full px-2.5 py-1 text-[11px] transition cursor-pointer select-none whitespace-nowrap ${
+                          className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
                             sortBy === "popular"
-                              ? "bg-theme/15 text-theme font-semibold"
-                              : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                              ? "bg-theme/15 text-theme font-medium"
+                              : "text-ink-muted hover:text-ink"
                           }`}
                         >
                           {t("sort_popular", { defaultValue: "热门" })}
@@ -610,14 +569,14 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     ) : null}
                   </>
                 ) : (
-                  <div className="inline-flex items-center rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-0.5 text-xs">
+                  <div className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setSortBy("latest")}
-                      className={`rounded-full px-3 py-1 text-[11px] transition cursor-pointer select-none whitespace-nowrap inline-flex items-center gap-1 ${
+                      className={`rounded-md px-3 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap inline-flex items-center gap-1 ${
                         sortBy === "latest"
-                          ? "bg-theme text-white font-semibold shadow-2xs"
-                          : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                          ? "bg-theme text-white font-medium"
+                          : "text-ink-muted hover:text-ink"
                       }`}
                     >
                       <i className="ri-time-line text-xs" />
@@ -626,10 +585,10 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     <button
                       type="button"
                       onClick={() => setSortBy("popular")}
-                      className={`rounded-full px-3 py-1 text-[11px] transition cursor-pointer select-none whitespace-nowrap inline-flex items-center gap-1 ${
+                      className={`rounded-md px-3 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap inline-flex items-center gap-1 ${
                         sortBy === "popular"
-                          ? "bg-theme text-white font-semibold shadow-2xs"
-                          : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                          ? "bg-theme text-white font-medium"
+                          : "text-ink-muted hover:text-ink"
                       }`}
                     >
                       <i className="ri-fire-line text-xs" />
@@ -639,17 +598,17 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                 )}
               </div>
 
-              {/* 右侧：视图切换 + 云图风格 + 管理员紧凑操作组 */}
+              {/* 右侧：视图切换 + 展示风格 + 管理员操作组 */}
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {isAdmin ? (
-                  <div className="inline-flex items-center rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-0.5 text-xs">
+                  <div className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setViewMode("cloud")}
-                      className={`rounded-full px-2.5 py-1 text-[11px] transition cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap ${
+                      className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap ${
                         viewMode === "cloud"
-                          ? "bg-theme text-white font-semibold shadow-2xs"
-                          : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                          ? "bg-theme text-white font-medium"
+                          : "text-ink-muted hover:text-ink"
                       }`}
                     >
                       <i className="ri-bookmark-3-line text-xs" />
@@ -658,10 +617,10 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     <button
                       type="button"
                       onClick={() => setViewMode("datagrid")}
-                      className={`rounded-full px-2.5 py-1 text-[11px] transition cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap ${
+                      className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap ${
                         viewMode === "datagrid"
-                          ? "bg-theme text-white font-semibold shadow-2xs"
-                          : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                          ? "bg-theme text-white font-medium"
+                          : "text-ink-muted hover:text-ink"
                       }`}
                     >
                       <i className="ri-table-line text-xs" />
@@ -674,17 +633,17 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                   <div
                     role="group"
                     aria-label="云图风格"
-                    className="inline-flex items-center rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-0.5 text-xs"
+                    className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs"
                   >
                     {CLOUD_STYLE_OPTIONS.map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
                         onClick={() => handleCloudStyleChange(opt.id)}
-                        className={`rounded-full px-2.5 py-1 text-[11px] transition cursor-pointer select-none whitespace-nowrap ${
+                        className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
                           cloudStyle === opt.id
-                            ? "bg-theme/15 text-theme font-semibold"
-                            : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                            ? "bg-theme/15 text-theme font-medium"
+                            : "text-ink-muted hover:text-ink"
                         }`}
                       >
                         {opt.label}
@@ -699,10 +658,10 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       type="button"
                       onClick={() => setIsCreateOpen((prev) => !prev)}
                       aria-expanded={isCreateOpen}
-                      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         isCreateOpen
-                          ? "border-theme/45 bg-theme/10 text-theme font-semibold"
-                          : "border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] hover:border-theme/45 hover:text-theme"
+                          ? "border-theme/45 bg-theme/10 text-theme"
+                          : "border-hairline bg-surface text-ink hover:border-theme/45 hover:text-theme"
                       }`}
                     >
                       <span>{isCreateOpen ? "收起新建" : "+ 新建标签"}</span>
@@ -713,7 +672,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         type="button"
                         onClick={handleCleanUnlinkedTags}
                         disabled={isCleaning}
-                        className="inline-flex items-center gap-1 rounded-full border border-rose-300/60 dark:border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-medium transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-300/60 dark:border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                         title="一键彻底清理未关联任何文章的孤儿标签"
                       >
                         <i className={`ri-delete-bin-line text-xs ${isCleaning ? "animate-spin" : ""}`} />
@@ -725,7 +684,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       <button
                         type="button"
                         onClick={handleBatchDelete}
-                        className="inline-flex items-center gap-1 rounded-full bg-rose-600 text-white hover:bg-rose-700 px-3 py-1.5 text-xs font-semibold shadow-2xs active:scale-95 transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700 px-3 py-1.5 text-xs font-semibold active:scale-95 transition cursor-pointer whitespace-nowrap"
                       >
                         <i className="ri-delete-bin-6-line text-xs" />
                         <span>批量删除 ({selectedIds.size})</span>
@@ -740,23 +699,23 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
             {isAdmin && isCreateOpen ? (
               <form
                 onSubmit={handleCreateTag}
-                className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-[rgb(var(--rin-hairline-rgb)/0.6)] text-xs ani-show-fast"
+                className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-hairline/70 text-xs ani-show-fast"
               >
                 <div className="relative flex-1 min-w-[200px] max-w-sm">
-                  <i className="ri-hashtag absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--rin-ink-muted-rgb))] text-xs pointer-events-none" />
+                  <i className="ri-hashtag absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
                   <input
                     type="text"
                     value={newTagName}
                     onChange={(e) => setNewTagName(e.target.value)}
                     placeholder="输入新标签名称（回车创建）..."
                     autoFocus
-                    className="w-full rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] pl-8 pr-3 py-1.5 text-xs text-[rgb(var(--rin-ink-rgb))] placeholder:text-[rgb(var(--rin-ink-muted-rgb))] outline-none focus:border-theme/55"
+                    className="w-full rounded-lg border border-hairline bg-surface pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme/55"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="rounded-full bg-theme px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-theme-hover active:scale-95 disabled:opacity-40 transition cursor-pointer inline-flex items-center gap-1"
+                  className="rounded-lg bg-theme px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-theme-hover active:scale-95 disabled:opacity-40 transition cursor-pointer inline-flex items-center gap-1"
                 >
                   {creating ? <i className="ri-loader-4-line animate-spin text-xs" /> : <i className="ri-check-line text-xs" />}
                   <span>{creating ? "创建中..." : "确认创建"}</span>
@@ -767,7 +726,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     setIsCreateOpen(false);
                     setNewTagName("");
                   }}
-                  className="rounded-full px-3 py-1.5 text-xs text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))] transition cursor-pointer"
+                  className="rounded-lg px-3 py-1.5 text-xs text-ink-muted hover:text-ink transition-colors cursor-pointer"
                 >
                   取消
                 </button>
@@ -775,120 +734,121 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
             ) : null}
           </section>
 
-          {/* 视图 1：标签云图 (Cloud View) */}
+          {/* 视图 1：莫兰迪哑光标签目录 (Cloud View) */}
           {effectiveViewMode === "cloud" ? (
             <div className="w-full pb-12">
               {sortedHashtagsForCloud.length === 0 ? (
-                <div className="py-20 text-center text-sm text-[rgb(var(--rin-ink-muted-rgb))]">
+                <div className="rounded-2xl border border-hairline bg-surface/60 py-20 text-center text-sm text-ink-muted">
                   暂无匹配的标签
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-                  {sortedHashtagsForCloud.map((hashtag, index) => {
-                    const rot = TAG_ROTATIONS[index % TAG_ROTATIONS.length];
-                    const feedCount = getTagFeeds(hashtag);
-                    const isSingleArticle = feedCount === 1 && Boolean(hashtag.singleFeedId);
-                    const isEmptyTag = feedCount === 0;
+                <div className="rounded-2xl border border-hairline bg-surface/60 p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-start gap-2.5">
+                    {sortedHashtagsForCloud.map((hashtag, index) => {
+                      const feedCount = getTagFeeds(hashtag);
+                      const isSingleArticle = feedCount === 1 && Boolean(hashtag.singleFeedId);
+                      const isEmptyTag = feedCount === 0;
+                      const targetHref = isSingleArticle
+                        ? `/feed/${hashtag.singleFeedId}`
+                        : `/hashtag/${encodeURIComponent(hashtag.name)}`;
+                      const tagTheme = getTagColorTheme(hashtag.name);
 
-                    const bookmarkStyle = isEmptyTag
-                      ? {
-                          card: "bg-neutral-100/80 text-neutral-400 border-dashed border-neutral-300 dark:bg-neutral-800/40 dark:text-neutral-500 dark:border-neutral-700/60",
-                          dot: "bg-neutral-300 dark:bg-neutral-600",
-                        }
-                      : TAG_BOOKMARK_STYLES[index % TAG_BOOKMARK_STYLES.length];
+                      if (cloudStyle === "hairline") {
+                        return (
+                          <Link
+                            key={hashtag.id || index}
+                            href={targetHref}
+                            className={`${
+                              isEmptyTag
+                                ? "me-tag border border-dashed border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-ink-muted opacity-70"
+                                : `${tagTheme.meTagClass} border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))]`
+                            } !min-h-[1.8rem] !px-3 !py-1 hover:-translate-y-px active:scale-[0.98] select-none cursor-pointer`}
+                            style={
+                              isEmptyTag
+                                ? undefined
+                                : { background: "var(--me-tag-bg)", color: "var(--me-tag-fg)" }
+                            }
+                            title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
+                          >
+                            <span>{hashtag.name}</span>
+                            <span className="opacity-75 font-mono text-[11px] ml-1.5 tabular-nums">
+                              {feedCount}
+                            </span>
+                          </Link>
+                        );
+                      }
 
-                    const targetHref = isSingleArticle
-                      ? `/feed/${hashtag.singleFeedId}`
-                      : `/hashtag/${encodeURIComponent(hashtag.name)}`;
-                    const tagTheme = getTagColorTheme(hashtag.name);
+                      if (cloudStyle === "pill") {
+                        return (
+                          <Link
+                            key={hashtag.id || index}
+                            href={targetHref}
+                            className={`${
+                              isEmptyTag
+                                ? "me-tag border border-dashed border-hairline bg-surface text-ink-muted opacity-70"
+                                : tagTheme.meTagClass
+                            } hover:-translate-y-px active:scale-[0.98] select-none cursor-pointer`}
+                            title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
+                          >
+                            <span>{hashtag.name}</span>
+                            <span className="opacity-75 font-mono text-[11px] ml-1.5 tabular-nums">
+                              {feedCount}
+                            </span>
+                          </Link>
+                        );
+                      }
 
-                    if (cloudStyle === "hairline") {
+                      if (cloudStyle === "minimal") {
+                        return (
+                          <Link
+                            key={hashtag.id || index}
+                            href={targetHref}
+                            className="inline-flex items-baseline gap-1 text-sm font-medium text-ink hover:text-theme transition-colors select-none cursor-pointer px-2.5 py-1 hover:bg-canvas rounded-lg"
+                            title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
+                          >
+                            <span className="text-ink-muted">#</span>
+                            <span>{hashtag.name}</span>
+                            <span className="text-[11px] font-mono text-ink-muted ml-0.5 tabular-nums">
+                              {feedCount}
+                            </span>
+                          </Link>
+                        );
+                      }
+
+                      /* 晶透书签 (level, zero rotation, zero Finder icon) */
                       return (
                         <Link
                           key={hashtag.id || index}
                           href={targetHref}
-                          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] hover:border-theme/50 hover:text-theme shadow-2xs transition-all select-none cursor-pointer group ${
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-hairline bg-surface text-ink hover:border-theme/45 hover:text-theme transition-colors select-none cursor-pointer ${
                             isEmptyTag ? "opacity-65 border-dashed" : ""
                           }`}
                           title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
                         >
                           <span
                             className={`w-2 h-2 rounded-full shrink-0 ${
-                              isEmptyTag ? "bg-neutral-300 dark:bg-neutral-600" : tagTheme.dotClass
+                              isEmptyTag ? "bg-hairline" : tagTheme.dotClass
                             }`}
                           />
-                          <span className="text-xs font-medium tracking-tight">{hashtag.name}</span>
-                          <span className="text-[10px] font-mono text-[rgb(var(--rin-ink-muted-rgb))]">
+                          <span className="text-xs font-medium">{hashtag.name}</span>
+                          <span className="opacity-75 font-mono text-[11px] text-ink-muted tabular-nums">
                             {feedCount}
                           </span>
                         </Link>
                       );
-                    }
-
-                    if (cloudStyle === "pill") {
-                      return (
-                        <Link
-                          key={hashtag.id || index}
-                          href={targetHref}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-2xs hover:scale-105 active:scale-95 transition-all select-none cursor-pointer group ${
-                            isEmptyTag ? bookmarkStyle.card : tagTheme.badgeClass
-                          }`}
-                          title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
-                        >
-                          <SolidTagIcon color={isEmptyTag ? undefined : tagTheme.iconColor} className="w-3.5 h-3.5 shrink-0" />
-                          <span className="font-bold tracking-tight text-xs">{hashtag.name}</span>
-                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-black/5 dark:bg-white/10 opacity-80">
-                            {feedCount}
-                          </span>
-                        </Link>
-                      );
-                    }
-
-                    if (cloudStyle === "minimal") {
-                      return (
-                        <Link
-                          key={hashtag.id || index}
-                          href={targetHref}
-                          className="inline-flex items-baseline gap-1 text-sm font-medium text-[rgb(var(--rin-ink-rgb))] hover:text-theme transition-all select-none cursor-pointer group px-2.5 py-1 hover:bg-theme/5 rounded-lg"
-                          title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
-                        >
-                          <span className="text-theme font-bold">#</span>
-                          <span className="font-semibold">{hashtag.name}</span>
-                          <span className="text-[10px] font-mono text-[rgb(var(--rin-ink-muted-rgb))] ml-0.5">
-                            ({feedCount})
-                          </span>
-                        </Link>
-                      );
-                    }
-
-                    return (
-                      <Link
-                        key={hashtag.id || index}
-                        href={targetHref}
-                        className={`inline-flex items-center gap-1.5 pl-2.5 pr-2.5 py-1.5 rounded-md rounded-r-2xl border shadow-2xs text-xs font-medium transform ${rot} hover:rotate-0 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 select-none cursor-pointer ${
-                          isEmptyTag ? bookmarkStyle.card : tagTheme.badgeClass
-                        }`}
-                        title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
-                      >
-                        <SolidTagIcon color={isEmptyTag ? undefined : tagTheme.iconColor} className="w-3.5 h-3.5 shrink-0" />
-                        <span className="font-bold tracking-tight">{hashtag.name}</span>
-                        <span className="text-[10px] font-mono font-semibold opacity-70 px-1 py-0.2 rounded-full bg-black/5 dark:bg-white/10">
-                          {feedCount}
-                        </span>
-                      </Link>
-                    );
-                  })}
+                    })}
+                  </div>
                 </div>
               )}
             </div>
           ) : (
             /* 视图 2：管理数据表格 (DataGrid View) */
             <div className="w-full pb-14">
-              <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs overflow-hidden">
+              <div className="rounded-2xl border border-hairline bg-surface overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-[rgb(var(--rin-hairline-rgb)/0.8)] bg-black/[0.015] dark:bg-white/[0.02] text-[rgb(var(--rin-ink-muted-rgb))] font-semibold select-none">
+                      <tr className="border-b border-hairline/80 bg-canvas/60 text-ink-muted font-semibold select-none">
                         <th className="py-2.5 px-3.5 w-10 text-center">
                           <input
                             type="checkbox"
@@ -929,10 +889,10 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         <th className="py-2.5 px-4 w-36 text-right">操作</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[rgb(var(--rin-hairline-rgb)/0.6)]">
+                    <tbody className="divide-y divide-hairline/60">
                       {paginatedTags.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="py-12 text-center text-xs text-[rgb(var(--rin-ink-muted-rgb))]">
+                          <td colSpan={6} className="py-12 text-center text-xs text-ink-muted">
                             暂无匹配的标签记录
                           </td>
                         </tr>
@@ -942,12 +902,13 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                           const isChecked = selectedIds.has(tag.id);
                           const isEditingThis = editingTag?.id === tag.id;
                           const feedCount = getTagFeeds(tag);
+                          const tagTheme = getTagColorTheme(tag.name);
 
                           return (
                             <tr
                               key={tag.id}
-                              className={`hover:bg-theme/[0.02] dark:hover:bg-white/[0.02] transition-colors ${
-                                isChecked ? "bg-theme/[0.04]" : ""
+                              className={`hover:bg-canvas/60 transition-colors ${
+                                isChecked ? "bg-theme/[0.06]" : ""
                               }`}
                             >
                               <td className="py-2.5 px-3.5 text-center">
@@ -958,7 +919,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                   className="rounded accent-theme cursor-pointer"
                                 />
                               </td>
-                              <td className="py-2.5 px-3 font-mono text-[11px] text-[rgb(var(--rin-ink-muted-rgb))]">
+                              <td className="py-2.5 px-3 font-mono text-[11px] text-ink-muted">
                                 #{tag.id}
                               </td>
                               <td className="py-2.5 px-3">
@@ -968,7 +929,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                       type="text"
                                       value={editingName}
                                       onChange={(e) => setEditingName(e.target.value)}
-                                      className="rounded-lg border border-theme px-2 py-0.5 text-xs outline-none bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))]"
+                                      className="rounded-lg border border-theme px-2 py-0.5 text-xs outline-none bg-surface text-ink"
                                       autoFocus
                                       onKeyDown={(e) => {
                                         if (e.key === "Enter") handleSaveEdit();
@@ -979,14 +940,14 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                       type="button"
                                       onClick={handleSaveEdit}
                                       disabled={savingId === tag.id}
-                                      className="text-theme font-bold hover:underline cursor-pointer"
+                                      className="text-theme font-semibold hover:underline cursor-pointer"
                                     >
                                       保存
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => setEditingTag(null)}
-                                      className="text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))] cursor-pointer"
+                                      className="text-ink-muted hover:text-ink cursor-pointer"
                                     >
                                       取消
                                     </button>
@@ -994,12 +955,11 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                 ) : (
                                   <Link
                                     href={`/hashtag/${encodeURIComponent(tag.name)}`}
-                                    className="font-semibold text-[rgb(var(--rin-ink-rgb))] hover:text-theme transition flex items-center gap-1.5"
+                                    className="inline-flex items-center gap-2 transition-opacity hover:opacity-85"
                                   >
-                                    <SolidTagIcon color={getTagColorTheme(tag.name).iconColor} className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{tag.name}</span>
+                                    <span className={tagTheme.meTagClass}>{tag.name}</span>
                                     {feedCount === 0 ? (
-                                      <span className="text-[10px] text-[rgb(var(--rin-ink-muted-rgb))] font-normal">
+                                      <span className="text-[10px] text-ink-muted font-normal">
                                         (空)
                                       </span>
                                     ) : null}
@@ -1008,10 +968,10 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                               </td>
                               <td className="py-2.5 px-3 text-center font-mono">
                                 <span
-                                  className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                  className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${
                                     feedCount > 0
                                       ? "bg-theme/10 text-theme"
-                                      : "bg-black/5 dark:bg-white/5 text-[rgb(var(--rin-ink-muted-rgb))]"
+                                      : "bg-canvas text-ink-muted"
                                   }`}
                                 >
                                   {feedCount} 篇
@@ -1027,7 +987,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                       handleMoveTagToIndex(globalIndex - 1, (e.target as HTMLInputElement).value);
                                     }
                                   }}
-                                  className="w-14 rounded-md border border-[rgb(var(--rin-hairline-rgb))] px-1.5 py-0.5 text-center font-mono text-[11px] outline-none focus:border-theme bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))]"
+                                  className="w-14 rounded-md border border-hairline px-1.5 py-0.5 text-center font-mono text-[11px] outline-none focus:border-theme bg-surface text-ink"
                                   title="输入目标数字回车直接调序"
                                 />
                               </td>
@@ -1036,7 +996,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                   <button
                                     type="button"
                                     onClick={() => handleStartEdit(tag)}
-                                    className="p-1 rounded-md text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:bg-theme/10 transition cursor-pointer"
+                                    className="p-1 rounded-md text-ink-muted hover:text-theme hover:bg-theme/10 transition-colors cursor-pointer"
                                     title="重命名"
                                   >
                                     <i className="ri-edit-line text-sm" />
@@ -1044,7 +1004,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                   <button
                                     type="button"
                                     onClick={() => handleOpenAssociation(tag)}
-                                    className="p-1 rounded-md text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:bg-theme/10 transition cursor-pointer"
+                                    className="p-1 rounded-md text-ink-muted hover:text-theme hover:bg-theme/10 transition-colors cursor-pointer"
                                     title="管理关联文章"
                                   >
                                     <i className="ri-link text-sm" />
@@ -1052,7 +1012,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteTag(tag.id, tag.name)}
-                                    className="p-1 rounded-md text-[rgb(var(--rin-ink-muted-rgb))] hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
+                                    className="p-1 rounded-md text-ink-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
                                     title="删除标签"
                                   >
                                     <i className="ri-delete-bin-line text-sm" />
@@ -1070,9 +1030,9 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                 {/* 底部统一分页脚注栏 */}
                 <div
                   data-hashtags-pagination-footer="true"
-                  className="px-3 sm:px-4 py-2.5 border-t border-[rgb(var(--rin-hairline-rgb)/0.8)] bg-black/[0.015] dark:bg-white/[0.02] flex flex-wrap items-center justify-between text-xs select-none gap-2"
+                  className="px-3 sm:px-4 py-2.5 border-t border-hairline/80 bg-canvas/60 flex flex-wrap items-center justify-between text-xs select-none gap-2"
                 >
-                  <div className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] font-mono">
+                  <div className="text-[11px] text-ink-muted font-mono">
                     {totalItems === 0
                       ? "共 0 项"
                       : `显示第 ${startItem} - ${endItem} 项 (共 ${totalItems} 项)`}
@@ -1086,7 +1046,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         setCurrentPage(1);
                       }}
                       aria-label="每页条数"
-                      className="rounded-lg border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] px-2 py-1 text-xs outline-none focus:border-theme cursor-pointer"
+                      className="rounded-lg border border-hairline bg-surface text-ink px-2 py-1 text-xs outline-none focus:border-theme cursor-pointer"
                     >
                       <option value={15}>15 条/页</option>
                       <option value={20}>20 条/页</option>
@@ -1099,20 +1059,20 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         type="button"
                         onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                         disabled={safeCurrentPage <= 1}
-                        className="px-2 sm:px-2.5 py-1 rounded-lg border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] hover:border-theme disabled:opacity-30 disabled:pointer-events-none transition flex items-center gap-0.5 text-xs cursor-pointer"
+                        className="px-2 sm:px-2.5 py-1 rounded-lg border border-hairline bg-surface text-ink hover:border-theme disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center gap-0.5 text-xs cursor-pointer"
                         title="上一页"
                       >
                         <i className="ri-arrow-left-s-line" />
                         <span className="hidden sm:inline">上一页</span>
                       </button>
-                      <span className="px-1.5 sm:px-2 text-[rgb(var(--rin-ink-muted-rgb))] text-[11px] sm:text-xs whitespace-nowrap">
+                      <span className="px-1.5 sm:px-2 text-ink-muted text-[11px] sm:text-xs whitespace-nowrap">
                         {safeCurrentPage} / {totalPages}
                       </span>
                       <button
                         type="button"
                         onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                         disabled={safeCurrentPage >= totalPages}
-                        className="px-2 sm:px-2.5 py-1 rounded-lg border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] hover:border-theme disabled:opacity-30 disabled:pointer-events-none transition flex items-center gap-0.5 text-xs cursor-pointer"
+                        className="px-2 sm:px-2.5 py-1 rounded-lg border border-hairline bg-surface text-ink hover:border-theme disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center gap-0.5 text-xs cursor-pointer"
                         title="下一页"
                       >
                         <span className="hidden sm:inline">下一页</span>
@@ -1133,20 +1093,22 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
           isOpen={!!associatingTag}
           onRequestClose={() => setAssociatingTag(null)}
           contentLabel={`管理标签「${associatingTag.name}」关联文章`}
-          panelClassName="p-6 max-w-xl w-full bg-[rgb(var(--rin-elevated-rgb))] border border-[rgb(var(--rin-hairline-rgb))] rounded-2xl shadow-2xl"
+          panelClassName="p-6 max-w-xl w-full bg-elevated border border-hairline rounded-2xl shadow-2xl"
         >
           <div className="flex flex-col gap-3.5 text-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-[rgb(var(--rin-hairline-rgb)/0.6)]">
+            <div className="flex items-center justify-between pb-2 border-b border-hairline/70">
               <div>
-                <h3 className="text-sm font-bold t-primary flex items-center gap-2">
+                <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                   <span>管理关联文章:</span>
-                  <span className="text-theme font-mono">#{associatingTag.name}</span>
+                  <span className={getTagColorTheme(associatingTag.name).meTagClass}>
+                    {associatingTag.name}
+                  </span>
                 </h3>
-                <p className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] mt-0.5">
+                <p className="text-[11px] text-ink-muted mt-0.5">
                   勾选文章即挂载此标签，取消勾选即从该文章解绑
                 </p>
               </div>
-              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-theme/10 text-theme">
+              <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-theme/10 text-theme">
                 已选 {associatedFeedIds.size} 篇
               </span>
             </div>
@@ -1158,9 +1120,9 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                 value={feedSearchQuery}
                 onChange={(e) => setFeedSearchQuery(e.target.value)}
                 placeholder="快速筛选文章标题..."
-                className="w-full rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] py-1.5 pl-8 pr-3 text-xs outline-none focus:border-theme"
+                className="w-full rounded-lg border border-hairline bg-surface text-ink placeholder:text-ink-muted py-1.5 pl-8 pr-3 text-xs outline-none focus:border-theme"
               />
-              <i className="ri-search-line absolute left-2.5 top-2 text-[rgb(var(--rin-ink-muted-rgb))]" />
+              <i className="ri-search-line absolute left-2.5 top-2 text-ink-muted" />
             </div>
 
             {/* 文章列表 */}
@@ -1169,7 +1131,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                 <Spinner />
               </div>
             ) : (
-              <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1 divide-y divide-[rgb(var(--rin-hairline-rgb)/0.5)]">
+              <div className="max-h-72 overflow-y-auto space-y-1 pr-1 divide-y divide-hairline/50">
                 {allFeeds
                   .filter(
                     (f) =>
@@ -1181,8 +1143,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     return (
                       <label
                         key={feed.id}
-                        className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition select-none ${
-                          isChecked ? "bg-theme/[0.06]" : "hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
+                        className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-colors select-none ${
+                          isChecked ? "bg-theme/[0.07]" : "hover:bg-canvas/70"
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -1194,13 +1156,13 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                           />
                           <span
                             className={`font-medium truncate ${
-                              isChecked ? "text-theme font-bold" : "text-[rgb(var(--rin-ink-rgb))]"
+                              isChecked ? "text-theme font-semibold" : "text-ink"
                             }`}
                           >
                             {feed.title}
                           </span>
                         </div>
-                        <span className="font-mono text-[10px] text-[rgb(var(--rin-ink-muted-rgb))] shrink-0 ml-2">
+                        <span className="font-mono text-[10px] text-ink-muted shrink-0 ml-2">
                           {new Date(feed.createdAt).toLocaleDateString()}
                         </span>
                       </label>
@@ -1210,11 +1172,11 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
             )}
 
             {/* 弹窗底部操作条 */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[rgb(var(--rin-hairline-rgb)/0.6)]">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-hairline/70">
               <button
                 type="button"
                 onClick={() => setAssociatingTag(null)}
-                className="px-3.5 py-1.5 rounded-xl text-[rgb(var(--rin-ink-muted-rgb))] hover:bg-black/5 dark:hover:bg-white/5 font-semibold transition cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-canvas font-medium transition-colors cursor-pointer"
               >
                 取消
               </button>
@@ -1222,7 +1184,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                 type="button"
                 onClick={handleSaveAssociation}
                 disabled={savingAssociation}
-                className="px-4 py-1.5 rounded-xl bg-theme text-white font-bold shadow-2xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-theme text-white font-semibold hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer"
               >
                 {savingAssociation ? "保存中..." : "保存关联"}
               </button>

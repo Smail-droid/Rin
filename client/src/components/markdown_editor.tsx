@@ -9,13 +9,13 @@ import { useColorMode } from "../utils/darkModeUtils";
 import { buildMarkdownImage, uploadImageFile } from "../utils/image-upload";
 import { Markdown } from "./markdown";
 
-
 interface MarkdownEditorProps {
   content: string;
   setContent: (content: string) => void;
   placeholder?: string;
   height?: string;
   defaultPreview?: 'edit' | 'preview' | 'comparison';
+  toolbarEnd?: React.ReactNode;
 }
 
 type EditorPosition = {
@@ -60,7 +60,7 @@ function MarkdownToolButton({
       disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={`inline-flex h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 items-center justify-center rounded-lg border border-transparent text-theme hover:bg-theme/10 hover:text-theme-hover active:scale-95 transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${className}`}
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-ink-muted hover:bg-theme/10 hover:text-theme active:scale-95 transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${className}`}
     >
       <i className={`${icon} text-base`} aria-hidden="true" />
       <span className="sr-only">{label}</span>
@@ -74,6 +74,7 @@ export function MarkdownEditor({
   placeholder = "> Write your content here...",
   height = "400px",
   defaultPreview = "comparison",
+  toolbarEnd,
 }: MarkdownEditorProps) {
   const { t } = useTranslation();
   const colorMode = useColorMode();
@@ -86,14 +87,13 @@ export function MarkdownEditor({
   const [uploading, setUploading] = useState(false);
   const { showAlert, AlertUI } = useAlert();
 
-async function insertImage(
+  async function insertImage(
     file: File,
     range: NonNullable<ReturnType<editor.IStandaloneCodeEditor["getSelection"]>>,
-    showAlert: (msg: string) => void,
+    showAlertFn: (msg: string) => void,
   ) {
-    // 拦截拖拽与粘贴超过 99MB 的文件（避免触发 Cloudflare 100MB 限制）
     if (file.size > 99 * 1024 * 1024) {
-      showAlert(t("upload.failed$size", { size: 99 }));
+      showAlertFn(t("upload.failed$size", { size: 99 }));
       return;
     }
 
@@ -102,7 +102,6 @@ async function insertImage(
       const editorInstance = editorRef.current;
       if (!editorInstance) return;
 
-      // 判断文件类型：若为图片则保留图床预览语法，若为其他文件（.bin、.zip 等）则生成下载语法
       const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp|ico)$/i.test(file.name);
       const insertText = isImage
         ? buildMarkdownImage(file.name, result.url, {
@@ -110,7 +109,7 @@ async function insertImage(
             width: result.width,
             height: result.height,
           })
-        : `\n<a href="${result.url}" download="${file.name}">📥 下载 ${file.name}</a>\n`;
+        : `\n<a href="${result.url}" download="${file.name}">下载 ${file.name}</a>\n`;
 
       editorInstance.executeEdits(undefined, [{
         range,
@@ -118,7 +117,7 @@ async function insertImage(
       }]);
     } catch (error) {
       console.error(error);
-      showAlert(error instanceof Error ? error.message : t("upload.failed"));
+      showAlertFn(error instanceof Error ? error.message : t("upload.failed"));
     }
   }
 
@@ -197,7 +196,7 @@ async function insertImage(
     const selectedText = model.getValueInRange(selection);
     const fileName = selectedText || "固件或软件包名.bin";
     const url = "下载直链地址";
-    const text = `<a href="${url}" download="${fileName}">📥 下载 ${fileName}</a>`;
+    const text = `<a href="${url}" download="${fileName}">下载 ${fileName}</a>`;
 
     replaceSelection(selection, text);
   };
@@ -398,12 +397,12 @@ async function insertImage(
   const handlePaste = async (event: React.ClipboardEvent<HTMLDivElement>) => {
     const clipboardData = event.clipboardData;
     if (clipboardData.files.length === 1) {
-      const editor = editorRef.current;
-      if (!editor) return;
-      editor.trigger(undefined, "undo", undefined);
+      const editorInstance = editorRef.current;
+      if (!editorInstance) return;
+      editorInstance.trigger(undefined, "undo", undefined);
       setUploading(true);
       const myfile = clipboardData.files[0] as File;
-      const selection = editor.getSelection();
+      const selection = editorInstance.getSelection();
       if (!selection) {
         setUploading(false);
         return;
@@ -414,95 +413,72 @@ async function insertImage(
     }
   };
 
-  function UploadImageButton() {
-    const uploadRef = useRef<HTMLInputElement>(null);
-    const label = "上传文件 / 图片";
-    
-    const upChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-      const files = event.currentTarget.files;
-      if (!files) return;
+  const uploadInputRef = useRef<HTMLInputElement>(null);
 
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        if (file.size > 99 * 1024 * 1024) {
-          showAlert(t("upload.failed$size", { size: 99 }));
-          uploadRef.current!.value = "";
-        } else {
-          const editor = editorRef.current;
-          if (!editor) return;
-          const selection = editor.getSelection();
-          if (!selection) return;
-          setUploading(true);
-          void insertImage(file, selection, showAlert).finally(() => {
-            setUploading(false);
-          });
-        }
+  const handleFileUploadChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.currentTarget.files;
+    if (!files) return;
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (file.size > 99 * 1024 * 1024) {
+        showAlert(t("upload.failed$size", { size: 99 }));
+        if (uploadInputRef.current) uploadInputRef.current.value = "";
+      } else {
+        const editorInstance = editorRef.current;
+        if (!editorInstance) return;
+        const selection = editorInstance.getSelection();
+        if (!selection) return;
+        setUploading(true);
+        void insertImage(file, selection, showAlert).finally(() => {
+          setUploading(false);
+        });
       }
-    };
-    
-    return (
-      <>
-        <input
-          ref={uploadRef}
-          onChange={upChange}
-          className="hidden"
-          type="file"
-        />
-        <MarkdownToolButton
-          label={label}
-          icon="ri-upload-2-line"
-          disabled={uploading}
-          onClick={() => uploadRef.current?.click()}
-        />
-      </>
-    );
-  }
+    }
+  };
 
   /* ---------------- Monaco Mount & IME Optimization ---------------- */
 
-  const handleEditorMount = (editor: editor.IStandaloneCodeEditor) => {
-    editorRef.current = editor;
+  const handleEditorMount = (editorInstance: editor.IStandaloneCodeEditor) => {
+    editorRef.current = editorInstance;
 
-    editor.onDidCompositionStart(() => {
+    editorInstance.onDidCompositionStart(() => {
       isComposingRef.current = true;
     });
 
-    editor.onDidCompositionEnd(() => {
+    editorInstance.onDidCompositionEnd(() => {
       isComposingRef.current = false;
-      setContent(editor.getValue());
+      setContent(editorInstance.getValue());
     });
 
-    editor.onDidChangeModelContent(() => {
+    editorInstance.onDidChangeModelContent(() => {
       if (!isComposingRef.current) {
-        setContent(editor.getValue());
+        setContent(editorInstance.getValue());
       }
     });
 
-    editor.onDidBlurEditorText(() => {
-      setContent(editor.getValue());
+    editorInstance.onDidBlurEditorText(() => {
+      setContent(editorInstance.getValue());
     });
 
-    // 双向同步滚动：仅在用户主动滚动或拖拽Minimap画中画时触发，避免光标移动/选字时冲突
-    editor.onDidScrollChange((e) => {
+    editorInstance.onDidScrollChange((e) => {
       if (isSyncingFromPreviewRef.current) return;
       const previewEl = previewContainerRef.current;
       if (!previewEl) return;
 
-      const editorScrollHeight = editor.getScrollHeight();
-      const editorClientHeight = editor.getLayoutInfo().height;
+      const editorScrollHeight = editorInstance.getScrollHeight();
+      const editorClientHeight = editorInstance.getLayoutInfo().height;
       const maxEditorScrollTop = editorScrollHeight - editorClientHeight;
       if (maxEditorScrollTop <= 0) return;
 
-      // 结合可见行首行与像素滚动比率，大幅提升定位精准度
-      const visibleRanges = editor.getVisibleRanges();
-      const model = editor.getModel();
+      const visibleRanges = editorInstance.getVisibleRanges();
+      const model = editorInstance.getModel();
       const totalLines = model?.getLineCount() || 1;
 
       let ratio = e.scrollTop / maxEditorScrollTop;
       if (visibleRanges.length > 0 && totalLines > 1) {
         const topVisibleLine = visibleRanges[0].startLineNumber;
         const lineRatio = (topVisibleLine - 1) / (totalLines - 1);
-        // 加权融合，使长文章与包含大图排版时的定位更精准自然
         ratio = lineRatio * 0.7 + ratio * 0.3;
       }
 
@@ -520,26 +496,24 @@ async function insertImage(
   /* ---------------- synchronization ---------------- */
 
   useEffect(() => {
-    const editor = editorRef.current;
-    if (!editor) return;
+    const editorInstance = editorRef.current;
+    if (!editorInstance) return;
 
-    const model = editor.getModel();
+    const model = editorInstance.getModel();
     if (!model) return;
 
     const editorValue = model.getValue();
-
-    // Avoid infinite loops & prevent overwriting content being edited
     if (editorValue !== content) {
-      editor.setValue(content);
+      editorInstance.setValue(content);
     }
   }, [content]);
 
   useEffect(() => {
-    const editor = editorRef.current;
-    if (!editor || preview === "preview") return;
+    const editorInstance = editorRef.current;
+    if (!editorInstance || preview === "preview") return;
     if (typeof requestAnimationFrame === "function") {
       const rafId = requestAnimationFrame(() => {
-        editor.layout();
+        editorInstance.layout();
       });
       return () => {
         if (typeof cancelAnimationFrame === "function") {
@@ -547,8 +521,8 @@ async function insertImage(
         }
       };
     }
-    editor.layout();
-  }, [preview]);
+    editorInstance.layout();
+  }, [preview, height]);
 
   /* ---------------- UI ---------------- */
 
@@ -557,21 +531,30 @@ async function insertImage(
   return (
     <div
       data-markdown-editor-root=""
-      className={`flex flex-col ${isFillHeight ? "h-full min-h-0 gap-0" : "gap-0 sm:gap-3"}`}
+      className={`flex flex-col ${isFillHeight ? "h-full min-h-0 gap-0" : "gap-0"}`}
     >
-      <FlatInset className="flex shrink-0 items-center justify-between gap-1.5 border-0 border-b border-black/10 rounded-none bg-transparent p-1.5 sm:p-2 dark:border-white/10">
+      <FlatInset className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-0 border-b border-hairline rounded-none bg-surface/95 px-2.5 py-1.5">
         <div className="flex shrink-0 items-center gap-1">
-          <FlatTabButton active={preview === 'edit'} onClick={() => setPreview('edit')}> {t("edit")} </FlatTabButton>
-          <FlatTabButton active={preview === 'preview'} onClick={() => setPreview('preview')}> {t("preview")} </FlatTabButton>
-          <FlatTabButton active={preview === 'comparison'} onClick={() => setPreview('comparison')}> {t("comparison")} </FlatTabButton>
+          <FlatTabButton active={preview === 'edit'} onClick={() => setPreview('edit')}>
+            {t("edit")}
+          </FlatTabButton>
+          <FlatTabButton active={preview === 'preview'} onClick={() => setPreview('preview')}>
+            {t("preview")}
+          </FlatTabButton>
+          <FlatTabButton
+            active={preview === 'comparison'}
+            onClick={() => setPreview('comparison')}
+            className="hidden lg:inline-flex"
+          >
+            {t("comparison")}
+          </FlatTabButton>
         </div>
 
         <div
-          className="flex min-w-0 flex-1 items-center justify-end gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar py-0.5 pl-2"
+          className="flex min-w-0 flex-1 items-center justify-start sm:justify-end gap-0.5 overflow-x-auto no-scrollbar py-0.5"
           role="toolbar"
           aria-label={t("markdown_editor.toolbar.label")}
         >
-          {/* 排版格式组 */}
           <div className="flex items-center gap-0.5 shrink-0">
             {formatActions.map((action) => (
               <MarkdownToolButton
@@ -583,9 +566,8 @@ async function insertImage(
             ))}
           </div>
 
-          <span className="mx-0.5 h-3.5 w-px bg-black/10 dark:bg-white/10 shrink-0" aria-hidden="true" />
+          <span className="mx-0.5 h-3.5 w-px bg-hairline shrink-0" aria-hidden="true" />
 
-          {/* 列表与待办组 */}
           <div className="flex items-center gap-0.5 shrink-0">
             {listActions.map((action) => (
               <MarkdownToolButton
@@ -597,9 +579,8 @@ async function insertImage(
             ))}
           </div>
 
-          <span className="mx-0.5 h-3.5 w-px bg-black/10 dark:bg-white/10 shrink-0" aria-hidden="true" />
+          <span className="mx-0.5 h-3.5 w-px bg-hairline shrink-0" aria-hidden="true" />
 
-          {/* 插入与表格组 */}
           <div className="flex items-center gap-0.5 shrink-0">
             {insertActions.map((action) => (
               <MarkdownToolButton
@@ -611,9 +592,8 @@ async function insertImage(
             ))}
           </div>
 
-          <span className="mx-0.5 h-3.5 w-px bg-black/10 dark:bg-white/10 shrink-0" aria-hidden="true" />
+          <span className="mx-0.5 h-3.5 w-px bg-hairline shrink-0" aria-hidden="true" />
 
-          {/* 高级块级与提示组 */}
           <div className="flex items-center gap-0.5 shrink-0">
             {blockActions.map((action) => (
               <MarkdownToolButton
@@ -625,30 +605,49 @@ async function insertImage(
             ))}
           </div>
 
-          <span className="mx-0.5 h-3.5 w-px bg-black/10 dark:bg-white/10 shrink-0" aria-hidden="true" />
+          <span className="mx-0.5 h-3.5 w-px bg-hairline shrink-0" aria-hidden="true" />
 
-          {/* 上传文件/图片 */}
           <div className="shrink-0">
-            <UploadImageButton />
+            <input
+              ref={uploadInputRef}
+              onChange={handleFileUploadChange}
+              className="hidden"
+              type="file"
+            />
+            <MarkdownToolButton
+              label="上传文件 / 图片"
+              icon="ri-upload-2-line"
+              disabled={uploading}
+              onClick={() => uploadInputRef.current?.click()}
+            />
           </div>
+
+          {toolbarEnd ? (
+            <>
+              <span className="mx-1 h-3.5 w-px bg-hairline shrink-0" aria-hidden="true" />
+              <div className="flex items-center gap-1.5 shrink-0">{toolbarEnd}</div>
+            </>
+          ) : null}
         </div>
-        {uploading && (
-          <div className="flex shrink-0 flex-row items-center space-x-1.5 px-1.5">
-            <Loading type="spin" color="#FC466B" height={16} width={16} />
-            <span className="text-xs text-neutral-500">{t('uploading')}</span>
+
+        {uploading ? (
+          <div className="flex shrink-0 flex-row items-center space-x-1.5 px-1.5 text-theme">
+            <Loading type="spin" color="currentColor" height={16} width={16} />
+            <span className="text-xs text-ink-muted">{t('uploading')}</span>
           </div>
-        )}
+        ) : null}
       </FlatInset>
+
       <div
         data-markdown-editor-panes=""
         className={
           isFillHeight
             ? `grid min-h-0 flex-1 grid-cols-1 gap-0 ${
                 preview === "comparison"
-                  ? "grid-rows-2 lg:grid-cols-2 lg:grid-rows-1 lg:divide-x lg:divide-neutral-200/70 dark:lg:divide-white/[0.08]"
+                  ? "grid-rows-2 lg:grid-cols-2 lg:grid-rows-1 lg:divide-x lg:divide-hairline"
                   : "grid-rows-1"
               }`
-            : `grid grid-cols-1 gap-0 sm:gap-4 ${preview === "comparison" ? "lg:grid-cols-2" : ""}`
+            : `grid grid-cols-1 gap-0 ${preview === "comparison" ? "lg:grid-cols-2 lg:divide-x lg:divide-hairline" : ""}`
         }
       >
         <div
@@ -662,15 +661,15 @@ async function insertImage(
           <div
             data-markdown-editor-monaco-host=""
             className={
-              "relative min-h-0 overflow-hidden rounded-none border-0 bg-w " +
+              "relative min-h-0 overflow-hidden rounded-none border-0 bg-surface " +
               (isFillHeight ? "flex-1 w-full" : "")
             }
             onDrop={(e) => {
               e.preventDefault();
-              const editor = editorRef.current;
-              if (!editor) return;
+              const editorInstance = editorRef.current;
+              if (!editorInstance) return;
               for (let i = 0; i < e.dataTransfer.files.length; i++) {
-                const selection = editor.getSelection();
+                const selection = editorInstance.getSelection();
                 if (!selection) return;
                 const file = e.dataTransfer.files[i];
                 setUploading(true);
@@ -691,25 +690,19 @@ async function insertImage(
                 options={{
                   automaticLayout: true,
                   wordWrap: "on",
-
-                  // Chinese IME stability key
                   fontFamily: "Sarasa Mono SC, JetBrains Mono, monospace",
                   fontLigatures: false,
                   letterSpacing: 0,
-
                   fontSize: 14,
                   lineNumbers: "on",
                   lineNumbersMinChars: 3,
                   renderLineHighlight: "all",
                   folding: true,
-
                   accessibilitySupport: "off",
                   unicodeHighlight: { ambiguousCharacters: false },
-
                   renderWhitespace: "none",
                   renderControlCharacters: false,
                   smoothScrolling: false,
-
                   dragAndDrop: true,
                   pasteAs: { enabled: false },
                   minimap: { enabled: true, side: "right", showSlider: "always" },
@@ -723,27 +716,27 @@ async function insertImage(
           data-markdown-editor-preview-pane=""
           onScroll={(e) => {
             if (isSyncingFromEditorRef.current) return;
-            const editor = editorRef.current;
-            if (!editor) return;
+            const editorInstance = editorRef.current;
+            if (!editorInstance) return;
             const previewEl = e.currentTarget;
             const maxPreviewScroll = previewEl.scrollHeight - previewEl.clientHeight;
             if (maxPreviewScroll <= 0) return;
 
             const ratio = previewEl.scrollTop / maxPreviewScroll;
-            const maxEditorScrollTop = editor.getScrollHeight() - editor.getLayoutInfo().height;
+            const maxEditorScrollTop = editorInstance.getScrollHeight() - editorInstance.getLayoutInfo().height;
             if (maxEditorScrollTop > 0) {
               isSyncingFromPreviewRef.current = true;
-              editor.setScrollTop(ratio * maxEditorScrollTop);
+              editorInstance.setScrollTop(ratio * maxEditorScrollTop);
               requestAnimationFrame(() => {
                 isSyncingFromPreviewRef.current = false;
               });
             }
           }}
           className={
-            "min-h-0 overflow-y-auto rounded-none border-0 bg-w px-4 py-4 " +
+            "min-h-0 overflow-y-auto rounded-none border-0 bg-surface px-4 sm:px-6 py-4 " +
             (isFillHeight
-              ? "h-full border-t border-neutral-200/70 dark:border-white/[0.08] lg:border-t-0 "
-              : "border-t sm:border-none ") +
+              ? "h-full border-t border-hairline lg:border-t-0 "
+              : "border-t border-hairline lg:border-t-0 ") +
             (preview === "edit" ? "hidden" : "")
           }
           style={isFillHeight ? undefined : { height }}

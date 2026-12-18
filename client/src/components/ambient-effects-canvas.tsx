@@ -1,12 +1,20 @@
 import { useEffect, useRef } from "react";
 
 export type AmbienceMode = "none" | "rain" | "sakura" | "fireflies";
+export type AmbienceIntensity = "off" | "subtle" | "standard";
 
 export function normalizeAmbienceMode(value: unknown): AmbienceMode {
   if (value === "rain" || value === "sakura" || value === "fireflies" || value === "none") {
     return value;
   }
   return "none";
+}
+
+export function normalizeAmbienceIntensity(value: unknown): AmbienceIntensity {
+  if (value === "off" || value === "subtle" || value === "standard") {
+    return value;
+  }
+  return "subtle";
 }
 
 function isDarkModeActive(): boolean {
@@ -23,12 +31,20 @@ function isDarkModeActive(): boolean {
  * 2. 细雨线条纤细优雅、降落速度舒缓温润，营造空濛意境而非疾风骤雨；
  * 3. 萤火虫真实夜光生物荧光（绿幽幽的温润玉色与草黄绿辉光，脉冲呼吸微闪）。
  */
-export function AmbientEffectsCanvas({ mode }: { mode: AmbienceMode }) {
+export function AmbientEffectsCanvas({
+  mode,
+  intensity = "subtle",
+}: {
+  mode: AmbienceMode;
+  intensity?: AmbienceIntensity;
+}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const resolvedIntensity = normalizeAmbienceIntensity(intensity);
+  const isActive = mode !== "none" && resolvedIntensity !== "off";
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (mode === "none") {
+    if (!isActive) {
       if (canvas) {
         const ctx = canvas.getContext("2d");
         ctx?.clearRect(0, 0, canvas.width, canvas.height);
@@ -142,29 +158,35 @@ export function AmbientEffectsCanvas({ mode }: { mode: AmbienceMode }) {
 
     let particles: Particle[] = [];
     const ripples: Ripple[] = [];
+    const isSubtle = resolvedIntensity === "subtle";
+    const opacityScale = isSubtle ? 0.65 : 0.92;
 
     if (mode === "rain") {
-      // 舒缓细雨：降低粒子密度、线条细柔、速度轻缓如丝
-      const count = Math.min(85, Math.max(40, Math.floor(width / 18)));
+      // 极简克制细雨：默认 subtle 模式削减 ~65% 粒子并柔化透明度
+      const count = isSubtle
+        ? Math.min(26, Math.max(12, Math.floor(width / 65)))
+        : Math.min(42, Math.max(18, Math.floor(width / 42)));
       particles = Array.from({ length: count }, () => {
         const depth = 0.65 + Math.random() * 0.7;
         return {
           x: Math.random() * (width + 120),
           y: Math.random() * height,
           speedX: -0.75 * depth - Math.random() * 0.35,
-          speedY: 4.8 * depth + Math.random() * 2.2, // 降速 ~50%，温润飘落
-          size: 13 * depth + Math.random() * 9,      // 纤细雨丝长度
-          thickness: 0.65 + depth * 0.45,            // 细线条 0.7~1.1px
+          speedY: 4.8 * depth + Math.random() * 2.2,
+          size: 13 * depth + Math.random() * 9,
+          thickness: 0.65 + depth * 0.45,
           angle: 0,
           angularSpeed: 0,
-          opacity: 0.32 + depth * 0.25,
+          opacity: (0.32 + depth * 0.25) * opacityScale,
           fadeSpeed: 0,
           swayPhase: 0,
           hueIndex: Math.floor(Math.random() * 3),
         };
       });
     } else if (mode === "sakura") {
-      const count = Math.min(45, Math.max(22, Math.floor(width / 32)));
+      const count = isSubtle
+        ? Math.min(14, Math.max(7, Math.floor(width / 110)))
+        : Math.min(22, Math.max(10, Math.floor(width / 70)));
       particles = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
@@ -174,14 +196,16 @@ export function AmbientEffectsCanvas({ mode }: { mode: AmbienceMode }) {
         thickness: 1,
         angle: Math.random() * Math.PI * 2,
         angularSpeed: (Math.random() - 0.5) * 0.03,
-        opacity: 0.58 + Math.random() * 0.28,
+        opacity: (0.58 + Math.random() * 0.28) * opacityScale,
         fadeSpeed: 0,
         swayPhase: Math.random() * Math.PI * 2,
         hueIndex: Math.floor(Math.random() * 3),
       }));
     } else if (mode === "fireflies") {
-      // 绿幽幽荧光：双相位正弦呼吸脉冲，温润明暗交替
-      const count = Math.min(48, Math.max(24, Math.floor(width / 30)));
+      // 柔和流萤：双相位正弦呼吸脉冲
+      const count = isSubtle
+        ? Math.min(16, Math.max(8, Math.floor(width / 100)))
+        : Math.min(24, Math.max(12, Math.floor(width / 65)));
       particles = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
@@ -191,11 +215,11 @@ export function AmbientEffectsCanvas({ mode }: { mode: AmbienceMode }) {
         thickness: 1,
         angle: 0,
         angularSpeed: 0,
-        opacity: 0.4,
+        opacity: 0.4 * opacityScale,
         fadeSpeed: 0,
         swayPhase: Math.random() * Math.PI * 2,
         hueIndex: Math.floor(Math.random() * 2),
-        pulseSpeed: 0.016 + Math.random() * 0.018, // 脉冲呼吸速率
+        pulseSpeed: 0.016 + Math.random() * 0.018,
         pulsePhase: Math.random() * Math.PI * 2,
       }));
     }
@@ -270,13 +294,13 @@ export function AmbientEffectsCanvas({ mode }: { mode: AmbienceMode }) {
           p.y += p.speedY;
 
           if (p.y > height) {
-            if (!inArticleZone && ripples.length < 24 && Math.random() < 0.24) {
+            if (!inArticleZone && ripples.length < (isSubtle ? 10 : 18) && Math.random() < 0.2) {
               ripples.push({
                 x: p.x,
                 y: height - 4 - Math.random() * 10,
                 radius: 1.5,
                 maxRadius: 8 + Math.random() * 7,
-                opacity: isDark ? 0.42 : 0.32,
+                opacity: (isDark ? 0.42 : 0.32) * opacityScale,
               });
             }
             p.y = -p.size - Math.random() * 30;
@@ -362,7 +386,7 @@ export function AmbientEffectsCanvas({ mode }: { mode: AmbienceMode }) {
           // 生物荧光呼吸脉冲：sin² 产生真实的幽幽渐亮渐灭感
           const rawPulse = Math.sin(p.pulsePhase);
           const pulseGlow = Math.pow(Math.max(0, rawPulse), 2.2); // 峰值更亮，暗相更长
-          const currentOpacity = 0.12 + pulseGlow * 0.82;
+          const currentOpacity = (0.12 + pulseGlow * 0.82) * opacityScale;
 
           // 同样在文章阅读核心区产生柔和外推偏转
           for (let i = 0; i < avoidRects.length; i++) {
@@ -448,14 +472,15 @@ export function AmbientEffectsCanvas({ mode }: { mode: AmbienceMode }) {
       document.removeEventListener("visibilitychange", handleVisibility);
       themeObserver.disconnect();
     };
-  }, [mode]);
+  }, [isActive, mode, resolvedIntensity]);
 
-  if (mode === "none") return null;
+  if (!isActive) return null;
 
   return (
     <canvas
       ref={canvasRef}
       data-ambience-mode={mode}
+      data-ambience-intensity={resolvedIntensity}
       aria-hidden="true"
       className="fixed inset-0 pointer-events-none z-[25]"
       style={{ width: "100vw", height: "100vh" }}

@@ -1,22 +1,57 @@
 import i18n from 'i18next';
 import _ from 'lodash';
-import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Helmet} from "react-helmet";
-import {useTranslation} from "react-i18next";
-import {useSearch} from "wouter";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Helmet } from "react-helmet";
+import { useTranslation } from "react-i18next";
+import { useSearch } from "wouter";
 import Loading from 'react-loading';
-import {ShowAlertType, useAlert} from '../components/dialog';
-import {Checkbox, Input} from "../components/input";
+import { ShowAlertType, useAlert } from '../components/dialog';
+import { Checkbox, Input } from "../components/input";
 import { DateTimeInput, FlatPanel, Modal } from "@rin/ui";
 import { client } from "../app/runtime";
-import {Cache} from '../utils/cache';
-import {useSiteConfig} from "../hooks/useSiteConfig";
-import {siteName} from "../utils/constants";
+import { Cache } from '../utils/cache';
+import { useSiteConfig } from "../hooks/useSiteConfig";
+import { siteName } from "../utils/constants";
 import { renderMermaidElements } from "../utils/render-mermaid";
 import { MarkdownEditor } from '../components/markdown_editor';
 import { Markdown } from "../components/markdown";
 import { WritingAICopilotDrawer } from "../components/writing-ai-copilot-drawer";
 import { emitToast } from "../utils/toast";
+
+const EDITOR_HEIGHT_STORAGE_KEY = "rin_editor_height_preset";
+const EDITOR_WIDTH_STORAGE_KEY = "rin_editor_width_mode";
+
+const HEIGHT_STEPS = [
+  { key: "xs", label: "迷你", css: "300px" },
+  { key: "sm", label: "矮", css: "420px" },
+  { key: "md", label: "标准", css: "560px" },
+  { key: "lg", label: "高", css: "720px" },
+  { key: "xl", label: "超高", css: "920px" },
+] as const;
+
+type HeightStepKey = (typeof HEIGHT_STEPS)[number]["key"];
+type HeightPresetKey = "auto" | HeightStepKey;
+
+const WIDTH_MODES = [
+  { key: "narrow", label: "专注", maxClass: "max-w-3xl" },
+  { key: "medium", label: "标准", maxClass: "max-w-5xl" },
+  { key: "wide", label: "宽屏", maxClass: "max-w-[1440px]" },
+  { key: "full", label: "全屏", maxClass: "max-w-none" },
+] as const;
+
+type WidthModeKey = (typeof WIDTH_MODES)[number]["key"];
+
+function isHeightStepKey(val: string | null): val is HeightStepKey {
+  return HEIGHT_STEPS.some((s) => s.key === val);
+}
+
+function isHeightPresetKey(val: string | null): val is HeightPresetKey {
+  return val === "auto" || isHeightStepKey(val);
+}
+
+function isWidthModeKey(val: string | null): val is WidthModeKey {
+  return WIDTH_MODES.some((m) => m.key === val);
+}
 
 function getFileIcon(key: string, contentType?: string) {
   const ext = key.split(".").pop()?.toLowerCase() || "";
@@ -27,7 +62,7 @@ function getFileIcon(key: string, contentType?: string) {
   if (["doc", "docx", "txt", "md"].includes(ext)) return "ri-file-text-line text-blue-500";
   if (["exe", "bin", "apk", "dmg", "iso"].includes(ext)) return "ri-cpu-line text-emerald-500";
   if (["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext) || contentType?.startsWith("image/")) return "ri-image-2-line text-theme";
-  return "ri-file-3-line text-neutral-400";
+  return "ri-file-3-line text-ink-muted";
 }
 
 function formatFileSize(bytes?: number) {
@@ -62,19 +97,17 @@ async function publish({
   onSuccess?: () => void;
   showAlert: ShowAlertType;
 }) {
-  const t = i18n.t
-  const { data, error } = await client.feed.create(
-    {
-      title,
-      alias,
-      content,
-      summary,
-      tags,
-      listed,
-      draft,
-      createdAt: createdAt?.toISOString(),
-    }
-  );
+  const t = i18n.t;
+  const { data, error } = await client.feed.create({
+    title,
+    alias,
+    content,
+    summary,
+    tags,
+    listed,
+    draft,
+    createdAt: createdAt?.toISOString(),
+  });
   if (onCompleted) {
     onCompleted();
   }
@@ -118,20 +151,17 @@ async function update({
   onSuccess?: () => void;
   showAlert: ShowAlertType;
 }) {
-  const t = i18n.t
-  const { error } = await client.feed.update(
-    id,
-    {
-      title,
-      alias,
-      content,
-      summary,
-      tags,
-      listed,
-      draft,
-      createdAt: createdAt?.toISOString(),
-    }
-  );
+  const t = i18n.t;
+  const { error } = await client.feed.update(id, {
+    title,
+    alias,
+    content,
+    summary,
+    tags,
+    listed,
+    draft,
+    createdAt: createdAt?.toISOString(),
+  });
   if (onCompleted) {
     onCompleted();
   }
@@ -147,13 +177,11 @@ async function update({
   }
 }
 
-// 写作页面
 export function WritingPage({ id: propId }: { id?: number }) {
   const { t } = useTranslation();
   const siteConfig = useSiteConfig();
   const searchString = useSearch();
 
-  // 双模兼容解析：既支持 /admin/writing/:id 路径参数，也无缝兼容 /admin/writing?id= 查询参数
   const id = useMemo(() => {
     if (typeof propId === "number" && propId > 0) return propId;
     try {
@@ -189,6 +217,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [pipelinePreviewData, setPipelinePreviewData] = useState<{ result: string; summary?: string } | null>(null);
   const [isMetaExpanded, setIsMetaExpanded] = useState(false);
+  const [isPipelineExpanded, setIsPipelineExpanded] = useState(false);
   const { showAlert, AlertUI } = useAlert();
   const [imagePickerOpen, setImagePickerOpen] = useState(false);
   const [mediaPickerTab, setMediaPickerTab] = useState<"images" | "files">("images");
@@ -196,7 +225,51 @@ export function WritingPage({ id: propId }: { id?: number }) {
   const [mediaFiles, setMediaFiles] = useState<any[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
 
-  // 仅过滤图片格式素材供文章插图使用，避免非图片混入其中造成破图
+  // Nodesek-style 5-step height preset + viewport auto-fit lock
+  const [heightPreset, setHeightPreset] = useState<HeightPresetKey>(() => {
+    try {
+      const saved = localStorage.getItem(EDITOR_HEIGHT_STORAGE_KEY);
+      if (isHeightPresetKey(saved)) return saved;
+    } catch {}
+    return "auto";
+  });
+  const [lastManualStep, setLastManualStep] = useState<HeightStepKey>(() => {
+    try {
+      const saved = localStorage.getItem(EDITOR_HEIGHT_STORAGE_KEY);
+      if (isHeightStepKey(saved)) return saved;
+    } catch {}
+    return "md";
+  });
+
+  // Nodesek-style 4 canvas width modes
+  const [widthMode, setWidthMode] = useState<WidthModeKey>(() => {
+    try {
+      const saved = localStorage.getItem(EDITOR_WIDTH_STORAGE_KEY);
+      if (isWidthModeKey(saved)) return saved;
+    } catch {}
+    return "wide";
+  });
+
+  const [initialEditorMode] = useState<'edit' | 'preview' | 'comparison'>(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      return "edit";
+    }
+    return "comparison";
+  });
+
+  const [presetsList] = useState<any[]>(() => {
+    try {
+      const saved = localStorage.getItem("rin_ai_prompt_presets");
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      { id: "preset_tech_std", stage: "tech", name: "教程提炼", stageLabel: "提炼" },
+      { id: "preset_format_std", stage: "format", name: "排版整理", stageLabel: "排版" },
+      { id: "preset_summary_std", stage: "summary", name: "导读生成", stageLabel: "导读" },
+      { id: "preset_custom_anime", stage: "custom", name: "随笔润色", stageLabel: "润色" },
+    ];
+  });
+
   const imageFiles = useMemo(() => {
     return mediaFiles.filter((file) => {
       const ext = file.key?.split(".").pop()?.toLowerCase() || "";
@@ -217,19 +290,106 @@ export function WritingPage({ id: propId }: { id?: number }) {
     return mediaFiles.filter((file) => file.key?.toLowerCase().includes(q));
   }, [mediaFiles, mediaSearchQuery]);
 
-  // 从后台读取自定义提示词预设库
-  const [presetsList] = useState<any[]>(() => {
+  const scheduleFeedbackReset = useCallback((fn: () => void, ms = 2000) => {
+    const timer = setTimeout(() => {
+      feedbackTimersRef.current.delete(timer);
+      fn();
+    }, ms);
+    feedbackTimersRef.current.add(timer);
+  }, []);
+
+  const debouncedUpdate = useCallback(
+    _.debounce(() => {
+      void renderMermaidElements();
+    }, 100),
+    []
+  );
+
+  useEffect(() => {
+    const handleToggle = () => setCopilotOpen((p) => !p);
+    window.addEventListener("toggle-ai-copilot", handleToggle);
+    const timers = feedbackTimersRef.current;
+    return () => {
+      window.removeEventListener("toggle-ai-copilot", handleToggle);
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (id) {
+      client.feed.get(id).then(({ data }) => {
+        if (data) {
+          setTitle(data.title || "");
+          if (Array.isArray(data.hashtags)) {
+            setTags(data.hashtags.map(({ name }: { name: string }) => `#${name}`).join(" "));
+          }
+          setAlias((data as any).alias || "");
+          setContent(data.content || "");
+          setSummary((data as any).summary || "");
+          setListed((data as any).listed === 1);
+          setDraft((data as any).draft === 1);
+          setCreatedAt(new Date(data.createdAt));
+        }
+      });
+    }
+  }, [id]);
+
+  useEffect(() => {
+    debouncedUpdate();
+  }, [content, debouncedUpdate]);
+
+  const updateHeightPreset = (next: HeightPresetKey) => {
+    setHeightPreset(next);
+    if (next !== "auto") {
+      setLastManualStep(next);
+    }
     try {
-      const saved = localStorage.getItem("rin_ai_prompt_presets");
-      if (saved) return JSON.parse(saved);
+      localStorage.setItem(EDITOR_HEIGHT_STORAGE_KEY, next);
     } catch {}
-    return [
-      { id: "preset_tech_std", stage: "tech", name: "教程提炼", stageLabel: "① 提炼" },
-      { id: "preset_format_std", stage: "format", name: "排版整理", stageLabel: "② 排版" },
-      { id: "preset_summary_std", stage: "summary", name: "导读生成", stageLabel: "③ 导读" },
-      { id: "preset_custom_anime", stage: "custom", name: "二次元随笔", stageLabel: "④ 随笔" },
-    ];
-  });
+  };
+
+  const stepEditorHeight = (direction: -1 | 1) => {
+    const currentStepKey: HeightStepKey = heightPreset === "auto" ? lastManualStep : heightPreset;
+    const currentIdx = HEIGHT_STEPS.findIndex((s) => s.key === currentStepKey);
+    const nextIdx = Math.max(0, Math.min(HEIGHT_STEPS.length - 1, currentIdx + direction));
+    updateHeightPreset(HEIGHT_STEPS[nextIdx].key);
+  };
+
+  const toggleAutoFitHeight = () => {
+    if (heightPreset === "auto") {
+      updateHeightPreset(lastManualStep);
+    } else {
+      updateHeightPreset("auto");
+    }
+  };
+
+  const updateWidthMode = (next: WidthModeKey) => {
+    setWidthMode(next);
+    try {
+      localStorage.setItem(EDITOR_WIDTH_STORAGE_KEY, next);
+    } catch {}
+  };
+
+  const resolvedEditorHeight = useMemo(() => {
+    if (heightPreset === "auto") return "calc(100vh - 140px)";
+    const found = HEIGHT_STEPS.find((s) => s.key === heightPreset);
+    return found ? found.css : "560px";
+  }, [heightPreset]);
+
+  const currentHeightLabel = useMemo(() => {
+    if (heightPreset === "auto") return "自适应";
+    return HEIGHT_STEPS.find((s) => s.key === heightPreset)?.label ?? "标准";
+  }, [heightPreset]);
+
+  const currentStepIndex = useMemo(() => {
+    if (heightPreset === "auto") return -1;
+    return HEIGHT_STEPS.findIndex((s) => s.key === heightPreset);
+  }, [heightPreset]);
+
+  const canvasMaxWidthClass = useMemo(() => {
+    return WIDTH_MODES.find((m) => m.key === widthMode)?.maxClass ?? "max-w-[1440px]";
+  }, [widthMode]);
 
   const loadMediaLibrary = () => {
     setLoadingMedia(true);
@@ -252,30 +412,11 @@ export function WritingPage({ id: propId }: { id?: number }) {
   const insertFileLinkToContent = (url: string, name?: string, asDownloadCard = true) => {
     const fileName = name || url.split("/").pop() || "附件文件";
     const insertText = asDownloadCard
-      ? `\n\n<a href="${url}" download="${fileName}">📥 下载 ${fileName}</a>\n\n`
+      ? `\n\n<a href="${url}" download="${fileName}">下载 ${fileName}</a>\n\n`
       : `\n\n[${fileName}](${url})\n\n`;
     setContent(content ? `${content}${insertText}` : insertText);
     setImagePickerOpen(false);
   };
-
-  useEffect(() => {
-    const handleToggle = () => setCopilotOpen((p) => !p);
-    window.addEventListener("toggle-ai-copilot", handleToggle);
-    const timers = feedbackTimersRef.current;
-    return () => {
-      window.removeEventListener("toggle-ai-copilot", handleToggle);
-      for (const timer of timers) clearTimeout(timer);
-      timers.clear();
-    };
-  }, []);
-
-  const scheduleFeedbackReset = useCallback((fn: () => void, ms = 2000) => {
-    const timer = setTimeout(() => {
-      feedbackTimersRef.current.delete(timer);
-      fn();
-    }, ms);
-    feedbackTimersRef.current.add(timer);
-  }, []);
 
   const togglePipelineStage = (stage: string) => {
     setPipelineStages((prev) =>
@@ -314,6 +455,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
       setRunningPipeline(false);
     }
   };
+
   async function publishButton() {
     if (publishing) return;
     if (!title && id === undefined) {
@@ -367,12 +509,8 @@ export function WritingPage({ id: propId }: { id?: number }) {
         draft,
         listed,
         createdAt,
-        onCompleted: () => {
-          setPublishing(false);
-        },
-        onSuccess: () => {
-          setPublishSuccess(true);
-        },
+        onCompleted: () => setPublishing(false),
+        onSuccess: () => setPublishSuccess(true),
         showAlert,
       });
     } else {
@@ -385,218 +523,85 @@ export function WritingPage({ id: propId }: { id?: number }) {
         alias,
         listed,
         createdAt,
-        onCompleted: () => {
-          setPublishing(false);
-        },
-        onSuccess: () => {
-          setPublishSuccess(true);
-        },
+        onCompleted: () => setPublishing(false),
+        onSuccess: () => setPublishSuccess(true),
         showAlert,
       });
     }
   }
 
-  useEffect(() => {
-    if (id) {
-      client.feed
-        .get(id)
-        .then(({ data }) => {
-          if (data) {
-            // 编辑已有文章时，权威覆盖并更新为服务端最新文章内容，杜绝被本地陈旧缓存覆盖
-            setTitle(data.title || "");
-            if (Array.isArray(data.hashtags)) {
-              setTags(data.hashtags.map(({ name }: { name: string }) => `#${name}`).join(" "));
-            }
-            setAlias((data as any).alias || "");
-            setContent(data.content || "");
-            setSummary((data as any).summary || "");
-            setListed((data as any).listed === 1);
-            setDraft((data as any).draft === 1);
-            setCreatedAt(new Date(data.createdAt));
-          }
-        });
-    }
-  }, [id]);
-  const debouncedUpdate = useCallback(
-    _.debounce(() => {
-      void renderMermaidElements();
-    }, 100),
-    []
-  );
-  useEffect(() => {
-    debouncedUpdate();
-  }, [content, debouncedUpdate]);
-  function PublishButton({ className }: { className?: string }) {
-    return (
-      <button
-        onClick={publishButton}
-        className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-2xs active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 transition-all ${
-          publishSuccess ? "bg-emerald-600" : "bg-theme hover:bg-theme-hover"
-        } ${className ?? ""}`}
-        disabled={publishing}
+  // Nodesek-style height + width controls embedded cleanly inside the editor toolbar
+  const editorViewportControls = (
+    <div className="flex items-center gap-1.5">
+      {/* 5-step height stepper + auto-fit lock */}
+      <div
+        className="inline-flex items-center rounded-lg border border-hairline bg-canvas/70 p-0.5 text-[11px]"
+        aria-label="编辑器高度档位"
       >
-        {publishing ? (
-          <Loading type="spin" height={14} width={14} />
-        ) : publishSuccess ? (
-          <i className="ri-check-line text-sm" />
-        ) : null}
-        <span>{publishSuccess ? "✓ 已保存" : t('publish.title') || "发布文章"}</span>
-      </button>
-    );
-  }
+        <button
+          type="button"
+          onClick={() => stepEditorHeight(-1)}
+          disabled={currentStepIndex === 0}
+          aria-label="减小编辑器高度"
+          title="降低高度档位"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-35 transition cursor-pointer"
+        >
+          <i className="ri-subtract-line text-xs" aria-hidden="true" />
+        </button>
+        <span className="min-w-[44px] px-1.5 text-center font-mono text-[11px] font-medium text-ink select-none">
+          {currentHeightLabel}
+        </span>
+        <button
+          type="button"
+          onClick={() => stepEditorHeight(1)}
+          disabled={currentStepIndex === HEIGHT_STEPS.length - 1}
+          aria-label="增大编辑器高度"
+          title="提高高度档位"
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:bg-surface hover:text-ink disabled:opacity-35 transition cursor-pointer"
+        >
+          <i className="ri-add-line text-xs" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={toggleAutoFitHeight}
+          aria-label={heightPreset === "auto" ? "取消视口自适应锁定" : "锁定视口自适应高度"}
+          title={heightPreset === "auto" ? "已锁定视口自适应高度（点击切换固定档位）" : "切换为视口自适应高度"}
+          className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition cursor-pointer ${
+            heightPreset === "auto"
+              ? "bg-theme/15 text-theme"
+              : "text-ink-muted hover:bg-surface hover:text-ink"
+          }`}
+        >
+          <i className={heightPreset === "auto" ? "ri-pushpin-2-fill text-xs" : "ri-pushpin-2-line text-xs"} aria-hidden="true" />
+        </button>
+      </div>
 
-  function MetaInput({ className: _className }: { className?: string }) {
-    return (
-        <div className="w-full flex flex-col gap-2">
-          {/* 48px 单行沉浸式顶栏：左侧返回画廊与标题，右侧属性设置 + 紧凑发布按钮 */}
-          <div className="flex items-center justify-between gap-2.5 w-full h-12 px-3 rounded-xl border border-neutral-200/80 bg-white/90 dark:border-white/10 dark:bg-[#12141a]/90 backdrop-blur-md shadow-2xs select-none">
+      {/* 4 canvas width modes (desktop) */}
+      <div
+        className="hidden md:inline-flex items-center rounded-lg border border-hairline bg-canvas/70 p-0.5 text-[11px]"
+        aria-label="画布宽度模式"
+      >
+        {WIDTH_MODES.map((mode) => {
+          const active = widthMode === mode.key;
+          return (
             <button
+              key={mode.key}
               type="button"
-              onClick={() => {
-                if (window.history.length > 1) {
-                  window.history.back();
-                } else {
-                  window.location.href = "/";
-                }
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200/80 dark:border-white/10 hover:border-theme hover:text-theme text-xs font-semibold text-neutral-600 dark:text-neutral-300 transition shrink-0"
-              title="返回前台画廊"
+              onClick={() => updateWidthMode(mode.key)}
+              title={`画布宽度：${mode.label}`}
+              className={`rounded-md px-2 py-0.5 font-medium transition cursor-pointer ${
+                active
+                  ? "bg-surface text-theme font-semibold shadow-2xs"
+                  : "text-ink-muted hover:text-ink"
+              }`}
             >
-              <i className="ri-arrow-left-line text-sm" />
-              <span className="hidden sm:inline">返回画廊</span>
+              {mode.label}
             </button>
-            <div className="h-4 w-px bg-neutral-200 dark:bg-white/10 shrink-0" aria-hidden="true" />
-            <div className="flex-1 min-w-0">
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={t("title") || "在此输入文章标题..."}
-                className="w-full bg-transparent text-sm sm:text-base font-extrabold t-primary outline-none placeholder:text-neutral-400 placeholder:font-normal"
-              />
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setCopilotOpen((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition select-none ${
-                  copilotOpen
-                    ? "border-theme bg-theme text-white shadow-2xs font-bold"
-                    : "border-theme/30 bg-theme/5 text-theme hover:bg-theme/10"
-                }`}
-                title="呼出 / 收起画廊文字侍从"
-              >
-                <i className="ri-sparkling-fill text-xs" />
-                <span>文字侍从</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsMetaExpanded((prev) => !prev)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition select-none ${
-                  isMetaExpanded
-                    ? "border-theme bg-theme/10 text-theme"
-                    : "border-black/10 bg-black/[0.02] text-neutral-600 hover:border-theme hover:text-theme dark:border-white/10 dark:bg-white/[0.02] dark:text-neutral-300"
-                }`}
-                title={isMetaExpanded ? "收起文章属性面板" : "展开文章属性设置 (简介、别名、标签、可见性)"}
-              >
-                <i className="ri-equalizer-line text-xs" />
-                <span className="hidden sm:inline">{isMetaExpanded ? "收起属性" : "属性设置"}</span>
-                <i className={`ri-arrow-down-s-line text-xs transition-transform ${isMetaExpanded ? "rotate-180" : ""}`} />
-              </button>
-              <PublishButton className="w-auto" />
-            </div>
-          </div>
-
-          {/* 可折叠的文章属性面板 (默认收起，点击展开) */}
-          {isMetaExpanded && (
-            <div className="p-3.5 rounded-xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#161b26] shadow-xs ani-show">
-              <div className="grid gap-3 lg:grid-cols-2">
-                <Input
-                  id={id}
-                  value={summary}
-                  setValue={setSummary}
-                  placeholder={t("summary") || "文章简介 / 导读摘要"}
-                  variant="flat"
-                  className="w-full"
-                />
-                <Input
-                  id={id}
-                  value={alias}
-                  setValue={setAlias}
-                  placeholder={t("alias") || "文章自定义别名 (如 /about)"}
-                  variant="flat"
-                  className="w-full"
-                />
-                <Input
-                  id={id}
-                  value={tags}
-                  setValue={setTags}
-                  placeholder={t("tags") || "文章标签 (空格或逗号分隔，如 #React #Vite)"}
-                  variant="flat"
-                  className="lg:col-span-2"
-                />
-              </div>
-
-              <div className="mt-3 pt-2.5 border-t border-black/5 dark:border-white/5 flex flex-wrap items-center justify-between gap-4 text-xs">
-                <div className="flex flex-wrap items-center gap-5">
-                  {/* 1. 草稿状态开关 */}
-                  <label
-                    htmlFor="draft"
-                    className="flex items-center gap-2.5 cursor-pointer select-none group"
-                    title={draft ? "当前为【草稿】：仅博主在后台草稿箱可见，前台不公开发布" : "当前为【正式】：发布后将正式呈现给访客"}
-                  >
-                    <Checkbox
-                      id="draft"
-                      placeholder={t("draft") || "草稿"}
-                      title={draft ? "草稿箱模式 (点击切换为正式发布)" : "正式文章模式 (点击存为草稿)"}
-                      value={draft}
-                      setValue={setDraft}
-                    />
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-xs t-primary flex items-center gap-1 group-hover:text-theme transition-colors">
-                        <i className={`text-xs ${draft ? "ri-draft-line text-amber-500" : "ri-article-line text-emerald-500"}`} />
-                        <span>草稿模式</span>
-                      </span>
-                      <span className="text-[10px] text-neutral-400">
-                        {draft ? "草稿箱 (仅后台可见)" : "正式发布 (公开展现)"}
-                      </span>
-                    </div>
-                  </label>
-
-                  {/* 2. 首页列表可见性开关 */}
-                  <label
-                    htmlFor="listed"
-                    className="flex items-center gap-2.5 cursor-pointer select-none group"
-                    title={listed ? "当前为【公开显示】：文章将正常出现在首页流与分类列表中" : "当前为【未列出】：不在首页流展示，仅知晓具体链接的人可访问 (轻量私密)"}
-                  >
-                    <Checkbox
-                      id="listed"
-                      placeholder={t("listed") || "列出在文章中"}
-                      title={listed ? "公开列出模式 (点击切换为隐藏未列出)" : "未列出隐藏模式 (点击切换为首页公开)"}
-                      value={listed}
-                      setValue={setListed}
-                    />
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-xs t-primary flex items-center gap-1 group-hover:text-theme transition-colors">
-                        <i className={`text-xs ${listed ? "ri-eye-line text-theme" : "ri-eye-off-line text-neutral-400"}`} />
-                        <span>列表可见</span>
-                      </span>
-                      <span className="text-[10px] text-neutral-400">
-                        {listed ? "在首页列表中公开" : "未列出 (仅知直链可访)"}
-                      </span>
-                    </div>
-                  </label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-neutral-400 font-mono text-[11px]">发表时间:</span>
-                  <DateTimeInput value={createdAt} onChange={setCreatedAt} className="w-full max-w-[15rem]" />
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-    );
-  }
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -608,50 +613,41 @@ export function WritingPage({ id: propId }: { id?: number }) {
         <meta property="og:type" content="article" />
         <meta property="og:url" content={document.URL} />
       </Helmet>
-      <div className="mt-2 flex flex-col gap-4 t-primary sm:gap-6">
-        {MetaInput({ className: "relative z-20 p-4 sm:p-5 md:p-6" })}
 
-        {/* Mac 终端 Bash 风格单行 AI 智能流水线工具条 + 图床选图插图入口 */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-1.5 rounded-xl border border-black/10 bg-[#f8fafc] dark:bg-[#161b26] dark:border-white/10 text-xs shadow-2xs select-none">
-          {/* 左侧 Mac Traffic Light 圆点与终端路径 */}
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]" />
-            </div>
-            <span className="font-mono text-[11px] font-bold text-neutral-400 flex items-center gap-1">
-              <i className="ri-terminal-box-line text-theme" />
-              <span>ai-pipeline</span>
-            </span>
+      <div className={`mx-auto w-full ${canvasMaxWidthClass} px-2 sm:px-4 pt-2 pb-20 flex flex-col gap-3 text-ink transition-[max-width] duration-200`}>
+        {/* Unified Single macOS Studio Top Bar (h-12) */}
+        <header className="sticky top-0 z-20 flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-hairline bg-surface/90 px-2.5 sm:px-3.5 backdrop-blur-xl select-none">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.history.length > 1) {
+                  window.history.back();
+                } else {
+                  window.location.href = "/";
+                }
+              }}
+              className="inline-flex h-8 w-8 sm:w-auto sm:px-2.5 items-center justify-center gap-1 rounded-lg border border-hairline bg-elevated text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-ink transition shrink-0 cursor-pointer"
+              title="返回"
+              aria-label="返回"
+            >
+              <i className="ri-arrow-left-line text-sm" aria-hidden="true" />
+              <span className="hidden sm:inline">返回</span>
+            </button>
+
+            <span className="h-4 w-px bg-hairline shrink-0" aria-hidden="true" />
+
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t("title") || "在此输入文章标题..."}
+              className="w-full min-w-0 bg-transparent text-sm sm:text-base font-semibold text-ink outline-none placeholder:text-ink-muted placeholder:font-normal"
+            />
           </div>
 
-          {/* 中间：联动后台提示词预设库的流水线阶段勾选 */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
-            {presetsList.map((preset) => {
-              const isChecked = pipelineStages.includes(preset.stage);
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => togglePipelineStage(preset.stage)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1 ${
-                    isChecked
-                      ? "bg-theme text-white shadow-2xs"
-                      : "bg-black/5 dark:bg-white/5 text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
-                  }`}
-                  title={preset.name}
-                >
-                  <i className={isChecked ? "ri-check-line text-xs" : "ri-add-line text-xs"} />
-                  <span>{preset.stageLabel || preset.name}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 右侧：图床选图/文件链接按钮 + 自动执行开关与立即梳理按钮 */}
-          <div className="flex items-center gap-2 shrink-0">
-            {/* 图床插图快捷按钮 */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Media / Attachment Picker */}
             <button
               type="button"
               onClick={() => {
@@ -659,65 +655,256 @@ export function WritingPage({ id: propId }: { id?: number }) {
                 setImagePickerOpen(true);
                 loadMediaLibrary();
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 text-neutral-600 dark:text-neutral-300 hover:border-theme hover:text-theme text-xs font-semibold transition cursor-pointer"
-              title="挑选图库照片并插入文章"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-hairline bg-elevated px-2 sm:px-2.5 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-theme transition cursor-pointer"
+              title="素材库插图与附件链接"
+              aria-label="素材库插图与附件链接"
             >
-              <i className="ri-image-add-line text-xs text-theme" />
-              <span>图床插图</span>
+              <i className="ri-image-add-line text-sm" aria-hidden="true" />
+              <span className="hidden xl:inline">素材</span>
             </button>
 
-            {/* 插入文件链接快捷按钮 */}
+            {/* AI Pipeline Drawer Toggle */}
             <button
               type="button"
-              onClick={() => {
-                setMediaPickerTab("files");
-                setImagePickerOpen(true);
-                loadMediaLibrary();
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 text-neutral-600 dark:text-neutral-300 hover:border-theme hover:text-theme text-xs font-semibold transition cursor-pointer"
-              title="挑选云端文件并插入下载链接"
+              onClick={() => setIsPipelineExpanded((prev) => !prev)}
+              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 sm:px-2.5 text-xs font-medium transition cursor-pointer ${
+                isPipelineExpanded || pipelineStages.length > 0
+                  ? "border-theme/50 bg-theme/10 text-theme"
+                  : "border-hairline bg-elevated text-ink-muted hover:border-theme/50 hover:text-ink"
+              }`}
+              title="展开 / 收起 AI 流水线梳理面板"
             >
-              <i className="ri-attachment-2 text-xs text-theme" />
-              <span>插入文件链接</span>
+              <i className="ri-magic-line text-sm" aria-hidden="true" />
+              <span className="hidden lg:inline">流水线</span>
+              {pipelineStages.length > 0 ? (
+                <span className="font-mono text-[10px] font-semibold">{pipelineStages.length}</span>
+              ) : null}
             </button>
 
-            <label className="flex items-center gap-1 cursor-pointer text-xs font-medium text-neutral-600 dark:text-neutral-300">
-              <input
-                type="checkbox"
-                checked={autoRunOnPublish}
-                onChange={(e) => setAutoRunOnPublish(e.target.checked)}
-                className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
-              />
-              <span className="hidden sm:inline">自动执行</span>
-            </label>
-
+            {/* AI Copilot Drawer Toggle */}
             <button
               type="button"
-              onClick={handleRunPipeline}
-              disabled={runningPipeline || !content.trim()}
-              className="inline-flex items-center gap-1 rounded-lg bg-theme/10 hover:bg-theme/20 text-theme px-3 py-1 text-xs font-bold transition disabled:opacity-50"
+              onClick={() => setCopilotOpen((prev) => !prev)}
+              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 sm:px-2.5 text-xs font-medium transition cursor-pointer ${
+                copilotOpen
+                  ? "border-theme bg-theme text-white"
+                  : "border-hairline bg-elevated text-ink-muted hover:border-theme/50 hover:text-theme"
+              }`}
+              title="呼出 / 收起文字侍从"
             >
-              {runningPipeline ? (
-                <>
-                  <i className="ri-loader-4-line animate-spin text-xs" />
-                  <span>梳理中…</span>
-                </>
-              ) : (
-                <>
-                  <i className="ri-magic-line text-xs" />
-                  <span>立即梳理</span>
-                </>
-              )}
+              <i className="ri-sparkling-line text-sm" aria-hidden="true" />
+              <span className="hidden md:inline">侍从</span>
+            </button>
+
+            {/* Metadata Drawer Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsMetaExpanded((prev) => !prev)}
+              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 sm:px-2.5 text-xs font-medium transition cursor-pointer ${
+                isMetaExpanded
+                  ? "border-theme/50 bg-theme/10 text-theme"
+                  : "border-hairline bg-elevated text-ink-muted hover:border-theme/50 hover:text-ink"
+              }`}
+              title={isMetaExpanded ? "收起文章属性" : "展开文章属性（摘要、别名、标签、可见性）"}
+            >
+              <i className="ri-equalizer-line text-sm" aria-hidden="true" />
+              <span className="hidden sm:inline">属性</span>
+            </button>
+
+            {/* Publish / Save Button */}
+            <button
+              type="button"
+              onClick={publishButton}
+              disabled={publishing}
+              className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 transition cursor-pointer ${
+                publishSuccess ? "bg-emerald-600" : "bg-theme hover:bg-theme-hover"
+              }`}
+            >
+              {publishing ? (
+                <Loading type="spin" height={13} width={13} />
+              ) : publishSuccess ? (
+                <i className="ri-check-line text-sm" aria-hidden="true" />
+              ) : null}
+              <span>{publishSuccess ? "已保存" : t('publish.title') || "发布"}</span>
             </button>
           </div>
-        </div>
+        </header>
 
-        <FlatPanel className="relative z-10 overflow-hidden p-0 border border-black/10 dark:border-white/10 rounded-2xl shadow-sm">
-          <MarkdownEditor content={content} setContent={setContent} height="calc(100vh - 240px)" defaultPreview="comparison" />
+        {/* Expandable Metadata Drawer */}
+        {isMetaExpanded ? (
+          <section className="rounded-xl border border-hairline bg-surface p-4 ani-show space-y-3">
+            <div className="grid gap-3 lg:grid-cols-2">
+              <Input
+                id={id}
+                value={summary}
+                setValue={setSummary}
+                placeholder={t("summary") || "文章简介 / 导读摘要"}
+                variant="flat"
+                className="w-full"
+              />
+              <Input
+                id={id}
+                value={alias}
+                setValue={setAlias}
+                placeholder={t("alias") || "文章自定义别名 (如 about)"}
+                variant="flat"
+                className="w-full"
+              />
+              <Input
+                id={id}
+                value={tags}
+                setValue={setTags}
+                placeholder={t("tags") || "文章标签 (以 # 分隔，如 #React #Vite)"}
+                variant="flat"
+                className="lg:col-span-2"
+              />
+            </div>
+
+            <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-4 text-xs">
+              <div className="flex flex-wrap items-center gap-5">
+                <label
+                  htmlFor="draft"
+                  className="flex items-center gap-2.5 cursor-pointer select-none group"
+                >
+                  <Checkbox
+                    id="draft"
+                    placeholder={t("draft") || "草稿"}
+                    title={draft ? "草稿箱模式" : "正式发布模式"}
+                    value={draft}
+                    setValue={setDraft}
+                  />
+                  <div className="flex flex-col">
+                    <span className="font-semibold text-xs text-ink flex items-center gap-1 group-hover:text-theme transition-colors">
+                      <i className={`text-xs ${draft ? "ri-draft-line text-amber-500" : "ri-article-line text-emerald-500"}`} aria-hidden="true" />
+                      <span>草稿模式</span>
+                    </span>
+                    <span className="text-[11px] text-ink-muted">
+                      {draft ? "仅后台可见" : "正式公开发布"}
+                    </span>
+                  </div>
+                </label>
+
+                <label
+                  htmlFor="listed"
+                  className="flex items-center gap-2.5 cursor-pointer select-none group"
+                >
+                  <Checkbox
+                    id="listed"
+                    placeholder={t("listed") || "列出在文章中"}
+                    title={listed ? "公开列出" : "未列出"}
+                    value={listed}
+                    setValue={setListed}
+                  />
+                  <div className="flex flex-col">
+                    <span className="font-semibold text-xs text-ink flex items-center gap-1 group-hover:text-theme transition-colors">
+                      <i className={`text-xs ${listed ? "ri-eye-line text-theme" : "ri-eye-off-line text-ink-muted"}`} aria-hidden="true" />
+                      <span>列表可见</span>
+                    </span>
+                    <span className="text-[11px] text-ink-muted">
+                      {listed ? "展示在文章列表" : "仅直链可访"}
+                    </span>
+                  </div>
+                </label>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-ink-muted font-mono text-[11px]">发表时间</span>
+                <DateTimeInput value={createdAt} onChange={setCreatedAt} className="w-full max-w-[15rem]" />
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* Expandable AI Pipeline Drawer */}
+        {isPipelineExpanded ? (
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-surface px-3.5 py-2.5 text-xs ani-show select-none">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+              <span className="font-mono text-[11px] font-semibold text-ink-muted flex items-center gap-1.5 shrink-0">
+                <i className="ri-magic-line text-theme" aria-hidden="true" />
+                <span>AI 梳理阶段</span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                {presetsList.map((preset) => {
+                  const isChecked = pipelineStages.includes(preset.stage);
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => togglePipelineStage(preset.stage)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition cursor-pointer shrink-0 ${
+                        isChecked
+                          ? "bg-theme text-white"
+                          : "border border-hairline bg-canvas/70 text-ink-muted hover:text-ink"
+                      }`}
+                      title={preset.name}
+                    >
+                      <i className={isChecked ? "ri-check-line text-xs" : "ri-add-line text-xs"} aria-hidden="true" />
+                      <span>{preset.stageLabel || preset.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  setMediaPickerTab("files");
+                  setImagePickerOpen(true);
+                  loadMediaLibrary();
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-elevated px-2.5 py-1 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-theme transition cursor-pointer"
+              >
+                <i className="ri-attachment-2 text-xs text-theme" aria-hidden="true" />
+                <span>插入附件</span>
+              </button>
+
+              <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs text-ink-muted hover:text-ink">
+                <input
+                  type="checkbox"
+                  checked={autoRunOnPublish}
+                  onChange={(e) => setAutoRunOnPublish(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
+                />
+                <span>发布时自动执行</span>
+              </label>
+
+              <button
+                type="button"
+                onClick={handleRunPipeline}
+                disabled={runningPipeline || !content.trim()}
+                className="inline-flex items-center gap-1 rounded-lg bg-theme/12 px-3 py-1 text-xs font-semibold text-theme hover:bg-theme/20 disabled:opacity-45 transition cursor-pointer"
+              >
+                {runningPipeline ? (
+                  <>
+                    <i className="ri-loader-4-line animate-spin text-xs" aria-hidden="true" />
+                    <span>梳理中…</span>
+                  </>
+                ) : (
+                  <>
+                    <i className="ri-play-line text-xs" aria-hidden="true" />
+                    <span>立即梳理</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {/* Writing Canvas */}
+        <FlatPanel className="relative z-10 overflow-hidden rounded-2xl border border-hairline bg-surface p-0 shadow-xs">
+          <MarkdownEditor
+            content={content}
+            setContent={setContent}
+            height={resolvedEditorHeight}
+            defaultPreview={initialEditorMode}
+            toolbarEnd={editorViewportControls}
+          />
         </FlatPanel>
       </div>
 
-      {/* AI Pipeline Result Preview Modal (供博主决定是否应用替换、复制或仅作参考) */}
+      {/* AI Pipeline Result Preview Modal */}
       <Modal
         isOpen={previewModalOpen}
         onRequestClose={() => setPreviewModalOpen(false)}
@@ -726,32 +913,34 @@ export function WritingPage({ id: propId }: { id?: number }) {
         panelClassName="p-5 sm:p-6"
       >
         <div className="flex flex-col gap-4 max-h-[82vh]">
-          <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5">
+          <div className="flex items-center justify-between pb-3 border-b border-hairline">
             <div>
-              <h2 className="text-lg font-bold t-primary flex items-center gap-2">
-                <i className="ri-sparkling-fill text-theme" />
-                <span>AI 流水线梳理建议与结果预览</span>
+              <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+                <i className="ri-sparkling-fill text-theme" aria-hidden="true" />
+                <span>AI 流水线梳理预览</span>
               </h2>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                AI 梳理结果仅供参考对比，您可以复制、确认替换当前编辑器，或直接关闭保留原稿
+              <p className="text-xs text-ink-muted mt-0.5">
+                可独立复制摘要或正文，或一键替换当前编辑区内容
               </p>
             </div>
             <button
               type="button"
               onClick={() => setPreviewModalOpen(false)}
-              className="h-8 w-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 dark:hover:bg-white/5"
+              aria-label="关闭预览"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-ink/5 hover:text-ink transition cursor-pointer"
             >
-              <i className="ri-close-line text-lg" />
+              <i className="ri-close-line text-lg" aria-hidden="true" />
             </button>
           </div>
 
-          {/* 分区 1: 生成的 AI 摘要卡片 (独立分区，支持独立复制与独立设为简介) */}
-          {pipelinePreviewData?.summary && !pipelinePreviewData.summary.includes("请提供") && !pipelinePreviewData.summary.includes("请发送") && (
-            <div className="p-4 rounded-2xl bg-theme/5 border border-theme/20 flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-xs text-theme flex items-center gap-1.5">
-                  <i className="ri-sparkling-fill" />
-                  <span>分区 A · AI 精炼摘要（文章独立卡片）</span>
+          {pipelinePreviewData?.summary &&
+          !pipelinePreviewData.summary.includes("请提供") &&
+          !pipelinePreviewData.summary.includes("请发送") ? (
+            <div className="rounded-xl border border-theme/25 bg-theme/[0.05] p-4 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-semibold text-xs text-theme flex items-center gap-1.5">
+                  <i className="ri-sparkling-fill" aria-hidden="true" />
+                  <span>AI 导读摘要</span>
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -760,12 +949,12 @@ export function WritingPage({ id: propId }: { id?: number }) {
                       void navigator.clipboard.writeText(pipelinePreviewData.summary || "");
                       setCopiedSummary(true);
                       scheduleFeedbackReset(() => setCopiedSummary(false), 2000);
-                      emitToast("已复制 AI 摘要纯文本到剪贴板！", "success");
+                      emitToast("已复制摘要到剪贴板", "success");
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-theme/30 bg-w text-[11px] font-semibold text-theme hover:bg-theme/10 transition"
+                    className="inline-flex items-center gap-1 rounded-lg border border-theme/30 bg-surface px-2.5 py-1 text-[11px] font-medium text-theme hover:bg-theme/10 transition cursor-pointer"
                   >
-                    <i className={copiedSummary ? "ri-check-line text-emerald-500" : "ri-file-copy-line"} />
-                    <span>{copiedSummary ? "✓ 已复制" : "仅复制摘要"}</span>
+                    <i className={copiedSummary ? "ri-check-line text-emerald-500" : "ri-file-copy-line"} aria-hidden="true" />
+                    <span>{copiedSummary ? "已复制" : "复制摘要"}</span>
                   </button>
                   <button
                     type="button"
@@ -774,30 +963,29 @@ export function WritingPage({ id: propId }: { id?: number }) {
                         setSummary(pipelinePreviewData.summary);
                         setAppliedSummary(true);
                         scheduleFeedbackReset(() => setAppliedSummary(false), 2000);
-                        emitToast("已将 AI 摘要填入文章简介！", "success");
+                        emitToast("已填入文章简介", "success");
                       }
                     }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-white text-[11px] font-semibold transition ${
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white transition cursor-pointer ${
                       appliedSummary ? "bg-emerald-600" : "bg-theme hover:bg-theme-hover"
                     }`}
                   >
-                    <i className="ri-check-line" />
-                    <span>{appliedSummary ? "✓ 已设为简介" : "设为文章简介"}</span>
+                    <i className="ri-check-line" aria-hidden="true" />
+                    <span>{appliedSummary ? "已设为简介" : "设为文章简介"}</span>
                   </button>
                 </div>
               </div>
-              <p className="t-primary text-xs leading-relaxed bg-white/60 dark:bg-black/30 p-2.5 rounded-xl border border-black/5 dark:border-white/5">
+              <p className="rounded-lg border border-hairline bg-surface/80 p-2.5 text-xs leading-relaxed text-ink">
                 {pipelinePreviewData.summary}
               </p>
             </div>
-          )}
+          ) : null}
 
-          {/* 分区 2: 梳理后的文章正文结果 (独立分区，绝不混入摘要) */}
-          <div className="flex-1 min-h-0 flex flex-col gap-2 rounded-2xl border border-black/10 bg-neutral-50/70 p-4 dark:border-white/10 dark:bg-neutral-900/40">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-black/5 dark:border-white/5">
-              <span className="font-bold text-xs t-primary flex items-center gap-1.5">
-                <i className="ri-file-text-line text-theme" />
-                <span>分区 B · 优化排版后的文章正文</span>
+          <div className="flex-1 min-h-0 flex flex-col gap-2 rounded-xl border border-hairline bg-canvas/50 p-4">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-hairline">
+              <span className="font-semibold text-xs text-ink flex items-center gap-1.5">
+                <i className="ri-file-text-line text-theme" aria-hidden="true" />
+                <span>优化后的文章正文</span>
               </span>
               <button
                 type="button"
@@ -806,13 +994,13 @@ export function WritingPage({ id: propId }: { id?: number }) {
                     void navigator.clipboard.writeText(pipelinePreviewData.result);
                     setCopiedBody(true);
                     scheduleFeedbackReset(() => setCopiedBody(false), 2000);
-                    emitToast("已复制正文纯 Markdown 内容到剪贴板！", "success");
+                    emitToast("已复制正文 Markdown", "success");
                   }
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-black/10 bg-w text-[11px] font-semibold t-primary hover:bg-neutral-100 dark:border-white/10 dark:hover:bg-white/5 transition"
+                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer"
               >
-                <i className={copiedBody ? "ri-check-line text-emerald-500" : "ri-file-copy-line"} />
-                <span>{copiedBody ? "✓ 已复制" : "仅复制正文"}</span>
+                <i className={copiedBody ? "ri-check-line text-emerald-500" : "ri-file-copy-line"} aria-hidden="true" />
+                <span>{copiedBody ? "已复制" : "复制正文"}</span>
               </button>
             </div>
 
@@ -821,19 +1009,19 @@ export function WritingPage({ id: propId }: { id?: number }) {
             </div>
           </div>
 
-          {/* 底部操作栏：直接静默应用，绝不弹二次 Confirm 弹窗打断写作 */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-black/5 dark:border-white/5">
-            <p className="text-[11px] text-neutral-400">
-              💡 提示：点击确认替换后将直接写入编辑器，绝不弹窗打扰写作，如需撤销可随时按 Ctrl+Z。
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-hairline">
+            <p className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+              <i className="ri-information-line text-theme" aria-hidden="true" />
+              <span>确认应用后将直接写入编辑器，如需撤销可随时按 Ctrl+Z。</span>
             </p>
 
             <div className="flex items-center gap-2 justify-end">
               <button
                 type="button"
                 onClick={() => setPreviewModalOpen(false)}
-                className="rounded-xl px-4 py-2 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/5 transition"
+                className="rounded-xl border border-hairline bg-surface px-4 py-2 text-xs font-medium text-ink-muted hover:text-ink transition cursor-pointer"
               >
-                仅作参考 · 保留原稿
+                保留原稿
               </button>
               <button
                 type="button"
@@ -843,20 +1031,19 @@ export function WritingPage({ id: propId }: { id?: number }) {
                     if (pipelinePreviewData.summary && (!summary || summary.trim().length === 0)) {
                       setSummary(pipelinePreviewData.summary);
                     }
-                    // 静默关闭弹窗，不弹任何二次阻塞 Alert！
                     setPreviewModalOpen(false);
                   }
                 }}
-                className="rounded-xl bg-theme px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-theme-hover transition"
+                className="rounded-xl bg-theme px-5 py-2 text-xs font-semibold text-white hover:bg-theme-hover transition cursor-pointer"
               >
-                确认应用并替换当前编辑器
+                应用并替换正文
               </button>
             </div>
           </div>
         </div>
       </Modal>
 
-      {/* 图库素材挑选与文件链接插入 Modal */}
+      {/* Media & Attachment Picker Modal */}
       <Modal
         isOpen={imagePickerOpen}
         onRequestClose={() => setImagePickerOpen(false)}
@@ -865,73 +1052,71 @@ export function WritingPage({ id: propId }: { id?: number }) {
         panelClassName="p-4 sm:p-5"
       >
         <div className="flex flex-col gap-3 max-h-[82vh]">
-          {/* 顶栏：标题 + 关闭 */}
-          <div className="flex items-center justify-between pb-2.5 border-b border-black/5 dark:border-white/5">
+          <div className="flex items-center justify-between pb-2.5 border-b border-hairline">
             <div className="flex items-center gap-2">
-              <i className="ri-folder-shared-line text-theme text-base" />
-              <h3 className="font-bold text-sm t-primary">挑选图库素材与文件链接</h3>
+              <i className="ri-folder-shared-line text-theme text-base" aria-hidden="true" />
+              <h3 className="font-semibold text-sm text-ink">素材库与附件插入</h3>
             </div>
             <button
               type="button"
               onClick={() => setImagePickerOpen(false)}
-              className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
+              aria-label="关闭素材库"
+              className="text-ink-muted hover:text-ink cursor-pointer"
             >
-              <i className="ri-close-line text-lg" />
+              <i className="ri-close-line text-lg" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Tab 切换与搜索框 */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1 bg-black/5 dark:bg-white/5 p-0.5 rounded-lg text-xs">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setMediaPickerTab("images")}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+                className={`flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition cursor-pointer ${
                   mediaPickerTab === "images"
-                    ? "bg-white dark:bg-neutral-800 text-theme shadow-2xs font-bold"
-                    : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
+                    ? "bg-surface text-theme shadow-2xs font-semibold"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
-                <i className="ri-image-line text-xs" />
-                <span>相册图片 ({imageFiles.length})</span>
+                <i className="ri-image-line text-xs" aria-hidden="true" />
+                <span>图片 ({imageFiles.length})</span>
               </button>
               <button
                 type="button"
                 onClick={() => setMediaPickerTab("files")}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+                className={`flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition cursor-pointer ${
                   mediaPickerTab === "files"
-                    ? "bg-white dark:bg-neutral-800 text-theme shadow-2xs font-bold"
-                    : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
+                    ? "bg-surface text-theme shadow-2xs font-semibold"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
-                <i className="ri-file-3-line text-xs" />
-                <span>所有文件与附件 ({mediaFiles.length})</span>
+                <i className="ri-file-3-line text-xs" aria-hidden="true" />
+                <span>全部文件 ({mediaFiles.length})</span>
               </button>
             </div>
 
             <div className="relative flex-1 sm:max-w-xs">
-              <i className="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
+              <i className="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted text-xs" aria-hidden="true" />
               <input
                 type="text"
                 value={mediaSearchQuery}
                 onChange={(e) => setMediaSearchQuery(e.target.value)}
-                placeholder="搜索文件名..."
-                className="w-full pl-7 pr-2.5 py-1 text-xs rounded-lg bg-black/5 dark:bg-white/5 border border-transparent focus:border-theme/40 outline-hidden transition"
+                placeholder="检索文件名..."
+                className="w-full rounded-lg border border-hairline bg-canvas/60 pl-7 pr-2.5 py-1 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme transition"
               />
             </div>
           </div>
 
-          {/* 素材列表区域 */}
           <div className="flex-1 overflow-y-auto pr-1 min-h-[240px]">
             {loadingMedia ? (
-              <div className="flex items-center justify-center py-20 text-neutral-400 text-xs">
-                <i className="ri-loader-4-line animate-spin text-xl text-theme mr-2" />
+              <div className="flex items-center justify-center py-20 text-ink-muted text-xs">
+                <i className="ri-loader-4-line animate-spin text-xl text-theme mr-2" aria-hidden="true" />
                 <span>正在加载素材库…</span>
               </div>
             ) : mediaPickerTab === "images" ? (
               filteredImageFiles.length === 0 ? (
-                <div className="py-14 text-center text-xs text-neutral-400">
-                  {mediaSearchQuery ? "未检索到匹配的图片素材" : "暂无图片素材，可前往图库相册上传"}
+                <div className="py-14 text-center text-xs text-ink-muted">
+                  {mediaSearchQuery ? "未检索到匹配的图片素材" : "暂无图片素材，可前往图床上传"}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
@@ -940,12 +1125,12 @@ export function WritingPage({ id: propId }: { id?: number }) {
                     return (
                       <div
                         key={file.key}
-                        className="group relative flex flex-col items-center justify-between rounded-xl border border-black/10 dark:border-white/10 p-2 bg-black/[0.015] dark:bg-white/[0.02] hover:border-theme hover:shadow-xs transition"
+                        className="group relative flex flex-col items-center justify-between rounded-xl border border-hairline bg-canvas/40 p-2 hover:border-theme transition"
                       >
                         <div
                           onClick={() => insertImageToContent(file.url, fileName)}
-                          className="h-24 w-full flex items-center justify-center overflow-hidden rounded-lg bg-black/5 dark:bg-white/5 cursor-pointer relative"
-                          title="点击以 Markdown 图片语法直接插入文章"
+                          className="h-24 w-full flex items-center justify-center overflow-hidden rounded-lg bg-canvas cursor-pointer relative"
+                          title="点击插入 Markdown 图片"
                         >
                           <img
                             src={file.url}
@@ -954,23 +1139,21 @@ export function WritingPage({ id: propId }: { id?: number }) {
                             loading="lazy"
                           />
                         </div>
-                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate w-full mt-1.5 text-center" title={fileName}>
+                        <span className="text-[10px] text-ink-muted truncate w-full mt-1.5 text-center" title={fileName}>
                           {fileName}
                         </span>
-                        <div className="flex items-center gap-1 w-full mt-1.5 pt-1.5 border-t border-black/5 dark:border-white/5">
+                        <div className="flex items-center gap-1 w-full mt-1.5 pt-1.5 border-t border-hairline">
                           <button
                             type="button"
                             onClick={() => insertImageToContent(file.url, fileName)}
                             className="flex-1 py-0.5 rounded bg-theme/10 hover:bg-theme text-theme hover:text-white text-[10px] font-medium transition cursor-pointer text-center"
-                            title="插入为图片 ![图片](url)"
                           >
                             插图
                           </button>
                           <button
                             type="button"
                             onClick={() => insertFileLinkToContent(file.url, fileName, false)}
-                            className="flex-1 py-0.5 rounded bg-black/5 dark:bg-white/5 hover:bg-theme/10 text-neutral-600 dark:text-neutral-300 hover:text-theme text-[10px] font-medium transition cursor-pointer text-center"
-                            title="插入为普通超链接 [链接](url)"
+                            className="flex-1 py-0.5 rounded bg-surface border border-hairline hover:border-theme text-ink-muted hover:text-theme text-[10px] font-medium transition cursor-pointer text-center"
                           >
                             链接
                           </button>
@@ -981,8 +1164,8 @@ export function WritingPage({ id: propId }: { id?: number }) {
                 </div>
               )
             ) : filteredAllFiles.length === 0 ? (
-              <div className="py-14 text-center text-xs text-neutral-400">
-                {mediaSearchQuery ? "未检索到匹配的文件素材" : "暂无文件素材，可前往图库相册上传"}
+              <div className="py-14 text-center text-xs text-ink-muted">
+                {mediaSearchQuery ? "未检索到匹配的文件" : "暂无文件素材"}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -991,15 +1174,15 @@ export function WritingPage({ id: propId }: { id?: number }) {
                   return (
                     <div
                       key={file.key}
-                      className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02] hover:border-theme/40 transition"
+                      className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-hairline bg-canvas/40 hover:border-theme/50 transition"
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <i className={`text-xl shrink-0 ${getFileIcon(file.key, file.contentType)}`} />
+                        <i className={`text-xl shrink-0 ${getFileIcon(file.key, file.contentType)}`} aria-hidden="true" />
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-medium text-neutral-800 dark:text-neutral-200 truncate" title={fileName}>
+                          <p className="text-xs font-medium text-ink truncate" title={fileName}>
                             {fileName}
                           </p>
-                          <p className="text-[10px] text-neutral-400">
+                          <p className="text-[10px] text-ink-muted">
                             {formatFileSize(file.size)}
                           </p>
                         </div>
@@ -1009,19 +1192,17 @@ export function WritingPage({ id: propId }: { id?: number }) {
                         <button
                           type="button"
                           onClick={() => insertFileLinkToContent(file.url, fileName, true)}
-                          className="px-2 py-1 rounded-md bg-theme text-white text-[10px] font-semibold hover:bg-theme-hover transition shadow-2xs cursor-pointer flex items-center gap-0.5"
-                          title="插入 HTML 下载框卡片语法"
+                          className="inline-flex items-center gap-0.5 rounded-md bg-theme px-2 py-1 text-[10px] font-semibold text-white hover:bg-theme-hover transition cursor-pointer"
                         >
-                          <i className="ri-download-2-line text-xs" />
+                          <i className="ri-download-2-line text-xs" aria-hidden="true" />
                           <span>下载卡片</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => insertFileLinkToContent(file.url, fileName, false)}
-                          className="px-2 py-1 rounded-md bg-black/5 dark:bg-white/5 hover:bg-theme/10 text-neutral-600 dark:text-neutral-300 hover:text-theme text-[10px] font-medium transition cursor-pointer flex items-center gap-0.5"
-                          title="插入标准 Markdown 链接 [文件名](url)"
+                          className="inline-flex items-center gap-0.5 rounded-md border border-hairline bg-surface px-2 py-1 text-[10px] font-medium text-ink-muted hover:border-theme hover:text-theme transition cursor-pointer"
                         >
-                          <i className="ri-link text-xs" />
+                          <i className="ri-link text-xs" aria-hidden="true" />
                           <span>链接</span>
                         </button>
                       </div>

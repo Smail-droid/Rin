@@ -508,11 +508,162 @@ function setRootVarIfChanged(root: HTMLElement, name: string, value: string) {
   }
 }
 
+export type MacThemeId = "light" | "dusk" | "dark";
+
+export interface MacThemeDefinition {
+  id: MacThemeId;
+  name: string;
+  badge: string;
+  description: string;
+  swatches: [string, string, string, string];
+  tokens: {
+    canvas: string;
+    surface: string;
+    elevated: string;
+    sidebar: string;
+    ink: string;
+    inkMuted: string;
+    hairline: string;
+    accent: string;
+    accentSecondary: string;
+    codeBg: string;
+    codeInk: string;
+  };
+}
+
+export interface CustomBasePalette {
+  canvas?: string;
+  surface?: string;
+  sidebar?: string;
+  ink?: string;
+  accent?: string;
+  codeBg?: string;
+  codeInk?: string;
+}
+
+export type CustomPalettesByScheme = Partial<Record<MacThemeId, CustomBasePalette>>;
+
+/** 三套 macOS 风格配套核心主题（白天通透玻璃 / 黄昏暖羊皮护眼 / 暗黑分层深灰） */
+export const MAC_THEMES: MacThemeDefinition[] = [
+  {
+    id: "light",
+    name: "macOS 浅色",
+    badge: "浅色基调",
+    description: "经典通透白玻璃与访达蓝点缀",
+    swatches: ["#F5F6F8", "#FFFFFF", "#007AFF", "#1D1D1F"],
+    tokens: {
+      canvas: "#F5F6F8",
+      surface: "#FFFFFF",
+      elevated: "#FFFFFF",
+      sidebar: "#EEF0F4",
+      ink: "#1D1D1F",
+      inkMuted: "#6E6E73",
+      hairline: "#E2E5EA",
+      accent: "#007AFF",
+      accentSecondary: "#5AC8FA",
+      codeBg: "#F1F5F9",
+      codeInk: "#1E293B",
+    },
+  },
+  {
+    id: "dusk",
+    name: "黄昏护眼",
+    badge: "暖纸基调",
+    description: "暖羊皮纸色调，降低夜间阅读对比刺激",
+    swatches: ["#EFE6D6", "#FAF4E8", "#B8621C", "#44689E"],
+    tokens: {
+      canvas: "#EFE6D6",
+      surface: "#FAF4E8",
+      elevated: "#FFFDF8",
+      sidebar: "#E7DCC9",
+      ink: "#3A3025",
+      inkMuted: "#6E5E4D",
+      hairline: "#D8C9B2",
+      accent: "#B8621C",
+      accentSecondary: "#D98A4E",
+      codeBg: "#E8DEC9",
+      codeInk: "#2D261F",
+    },
+  },
+  {
+    id: "dark",
+    name: "macOS 暗黑",
+    badge: "暗色基调",
+    description: "分层深灰毛玻璃，拒绝死黑高对比压迫感",
+    swatches: ["#16181D", "#252830", "#0A84FF", "#F2F2F7"],
+    tokens: {
+      canvas: "#16181D",
+      surface: "#21242C",
+      elevated: "#2A2E38",
+      sidebar: "#1B1E25",
+      ink: "#F2F2F7",
+      inkMuted: "#9FA4B0",
+      hairline: "#323744",
+      accent: "#0A84FF",
+      accentSecondary: "#64D2FF",
+      codeBg: "#1C2028",
+      codeInk: "#E2E8F0",
+    },
+  },
+];
+
+export function getMacThemeDefinition(mode: MacThemeId): MacThemeDefinition {
+  return MAC_THEMES.find((t) => t.id === mode) || MAC_THEMES[0];
+}
+
+export function evaluatePaletteContrast(
+  baseMode: MacThemeId,
+  custom?: CustomBasePalette
+): {
+  bodyRatio: number;
+  bodySafe: boolean;
+  codeRatio: number;
+  codeSafe: boolean;
+} {
+  const base = getMacThemeDefinition(baseMode).tokens;
+  const surface = normalizeHex(custom?.surface, base.surface);
+  const ink = normalizeHex(custom?.ink, base.ink);
+  const codeBg = normalizeHex(custom?.codeBg, base.codeBg);
+  const codeInk = normalizeHex(custom?.codeInk, base.codeInk);
+  const bodyRatio = Number(getContrastRatio(ink, surface).toFixed(2));
+  const codeRatio = Number(getContrastRatio(codeInk, codeBg).toFixed(2));
+  return {
+    bodyRatio,
+    bodySafe: bodyRatio >= 4.5,
+    codeRatio,
+    codeSafe: codeRatio >= 4.5,
+  };
+}
+
+let currentCustomPalettes: CustomPalettesByScheme = {};
+let currentCustomPalettesEnabled = false;
+
+export function parseCustomPalettes(raw: unknown): CustomPalettesByScheme {
+  if (!raw) return {};
+  if (typeof raw === "object") return raw as CustomPalettesByScheme;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? (parsed as CustomPalettesByScheme) : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+export function applyCustomPalettes(palettes: CustomPalettesByScheme | string | undefined, enabled: boolean) {
+  currentCustomPalettes = parseCustomPalettes(palettes);
+  currentCustomPalettesEnabled = Boolean(enabled);
+  applyThemeColor(currentThemeColorHex, currentSecondaryColorHex, currentPaletteId);
+}
+
 export function applyThemeColor(
   value: string | undefined | null,
   secondaryValue?: string | null,
   presetId?: string | null
 ) {
+  const isMacPreset = presetId === "mac_light" || presetId === "mac_dusk" || presetId === "mac_dark" || presetId === "mac_default";
   const effectivePresetId = presetId || (!value ? DEFAULT_CALM_PRESET_ID : undefined);
   const color = normalizeHex(value, effectivePresetId === DEFAULT_CALM_PRESET_ID ? DEFAULT_CALM_PRIMARY_COLOR : DEFAULT_THEME_COLOR);
   const matchedPalette = findPaletteByIdOrColor(effectivePresetId, color);
@@ -527,42 +678,108 @@ export function applyThemeColor(
 
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const isDark = root.getAttribute("data-color-mode") === "dark" || root.classList.contains("dark");
+  const attrMode = root.getAttribute("data-color-mode");
+  const colorMode: MacThemeId =
+    attrMode === "dark" || root.classList.contains("dark")
+      ? "dark"
+      : attrMode === "dusk"
+      ? "dusk"
+      : "light";
+  const isDark = colorMode === "dark";
+  const isDusk = colorMode === "dusk";
+
+  const macBase = getMacThemeDefinition(colorMode).tokens;
   const defaultPalette = findPaletteById(DEFAULT_CALM_PRESET_ID) || MULTI_COLOR_PALETTES[0];
 
-  const canvasHex = isDark
-    ? matchedPalette?.tintDark || defaultPalette.tintDark
-    : matchedPalette?.tintLight || defaultPalette.tintLight;
-  const surfaceHex = isDark
-    ? matchedPalette?.surfaceDark || defaultPalette.surfaceDark
-    : matchedPalette?.surfaceLight || defaultPalette.surfaceLight;
-  const elevatedHex = isDark
-    ? matchedPalette?.elevatedDark || defaultPalette.elevatedDark
-    : matchedPalette?.elevatedLight || defaultPalette.elevatedLight;
-  const inkHex = isDark
-    ? matchedPalette?.inkDark || defaultPalette.inkDark
-    : matchedPalette?.inkLight || defaultPalette.inkLight;
-  const inkMutedHex = isDark
-    ? matchedPalette?.inkMutedDark || defaultPalette.inkMutedDark
-    : matchedPalette?.inkMutedLight || defaultPalette.inkMutedLight;
-  const hairlineHex = isDark
-    ? matchedPalette?.hairlineDark || defaultPalette.hairlineDark
-    : matchedPalette?.hairlineLight || defaultPalette.hairlineLight;
+  let canvasHex: string;
+  let surfaceHex: string;
+  let elevatedHex: string;
+  let sidebarHex: string;
+  let inkHex: string;
+  let inkMutedHex: string;
+  let hairlineHex: string;
+  let codeBgHex: string = macBase.codeBg;
+  let codeInkHex: string = macBase.codeInk;
+  let effectiveHex: string = color;
+  let effectiveSecondary: string = secondary;
 
-  // 保持色彩鲜活通透；暗黑模式下优先使用色盘配套的明度提亮主色，避免极暗主色融入黑夜背景
-  let effectiveHex = color;
-  if (isDark) {
-    if (matchedPalette && (getRelativeLuminance(color) < 0.04 || color.toLowerCase() === matchedPalette.primary.toLowerCase())) {
-      effectiveHex = matchedPalette.primaryDark;
-    } else if (getRelativeLuminance(color) < 0.04) {
-      effectiveHex = "#6366f1";
-    } else if (getContrastRatio(color, surfaceHex) < 4.5) {
-      effectiveHex = toHexFromShade(color, 0.36);
+  if (isDusk) {
+    // 黄昏护眼模式：使用暖羊皮纸语义底盘，降低夜间刺眼度
+    canvasHex = macBase.canvas;
+    surfaceHex = macBase.surface;
+    elevatedHex = macBase.elevated;
+    sidebarHex = macBase.sidebar;
+    inkHex = macBase.ink;
+    inkMutedHex = macBase.inkMuted;
+    hairlineHex = macBase.hairline;
+    if (isMacPreset || !value || effectivePresetId === "sakura_paper" || effectivePresetId === "mac_dusk") {
+      effectiveHex = macBase.accent;
+      effectiveSecondary = macBase.accentSecondary;
+    }
+  } else if (isMacPreset) {
+    canvasHex = macBase.canvas;
+    surfaceHex = macBase.surface;
+    elevatedHex = macBase.elevated;
+    sidebarHex = macBase.sidebar;
+    inkHex = macBase.ink;
+    inkMutedHex = macBase.inkMuted;
+    hairlineHex = macBase.hairline;
+    effectiveHex = macBase.accent;
+    effectiveSecondary = macBase.accentSecondary;
+  } else {
+    canvasHex = isDark
+      ? matchedPalette?.tintDark || defaultPalette.tintDark
+      : matchedPalette?.tintLight || defaultPalette.tintLight;
+    surfaceHex = isDark
+      ? matchedPalette?.surfaceDark || defaultPalette.surfaceDark
+      : matchedPalette?.surfaceLight || defaultPalette.surfaceLight;
+    elevatedHex = isDark
+      ? matchedPalette?.elevatedDark || defaultPalette.elevatedDark
+      : matchedPalette?.elevatedLight || defaultPalette.elevatedLight;
+    sidebarHex = isDark ? macBase.sidebar : macBase.sidebar;
+    inkHex = isDark
+      ? matchedPalette?.inkDark || defaultPalette.inkDark
+      : matchedPalette?.inkLight || defaultPalette.inkLight;
+    inkMutedHex = isDark
+      ? matchedPalette?.inkMutedDark || defaultPalette.inkMutedDark
+      : matchedPalette?.inkMutedLight || defaultPalette.inkMutedLight;
+    hairlineHex = isDark
+      ? matchedPalette?.hairlineDark || defaultPalette.hairlineDark
+      : matchedPalette?.hairlineLight || defaultPalette.hairlineLight;
+
+    if (isDark) {
+      if (matchedPalette && (getRelativeLuminance(color) < 0.04 || color.toLowerCase() === matchedPalette.primary.toLowerCase())) {
+        effectiveHex = matchedPalette.primaryDark;
+      } else if (getRelativeLuminance(color) < 0.04) {
+        effectiveHex = "#6366f1";
+      } else if (getContrastRatio(color, surfaceHex) < 4.5) {
+        effectiveHex = toHexFromShade(color, 0.36);
+      }
+    }
+  }
+
+  // 自定义配色组合覆盖（含当前基底方案）
+  if (currentCustomPalettesEnabled) {
+    const ov = currentCustomPalettes[colorMode];
+    if (ov) {
+      if (ov.canvas) canvasHex = normalizeHex(ov.canvas, canvasHex);
+      if (ov.surface) {
+        surfaceHex = normalizeHex(ov.surface, surfaceHex);
+        elevatedHex = surfaceHex;
+      }
+      if (ov.sidebar) sidebarHex = normalizeHex(ov.sidebar, sidebarHex);
+      if (ov.ink) inkHex = normalizeHex(ov.ink, inkHex);
+      if (ov.accent) {
+        effectiveHex = normalizeHex(ov.accent, effectiveHex);
+        effectiveSecondary = toHexFromShade(effectiveHex, isDark ? 0.22 : 0.28);
+      }
+      if (ov.codeBg) codeBgHex = normalizeHex(ov.codeBg, codeBgHex);
+      if (ov.codeInk) codeInkHex = normalizeHex(ov.codeInk, codeInkHex);
     }
   }
 
   const effectiveRgb = hexToRgb(effectiveHex);
-  const secRgb = hexToRgb(secondary);
+  const secRgb = hexToRgb(effectiveSecondary);
   const inkRgbStr = toCssRgb(hexToRgb(inkHex));
   const inkMutedRgbStr = toCssRgb(hexToRgb(inkMutedHex));
 
@@ -571,13 +788,16 @@ export function applyThemeColor(
   setRootVarIfChanged(root, "--theme-active-rgb", toCssRgb(shade(effectiveHex, isDark ? 0.22 : -0.24)));
   setRootVarIfChanged(root, "--theme-secondary-rgb", toCssRgb(secRgb));
 
-  // 六层语义表面与墨色令牌同步驱动
+  // 全套语义表面、侧栏、墨色与代码块令牌同步驱动
   setRootVarIfChanged(root, "--rin-canvas-rgb", toCssRgb(hexToRgb(canvasHex)));
   setRootVarIfChanged(root, "--rin-surface-rgb", toCssRgb(hexToRgb(surfaceHex)));
   setRootVarIfChanged(root, "--rin-elevated-rgb", toCssRgb(hexToRgb(elevatedHex)));
+  setRootVarIfChanged(root, "--rin-sidebar-rgb", toCssRgb(hexToRgb(sidebarHex)));
   setRootVarIfChanged(root, "--rin-ink-rgb", inkRgbStr);
   setRootVarIfChanged(root, "--rin-ink-muted-rgb", inkMutedRgbStr);
   setRootVarIfChanged(root, "--rin-hairline-rgb", toCssRgb(hexToRgb(hairlineHex)));
+  setRootVarIfChanged(root, "--rin-code-bg-rgb", toCssRgb(hexToRgb(codeBgHex)));
+  setRootVarIfChanged(root, "--rin-code-ink-rgb", toCssRgb(hexToRgb(codeInkHex)));
   // 向后兼容别名：保持 --rin-text-rgb 与 --rin-ink-rgb 同步
   setRootVarIfChanged(root, "--rin-text-rgb", inkRgbStr);
   setRootVarIfChanged(root, "--rin-text-muted-rgb", inkMutedRgbStr);
