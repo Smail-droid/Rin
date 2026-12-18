@@ -1,6 +1,6 @@
 import type { AdjacentFeed, AdjacentFeedResponse } from "@rin/api";
 import { useEffect, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
 import { client } from "../app/runtime";
 import { timeago } from "../utils/timeago";
@@ -11,11 +11,13 @@ interface AdjacentSectionProps {
 }
 
 /**
- * 文章正文文末：纯净双翼章节导航 (上一篇 & 下一篇)
- * 专司章节自然前后承接，形式极简纯净，杜绝多余组件堆叠
+ * 文章正文文末：统一章节导航条 (上一篇 · 换一篇 · 下一篇)
+ * 收拢全部文章跳转操作至文末发丝线容器，保持正文与顶部标签区清爽克制
  */
 export function AdjacentSection({ id, setError }: AdjacentSectionProps) {
   const [adjacentFeeds, setAdjacentFeeds] = useState<AdjacentFeedResponse>();
+  const [isRandomLoading, setIsRandomLoading] = useState(false);
+  const [, setLocation] = useLocation();
 
   useEffect(() => {
     client.feed
@@ -30,10 +32,43 @@ export function AdjacentSection({ id, setError }: AdjacentSectionProps) {
       .catch(() => {});
   }, [id, setError]);
 
+  const handleRandomFeed = async () => {
+    if (isRandomLoading) return;
+    setIsRandomLoading(true);
+    try {
+      const res = await fetch(`/api/feed/random?exclude=${encodeURIComponent(id)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.feed?.url || data.feed?.id) {
+          setLocation(data.feed.url || `/feed/${data.feed.id}`);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      }
+    } catch {
+      // ignore network error silently
+    } finally {
+      setIsRandomLoading(false);
+    }
+  };
+
   return (
     <section aria-label="前后章节导航" className="mt-8 mb-6 ani-show">
-      <div className="rounded-3xl bg-w grid grid-cols-1 sm:grid-cols-2 border border-black/5 dark:border-white/5 overflow-hidden shadow-xs divide-y sm:divide-y-0 sm:divide-x divide-black/5 dark:divide-white/5">
+      <div className="rounded-2xl border border-hairline bg-surface grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-hairline">
         <AdjacentCard data={adjacentFeeds?.previousFeed} type="previous" />
+
+        <div className="flex items-center justify-center px-4 py-3 sm:py-5 bg-canvas/40">
+          <button
+            type="button"
+            onClick={handleRandomFeed}
+            disabled={isRandomLoading}
+            title="随机阅读站内另一篇文章"
+            className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3.5 py-1.5 text-xs font-medium text-ink-muted hover:text-theme hover:border-theme/45 transition-colors select-none cursor-pointer disabled:opacity-50 whitespace-nowrap"
+          >
+            <i className={`ri-shuffle-line text-xs ${isRandomLoading ? "animate-spin" : ""}`} />
+            <span>{isRandomLoading ? "漫游中..." : "换一篇"}</span>
+          </button>
+        </div>
+
         <AdjacentCard data={adjacentFeeds?.nextFeed} type="next" />
       </div>
     </section>
@@ -53,13 +88,13 @@ export function AdjacentCard({
 
   if (!data) {
     return (
-      <div className={`w-full p-5 sm:p-6 duration-300 opacity-40 select-none ${direction}`}>
-        <p className={`text-xs text-neutral-400 font-bold uppercase tracking-wider flex items-center gap-1.5 ${isPrev ? "justify-start" : "justify-end"}`}>
-          {isPrev && <i className="ri-arrow-left-s-line text-sm" />}
-          <span>{isPrev ? "前一章节 · 上一篇" : "后一章节 · 下一篇"}</span>
-          {!isPrev && <i className="ri-arrow-right-s-line text-sm" />}
+      <div className={`w-full p-5 sm:p-6 duration-300 opacity-45 select-none ${direction}`}>
+        <p className={`text-xs text-ink-muted font-medium uppercase tracking-wider flex items-center gap-1.5 ${isPrev ? "justify-start" : "justify-end"}`}>
+          {isPrev ? <i className="ri-arrow-left-s-line text-sm" /> : null}
+          <span>{isPrev ? "上一篇" : "下一篇"}</span>
+          {!isPrev ? <i className="ri-arrow-right-s-line text-sm" /> : null}
         </p>
-        <p className="text-sm font-semibold t-primary mt-2">{t("no_more")}</p>
+        <p className="text-sm font-medium text-ink-muted mt-2">{t("no_more")}</p>
       </div>
     );
   }
@@ -68,31 +103,31 @@ export function AdjacentCard({
     <Link
       href={`/feed/${data.id}`}
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-      className={`group w-full p-5 sm:p-6 transition-all duration-300 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] ${direction}`}
+      className={`group w-full p-5 sm:p-6 transition-colors duration-200 hover:bg-canvas/50 ${direction}`}
     >
       <p
-        className={`text-xs text-neutral-400 font-bold uppercase tracking-wider flex items-center gap-1.5 group-hover:text-theme transition ${
+        className={`text-xs text-ink-muted font-medium uppercase tracking-wider flex items-center gap-1.5 group-hover:text-theme transition-colors ${
           isPrev ? "justify-start" : "justify-end"
         }`}
       >
-        {isPrev && <i className="ri-arrow-left-s-line text-sm transition-transform group-hover:-translate-x-1" />}
-        <span>{isPrev ? "前一章节 · 上一篇" : "后一章节 · 下一篇"}</span>
-        {!isPrev && <i className="ri-arrow-right-s-line text-sm transition-transform group-hover:translate-x-1" />}
+        {isPrev ? <i className="ri-arrow-left-s-line text-sm transition-transform group-hover:-translate-x-0.5" /> : null}
+        <span>{isPrev ? "上一篇" : "下一篇"}</span>
+        {!isPrev ? <i className="ri-arrow-right-s-line text-sm transition-transform group-hover:translate-x-0.5" /> : null}
       </p>
-      <h3 className="mt-2 text-base font-extrabold t-primary group-hover:text-theme transition truncate">
+      <h3 className="mt-2 text-base font-semibold text-ink group-hover:text-theme transition-colors truncate">
         {data.title}
       </h3>
-      <div className={`flex items-center gap-2 mt-1 text-[11px] text-neutral-400 ${isPrev ? "justify-start" : "justify-end"}`}>
+      <div className={`flex items-center gap-2 mt-1 text-[11px] text-ink-muted ${isPrev ? "justify-start" : "justify-end"}`}>
         <span>
           {data.createdAt === data.updatedAt
             ? timeago(data.createdAt)
             : t("feed_card.published$time", { time: timeago(data.createdAt) })}
         </span>
-        {data.hashtags && data.hashtags.length > 0 && (
-          <span className="text-[10px] text-theme font-medium">
-            #{data.hashtags[0].name}
+        {data.hashtags && data.hashtags.length > 0 ? (
+          <span className="text-[11px] text-theme font-medium">
+            {data.hashtags[0].name}
           </span>
-        )}
+        ) : null}
       </div>
     </Link>
   );

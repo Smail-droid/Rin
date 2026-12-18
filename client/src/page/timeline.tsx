@@ -219,9 +219,9 @@ export function TimelinePage() {
   return (
     <>
       <Helmet>
-        <title>{`${t("timeline_title", { defaultValue: "时光长河" })} - ${siteConfig.name}`}</title>
+        <title>{`${t("timeline.chronicle_title", { defaultValue: "纪年" })} - ${siteConfig.name}`}</title>
         <meta property="og:site_name" content={siteName} />
-        <meta property="og:title" content={t("timeline_title", { defaultValue: "时光长河" })} />
+        <meta property="og:title" content={t("timeline.chronicle_title", { defaultValue: "纪年" })} />
         <meta property="og:image" content={siteConfig.avatar} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={document.URL} />
@@ -231,24 +231,24 @@ export function TimelinePage() {
         <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-16 ani-show`}>
           <PageHeader
             eyebrow={`CHRONICLE · ${filteredItems.length}`}
-            title={t("timeline_title", { defaultValue: "时光长河" })}
-            subtitle={t("timeline_desc", { defaultValue: "流年有声，岁序常易。静候每一程漫行与落笔。" })}
+            title={t("timeline.chronicle_title", { defaultValue: "纪年" })}
+            subtitle={t("timeline.chronicle_desc", { defaultValue: "按年月收录手记与片刻，岁序流转皆有迹可循。" })}
             mode={siteConfig.pageHeaderMode}
             titleFont={siteConfig.themeTitleFont as any}
             titleEffect={siteConfig.themeTitleEffect}
             bannerUrl={siteConfig.pageHeaderBannerUrl}
             actions={
               <div className="flex flex-wrap items-center gap-2">
-                {/* 分段筛选条：全部 / 文章 / 动态 */}
+                {/* 分段筛选条：全部 / 手记 / 片刻 */}
                 <div
                   role="group"
-                  aria-label="时光轴内容筛选"
+                  aria-label="纪年内容筛选"
                   className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs"
                 >
                   {[
                     { id: "all" as const, label: "全部" },
-                    { id: "feed" as const, label: "文章" },
-                    { id: "moment" as const, label: "动态" },
+                    { id: "feed" as const, label: "手记" },
+                    { id: "moment" as const, label: "片刻" },
                   ].map((option) => (
                     <button
                       key={option.id}
@@ -347,12 +347,8 @@ export function TimelinePage() {
                                 {shortDate}
                               </time>
 
-                              <span
-                                className={`me-tag shrink-0 ${
-                                  isFeed ? "me-tag--blue" : "me-tag--sage"
-                                }`}
-                              >
-                                {isFeed ? "文章" : "动态"}
+                              <span className="shrink-0 rounded border border-hairline bg-canvas/60 px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">
+                                {isFeed ? "手记" : "片刻"}
                               </span>
 
                               <span className="text-sm font-medium text-ink group-hover:text-theme transition-colors truncate flex-1 min-w-0">

@@ -252,6 +252,12 @@ export function GlobalMusicPlayer() {
     };
   }, [showPlaylistPopover]);
 
+  // When sidebar is active on public routes, the integrated sidebar player handles playback cleanly;
+  // keep the root hidden via Tailwind `hidden` so desktop/mobile never shows a duplicate dock,
+  // while falling back immediately if the sidebar is disabled in Workbench.
+  const isAdminRoute = location.startsWith("/admin");
+  const sidebarActive = siteConfig.navSidebarEnabled === true && !isAdminRoute;
+
   const isMusicRoute = location.startsWith("/music") || location.startsWith("/admin/music");
   if (!siteConfig.musicEnabled && playlist.length === 0 && !currentTrack && !isMusicRoute) {
     return null;
@@ -494,7 +500,7 @@ export function GlobalMusicPlayer() {
         }}
         className={`fixed top-0 left-0 z-50 select-none ${
           isDraggingOrb ? "cursor-grabbing transition-none" : "transition-transform duration-75"
-        }`}
+        } ${sidebarActive ? "hidden" : ""}`}
       >
         <div
           className="relative flex items-center justify-center"
@@ -603,7 +609,7 @@ export function GlobalMusicPlayer() {
           ? { transform: `translate3d(${detachedPos.x}px, ${detachedPos.y}px, 0)` }
           : undefined
       }
-      className={
+      className={`${
         isDetached
           ? `fixed top-0 left-0 z-50 w-[min(740px,calc(100vw-24px))] rounded-2xl border border-hairline bg-elevated/92 backdrop-blur-2xl shadow-[0_12px_36px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)] select-none ${
               isDraggingDock ? "transition-none ring-1 ring-theme/40" : "transition-shadow"
@@ -613,7 +619,7 @@ export function GlobalMusicPlayer() {
                 ? "top-0 border-b shadow-[0_4px_20px_rgba(0,0,0,0.05)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)]"
                 : "bottom-0 border-t shadow-[0_-4px_20px_rgba(0,0,0,0.05)] dark:shadow-[0_-4px_24px_rgba(0,0,0,0.3)]"
             } border-hairline bg-elevated/90 backdrop-blur-2xl select-none`
-      }
+      } ${sidebarActive ? "hidden" : ""}`}
       role="region"
       aria-label="全局音乐播放器"
     >

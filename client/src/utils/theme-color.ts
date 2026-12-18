@@ -547,9 +547,9 @@ export type CustomPalettesByScheme = Partial<Record<MacThemeId, CustomBasePalett
 export const MAC_THEMES: MacThemeDefinition[] = [
   {
     id: "light",
-    name: "macOS 浅色",
-    badge: "浅色基调",
-    description: "经典通透白玻璃与访达蓝点缀",
+    name: "素昼",
+    badge: "通透浅色",
+    description: "清透白玻璃与访达蓝点缀，明净轻盈",
     swatches: ["#F5F6F8", "#FFFFFF", "#007AFF", "#1D1D1F"],
     tokens: {
       canvas: "#F5F6F8",
@@ -567,9 +567,9 @@ export const MAC_THEMES: MacThemeDefinition[] = [
   },
   {
     id: "dusk",
-    name: "黄昏护眼",
-    badge: "暖纸基调",
-    description: "暖羊皮纸色调，降低夜间阅读对比刺激",
+    name: "暮色",
+    badge: "暖纸护眼",
+    description: "温润羊皮纸底色，柔化夜间阅读对比",
     swatches: ["#EFE6D6", "#FAF4E8", "#B8621C", "#44689E"],
     tokens: {
       canvas: "#EFE6D6",
@@ -587,9 +587,9 @@ export const MAC_THEMES: MacThemeDefinition[] = [
   },
   {
     id: "dark",
-    name: "macOS 暗黑",
-    badge: "暗色基调",
-    description: "分层深灰毛玻璃，拒绝死黑高对比压迫感",
+    name: "夜阑",
+    badge: "深灰玻璃",
+    description: "分层深灰磨砂质感，拒绝死黑高对比压迫",
     swatches: ["#16181D", "#252830", "#0A84FF", "#F2F2F7"],
     tokens: {
       canvas: "#16181D",

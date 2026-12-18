@@ -34,6 +34,16 @@ const CLOUD_STYLE_OPTIONS: Array<{ id: CloudStyle; label: string }> = [
   { id: "pill", label: "紧凑哑光" },
 ];
 
+const CLOUD_VERTICAL_OFFSETS = ["mt-0", "mt-3", "mt-1.5", "mt-5", "mt-2", "mt-4"] as const;
+
+function getTagCloudSeed(name: string, index: number): number {
+  let hash = (index + 1) * 31;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 33 + name.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
+
 export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: boolean }) {
   const { t } = useTranslation();
   const siteConfig = useSiteConfig();
@@ -456,9 +466,9 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
   return (
     <>
       <Helmet>
-        <title>{`${t("hashtags_index", { defaultValue: "标签索引" })} - ${siteConfig.name}`}</title>
+        <title>{`${t("hashtags.index_title", { defaultValue: "索引" })} - ${siteConfig.name}`}</title>
         <meta property="og:site_name" content={siteName} />
-        <meta property="og:title" content={t("hashtags_index", { defaultValue: "标签索引" })} />
+        <meta property="og:title" content={t("hashtags.index_title", { defaultValue: "索引" })} />
         <meta property="og:image" content={siteConfig.avatar} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={document.URL} />
@@ -470,9 +480,9 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
         <main className={embeddedInAdmin ? "w-full ani-show" : `${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-16 ani-show`}>
           {!embeddedInAdmin ? (
             <PageHeader
-              eyebrow={`HASHTAG ARCHIVE · ${hashtags?.length || 0}`}
-              title={t("hashtags_index", { defaultValue: "标签索引" })}
-              subtitle={`万象归卷，随引而遇 · 共 ${hashtags?.length || 0} 个话题，关联 ${totalFeedsCount} 篇次`}
+              eyebrow={`TOPIC INDEX · ${hashtags?.length || 0}`}
+              title={t("hashtags.index_title", { defaultValue: "索引" })}
+              subtitle={`按话题聚合全站随想 · 共 ${hashtags?.length || 0} 个标签，关联 ${totalFeedsCount} 篇次`}
               mode={siteConfig.pageHeaderMode}
               titleFont={siteConfig.themeTitleFont as any}
               titleEffect={siteConfig.themeTitleEffect}
@@ -742,8 +752,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                   暂无匹配的标签
                 </div>
               ) : (
-                <div className="rounded-2xl border border-hairline bg-surface/60 p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-start gap-2.5">
+                <div className="rounded-2xl border border-hairline bg-surface/60 px-6 py-8 sm:px-10 sm:py-10">
+                  <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-4">
                     {sortedHashtagsForCloud.map((hashtag, index) => {
                       const feedCount = getTagFeeds(hashtag);
                       const isSingleArticle = feedCount === 1 && Boolean(hashtag.singleFeedId);
@@ -752,6 +762,11 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         ? `/feed/${hashtag.singleFeedId}`
                         : `/hashtag/${encodeURIComponent(hashtag.name)}`;
                       const tagTheme = getTagColorTheme(hashtag.name);
+                      const cloudSeed = getTagCloudSeed(hashtag.name, index);
+                      const offsetClass = CLOUD_VERTICAL_OFFSETS[cloudSeed % CLOUD_VERTICAL_OFFSETS.length];
+                      const driftClass = cloudSeed % 2 === 0 ? "tag-cloud-drift-a" : "tag-cloud-drift-b";
+                      const driftDuration = `${(6.5 + (cloudSeed % 9) * 0.5).toFixed(1)}s`;
+                      const driftDelay = `${-((cloudSeed % 11) * 0.65).toFixed(2)}s`;
 
                       if (cloudStyle === "hairline") {
                         return (
@@ -761,12 +776,17 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                             className={`${
                               isEmptyTag
                                 ? "me-tag border border-dashed border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-ink-muted opacity-70"
-                                : `${tagTheme.meTagClass} border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))]`
-                            } !min-h-[1.8rem] !px-3 !py-1 hover:-translate-y-px active:scale-[0.98] select-none cursor-pointer`}
+                                : `${tagTheme.meTagClass} !border-0 border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))]`
+                            } ${offsetClass} ${driftClass} hover:[animation-play-state:paused] !min-h-[1.95rem] !px-3.5 !py-1 active:scale-[0.98] select-none cursor-pointer`}
                             style={
                               isEmptyTag
-                                ? undefined
-                                : { background: "var(--me-tag-bg)", color: "var(--me-tag-fg)" }
+                                ? { animationDuration: driftDuration, animationDelay: driftDelay }
+                                : {
+                                    backgroundColor: "var(--me-tag-bg)",
+                                    color: "var(--me-tag-fg)",
+                                    animationDuration: driftDuration,
+                                    animationDelay: driftDelay,
+                                  }
                             }
                             title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
                           >
@@ -787,7 +807,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                               isEmptyTag
                                 ? "me-tag border border-dashed border-hairline bg-surface text-ink-muted opacity-70"
                                 : tagTheme.meTagClass
-                            } hover:-translate-y-px active:scale-[0.98] select-none cursor-pointer`}
+                            } ${offsetClass} ${driftClass} hover:[animation-play-state:paused] active:scale-[0.98] select-none cursor-pointer`}
+                            style={{ animationDuration: driftDuration, animationDelay: driftDelay }}
                             title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
                           >
                             <span>{hashtag.name}</span>
@@ -803,7 +824,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                           <Link
                             key={hashtag.id || index}
                             href={targetHref}
-                            className="inline-flex items-baseline gap-1 text-sm font-medium text-ink hover:text-theme transition-colors select-none cursor-pointer px-2.5 py-1 hover:bg-canvas rounded-lg"
+                            className={`inline-flex items-baseline gap-1 text-sm font-medium text-ink hover:text-theme transition-colors select-none cursor-pointer px-2.5 py-1 hover:bg-canvas rounded-lg ${offsetClass} ${driftClass} hover:[animation-play-state:paused]`}
+                            style={{ animationDuration: driftDuration, animationDelay: driftDelay }}
                             title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
                           >
                             <span className="text-ink-muted">#</span>
@@ -815,14 +837,15 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         );
                       }
 
-                      /* 晶透书签 (level, zero rotation, zero Finder icon) */
+                      /* 晶透书签 (level, zero rotation, organic floating drift) */
                       return (
                         <Link
                           key={hashtag.id || index}
                           href={targetHref}
-                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-hairline bg-surface text-ink hover:border-theme/45 hover:text-theme transition-colors select-none cursor-pointer ${
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-hairline bg-surface text-ink hover:border-theme/45 hover:text-theme transition-colors select-none cursor-pointer ${offsetClass} ${driftClass} hover:[animation-play-state:paused] ${
                             isEmptyTag ? "opacity-65 border-dashed" : ""
                           }`}
+                          style={{ animationDuration: driftDuration, animationDelay: driftDelay }}
                           title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
                         >
                           <span

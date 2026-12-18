@@ -37,6 +37,7 @@ import {
   type AmbienceIntensity,
   type AmbienceMode,
 } from "../ambient-effects-canvas";
+import { HairlineIcon, type HairlineIconName } from "../hairline-icons";
 
 export type WorkbenchSectionId = "appearance" | "navigation" | "reading" | "quicknav" | "site";
 
@@ -44,7 +45,7 @@ interface WorkbenchSectionMeta {
   id: WorkbenchSectionId;
   label: string;
   subtitle: string;
-  icon: string;
+  icon: HairlineIconName;
   adminOnly?: boolean;
 }
 
@@ -52,32 +53,32 @@ const WORKBENCH_SECTIONS: WorkbenchSectionMeta[] = [
   {
     id: "appearance",
     label: "外观主题",
-    subtitle: "三态 macOS 主题基调、悬浮球样式与自定义色板保护",
-    icon: "ri-palette-line",
+    subtitle: "素昼 / 暮色 / 夜阑三态主题基调、悬浮球样式与自定义色板保护",
+    icon: "day",
   },
   {
     id: "navigation",
     label: "侧边栏与布局",
     subtitle: "侧边栏开关与顺序、首页视图模式与音乐播放器停靠",
-    icon: "ri-layout-left-line",
+    icon: "sidebarLeft",
   },
   {
     id: "reading",
     label: "氛围与阅读",
     subtitle: "克制环境粒子、正文字体、标题排版与阅读字号",
-    icon: "ri-book-open-line",
+    icon: "articles",
   },
   {
     id: "quicknav",
     label: "快捷直达",
     subtitle: "全站页面与内容管理入口一键跳转",
-    icon: "ri-compass-3-line",
+    icon: "home",
   },
   {
     id: "site",
     label: "站点配置",
     subtitle: "编辑站点名称、简介与站长头像并同步全站",
-    icon: "ri-settings-3-line",
+    icon: "workbench",
     adminOnly: true,
   },
 ];
@@ -112,14 +113,14 @@ const PALETTE_FIELDS: Array<{ key: keyof CustomBasePalette; label: string; hint:
   { key: "codeInk", label: "代码块文字", hint: "codeInk" },
 ];
 
-const ADMIN_QUICK_ACTIONS: Array<{ label: string; desc: string; href: string; icon: string }> = [
-  { label: "撰写新文章", desc: "进入创作工作台", href: "/writing", icon: "ri-quill-pen-line" },
-  { label: "图床画廊", desc: "管理 R2 视觉资产", href: "/gallery", icon: "ri-gallery-line" },
-  { label: "音廊管理", desc: "曲库与播放队列", href: "/music", icon: "ri-disc-line" },
-  { label: "标签管理", desc: "整理全站标签索引", href: "/hashtags", icon: "ri-price-tag-3-line" },
-  { label: "友邻管理", desc: "审核与维护友链", href: "/friends", icon: "ri-compass-3-line" },
-  { label: "AI 助手", desc: "模型与提示词配置", href: "/admin/ai", icon: "ri-sparkling-2-line" },
-  { label: "完整后台", desc: "全站概览与系统运维", href: "/admin/dashboard", icon: "ri-dashboard-3-line" },
+const ADMIN_QUICK_ACTIONS: Array<{ label: string; desc: string; href: string; icon: HairlineIconName }> = [
+  { label: "撰写新文章", desc: "进入创作工作台", href: "/writing", icon: "moments" },
+  { label: "影集画廊", desc: "管理 R2 视觉资产", href: "/gallery", icon: "gallery" },
+  { label: "音廊管理", desc: "曲库与播放队列", href: "/music", icon: "music" },
+  { label: "索引管理", desc: "整理全站标签索引", href: "/hashtags", icon: "hashtags" },
+  { label: "星邻管理", desc: "审核与维护友链", href: "/friends", icon: "friends" },
+  { label: "AI 助手", desc: "模型与提示词配置", href: "/admin/ai", icon: "workbench" },
+  { label: "完整后台", desc: "全站概览与系统运维", href: "/admin/dashboard", icon: "home" },
 ];
 
 function isValidSection(value: string | undefined, isAdmin: boolean): WorkbenchSectionId {
@@ -754,7 +755,7 @@ export function WorkbenchModal({
                       : "text-ink-muted hover:text-ink hover:bg-ink/[0.05] font-medium"
                   }`}
                 >
-                  <i className={`${section.icon} text-[15px] shrink-0`} />
+                  <HairlineIcon name={section.icon} size={16} strokeWidth={1.45} />
                   <span>{section.label}</span>
                 </button>
               );
@@ -860,7 +861,15 @@ export function WorkbenchModal({
                           }`}
                         >
                           <div className="w-full flex items-center justify-between gap-2">
-                            <span className="text-[13px] font-semibold text-ink">{theme.name}</span>
+                            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+                              <HairlineIcon
+                                name={theme.id === "light" ? "day" : theme.id === "dusk" ? "dusk" : "night"}
+                                size={15}
+                                strokeWidth={1.45}
+                                className={active ? "text-theme" : "text-ink-muted"}
+                              />
+                              <span>{theme.name}</span>
+                            </span>
                             {active ? (
                               <i className="ri-checkbox-circle-fill text-theme text-sm" />
                             ) : (
@@ -904,7 +913,7 @@ export function WorkbenchModal({
                         ) : orbIconMode === "avatar" && siteConfig.avatar ? (
                           <img src={siteConfig.avatar} alt="头像预览" className="h-full w-full object-cover" />
                         ) : (
-                          <i className="ri-equalizer-line text-base text-theme" />
+                          <HairlineIcon name="workbench" size={16} strokeWidth={1.45} className="text-theme" />
                         )}
                       </div>
                     </div>
@@ -913,9 +922,9 @@ export function WorkbenchModal({
                   <div className="grid grid-cols-3 gap-2">
                     {(
                       [
-                        { id: "default", label: "默认图标", icon: "ri-equalizer-line" },
-                        { id: "avatar", label: "站长头像", icon: "ri-user-3-line" },
-                        { id: "custom", label: "自定义 URL", icon: "ri-image-line" },
+                        { id: "default", label: "默认图标", icon: "workbench" as HairlineIconName },
+                        { id: "avatar", label: "站长头像", icon: "user" as HairlineIconName },
+                        { id: "custom", label: "自定义 URL", icon: "gallery" as HairlineIconName },
                       ] as const
                     ).map((opt) => {
                       const active = orbIconMode === opt.id;
@@ -930,7 +939,7 @@ export function WorkbenchModal({
                               : "border-hairline bg-surface text-ink-muted hover:text-ink"
                           }`}
                         >
-                          <i className={`${opt.icon} text-sm`} />
+                          <HairlineIcon name={opt.icon} size={14} strokeWidth={1.45} />
                           <span>{opt.label}</span>
                         </button>
                       );
@@ -977,9 +986,9 @@ export function WorkbenchModal({
                     <div className="inline-flex rounded-[8px] border border-hairline bg-surface p-0.5">
                       {(
                         [
-                          { id: "light", label: "浅色基底" },
-                          { id: "dusk", label: "黄昏基底" },
-                          { id: "dark", label: "暗黑基底" },
+                          { id: "light", label: "素昼基底" },
+                          { id: "dusk", label: "暮色基底" },
+                          { id: "dark", label: "夜阑基底" },
                         ] as const
                       ).map((tab) => (
                         <button
@@ -1082,7 +1091,7 @@ export function WorkbenchModal({
                     <div>
                       <p className="text-[13px] font-semibold text-ink">启用左侧边栏</p>
                       <p className="text-[11px] text-ink-muted mt-0.5">
-                        关闭后隐藏桌面端侧栏，仍可通过悬浮球与首页气泡畅游全站
+                        关闭后隐藏桌面端侧栏，自动启用底部悬浮音乐条，仍可通过悬浮球与首页星系中枢畅游全站
                       </p>
                     </div>
                     <ToggleSwitch
@@ -1095,7 +1104,7 @@ export function WorkbenchModal({
                     <div>
                       <p className="text-[13px] font-semibold text-ink">默认折叠为窄图标轨</p>
                       <p className="text-[11px] text-ink-muted mt-0.5">
-                        以 60px 精简图标栏呈现，为宽幅画布留出最大视野
+                        以 64px 精简图标栏呈现，为宽幅画布留出最大视野
                       </p>
                     </div>
                     <ToggleSwitch
@@ -1113,8 +1122,8 @@ export function WorkbenchModal({
                     <div className="grid grid-cols-2 gap-2">
                       {(
                         [
-                          { id: "bubbles", label: "星廊气泡宇宙", icon: "ri-planet-line" },
-                          { id: "articles", label: "文章归档流", icon: "ri-article-line" },
+                          { id: "bubbles", label: "星廊星系中枢", icon: "home" as HairlineIconName },
+                          { id: "articles", label: "手记归档流", icon: "articles" as HairlineIconName },
                         ] as const
                       ).map((opt) => {
                         const active = homepageMode === opt.id;
@@ -1129,7 +1138,7 @@ export function WorkbenchModal({
                                 : "border-hairline bg-surface text-ink-muted hover:text-ink"
                             }`}
                           >
-                            <i className={`${opt.icon} text-base`} />
+                            <HairlineIcon name={opt.icon} size={17} strokeWidth={1.45} />
                             <span className="text-xs font-semibold">{opt.label}</span>
                           </button>
                         );
@@ -1204,7 +1213,7 @@ export function WorkbenchModal({
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-canvas text-ink-muted">
-                            <i className={`${item.icon || "ri-compass-3-line"} text-sm`} />
+                            <HairlineIcon name={item.id} size={15} strokeWidth={1.5} />
                           </span>
                           <div className="min-w-0">
                             <span className="block truncate text-[13px] font-medium text-ink">{item.label}</span>
@@ -1426,7 +1435,7 @@ export function WorkbenchModal({
                         className="flex items-center gap-2.5 rounded-[10px] border border-hairline bg-canvas/40 px-3.5 py-2.5 text-left hover:border-theme/50 hover:bg-theme/[0.05] transition-colors group"
                       >
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-surface border border-hairline/70 text-ink-muted group-hover:text-theme transition-colors">
-                          <i className={`${item.icon || "ri-compass-3-line"} text-base`} />
+                          <HairlineIcon name={item.id} size={15} strokeWidth={1.5} />
                         </span>
                         <div className="min-w-0">
                           <span className="block truncate text-[13px] font-semibold text-ink group-hover:text-theme transition-colors">
@@ -1457,7 +1466,7 @@ export function WorkbenchModal({
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-theme/10 text-theme">
-                              <i className={`${action.icon} text-base`} />
+                              <HairlineIcon name={action.icon} size={15} strokeWidth={1.5} />
                             </span>
                             <div className="min-w-0">
                               <span className="block truncate text-[13px] font-semibold text-ink group-hover:text-theme transition-colors">
@@ -1483,7 +1492,7 @@ export function WorkbenchModal({
                     {siteAvatar.trim() ? (
                       <img src={siteAvatar.trim()} alt={siteName} className="h-full w-full object-cover" />
                     ) : (
-                      <i className="ri-user-3-line text-xl text-ink-muted" />
+                      <HairlineIcon name="user" size={20} strokeWidth={1.45} className="text-ink-muted" />
                     )}
                   </div>
                   <div className="min-w-0">

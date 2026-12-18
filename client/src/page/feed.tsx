@@ -4,7 +4,7 @@ import { Helmet } from "react-helmet";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "wouter";
 import { useAlert, useConfirm } from "../components/dialog";
-import { HashTag, ActionTag, ArticleTagBar } from "../components/hashtag";
+import { HashTag, ArticleTagBar } from "../components/hashtag";
 import { ImageWithFallback } from "../components/image-with-fallback";
 import { Waiting } from "../components/loading";
 import { Markdown } from "../components/markdown";
@@ -205,18 +205,9 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
   const { showConfirm, ConfirmUI } = useConfirm();
   const [top, setTop] = useState<number>(0);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
-  const [adjacentData, setAdjacentData] = useState<any>(null);
   const [unlockPassword, setUnlockPassword] = useState("");
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [unlockError, setUnlockError] = useState("");
-
-  useEffect(() => {
-    if (id && id !== "about") {
-      client.feed.adjacent(id).then(({ data }) => {
-        if (data && typeof data !== "string") setAdjacentData(data);
-      }).catch(() => {});
-    }
-  }, [id]);
   const config = useContext(ClientConfigContext);
   const counterEnabled = config.getBoolean('counter.enabled');
   const aiSummaryEnabled = config.get('ai_summary.enabled') === true || config.get('ai_summary.enabled') === 'true';
@@ -727,18 +718,16 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                       </div>
                     </div>
 
-                    {/* 文章页顶部：灵感标签与功能动作组合栏 */}
+                    {/* 文章页顶部：纯净哑光标签栏 */}
                     {hashtags.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-black/5 dark:border-white/5 ani-show">
-                        <span className="text-xs text-neutral-400 flex items-center gap-1 shrink-0 font-medium">
+                      <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-hairline/70 ani-show">
+                        <span className="text-xs text-ink-muted flex items-center gap-1 shrink-0 font-medium">
                           <i className="ri-price-tag-3-line text-theme text-xs" />
                           <span>标签：</span>
                         </span>
                         <ArticleTagBar
                           tags={hashtags}
                           currentFeedId={feed.id}
-                          previousFeed={adjacentData?.previousFeed}
-                          nextFeed={adjacentData?.nextFeed}
                         />
                       </div>
                     )}
@@ -854,23 +843,21 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                   </div>
                 </div>
 
-                {/* 底部：灵感标签与漫游动作栏 */}
+                {/* 底部：纯净话题标签栏 */}
                 {hashtags.length > 0 && (
-                  <div className="mt-8 p-3.5 sm:p-4 rounded-2xl border border-black/5 dark:border-white/5 bg-black/[0.015] dark:bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ani-show">
+                  <div className="mt-8 p-3.5 sm:p-4 rounded-2xl border border-hairline bg-canvas/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ani-show">
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-theme/10 text-theme text-sm">
-                        <i className="ri-compass-3-line" />
+                        <i className="ri-price-tag-3-line" />
                       </span>
                       <div>
-                        <span className="font-bold t-primary block">灵感漫步与跳转</span>
-                        <span className="text-[10px] text-neutral-400 block">点击标签可查看或直达，点击按钮可快速切入</span>
+                        <span className="font-semibold text-ink block">话题归属</span>
+                        <span className="text-[11px] text-ink-muted block">点击标签浏览同类随想</span>
                       </div>
                     </div>
                     <ArticleTagBar
                       tags={hashtags}
                       currentFeedId={feed.id}
-                      previousFeed={adjacentData?.previousFeed}
-                      nextFeed={adjacentData?.nextFeed}
                     />
                   </div>
                 )}
@@ -911,18 +898,19 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
 
                 {/* 灵感标签漫游推荐卡片 (仅 PC 端右侧宽屏呈现) */}
                 {recommendedTags.length > 0 && (
-                  <div className="p-4 rounded-3xl border border-black/5 dark:border-white/5 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md shadow-xs space-y-3 ani-show">
-                    <div className="flex items-center justify-between pb-1.5 border-b border-black/5 dark:border-white/5">
-                      <div className="flex items-center gap-1.5 text-xs font-bold t-primary">
+                  <div className="p-4 rounded-2xl border border-hairline bg-surface/90 backdrop-blur-md space-y-3 ani-show">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-hairline/70">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                         <i className="ri-price-tag-3-line text-theme text-sm" />
-                        <span>灵感标签漫游</span>
+                        <span>话题索引</span>
                       </div>
-                      <Link href="/hashtags" className="text-[11px] text-neutral-400 hover:text-theme transition">
-                        星云 ➔
+                      <Link href="/hashtags" className="inline-flex items-center gap-0.5 text-[11px] text-ink-muted hover:text-theme transition-colors">
+                        <span>全部</span>
+                        <i className="ri-arrow-right-s-line text-xs" />
                       </Link>
                     </div>
 
-                    {/* 原生圆润极简彩胶囊流 + 附加漫游功能标签 */}
+                    {/* 纯净莫兰迪哑光标签流 */}
                     <div className="flex flex-wrap items-center gap-1.5 text-xs pt-0.5">
                       {recommendedTags.map((tag) => (
                         <HashTag
@@ -931,7 +919,6 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                           currentFeedId={feed?.id}
                         />
                       ))}
-                      <ActionTag type="random" currentFeedId={feed?.id} />
                     </div>
                   </div>
                 )}
@@ -1019,9 +1006,10 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
             <div className="flex items-center justify-between pt-2 border-t border-black/5 dark:border-white/5 text-xs">
               <Link
                 href={`/writing/${feed?.id}`}
-                className="text-neutral-400 hover:text-theme transition"
+                className="inline-flex items-center gap-1 text-ink-muted hover:text-theme transition-colors"
               >
-                前往完整撰写工坊 ➔
+                <span>前往完整撰写工坊</span>
+                <i className="ri-arrow-right-line text-xs" />
               </Link>
               <div className="flex items-center gap-2">
                 <button

@@ -260,28 +260,33 @@ export function ActionTag({
 }
 
 /**
- * 文章标签与功能动作组合栏 (Article Tag & Action Bar)
+ * 文章标签栏 (Article Tag Bar)
+ * 默认仅展示莫兰迪哑光纯文字标签（showActions = false），避免顶部标签区与底部章节导航重复堆砌动作按钮
  */
 export function ArticleTagBar({
   tags,
   currentFeedId,
   previousFeed,
   nextFeed,
+  showActions = false,
   className = "",
 }: {
   tags: Array<{ name: string }>;
   currentFeedId?: number | string;
   previousFeed?: { id: number | string; title?: string } | null;
   nextFeed?: { id: number | string; title?: string } | null;
+  showActions?: boolean;
   className?: string;
 }) {
-  const enabledActions = (() => {
-    try {
-      const saved = localStorage.getItem("rin_feed_tag_actions");
-      if (saved) return JSON.parse(saved) as string[];
-    } catch {}
-    return [];
-  })();
+  const enabledActions = showActions
+    ? (() => {
+        try {
+          const saved = localStorage.getItem("rin_feed_tag_actions");
+          if (saved) return JSON.parse(saved) as string[];
+        } catch {}
+        return [];
+      })()
+    : [];
 
   return (
     <div className={`flex flex-wrap items-center gap-1.5 ${className}`.trim()}>
@@ -289,21 +294,21 @@ export function ArticleTagBar({
         <HashTag key={`${name}-${index}`} name={name} currentFeedId={currentFeedId} />
       ))}
 
-      {enabledActions.includes("prev") && previousFeed ? (
+      {showActions && enabledActions.includes("prev") && previousFeed ? (
         <ActionTag
           type="prev"
           targetFeedId={previousFeed.id}
           title={previousFeed.title}
         />
       ) : null}
-      {enabledActions.includes("next") && nextFeed ? (
+      {showActions && enabledActions.includes("next") && nextFeed ? (
         <ActionTag
           type="next"
           targetFeedId={nextFeed.id}
           title={nextFeed.title}
         />
       ) : null}
-      {enabledActions.includes("random") ? (
+      {showActions && enabledActions.includes("random") ? (
         <ActionTag
           type="random"
           currentFeedId={currentFeedId}

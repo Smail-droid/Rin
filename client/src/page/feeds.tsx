@@ -19,11 +19,26 @@ import type { FeedCardVariant } from "../components/feed-card-options";
 import { emitToast } from "../utils/toast";
 
 const VARIANT_CYCLE: Array<{ id: FeedCardVariant; labelKey: string; defaultLabel: string }> = [
-    { id: "default", labelKey: "variant.polaroid", defaultLabel: "拍立得" },
-    { id: "poster", labelKey: "variant.poster", defaultLabel: "画册" },
+    { id: "default", labelKey: "variant.gallery", defaultLabel: "画廊" },
     { id: "editorial", labelKey: "variant.editorial", defaultLabel: "杂志" },
     { id: "compact", labelKey: "variant.compact", defaultLabel: "列表" },
 ];
+
+function formatChineseDate(raw: string | number | Date): string {
+    if (!raw) return "";
+    let normalized: string | number | Date = raw;
+    if (typeof raw === "string") {
+        const trimmed = raw.trim();
+        if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}/.test(trimmed)) {
+            normalized = trimmed.replace(" ", "T") + "Z";
+        } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(trimmed)) {
+            normalized = trimmed + "Z";
+        }
+    }
+    const d = new Date(normalized);
+    if (Number.isNaN(d.getTime())) return "";
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
 
 const ArticleAccessModal = lazy(() =>
     import("../components/article-access-modal").then((m) => ({ default: m.ArticleAccessModal }))
@@ -68,24 +83,6 @@ function EmptyFeedsState({ listState, canWrite }: { listState: FeedType; canWrit
         </div>
     );
 }
-
-// Dynamic organic tilt calculation based on configurable continuous degree slider (0° ~ 10°)
-const getTiltStyle = (index: number, tiltOffset: number, baseDegree: number = 1.8): React.CSSProperties => {
-    if (baseDegree <= 0) return { transform: "rotate(0deg)" };
-    const factors = [-1.0, 0.8, -1.2, 1.1, -0.7, 0.9, -1.3, 0.6];
-    const factor = factors[(index + tiltOffset) % factors.length];
-    const angle = (factor * baseDegree).toFixed(2);
-    return { "--card-tilt": `${angle}deg`, transform: `rotate(var(--card-tilt))` } as React.CSSProperties;
-};
-
-// 清亮晶透和纸胶带色系
-const TAPE_COLORS = [
-    "bg-amber-100/85 dark:bg-amber-900/45 text-amber-700 dark:text-amber-300",
-    "bg-sky-100/85 dark:bg-sky-900/45 text-sky-700 dark:text-sky-300",
-    "bg-rose-100/85 dark:bg-rose-900/45 text-rose-700 dark:text-rose-300",
-    "bg-emerald-100/85 dark:bg-emerald-900/45 text-emerald-700 dark:text-emerald-300",
-    "bg-violet-100/85 dark:bg-violet-900/45 text-violet-700 dark:text-violet-300",
-];
 
 /**
  * 原图自然比例画幅容器（支持 BlurHash 占位、宽高比防塌陷与零强裁呈现）
@@ -157,12 +154,11 @@ function AtelierCoverImage({
 }
 
 /**
- * Pure Cover Art Card (Config-driven 4 variants with natural aspect ratio & legible titles)
+ * Article Card (Config-driven 3 refined variants: Gallery / Editorial / Compact List)
  */
 export function AtelierPhotoCard({
     feed,
     index,
-    tiltOffset = 0,
     canManage = false,
     draggable = false,
     isDragging = false,
@@ -198,12 +194,10 @@ export function AtelierPhotoCard({
     const siteConfig = useSiteConfig();
     const [, setLocation] = useLocation();
     const [imageError, setImageError] = useState(false);
+
     useEffect(() => {
         setImageError(false);
     }, [feed.avatar]);
-    const tiltStyle = getTiltStyle(index, tiltOffset, siteConfig.galleryTiltDegree);
-    const tapeColor = TAPE_COLORS[(index + tiltOffset) % TAPE_COLORS.length];
-    const readingTime = feed.readingTime || Math.max(1, Math.ceil((feed.summary?.length || 100) / 100));
 
     const handleCardLinkClick = (e: React.MouseEvent) => {
         if (dragDropTimestampRef?.current && Date.now() - dragDropTimestampRef.current < 450) {
@@ -213,16 +207,15 @@ export function AtelierPhotoCard({
     };
 
     const hasImage = Boolean(feed.avatar) && !imageError;
-    const variant = siteConfig.feedCardVariant || "default";
+    const rawVariant = siteConfig.feedCardVariant || "default";
+    const variant = rawVariant === "poster" ? "default" : rawVariant;
     const safeHashtags: Array<{ id?: number; name: string }> = Array.isArray(feed.hashtags) ? feed.hashtags : [];
+    const formattedDate = formatChineseDate(feed.createdAt);
 
-    // 1. 紧凑文章列表 (Compact - 表格级高密单行，日期左置、标题满宽、标签克制右置、操作悬浮显现)
+    // 1. 列表模式 (Compact - me.niubi.online/servers 风格：发丝线分隔、醒目标题、单行摘要、莫兰迪哑光标签与中文日期)
     if (variant === "compact") {
-        const dateObj = new Date(feed.createdAt);
-        const shortDate = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}`;
-
         return (
-            <div className="relative group/card w-full">
+            <article className="relative group/card w-full">
                 <Link
                     href={`/feed/${feed.id}`}
                     onClick={handleCardLinkClick}
@@ -231,44 +224,30 @@ export function AtelierPhotoCard({
                     onDragOver={onDragOver}
                     onDrop={onDrop}
                     onDragEnd={onDragEnd}
-                    className={`group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-4 px-4 py-3 transition-colors hover:bg-theme/[0.04] dark:hover:bg-white/[0.03] ${
-                        isDragging ? "opacity-35 bg-theme/5" : ""
-                    } ${isDragOver ? "ring-2 ring-inset ring-theme/40" : ""}`}
+                    className={`group block py-5 transition-colors ${
+                        isDragging ? "opacity-35" : ""
+                    } ${isDragOver ? "bg-theme/[0.04] rounded-xl px-3" : ""}`}
                 >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <span className="hidden sm:inline-block w-[84px] shrink-0 font-mono text-[11px] tabular-nums text-[rgb(var(--rin-ink-muted-rgb))]">
-                            {shortDate}
-                        </span>
-                        {feed.top === 1 ? (
-                            <span className="shrink-0 rounded-md bg-theme/15 border border-theme/20 px-1.5 py-0.5 text-[10px] font-semibold text-theme">
-                                {t("article.top.title")}
-                            </span>
-                        ) : null}
-                        {feed.draft === 1 ? (
-                            <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                                {t("draft")}
-                            </span>
-                        ) : null}
-                        <h2 className="text-[13px] sm:text-sm font-medium text-[rgb(var(--rin-ink-rgb))] line-clamp-1 sm:truncate group-hover:text-theme transition-colors flex-1 min-w-0">
-                            {feed.title}
-                        </h2>
-                    </div>
-
-                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 text-[11px] text-[rgb(var(--rin-ink-muted-rgb))]">
-                        {safeHashtags.length > 0 ? (
-                            <div className="hidden md:flex items-center gap-2 text-[11px] text-[rgb(var(--rin-ink-muted-rgb))]">
-                                {safeHashtags.slice(0, 2).map((tag, i) => (
-                                    <span key={tag.id ?? i}>#{tag.name}</span>
-                                ))}
-                            </div>
-                        ) : null}
-                        <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
-                            <span className="sm:hidden">{shortDate}</span>
-                            <span>{readingTime} 分钟</span>
+                    <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                            {feed.top === 1 ? (
+                                <span className="shrink-0 rounded border border-theme/25 bg-theme/10 px-1.5 py-0.5 text-[11px] font-medium text-theme">
+                                    {t("article.top.title")}
+                                </span>
+                            ) : null}
+                            {feed.draft === 1 ? (
+                                <span className="shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                                    {t("draft")}
+                                </span>
+                            ) : null}
+                            <h2 className="text-[1.2rem] sm:text-[1.28rem] font-semibold tracking-tight text-ink group-hover:text-theme transition-colors leading-snug">
+                                {feed.title}
+                            </h2>
                         </div>
+
                         {canManage ? (
                             <div
-                                className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                                className="flex items-center gap-1 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 <button
@@ -279,7 +258,7 @@ export function AtelierPhotoCard({
                                         onMoveStep?.(`feed:${feed.id}`, "prev");
                                     }}
                                     title="向前移动一格"
-                                    className="h-6 w-6 rounded-md flex items-center justify-center text-xs bg-neutral-100 dark:bg-white/10 hover:text-theme transition cursor-pointer"
+                                    className="h-6 w-6 rounded-md border border-hairline bg-surface text-ink-muted flex items-center justify-center text-xs hover:text-theme hover:border-theme/45 transition-colors cursor-pointer"
                                 >
                                     <i className="ri-arrow-left-s-line" />
                                 </button>
@@ -291,7 +270,7 @@ export function AtelierPhotoCard({
                                         onMoveStep?.(`feed:${feed.id}`, "next");
                                     }}
                                     title="向后移动一格"
-                                    className="h-6 w-6 rounded-md flex items-center justify-center text-xs bg-neutral-100 dark:bg-white/10 hover:text-theme transition cursor-pointer"
+                                    className="h-6 w-6 rounded-md border border-hairline bg-surface text-ink-muted flex items-center justify-center text-xs hover:text-theme hover:border-theme/45 transition-colors cursor-pointer"
                                 >
                                     <i className="ri-arrow-right-s-line" />
                                 </button>
@@ -303,10 +282,10 @@ export function AtelierPhotoCard({
                                         onOpenAccessModal?.(feed);
                                     }}
                                     title={feed.isLocked ? "此文章受密码保护，点击配置权限" : "设置文章权限与密码锁"}
-                                    className={`h-6 w-6 rounded-md flex items-center justify-center text-xs transition cursor-pointer ${
+                                    className={`h-6 w-6 rounded-md flex items-center justify-center text-xs transition-colors cursor-pointer ${
                                         feed.isLocked
                                             ? "bg-amber-500 text-white"
-                                            : "bg-neutral-100 dark:bg-white/10 hover:text-theme"
+                                            : "border border-hairline bg-surface text-ink-muted hover:text-theme hover:border-theme/45"
                                     }`}
                                 >
                                     <i className={feed.isLocked ? "ri-lock-2-fill" : "ri-lock-unlock-line"} />
@@ -319,8 +298,10 @@ export function AtelierPhotoCard({
                                         onToggleTop?.(feed.id, feed.top === 1 ? 0 : 1);
                                     }}
                                     title={feed.top === 1 ? "取消置顶" : "置顶"}
-                                    className={`h-6 w-6 rounded-md flex items-center justify-center text-xs transition cursor-pointer ${
-                                        feed.top === 1 ? "bg-theme text-white" : "bg-neutral-100 dark:bg-white/10 hover:text-theme"
+                                    className={`h-6 w-6 rounded-md flex items-center justify-center text-xs transition-colors cursor-pointer ${
+                                        feed.top === 1
+                                            ? "bg-theme text-white"
+                                            : "border border-hairline bg-surface text-ink-muted hover:text-theme hover:border-theme/45"
                                     }`}
                                 >
                                     <i className={feed.top === 1 ? "ri-pushpin-fill" : "ri-pushpin-line"} />
@@ -333,146 +314,41 @@ export function AtelierPhotoCard({
                                         setLocation(`/writing/${feed.id}`);
                                     }}
                                     title="全屏编辑文章"
-                                    className="h-6 w-6 rounded-md flex items-center justify-center text-xs bg-neutral-100 dark:bg-white/10 hover:text-theme transition cursor-pointer"
+                                    className="h-6 w-6 rounded-md border border-hairline bg-surface text-ink-muted flex items-center justify-center text-xs hover:text-theme hover:border-theme/45 transition-colors cursor-pointer"
                                 >
                                     <i className="ri-edit-line" />
                                 </button>
                             </div>
                         ) : null}
                     </div>
-                </Link>
-            </div>
-        );
-    }
 
-    // 2. 全幅沉浸画册 (Poster - 无白边满幅原图完整呈现，严禁强裁 + 贴底轻盈铭牌)
-    if (variant === "poster") {
-        return (
-            <div className="relative group/card break-inside-avoid w-full mb-5">
-                <Link
-                    href={`/feed/${feed.id}`}
-                    onClick={handleCardLinkClick}
-                    draggable={draggable && canManage}
-                    onDragStart={onDragStart}
-                    onDragOver={onDragOver}
-                    onDrop={onDrop}
-                    onDragEnd={onDragEnd}
-                    className={`group relative block w-full overflow-hidden rounded-2xl bg-neutral-900 shadow-sm hover:shadow-xl transition-all duration-300 ${
-                        isDragging ? "opacity-35 scale-95 ring-2 ring-theme" : ""
-                    } ${isDragOver ? "ring-4 ring-theme/40" : ""}`}
-                >
-                    {canManage ? (
-                        <div className="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    onMoveStep?.(`feed:${feed.id}`, "prev");
-                                }}
-                                title="向前移动一个槽位"
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md border border-white/15 transition hover:bg-theme"
-                            >
-                                <i className="ri-arrow-left-s-line text-xs" />
-                            </button>
-                            {draggable && (
-                                <div
-                                    title="按住拖拽调整位置"
-                                    draggable
-                                    onDragStart={onDragStart}
-                                    className="flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md border border-white/15 transition hover:bg-theme cursor-grab active:cursor-grabbing select-none"
-                                >
-                                    <i className="ri-drag-move-2-line text-xs" />
-                                </div>
-                            )}
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    onMoveStep?.(`feed:${feed.id}`, "next");
-                                }}
-                                title="向后移动一个槽位"
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md border border-white/15 transition hover:bg-theme"
-                            >
-                                <i className="ri-arrow-right-s-line text-xs" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    onOpenAccessModal?.(feed);
-                                }}
-                                title={feed.isLocked ? "此文章受密码保护，点击配置权限" : "设置文章权限与密码锁"}
-                                className={`flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md border border-white/15 transition cursor-pointer ${
-                                    feed.isLocked
-                                        ? "bg-amber-500 text-white"
-                                        : "bg-black/55 text-white hover:bg-theme"
-                                }`}
-                            >
-                                <i className={feed.isLocked ? "ri-lock-2-fill text-xs" : "ri-lock-unlock-line text-xs"} />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    onEditCover?.(feed);
-                                }}
-                                title="更换封面"
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md border border-white/15 transition hover:bg-theme"
-                            >
-                                <i className="ri-image-edit-line text-xs" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    setLocation(`/writing/${feed.id}`);
-                                }}
-                                title="全屏编辑文章"
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md border border-white/15 transition hover:bg-theme"
-                            >
-                                <i className="ri-edit-line text-xs" />
-                            </button>
-                        </div>
+                    {feed.summary ? (
+                        <p className="text-[15px] text-ink-muted mt-1.5 line-clamp-1 leading-relaxed">
+                            {feed.summary}
+                        </p>
                     ) : null}
 
-                    {hasImage ? (
-                        <AtelierCoverImage
-                            src={feed.avatar}
-                            index={index}
-                            roundedClass="rounded-none"
-                            onBroken={() => setImageError(true)}
-                        />
-                    ) : (
-                        <div className="w-full min-h-48 bg-gradient-to-br from-theme/85 via-theme-secondary/75 to-neutral-900 p-5 flex items-start justify-end">
-                            <i className="ri-gallery-line text-3xl text-white/25" />
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            {safeHashtags.slice(0, 4).map((tag, i) => (
+                                <span
+                                    key={tag.id ?? i}
+                                    className={getTagColorTheme(tag.name).meTagClass}
+                                >
+                                    #{tag.name}
+                                </span>
+                            ))}
                         </div>
-                    )}
-
-                    {/* 贴底轻盈铭牌：克制高度，完整让位给原图画作，2行标题防长题截断 */}
-                    <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3.5 pt-10 pb-3 text-white">
-                        <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-white/80 mb-0.5">
-                            <span className="flex items-center gap-1.5">
-                                <span>{new Date(feed.createdAt).toLocaleDateString()}</span>
-                                {feed.top === 1 ? <span className="px-1.5 py-0.2 rounded bg-theme/90 text-white font-sans font-semibold">置顶</span> : null}
-                                {feed.draft === 1 ? <span className="px-1.5 py-0.2 rounded bg-amber-500/90 text-white font-sans font-semibold">草稿</span> : null}
-                            </span>
-                            <span>{readingTime} 分钟</span>
-                        </div>
-                        <h2 className="text-sm font-bold leading-snug line-clamp-2 tracking-tight drop-shadow-2xs">
-                            {feed.title}
-                        </h2>
+                        <time className="text-[13.5px] text-ink-muted tabular-nums shrink-0">
+                            {formattedDate}
+                        </time>
                     </div>
                 </Link>
-            </div>
+            </article>
         );
     }
 
-    // 3. 图文双栏杂志 (Editorial - 单列宽幅 6:4 左文右图，去白底厚卡片框，用细横线分隔)
+    // 2. 杂志模式 (Editorial - 居中宽幅编辑部左文右图，均衡缩略图与莫兰迪哑光标签底栏)
     if (variant === "editorial") {
         return (
             <article className="relative group/card w-full">
@@ -488,82 +364,83 @@ export function AtelierPhotoCard({
                         isDragging ? "opacity-35" : ""
                     } ${isDragOver ? "bg-theme/[0.04] rounded-xl px-3" : ""}`}
                 >
-                    {/* 左侧 60% 文字主区：刊号元信息 + 标题 + 摘要 + 纯标签 */}
-                    <div className="flex-1 min-w-0 flex flex-col gap-2">
-                        <div className="flex items-center gap-2.5 text-[11px] font-mono text-[rgb(var(--rin-ink-muted-rgb))]">
-                            <span className="tabular-nums">{new Date(feed.createdAt).toLocaleDateString()}</span>
-                            <span>·</span>
-                            <span>{readingTime} 分钟阅读</span>
+                    <div className="flex-1 min-w-0 flex flex-col">
+                        <div className="flex items-center gap-2 min-w-0">
                             {feed.top === 1 ? (
-                                <span className="px-1.5 py-0.5 rounded bg-theme/15 text-theme font-sans font-semibold text-[10px]">
-                                    置顶
+                                <span className="shrink-0 rounded border border-theme/25 bg-theme/10 px-1.5 py-0.5 text-[11px] font-medium text-theme">
+                                    {t("article.top.title")}
                                 </span>
                             ) : null}
                             {feed.draft === 1 ? (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-sans font-semibold text-[10px]">
-                                    草稿
+                                <span className="shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                                    {t("draft")}
                                 </span>
                             ) : null}
+                            <h2 className="text-xl font-semibold tracking-tight text-ink group-hover:text-theme transition-colors leading-snug">
+                                {feed.title}
+                            </h2>
                         </div>
 
-                        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[rgb(var(--rin-ink-rgb))] group-hover:text-theme transition-colors leading-snug">
-                            {feed.title}
-                        </h2>
-
                         {feed.summary ? (
-                            <p className="line-clamp-3 text-sm leading-relaxed text-[rgb(var(--rin-ink-muted-rgb))] max-w-2xl">
+                            <p className="mt-2 line-clamp-2 text-[15px] leading-relaxed text-ink-muted">
                                 {feed.summary}
                             </p>
                         ) : null}
 
-                        {safeHashtags.length > 0 ? (
-                            <div className="flex items-center gap-2.5 flex-wrap text-[11px] text-[rgb(var(--rin-ink-muted-rgb))]">
-                                {safeHashtags.slice(0, 3).map((tag, i) => (
-                                    <span key={tag.id ?? i}>#{tag.name}</span>
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                {safeHashtags.slice(0, 4).map((tag, i) => (
+                                    <span
+                                        key={tag.id ?? i}
+                                        className={getTagColorTheme(tag.name).meTagClass}
+                                    >
+                                        #{tag.name}
+                                    </span>
                                 ))}
                             </div>
-                        ) : null}
 
-                        <div className="flex items-center justify-between pt-1.5">
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-theme group-hover:gap-2 transition-all">
-                                <span>阅读全文</span>
-                                <i className="ri-arrow-right-line" />
-                            </span>
+                            <div className="flex items-center gap-2.5 shrink-0">
+                                <time className="text-[13.5px] text-ink-muted tabular-nums">
+                                    {formattedDate}
+                                </time>
 
-                            {canManage ? (
-                                <div className="flex items-center gap-1.5 opacity-60 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                                    <button
-                                        type="button"
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            onEditCover?.(feed);
-                                        }}
-                                        title="更换封面"
-                                        className="h-6 w-6 rounded-md border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:border-theme transition"
+                                {canManage ? (
+                                    <div
+                                        className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity"
+                                        onClick={(e) => e.stopPropagation()}
                                     >
-                                        <i className="ri-image-edit-line text-xs" />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            setLocation(`/writing/${feed.id}`);
-                                        }}
-                                        title="全屏编辑文章"
-                                        className="h-6 w-6 rounded-md border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:border-theme transition"
-                                    >
-                                        <i className="ri-edit-line text-xs" />
-                                    </button>
-                                </div>
-                            ) : null}
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                onEditCover?.(feed);
+                                            }}
+                                            title="更换封面"
+                                            className="h-6 w-6 rounded-md border border-hairline bg-surface flex items-center justify-center text-ink-muted hover:text-theme hover:border-theme/45 transition-colors cursor-pointer"
+                                        >
+                                            <i className="ri-image-edit-line text-xs" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                setLocation(`/writing/${feed.id}`);
+                                            }}
+                                            title="全屏编辑文章"
+                                            className="h-6 w-6 rounded-md border border-hairline bg-surface flex items-center justify-center text-ink-muted hover:text-theme hover:border-theme/45 transition-colors cursor-pointer"
+                                        >
+                                            <i className="ri-edit-line text-xs" />
+                                        </button>
+                                    </div>
+                                ) : null}
+                            </div>
                         </div>
                     </div>
 
-                    {/* 右侧 40% 配图：简洁无杂饰的 16:10 摄影构图 */}
                     {hasImage ? (
-                        <div className="w-full sm:w-56 md:w-72 shrink-0 aspect-[16/10] overflow-hidden rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-neutral-100 dark:bg-neutral-800">
+                        <div className="w-full sm:w-52 md:w-64 shrink-0 aspect-[16/10] overflow-hidden rounded-xl border border-hairline bg-canvas">
                             <img
                                 src={parseImageUrlMetadata(feed.avatar).src}
                                 alt=""
@@ -579,148 +456,78 @@ export function AtelierPhotoCard({
         );
     }
 
-    // 4. 拟物拍立得手账 (Default Polaroid)
+    // 3. 画廊模式 (Default Gallery - 纯粹自然比例原图画框，零标题/摘要/标签/日期叠字干扰)
     return (
-        <Link
-            href={`/feed/${feed.id}`}
-            onClick={handleCardLinkClick}
-            draggable={draggable && canManage}
-            onDragStart={onDragStart}
-            onDragOver={onDragOver}
-            onDrop={onDrop}
-            onDragEnd={onDragEnd}
-            className={`group relative break-inside-avoid block w-full mb-5 sm:mb-6 rounded-[26px] border bg-[rgb(var(--rin-surface-rgb))] p-3 pb-3.5 shadow-md hover:shadow-2xl transition-all duration-400 transform hover:!rotate-0 hover:scale-[1.03] hover:z-30 ${
-                isDragging ? "opacity-35 scale-95 border-theme border-dashed ring-2 ring-theme/40" : ""
-            } ${
-                isDragOver ? "ring-4 ring-theme/40 border-theme scale-[1.02] shadow-xl" : "border-[rgb(var(--rin-hairline-rgb))]"
-            }`}
-            style={tiltStyle}
-        >
-            <div
-                className={`absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 ${tapeColor} rounded-xs shadow-2xs rotate-[-2deg] pointer-events-none z-10 opacity-90`}
-            />
-
-            {canManage && (
-                <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute left-3.5 top-3.5 z-20 hidden sm:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            onMoveStep?.(`feed:${feed.id}`, "prev");
-                        }}
-                        title="向前移动此文章一个槽位"
-                        className="flex h-6 w-6 items-center justify-center rounded-full bg-white/95 dark:bg-neutral-800/95 text-neutral-600 dark:text-neutral-200 shadow-xs hover:text-theme transition hover:scale-110 select-none cursor-pointer"
+        <div className="relative group/card break-inside-avoid w-full mb-5">
+            <Link
+                href={`/feed/${feed.id}`}
+                aria-label={feed.title}
+                title={feed.title}
+                onClick={handleCardLinkClick}
+                draggable={draggable && canManage}
+                onDragStart={onDragStart}
+                onDragOver={onDragOver}
+                onDrop={onDrop}
+                onDragEnd={onDragEnd}
+                className={`group relative block w-full rounded-xl overflow-hidden bg-surface border border-hairline/70 shadow-xs hover:shadow-lg transition-all duration-300 ${
+                    isDragging ? "opacity-35 scale-95 ring-2 ring-theme" : ""
+                } ${isDragOver ? "ring-4 ring-theme/40" : ""}`}
+            >
+                {canManage ? (
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute right-2.5 top-2.5 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
                     >
-                        <i className="ri-arrow-left-s-line text-xs" />
-                    </button>
-                    {draggable && (
-                        <div
-                            title="按住拖拽调整此文章摆放位置"
-                            draggable
-                            onDragStart={onDragStart}
-                            className="flex h-6 w-6 items-center justify-center rounded-full bg-white/95 dark:bg-neutral-800/95 text-neutral-600 dark:text-neutral-200 shadow-xs hover:text-theme cursor-grab active:cursor-grabbing transition hover:scale-110 select-none"
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onMoveStep?.(`feed:${feed.id}`, "prev");
+                            }}
+                            title="向前移动一个槽位"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-xs backdrop-blur-xs transition hover:text-theme cursor-pointer"
                         >
-                            <i className="ri-drag-move-2-line text-xs" />
-                        </div>
-                    )}
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            onMoveStep?.(`feed:${feed.id}`, "next");
-                        }}
-                        title="向后移动此文章一个槽位"
-                        className="flex h-6 w-6 items-center justify-center rounded-full bg-white/95 dark:bg-neutral-800/95 text-neutral-600 dark:text-neutral-200 shadow-xs hover:text-theme transition hover:scale-110 select-none cursor-pointer"
-                    >
-                        <i className="ri-arrow-right-s-line text-xs" />
-                    </button>
-                </div>
-            )}
-
-            {canManage && (
-                <div className="absolute right-4 top-4 z-20 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            onOpenAccessModal?.(feed);
-                        }}
-                        title={feed.isLocked ? "此文章受密码保护，点击配置权限" : "设置文章权限与密码锁"}
-                        className={`flex h-7 w-7 items-center justify-center rounded-full shadow-md backdrop-blur-xs transition hover:scale-110 active:scale-95 cursor-pointer ${
-                            feed.isLocked
-                                ? "bg-amber-500 text-white"
-                                : "bg-white/95 dark:bg-neutral-800/95 text-neutral-600 dark:text-neutral-200 hover:text-theme"
-                        }`}
-                    >
-                        <i className={feed.isLocked ? "ri-lock-2-fill text-xs" : "ri-lock-unlock-line text-xs"} />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            onEditCover?.(feed);
-                        }}
-                        title="快捷更换此文章封面"
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-white/95 dark:bg-neutral-800/95 text-neutral-600 dark:text-neutral-200 shadow-md backdrop-blur-xs transition hover:scale-110 hover:text-theme active:scale-95"
-                    >
-                        <i className="ri-image-edit-line text-xs" />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setLocation(`/writing/${feed.id}`);
-                        }}
-                        title="全屏编辑文章"
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-white/95 dark:bg-neutral-800/95 text-neutral-600 dark:text-neutral-200 shadow-md backdrop-blur-xs transition hover:scale-110 hover:text-theme"
-                    >
-                        <i className="ri-edit-line text-xs" />
-                    </button>
-                </div>
-            )}
-
-            <div className="relative w-full overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-800/60 shadow-inner">
-                {hasImage ? (
-                    <AtelierCoverImage
-                        src={feed.avatar}
-                        index={index}
-                        roundedClass="rounded-2xl"
-                        imgClassName="w-full h-auto block transition-all duration-500 ease-out group-hover:scale-[1.03]"
-                        onBroken={() => setImageError(true)}
-                    />
-                ) : (
-                    <div className="flex flex-col items-center justify-center p-8 min-h-52 bg-gradient-to-br from-neutral-100 via-neutral-50 to-neutral-200 dark:from-neutral-800 dark:via-neutral-900 dark:to-neutral-950 text-center">
-                        <i className="ri-quill-pen-line text-3xl mb-2.5 opacity-60 text-theme" />
-                        <span className="text-xs font-medium text-neutral-400">图文随笔</span>
-                    </div>
-                )}
-            </div>
-
-            {/* 拍立得白边下方：自然落位可读标题、纯标签与时间刻度，移动端与桌面端均零遮挡可读 */}
-            <div className="mt-2.5 px-1 space-y-1.5">
-                <h2 className="text-[13px] sm:text-sm font-bold leading-snug text-[rgb(var(--rin-ink-rgb))] group-hover:text-theme transition-colors line-clamp-2">
-                    {feed.title}
-                </h2>
-                {safeHashtags.length > 0 ? (
-                    <div className="flex items-center gap-2 flex-wrap text-[11px] text-[rgb(var(--rin-ink-muted-rgb))]">
-                        {safeHashtags.slice(0, 2).map((tag, i) => (
-                            <span key={tag.id ?? i}>#{tag.name}</span>
-                        ))}
-                    </div>
-                ) : null}
-                <div className="pt-1 border-t border-[rgb(var(--rin-hairline-rgb))] flex items-center justify-between text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] font-medium">
-                    <span className="font-mono tabular-nums">
-                        {new Date(feed.createdAt).toLocaleDateString()} · {readingTime} 分钟
-                    </span>
-                    {canManage ? (
+                            <i className="ri-arrow-left-s-line text-xs" />
+                        </button>
+                        {draggable ? (
+                            <div
+                                title="按住拖拽调整位置"
+                                draggable
+                                onDragStart={onDragStart}
+                                className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-xs backdrop-blur-xs transition hover:text-theme cursor-grab active:cursor-grabbing select-none"
+                            >
+                                <i className="ri-drag-move-2-line text-xs" />
+                            </div>
+                        ) : null}
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onMoveStep?.(`feed:${feed.id}`, "next");
+                            }}
+                            title="向后移动一个槽位"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-xs backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                        >
+                            <i className="ri-arrow-right-s-line text-xs" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onOpenAccessModal?.(feed);
+                            }}
+                            title={feed.isLocked ? "此文章受密码保护，点击配置权限" : "设置文章权限与密码锁"}
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-xs backdrop-blur-xs transition cursor-pointer ${
+                                feed.isLocked
+                                    ? "bg-amber-500 border-amber-500 text-white"
+                                    : "bg-surface/90 border-hairline text-ink hover:text-theme"
+                            }`}
+                        >
+                            <i className={feed.isLocked ? "ri-lock-2-fill text-xs" : "ri-lock-unlock-line text-xs"} />
+                        </button>
                         <button
                             type="button"
                             onClick={(e) => {
@@ -728,25 +535,62 @@ export function AtelierPhotoCard({
                                 e.stopPropagation();
                                 onToggleTop?.(feed.id, feed.top === 1 ? 0 : 1);
                             }}
-                            title={feed.top === 1 ? "点击取消置顶此文章" : "点击置顶此文章至首位"}
-                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition select-none ${
+                            title={feed.top === 1 ? "取消置顶" : "置顶"}
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-xs backdrop-blur-xs transition cursor-pointer ${
                                 feed.top === 1
-                                    ? "bg-theme text-white shadow-2xs hover:bg-theme-hover"
-                                    : "bg-black/5 dark:bg-white/5 text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:bg-theme/10"
+                                    ? "bg-theme border-theme text-white"
+                                    : "bg-surface/90 border-hairline text-ink hover:text-theme"
                             }`}
                         >
                             <i className={feed.top === 1 ? "ri-pushpin-fill text-xs" : "ri-pushpin-line text-xs"} />
-                            <span>{feed.top === 1 ? "已置顶" : "置顶"}</span>
                         </button>
-                    ) : feed.top === 1 ? (
-                        <span className="text-theme font-semibold flex items-center gap-0.5">
-                            <i className="ri-pushpin-line" />
-                            <span>{t("article.top.title")}</span>
-                        </span>
-                    ) : null}
-                </div>
-            </div>
-        </Link>
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onEditCover?.(feed);
+                            }}
+                            title="更换封面"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-xs backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                        >
+                            <i className="ri-image-edit-line text-xs" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setLocation(`/writing/${feed.id}`);
+                            }}
+                            title="全屏编辑文章"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-xs backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                        >
+                            <i className="ri-edit-line text-xs" />
+                        </button>
+                    </div>
+                ) : null}
+
+                {hasImage ? (
+                    <>
+                        <AtelierCoverImage
+                            src={feed.avatar}
+                            index={index}
+                            roundedClass="rounded-none"
+                            imgClassName="w-full h-auto block transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                            onBroken={() => setImageError(true)}
+                        />
+                        <h2 className="sr-only">{feed.title}</h2>
+                    </>
+                ) : (
+                    <div className="flex min-h-48 w-full items-center justify-center bg-surface px-6 py-10 text-center">
+                        <h2 className="text-base font-medium leading-relaxed tracking-tight text-ink group-hover:text-theme transition-colors line-clamp-3">
+                            {feed.title}
+                        </h2>
+                    </div>
+                )}
+            </Link>
+        </div>
     );
 }
 
@@ -1596,7 +1440,8 @@ export function FeedsPage() {
         }
     };
 
-    const currentVariant = siteConfig.feedCardVariant || "default";
+    const rawVariant = siteConfig.feedCardVariant || "default";
+    const currentVariant: FeedCardVariant = rawVariant === "poster" ? "default" : rawVariant;
     const currentVariantMeta = VARIANT_CYCLE.find((v) => v.id === currentVariant) || VARIANT_CYCLE[0];
     const currentVariantLabel = t(currentVariantMeta.labelKey, {
         defaultValue: currentVariantMeta.defaultLabel,
@@ -2466,25 +2311,30 @@ export function FeedsPage() {
                 ) : (
                     <div
                         data-content-zone={
-                            siteConfig.feedCardVariant === "compact" || siteConfig.feedCardVariant === "editorial"
+                            currentVariant === "compact" || currentVariant === "editorial"
                                 ? "true"
                                 : undefined
                         }
                         style={
-                            siteConfig.feedCardVariant === "poster" || siteConfig.feedCardVariant === "default"
+                            currentVariant === "default"
                                 ? { columnGap: `${gapSize}px` }
                                 : undefined
                         }
                         className={`${
-                            siteConfig.feedCardVariant === "compact"
-                                ? "w-full rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] divide-y divide-[rgb(var(--rin-hairline-rgb)/0.65)] overflow-hidden shadow-2xs"
-                                : siteConfig.feedCardVariant === "editorial"
-                                ? "w-full divide-y divide-[rgb(var(--rin-hairline-rgb))]"
-                                : siteConfig.feedCardVariant === "poster"
-                                ? `${getColumnsClass(siteConfig.galleryColumns)} space-y-5`
-                                : `${getColumnsClass(siteConfig.galleryColumns)} space-y-6`
+                            currentVariant === "compact" || currentVariant === "editorial"
+                                ? "w-full"
+                                : `${getColumnsClass(siteConfig.galleryColumns)} space-y-5`
                         } ani-show`}
                     >
+                        <div
+                            className={
+                                currentVariant === "compact"
+                                    ? "w-full max-w-4xl mx-auto divide-y divide-hairline"
+                                    : currentVariant === "editorial"
+                                    ? "w-full max-w-5xl mx-auto divide-y divide-hairline"
+                                    : "contents"
+                            }
+                        >
                         {interleavedItems.map((item, idx) => {
                             const currentFirstPageKeys = interleavedItems.map(getItemKey);
 
@@ -2568,6 +2418,7 @@ export function FeedsPage() {
                                 />
                             );
                         })}
+                        </div>
                     </div>
                 )}
 

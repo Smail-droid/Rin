@@ -15,16 +15,26 @@ export interface SidebarNavItemConfig {
 }
 
 export const DEFAULT_SIDEBAR_NAV_ITEMS: SidebarNavItemConfig[] = [
-    { id: "home", label: "星廊", href: "/", icon: "ri-planet-line", enabled: true },
-    { id: "articles", label: "文章", href: "/articles", icon: "ri-article-line", enabled: true },
-    { id: "moments", label: "动态", href: "/moments", icon: "ri-quill-pen-line", enabled: true },
-    { id: "timeline", label: "时间轴", href: "/timeline", icon: "ri-time-line", enabled: true },
-    { id: "hashtags", label: "标签", href: "/hashtags", icon: "ri-price-tag-3-line", enabled: true },
-    { id: "gallery", label: "图床", href: "/gallery", icon: "ri-gallery-line", enabled: true },
-    { id: "music", label: "音廊", href: "/music", icon: "ri-disc-line", enabled: true },
-    { id: "friends", label: "友邻", href: "/friends", icon: "ri-compass-3-line", enabled: true },
-    { id: "about", label: "关于", href: "/about", icon: "ri-user-3-line", enabled: true },
+    { id: "home", label: "星廊", href: "/", icon: "home", enabled: true },
+    { id: "articles", label: "手记", href: "/articles", icon: "articles", enabled: true },
+    { id: "moments", label: "片刻", href: "/moments", icon: "moments", enabled: true },
+    { id: "timeline", label: "纪年", href: "/timeline", icon: "timeline", enabled: true },
+    { id: "hashtags", label: "索引", href: "/hashtags", icon: "hashtags", enabled: true },
+    { id: "gallery", label: "影集", href: "/gallery", icon: "gallery", enabled: true },
+    { id: "music", label: "音廊", href: "/music", icon: "music", enabled: true },
+    { id: "friends", label: "星邻", href: "/friends", icon: "friends", enabled: true },
+    { id: "about", label: "自述", href: "/about", icon: "about", enabled: true },
 ];
+
+const LEGACY_NAV_LABEL_UPGRADE: Record<string, Record<string, string>> = {
+    articles: { "文章": "手记" },
+    moments: { "动态": "片刻" },
+    timeline: { "时间轴": "纪年" },
+    hashtags: { "标签": "索引" },
+    gallery: { "图床": "影集" },
+    friends: { "友邻": "星邻" },
+    about: { "关于": "自述" },
+};
 
 export function parseSidebarNavItems(raw: unknown): SidebarNavItemConfig[] {
     if (!raw) return DEFAULT_SIDEBAR_NAV_ITEMS;
@@ -42,7 +52,14 @@ export function parseSidebarNavItems(raw: unknown): SidebarNavItemConfig[] {
         if (valid.length === 0) return DEFAULT_SIDEBAR_NAV_ITEMS;
         const existingIds = new Set(valid.map((v) => v.id));
         const missing = DEFAULT_SIDEBAR_NAV_ITEMS.filter((d) => !existingIds.has(d.id));
-        return [...valid.map((v) => ({ ...v, enabled: v.enabled !== false })), ...missing];
+        return [
+            ...valid.map((v) => ({
+                ...v,
+                label: LEGACY_NAV_LABEL_UPGRADE[v.id]?.[v.label] || v.label,
+                enabled: v.enabled !== false,
+            })),
+            ...missing,
+        ];
     } catch {
         return DEFAULT_SIDEBAR_NAV_ITEMS;
     }

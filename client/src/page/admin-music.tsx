@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet";
 import { client } from "../app/runtime";
 import { ProfileContext } from "../state/profile";
@@ -42,7 +42,10 @@ export function AdminMusicPage() {
   const profile = useContext(ProfileContext);
   const isAdmin = Boolean(profile?.permission);
 
-  const [activeTab, setActiveTab] = useState<"albums" | "playlist" | "explore" | "gallery">("albums");
+  const [activeTab, setActiveTab] = useState<"albums" | "playlist" | "explore" | "gallery">(() =>
+    isAdmin ? "gallery" : "playlist"
+  );
+  const hasUserSelectedTabRef = useRef(false);
 
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [batchStatus, setBatchStatus] = useState<"idle" | "batching" | "done">("idle");
@@ -143,8 +146,11 @@ export function AdminMusicPage() {
 
   useEffect(() => {
     if (!isAdmin) {
-      if (activeTab === "gallery") setActiveTab("albums");
+      setActiveTab((prev) => (prev === "gallery" ? "playlist" : prev));
       return;
+    }
+    if (!hasUserSelectedTabRef.current) {
+      setActiveTab("gallery");
     }
     void loadR2Files();
   }, [isAdmin]);
@@ -683,12 +689,18 @@ export function AdminMusicPage() {
     label: string;
     icon: string;
     count?: number;
-  }> = [
-    { id: "albums", label: "唱片墙", icon: "ri-album-line", count: albumCount },
-    { id: "playlist", label: "曲目队列", icon: "ri-play-list-line", count: player.playlist.length },
-    { id: "explore", label: "发现", icon: "ri-compass-3-line" },
-    ...(isAdmin ? [{ id: "gallery" as const, label: "资产库", icon: "ri-archive-line", count: r2Files.length }] : []),
-  ];
+  }> = isAdmin
+    ? [
+        { id: "gallery", label: "音乐", icon: "ri-music-2-line", count: r2Files.length },
+        { id: "albums", label: "专辑", icon: "ri-album-line", count: albumCount },
+        { id: "playlist", label: "队列", icon: "ri-play-list-line", count: player.playlist.length },
+        { id: "explore", label: "发现", icon: "ri-compass-3-line" },
+      ]
+    : [
+        { id: "playlist", label: "音乐", icon: "ri-music-2-line", count: player.playlist.length },
+        { id: "albums", label: "专辑", icon: "ri-album-line", count: albumCount },
+        { id: "explore", label: "发现", icon: "ri-compass-3-line" },
+      ];
 
   const activeTrack = player.currentTrack;
 
@@ -739,7 +751,7 @@ export function AdminMusicPage() {
               音廊
             </h1>
             <span className="font-mono text-xs text-ink-muted">
-              {albumCount} 张唱片 · {player.playlist.length} 首曲目
+              {albumCount} 张专辑 · {player.playlist.length} 首曲目
               {isAdmin && r2Stats
                 ? ` · ${(r2Stats.musicBytes / (1024 * 1024)).toFixed(1)} MB`
                 : ""}
@@ -1033,7 +1045,10 @@ export function AdminMusicPage() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                hasUserSelectedTabRef.current = true;
+                setActiveTab(tab.id);
+              }}
               className={`relative inline-flex shrink-0 items-center gap-1.5 px-2.5 sm:px-1 pb-3 pt-1 text-xs sm:text-sm font-medium transition cursor-pointer ${
                 isActive ? "text-ink font-semibold" : "text-ink-muted hover:text-ink"
               }`}

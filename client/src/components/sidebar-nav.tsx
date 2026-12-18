@@ -7,14 +7,16 @@ import { ProfileContext, type Profile } from "../state/profile";
 import { removeAuthToken } from "../utils/auth";
 import { setThemeMode, useColorMode, type ResolvedColorMode } from "../utils/darkModeUtils";
 import { applyThemeColor, getMacThemeDefinition } from "../utils/theme-color";
+import { HairlineIcon, type HairlineIconName } from "./hairline-icons";
 import { ImageWithFallback } from "./image-with-fallback";
+import { useMusicPlayer } from "./music-player/music-player-context";
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "rin_sidebar_collapsed";
 
-const THEME_MODES: Array<{ id: ResolvedColorMode; label: string; icon: string }> = [
-  { id: "light", label: "白天", icon: "ri-sun-line" },
-  { id: "dusk", label: "黄昏", icon: "ri-haze-line" },
-  { id: "dark", label: "暗黑", icon: "ri-moon-line" },
+const THEME_MODES: Array<{ id: ResolvedColorMode; label: string; icon: HairlineIconName }> = [
+  { id: "light", label: "素昼", icon: "day" },
+  { id: "dusk", label: "暮色", icon: "dusk" },
+  { id: "dark", label: "夜阑", icon: "night" },
 ];
 
 function isNavItemActive(location: string, href: string): boolean {
@@ -154,7 +156,7 @@ function QuickSearchModal({
     >
       <div className="w-full max-w-[540px] rounded-xl border border-hairline bg-surface shadow-[0_24px_72px_rgba(0,0,0,0.28)] overflow-hidden text-ink ani-show-fast">
         <form onSubmit={handleSubmit} className="flex items-center gap-2.5 border-b border-hairline px-4 py-3">
-          <i className="ri-search-line text-base text-ink-muted shrink-0" />
+          <HairlineIcon name="search" size={16} strokeWidth={1.45} className="text-ink-muted" />
           <input
             ref={inputRef}
             type="text"
@@ -230,7 +232,7 @@ function QuickSearchModal({
                     onClick={() => navigateTo(item.href)}
                     className="flex items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] text-ink-muted hover:text-ink hover:bg-ink/[0.05] transition-colors"
                   >
-                    <i className={`${item.icon || "ri-compass-3-line"} text-sm shrink-0`} />
+                    <HairlineIcon name={item.id} size={15} strokeWidth={1.45} />
                     <span className="truncate">{item.label}</span>
                   </button>
                 ))}
@@ -241,6 +243,420 @@ function QuickSearchModal({
       </div>
     </div>,
     document.body
+  );
+}
+
+function SidebarMusicPlayer({
+  isCompact,
+  isDrawer = false,
+  musicEnabled,
+  onNavigate,
+}: {
+  isCompact: boolean;
+  isDrawer?: boolean;
+  musicEnabled: boolean;
+  onNavigate?: () => void;
+}) {
+  const [, setLocation] = useLocation();
+  const {
+    currentTrack,
+    playlist,
+    isPlaying,
+    currentTime,
+    duration,
+    playMode,
+    currentLyricText,
+    togglePlay,
+    next,
+    prev,
+    seek,
+    setPlayMode,
+    play,
+    removeTrack,
+  } = useMusicPlayer();
+
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [showQueue, setShowQueue] = useState(false);
+  const [popoverPos, setPopoverPos] = useState<{ left: number; bottom: number }>({
+    left: 238,
+    bottom: 16,
+  });
+
+  const queueBtnRef = useRef<HTMLButtonElement | null>(null);
+  const queuePopoverRef = useRef<HTMLDivElement | null>(null);
+  const progressRef = useRef<HTMLDivElement | null>(null);
+
+  const updatePopoverPosition = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (isDrawer) {
+      setPopoverPos({ left: 16, bottom: 72 });
+      return;
+    }
+    const popoverWidth = 288;
+    const baseLeft = isCompact ? 74 : 238;
+    const clampedLeft = Math.max(12, Math.min(window.innerWidth - popoverWidth - 12, baseLeft));
+    setPopoverPos({ left: clampedLeft, bottom: 16 });
+  }, [isCompact, isDrawer]);
+
+  useEffect(() => {
+    if (!showQueue) return;
+    updatePopoverPosition();
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node;
+      if (
+        queuePopoverRef.current &&
+        !queuePopoverRef.current.contains(target) &&
+        queueBtnRef.current &&
+        !queueBtnRef.current.contains(target)
+      ) {
+        setShowQueue(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowQueue(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", updatePopoverPosition);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", updatePopoverPosition);
+    };
+  }, [showQueue, updatePopoverPosition]);
+
+  const shouldRender = musicEnabled !== false || playlist.length > 0 || Boolean(currentTrack);
+  if (!shouldRender) {
+    return null;
+  }
+
+  const trackTitle = currentTrack?.name || "画廊音廊";
+  const trackArtist = currentTrack?.artist || (playlist.length > 0 ? "待播曲目" : "暂无曲目");
+  const progressPercent = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+
+  const handleOpenMusicPage = () => {
+    setShowQueue(false);
+    setLocation("/music");
+    onNavigate?.();
+  };
+
+  const handleSeekClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!progressRef.current || duration <= 0) return;
+    const rect = progressRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    seek(ratio * duration);
+  };
+
+  const handleCyclePlayMode = () => {
+    const nextMode = playMode === "loop" ? "random" : playMode === "random" ? "single" : "loop";
+    setPlayMode(nextMode);
+  };
+
+  const modeIconName: HairlineIconName =
+    playMode === "random" ? "shuffle" : playMode === "single" ? "repeatOne" : "repeat";
+  const modeLabel =
+    playMode === "random" ? "随机播放" : playMode === "single" ? "单曲循环" : "列表循环";
+
+  const lyricsPortal =
+    showLyrics && currentLyricText && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] max-w-[min(560px,90vw)] rounded-full border border-hairline/80 bg-elevated/90 px-4 py-1.5 backdrop-blur-xl shadow-[0_8px_28px_rgba(0,0,0,0.12)] flex items-center gap-2 ani-show-fast"
+          >
+            <HairlineIcon name="lyrics" size={13} strokeWidth={1.45} className="text-theme" />
+            <span className="truncate text-[12.5px] font-medium text-ink">{currentLyricText}</span>
+          </div>,
+          document.body
+        )
+      : null;
+
+  const queuePortal =
+    showQueue && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            ref={queuePopoverRef}
+            style={{ left: popoverPos.left, bottom: popoverPos.bottom }}
+            role="dialog"
+            aria-label="曲目播放队列"
+            className="fixed z-[9999] w-72 max-w-[calc(100vw-24px)] max-h-80 flex flex-col overflow-hidden rounded-xl border border-hairline bg-elevated/96 backdrop-blur-2xl shadow-[0_18px_50px_rgba(0,0,0,0.2)] text-ink ani-show-fast"
+          >
+            <div className="flex items-center justify-between border-b border-hairline/80 px-3 py-2.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <HairlineIcon name="queue" size={14} strokeWidth={1.45} className="text-theme" />
+                <span className="text-xs font-semibold text-ink truncate">播放队列</span>
+                <span className="font-mono text-[10.5px] text-ink-muted">({playlist.length})</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleOpenMusicPage}
+                  title="打开音廊"
+                  aria-label="打开音廊"
+                  className="flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
+                >
+                  <HairlineIcon name="external" size={13} strokeWidth={1.45} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowQueue(false)}
+                  aria-label="关闭播放队列"
+                  className="flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
+                >
+                  <i className="ri-close-line text-sm" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5">
+              {playlist.length === 0 ? (
+                <div className="py-8 text-center">
+                  <p className="text-xs text-ink-muted">暂无待播曲目</p>
+                  <button
+                    type="button"
+                    onClick={handleOpenMusicPage}
+                    className="mt-2 inline-flex items-center gap-1 rounded-md border border-hairline px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:text-theme hover:border-theme/40 transition-colors"
+                  >
+                    <span>前往音廊发现曲目</span>
+                  </button>
+                </div>
+              ) : (
+                playlist.map((track, idx) => {
+                  const isCurrent = currentTrack?.id === track.id;
+                  return (
+                    <div
+                      key={track.id || idx}
+                      onClick={() => play(track)}
+                      className={`group/qitem flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors ${
+                        isCurrent
+                          ? "bg-theme/10 text-theme font-medium"
+                          : "text-ink hover:bg-ink/[0.05]"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-4 shrink-0 text-center font-mono text-[10px] text-ink-muted">
+                          {isCurrent && isPlaying ? (
+                            <HairlineIcon name="music" size={12} strokeWidth={1.5} className="text-theme mx-auto" />
+                          ) : (
+                            idx + 1
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block truncate text-xs leading-snug">{track.name}</span>
+                          <span className="block truncate text-[10.5px] text-ink-muted leading-snug">
+                            {track.artist}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeTrack(track.id);
+                        }}
+                        aria-label={`移出曲目 ${track.name}`}
+                        title="移出队列"
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted opacity-0 group-hover/qitem:opacity-100 focus-visible:opacity-100 hover:text-rose-500 hover:bg-rose-500/10 transition-all"
+                      >
+                        <i className="ri-close-line text-xs" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
+  if (isCompact) {
+    return (
+      <>
+        <div className="border-t border-hairline/75 px-2 py-3 flex items-center justify-center">
+          <button
+            type="button"
+            onClick={togglePlay}
+            title={`${trackTitle} · ${trackArtist}（点击${isPlaying ? "暂停" : "播放"}）`}
+            aria-label={isPlaying ? `暂停播放 ${trackTitle}` : `开始播放 ${trackTitle}`}
+            className={`relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-surface transition-all ${
+              isPlaying
+                ? "ring-1 ring-theme/65 ring-offset-1 ring-offset-sidebar text-theme"
+                : "border border-hairline/85 text-ink-muted hover:text-ink hover:border-hairline"
+            }`}
+          >
+            {currentTrack?.pic ? (
+              <img src={currentTrack.pic} alt={trackTitle} className="h-full w-full object-cover" />
+            ) : (
+              <HairlineIcon
+                name="music"
+                size={16}
+                strokeWidth={1.45}
+                className={isPlaying ? "text-theme animate-spin" : ""}
+                style={isPlaying ? { animationDuration: "14s" } : undefined}
+              />
+            )}
+          </button>
+        </div>
+        {lyricsPortal}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="border-t border-hairline/75 px-3 py-3" role="region" aria-label="侧边栏音乐播放器">
+        {/* Top row: 36x36 album cover + track title & artist */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={handleOpenMusicPage}
+            title="前往音廊"
+            aria-label={`前往音廊：${trackTitle}`}
+            className={`relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-surface transition-colors ${
+              isPlaying
+                ? "border-theme/45 text-theme"
+                : "border-hairline/85 text-ink-muted hover:border-theme/40 hover:text-ink"
+            }`}
+          >
+            {currentTrack?.pic ? (
+              <img src={currentTrack.pic} alt={trackTitle} className="h-full w-full object-cover" />
+            ) : (
+              <HairlineIcon
+                name="music"
+                size={16}
+                strokeWidth={1.45}
+                className={isPlaying ? "animate-spin" : ""}
+                style={isPlaying ? { animationDuration: "14s" } : undefined}
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenMusicPage}
+            className="min-w-0 flex-1 text-left group"
+            title={`${trackTitle} · ${trackArtist}`}
+          >
+            <span className="block text-[12.5px] font-medium text-ink truncate leading-snug group-hover:text-theme transition-colors">
+              {trackTitle}
+            </span>
+            <span className="block text-[11px] text-ink-muted truncate leading-snug mt-0.5">
+              {trackArtist}
+            </span>
+          </button>
+        </div>
+
+        {/* Thin 2px interactive progress hairline */}
+        <div
+          ref={progressRef}
+          onClick={handleSeekClick}
+          role="slider"
+          aria-label="播放进度"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration || 0)}
+          aria-valuenow={Math.round(currentTime || 0)}
+          title="点击调整播放进度"
+          className="group/prog mt-2.5 py-1 cursor-pointer"
+        >
+          <div className="h-[2px] w-full rounded-full bg-hairline group-hover/prog:h-[3px] transition-all overflow-hidden">
+            <div
+              style={{ width: `${progressPercent}%` }}
+              className="h-full rounded-full bg-theme transition-[width] duration-150"
+            />
+          </div>
+        </div>
+
+        {/* Single ultra-clean control row */}
+        <div className="mt-1.5 flex items-center justify-between">
+          {/* Left group: Prev, Play/Pause, Next */}
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={prev}
+              title="上一曲"
+              aria-label="上一曲"
+              className="h-7 w-7 flex items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-ink/[0.05] transition-colors"
+            >
+              <HairlineIcon name="prev" size={14} strokeWidth={1.45} />
+            </button>
+            <button
+              type="button"
+              onClick={togglePlay}
+              title={isPlaying ? "暂停" : "播放"}
+              aria-label={isPlaying ? "暂停播放" : "开始播放"}
+              className="h-7 w-7 flex items-center justify-center rounded-md text-ink hover:bg-ink/[0.06] transition-colors"
+            >
+              <HairlineIcon name={isPlaying ? "pause" : "play"} size={15} strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              onClick={next}
+              title="下一曲"
+              aria-label="下一曲"
+              className="h-7 w-7 flex items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-ink/[0.05] transition-colors"
+            >
+              <HairlineIcon name="next" size={14} strokeWidth={1.45} />
+            </button>
+          </div>
+
+          {/* Right group: Play Mode, Lyrics, Queue */}
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={handleCyclePlayMode}
+              title={modeLabel}
+              aria-label={`切换播放模式（当前：${modeLabel}）`}
+              className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${
+                playMode !== "loop"
+                  ? "text-theme hover:bg-theme/10"
+                  : "text-ink-muted hover:text-ink hover:bg-ink/[0.05]"
+              }`}
+            >
+              <HairlineIcon name={modeIconName} size={14} strokeWidth={1.45} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowLyrics((prevState) => !prevState)}
+              title={showLyrics ? "关闭悬浮歌词" : "开启悬浮歌词"}
+              aria-label={showLyrics ? "关闭悬浮歌词" : "开启悬浮歌词"}
+              aria-pressed={showLyrics}
+              className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${
+                showLyrics
+                  ? "text-theme hover:bg-theme/10"
+                  : "text-ink-muted hover:text-ink hover:bg-ink/[0.05]"
+              }`}
+            >
+              <HairlineIcon name="lyrics" size={14} strokeWidth={1.45} />
+            </button>
+            <button
+              ref={queueBtnRef}
+              type="button"
+              onClick={() => setShowQueue((prevState) => !prevState)}
+              title={`播放队列 (${playlist.length})`}
+              aria-label={showQueue ? "关闭播放队列" : "展开播放队列"}
+              aria-expanded={showQueue}
+              className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${
+                showQueue
+                  ? "text-theme hover:bg-theme/10"
+                  : "text-ink-muted hover:text-ink hover:bg-ink/[0.05]"
+              }`}
+            >
+              <HairlineIcon name="queue" size={14} strokeWidth={1.45} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {lyricsPortal}
+      {queuePortal}
+    </>
   );
 }
 
@@ -256,6 +672,7 @@ interface SidebarContentProps {
   profile: Profile | undefined | null;
   siteName: string;
   siteAvatar: string;
+  musicEnabled: boolean;
 }
 
 function SidebarContent({
@@ -270,6 +687,7 @@ function SidebarContent({
   profile,
   siteName,
   siteAvatar,
+  musicEnabled,
 }: SidebarContentProps) {
   const [, setLocation] = useLocation();
   const isCompact = collapsed && !isDrawer;
@@ -352,7 +770,7 @@ function SidebarContent({
             aria-label="折叠侧边栏"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
           >
-            <i className="ri-sidebar-fold-line text-[15px]" />
+            <HairlineIcon name="sidebarLeft" size={16} strokeWidth={1.45} />
           </button>
         ) : null}
       </div>
@@ -367,13 +785,13 @@ function SidebarContent({
             aria-label="展开侧边栏"
             className="flex h-8 w-full items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
           >
-            <i className="ri-sidebar-unfold-line text-[15px]" />
+            <HairlineIcon name="sidebarRight" size={16} strokeWidth={1.45} />
           </button>
         </div>
       ) : null}
 
       {/* Navigation Links */}
-      <nav aria-label="主导航" className="flex-1 overflow-y-auto px-2 py-2.5 space-y-0.5">
+      <nav aria-label="主导航" className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-0.5">
         {navItems.map((item) => {
           const active = isNavItemActive(location, item.href);
           return (
@@ -383,23 +801,31 @@ function SidebarContent({
               onClick={() => handleLink(item.href)}
               title={item.label}
               aria-current={active ? "page" : undefined}
-              className={`w-full flex items-center rounded-[7px] h-[34px] transition-colors ${
-                isCompact ? "justify-center px-0" : "gap-2.5 px-2.5 text-left"
+              className={`w-full flex items-center rounded-[8px] text-[14.5px] tracking-[0.01em] transition-colors ${
+                isCompact ? "justify-center py-2.5 px-0" : "gap-3 py-2.5 px-3 text-left"
               } ${
                 active
                   ? "bg-theme/12 text-theme font-semibold"
                   : "text-ink-muted hover:text-ink hover:bg-ink/[0.05] font-medium"
               }`}
             >
-              <i className={`${item.icon || "ri-compass-3-line"} text-[16px] shrink-0`} />
-              {!isCompact ? <span className="truncate text-[13px]">{item.label}</span> : null}
+              <HairlineIcon name={item.id} size={18} strokeWidth={1.45} />
+              {!isCompact ? <span className="truncate">{item.label}</span> : null}
             </button>
           );
         })}
       </nav>
 
+      {/* Integrated Ultra-Minimal Hairline Music Player */}
+      <SidebarMusicPlayer
+        isCompact={isCompact}
+        isDrawer={isDrawer}
+        musicEnabled={musicEnabled}
+        onNavigate={onNavigate}
+      />
+
       {/* Footer Utilities */}
-      <div className="mt-auto border-t border-hairline/80 px-2 py-2.5 space-y-1.5">
+      <div className="border-t border-hairline/80 px-2.5 py-2.5 space-y-1.5">
         {/* Quick Search */}
         <button
           type="button"
@@ -416,7 +842,7 @@ function SidebarContent({
           }`}
         >
           <span className="flex items-center gap-2 min-w-0">
-            <i className="ri-search-line text-[14px] shrink-0" />
+            <HairlineIcon name="search" size={15} strokeWidth={1.45} />
             {!isCompact ? <span className="truncate">搜索</span> : null}
           </span>
           {!isCompact ? (
@@ -429,11 +855,15 @@ function SidebarContent({
           <button
             type="button"
             onClick={handleCycleTheme}
-            title={`当前主题：${THEME_MODES.find((m) => m.id === colorMode)?.label || "白天"}（点击切换）`}
+            title={`当前主题：${THEME_MODES.find((m) => m.id === colorMode)?.label || "素昼"}（点击切换）`}
             aria-label="切换主题模式"
             className="flex h-8 w-full items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
           >
-            <i className={`${THEME_MODES.find((m) => m.id === colorMode)?.icon || "ri-sun-line"} text-[15px]`} />
+            <HairlineIcon
+              name={THEME_MODES.find((m) => m.id === colorMode)?.icon || "day"}
+              size={16}
+              strokeWidth={1.45}
+            />
           </button>
         ) : (
           <div
@@ -457,7 +887,7 @@ function SidebarContent({
                       : "text-ink-muted hover:text-ink"
                   }`}
                 >
-                  <i className={`${mode.icon} text-[13px]`} />
+                  <HairlineIcon name={mode.icon} size={13} strokeWidth={1.45} />
                   <span>{mode.label}</span>
                 </button>
               );
@@ -475,7 +905,7 @@ function SidebarContent({
             isCompact ? "justify-center px-0" : "gap-2.5 px-2.5"
           }`}
         >
-          <i className="ri-equalizer-line text-[15px] shrink-0" />
+          <HairlineIcon name="workbench" size={16} strokeWidth={1.45} />
           {!isCompact ? <span className="truncate">工作台</span> : null}
         </button>
 
@@ -500,8 +930,8 @@ function SidebarContent({
                   className="h-6 w-6 rounded-full shrink-0 ring-1 ring-hairline"
                 />
               ) : (
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-theme/12 text-theme text-xs">
-                  <i className="ri-user-3-line" />
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-theme/12 text-theme">
+                  <HairlineIcon name="user" size={13} strokeWidth={1.5} />
                 </span>
               )}
               {!isCompact ? (
@@ -535,7 +965,7 @@ function SidebarContent({
               isCompact ? "justify-center px-0" : "gap-2.5 px-2.5"
             }`}
           >
-            <i className="ri-login-circle-line text-[15px] shrink-0" />
+            <HairlineIcon name="user" size={16} strokeWidth={1.45} />
             {!isCompact ? <span className="truncate">登录</span> : null}
           </button>
         )}
@@ -600,7 +1030,7 @@ export function SidebarNav({
         aria-label="站点导航栏"
         data-sidebar-collapsed={collapsed ? "true" : "false"}
         className={`hidden lg:flex sticky top-0 h-screen shrink-0 flex-col border-r border-hairline bg-sidebar/85 backdrop-blur-xl transition-[width] duration-200 ease-out z-30 ${
-          collapsed ? "w-[60px]" : "w-[216px]"
+          collapsed ? "w-[64px]" : "w-[228px]"
         }`}
       >
         <SidebarContent
@@ -613,6 +1043,7 @@ export function SidebarNav({
           profile={profile}
           siteName={siteConfig.name}
           siteAvatar={siteConfig.avatar}
+          musicEnabled={siteConfig.musicEnabled}
         />
       </aside>
 
@@ -642,6 +1073,7 @@ export function SidebarNav({
                   profile={profile}
                   siteName={siteConfig.name}
                   siteAvatar={siteConfig.avatar}
+                  musicEnabled={siteConfig.musicEnabled}
                 />
               </aside>
             </div>,
