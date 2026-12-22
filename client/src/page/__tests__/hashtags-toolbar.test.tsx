@@ -170,10 +170,12 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
       { timeout: 5000 },
     );
 
-    // Default active style is 水晶书签 (washi) with frosted glass bookmark & drifting animation
+    // Default active style is 水晶书签 (washi) matching original 1bb1525 clean surface card + dot + drifting animation
     const defaultDesignLink = getByText("DesignSystem").closest("a");
     expect(defaultDesignLink?.getAttribute("data-tag-style")).toBe("washi");
-    expect(defaultDesignLink?.className).toContain("backdrop-blur-md");
+    expect(defaultDesignLink?.className).toContain("rounded-lg");
+    expect(defaultDesignLink?.className).toContain("border-hairline");
+    expect(defaultDesignLink?.className).toContain("bg-surface");
     expect(defaultDesignLink?.className).toMatch(/tag-cloud-drift-/);
     expect(getByText("Cloudflare").isConnected).toBe(true);
 

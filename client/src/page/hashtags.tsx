@@ -935,53 +935,28 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         );
                       }
 
-                      /* 风格 1（默认）：水晶书签 (半透明海玻璃磨砂书签 + 顶部微光折射 + 莹润色点 + 磨砂计数胶囊) */
+                      /* 风格 1（默认）：水晶书签 (原 1bb1525 极简纸面圆角卡 + 左侧彩点 + 淡灰数字 + 自动微微漂移) */
                       return (
                         <Link
                           key={hashtag.id || index}
                           href={targetHref}
                           data-tag-style="washi"
-                          className={`group relative inline-flex items-center gap-2 rounded-xl border backdrop-blur-md px-3.5 py-1.5 min-h-[2.15rem] bg-gradient-to-b from-white/35 via-white/10 to-transparent dark:from-white/[0.08] dark:via-white/[0.02] dark:to-transparent shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_2px_10px_-3px_rgba(15,23,42,0.07)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_14px_-4px_rgba(0,0,0,0.38)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.68),0_8px_20px_-6px_rgba(15,23,42,0.14)] dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_24px_-6px_rgba(0,0,0,0.52)] transition-[box-shadow,border-color,background-color,translate] duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 select-none cursor-pointer ${offsetClass} ${driftClass} hover:[animation-play-state:paused] hover:[translate:0_-2px] ${
-                            isEmptyTag
-                              ? "border-dashed border-hairline bg-surface/70 text-ink-muted opacity-70"
-                              : `${meTagHueClass} bg-surface/75 [background-color:color-mix(in_srgb,var(--me-tag-bg)_30%,rgb(var(--rin-surface-rgb)/0.72))] dark:[background-color:color-mix(in_srgb,var(--me-tag-fg)_15%,rgb(var(--rin-surface-rgb)/0.64))] border-hairline/80 [border-color:color-mix(in_srgb,var(--me-tag-fg)_26%,transparent)] hover:[border-color:color-mix(in_srgb,var(--me-tag-fg)_48%,transparent)] dark:[border-color:color-mix(in_srgb,var(--me-tag-fg)_28%,transparent)] dark:hover:[border-color:color-mix(in_srgb,var(--me-tag-fg)_54%,transparent)]`
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-hairline bg-surface text-ink hover:border-theme/45 hover:text-theme transition-colors select-none cursor-pointer whitespace-nowrap shrink-0 ${offsetClass} ${driftClass} hover:[animation-play-state:paused] ${
+                            isEmptyTag ? "opacity-65 border-dashed" : ""
                           }`}
-                          style={
-                            isEmptyTag
-                              ? { animationDuration: driftDuration, animationDelay: driftDelay }
-                              : {
-                                  color: "var(--me-tag-fg)",
-                                  animationDuration: driftDuration,
-                                  animationDelay: driftDelay,
-                                }
-                          }
+                          style={{ animationDuration: driftDuration, animationDelay: driftDelay }}
                           title={tagTitle}
                         >
                           <span
                             aria-hidden="true"
-                            className={`w-2 h-2 rounded-full shrink-0 transition-transform duration-200 group-hover:scale-110 ${
+                            className={`w-2 h-2 rounded-full shrink-0 ${
                               isEmptyTag ? "bg-hairline" : tagTheme.dotClass
                             }`}
-                            style={
-                              isEmptyTag
-                                ? undefined
-                                : {
-                                    backgroundColor: "var(--me-tag-fg)",
-                                    boxShadow:
-                                      "0 0 0 2.5px color-mix(in srgb, var(--me-tag-fg) 18%, transparent), 0 0 8px color-mix(in srgb, var(--me-tag-fg) 42%, transparent)",
-                                  }
-                            }
                           />
-                          <span className="text-[13px] font-medium whitespace-nowrap tracking-[0.005em]">
+                          <span className="text-xs font-medium whitespace-nowrap">
                             {hashtag.name}
                           </span>
-                          <span
-                            className={`inline-flex items-center justify-center min-w-[1.35rem] h-[1.25rem] px-1.5 rounded-full font-mono text-[11px] leading-none tabular-nums whitespace-nowrap border ${
-                              isEmptyTag
-                                ? "bg-canvas/70 border-hairline/60 text-ink-muted"
-                                : "bg-surface/55 dark:bg-white/[0.09] border-white/55 dark:border-white/[0.12] opacity-85"
-                            }`}
-                          >
+                          <span className="opacity-75 font-mono text-[11px] text-ink-muted tabular-nums whitespace-nowrap">
                             {feedCount}
                           </span>
                         </Link>
