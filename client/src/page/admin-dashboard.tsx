@@ -144,7 +144,8 @@ export function AdminDashboardPage() {
       });
 
       setAllFeeds(feedsList);
-    } catch {
+    } catch (err) {
+      console.warn("[AdminDashboard] Failed to load dashboard data:", err);
       setStats((prev) => ({ ...prev, loading: false }));
     } finally {
       setLoadingFeeds(false);
@@ -476,7 +477,9 @@ export function AdminDashboardPage() {
         setCurrentPassword(data.password || "");
         setCurrentTip(data.tip || "");
       }
-    } catch {}
+    } catch (err) {
+      console.warn(`[AdminDashboard] Failed to fetch permission for feed #${feed.id}:`, err);
+    }
   };
 
   // 保存权限设置至 D1 数据库
@@ -543,7 +546,7 @@ export function AdminDashboardPage() {
           ==================================================================== */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         {/* Bento Card 1: 作品与随笔 */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-2xs flex flex-col justify-between gap-3">
+        <div className="p-4 sm:p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))]">
               作品与随笔
@@ -570,7 +573,7 @@ export function AdminDashboardPage() {
         </div>
 
         {/* Bento Card 2: 互动与留言 */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-2xs flex flex-col justify-between gap-3">
+        <div className="p-4 sm:p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))]">
               互动与留言
@@ -596,7 +599,7 @@ export function AdminDashboardPage() {
         </div>
 
         {/* Bento Card 3: 媒体图床与音廊 */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-2xs flex flex-col justify-between gap-3">
+        <div className="p-4 sm:p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))]">
               云端媒体与音廊
@@ -624,7 +627,7 @@ export function AdminDashboardPage() {
         </div>
 
         {/* Bento Card 4: R2 存储配额与快捷入口 */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-2xs flex flex-col justify-between gap-3">
+        <div className="p-4 sm:p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))]">
               存储配额 · 10 GB
@@ -659,7 +662,7 @@ export function AdminDashboardPage() {
       {/* ====================================================================
           第 2 层：文章内容巡检超级表格 (全功能对齐调度超级表单，字体清晰舒适)
           ==================================================================== */}
-      <div className="p-4 sm:p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-2xs space-y-4">
+      <div className="p-4 sm:p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-4">
         {/* 工具栏：状态筛选、搜索框、写文章 */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
@@ -667,7 +670,7 @@ export function AdminDashboardPage() {
               type="button"
               onClick={() => { setStatusFilter("all"); setCurrentPage(1); }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                statusFilter === "all" ? "bg-theme text-white shadow-2xs" : "bg-black/5 dark:bg-white/5 text-neutral-500"
+                statusFilter === "all" ? "bg-theme text-white shadow-sm" : "bg-black/5 dark:bg-white/5 text-neutral-500"
               }`}
             >
               全部 ({allFeeds.length})
@@ -676,7 +679,7 @@ export function AdminDashboardPage() {
               type="button"
               onClick={() => { setStatusFilter("published"); setCurrentPage(1); }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                statusFilter === "published" ? "bg-theme text-white shadow-2xs" : "bg-black/5 dark:bg-white/5 text-neutral-500"
+                statusFilter === "published" ? "bg-theme text-white shadow-sm" : "bg-black/5 dark:bg-white/5 text-neutral-500"
               }`}
             >
               已公开 ({stats.feedsPublished})
@@ -685,7 +688,7 @@ export function AdminDashboardPage() {
               type="button"
               onClick={() => { setStatusFilter("draft"); setCurrentPage(1); }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                statusFilter === "draft" ? "bg-theme text-white shadow-2xs" : "bg-black/5 dark:bg-white/5 text-neutral-500"
+                statusFilter === "draft" ? "bg-theme text-white shadow-sm" : "bg-black/5 dark:bg-white/5 text-neutral-500"
               }`}
             >
               草稿箱 ({stats.feedsDraft})
@@ -694,7 +697,7 @@ export function AdminDashboardPage() {
               type="button"
               onClick={() => { setStatusFilter("top"); setCurrentPage(1); }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
-                statusFilter === "top" ? "bg-theme text-white shadow-2xs" : "bg-black/5 dark:bg-white/5 text-neutral-500"
+                statusFilter === "top" ? "bg-theme text-white shadow-sm" : "bg-black/5 dark:bg-white/5 text-neutral-500"
               }`}
             >
               <i className="ri-pushpin-2-line" />
@@ -704,7 +707,7 @@ export function AdminDashboardPage() {
               type="button"
               onClick={() => { setStatusFilter("locked"); setCurrentPage(1); }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
-                statusFilter === "locked" ? "bg-theme text-white shadow-2xs" : "bg-black/5 dark:bg-white/5 text-neutral-500"
+                statusFilter === "locked" ? "bg-theme text-white shadow-sm" : "bg-black/5 dark:bg-white/5 text-neutral-500"
               }`}
             >
               <i className="ri-lock-line" />
@@ -762,7 +765,7 @@ export function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={handleBatchDelete}
-                className="px-3 py-1.5 rounded-xl bg-rose-500 text-white text-xs font-bold shadow-2xs hover:bg-rose-600 transition flex items-center gap-1"
+                className="px-3 py-1.5 rounded-xl bg-rose-500 text-white text-xs font-bold shadow-sm hover:bg-rose-600 transition flex items-center gap-1"
               >
                 <i className="ri-delete-bin-line" />
                 <span>批量删除 ({selectedIds.size})</span>
@@ -780,7 +783,7 @@ export function AdminDashboardPage() {
 
             <Link
               href="/writing"
-              className="px-3.5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-2xs hover:bg-theme-hover active:scale-95 transition flex items-center gap-1"
+              className="px-3.5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 transition flex items-center gap-1"
             >
               <i className="ri-add-line" />
               <span>撰写新文章</span>
@@ -829,12 +832,12 @@ export function AdminDashboardPage() {
                     )}
                   </span>
                 </th>
-                <th className="py-3 px-3 w-24 text-center">状态</th>
-                <th className="py-3 px-3 w-28 text-center">访问权限</th>
-                <th className="py-3 px-3 w-28 text-center">AI导读</th>
+                <th className="py-3 px-3 min-w-[88px] whitespace-nowrap text-center">状态</th>
+                <th className="py-3 px-3 min-w-[88px] whitespace-nowrap text-center">访问权限</th>
+                <th className="py-3 px-3 min-w-[88px] whitespace-nowrap text-center">AI导读</th>
                 <th
                   onClick={() => toggleSort("createdAt")}
-                  className="py-3 px-3 w-32 cursor-pointer hover:text-theme transition"
+                  className="py-3 px-3 w-32 whitespace-nowrap cursor-pointer hover:text-theme transition"
                   title="点击切换时间最新/最旧排序"
                 >
                   <span className="inline-flex items-center gap-0.5">
@@ -846,7 +849,7 @@ export function AdminDashboardPage() {
                     )}
                   </span>
                 </th>
-                <th className="py-3 px-3 text-right pr-4 w-52">操作</th>
+                <th className="py-3 px-3 text-right pr-4 whitespace-nowrap w-52">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-black/5 dark:divide-white/5">
@@ -964,12 +967,12 @@ export function AdminDashboardPage() {
                               </div>
                             ) : (
                               <div className="flex items-center gap-1.5 truncate group/title">
-                                {isTop && (
-                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold border border-amber-500/30 shrink-0 select-none">
+                                {isTop ? (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold border border-amber-500/30 whitespace-nowrap shrink-0 select-none">
                                     <i className="ri-pushpin-2-line text-[10px]" />
                                     <span>置顶</span>
                                   </span>
-                                )}
+                                ) : null}
                                 <Link
                                   href={`/feed/${feed.id}`}
                                   className="font-bold t-primary hover:text-theme transition truncate text-xs sm:text-sm"
@@ -998,24 +1001,24 @@ export function AdminDashboardPage() {
                       </td>
 
                       {/* 状态徽章 (点击原地一键切换 公开 ↔ 草稿) */}
-                      <td className="py-2.5 px-3 text-center">
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap min-w-[88px]">
                         <button
                           type="button"
                           onClick={() => handleToggleDraft(feed)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold text-xs transition cursor-pointer select-none hover:scale-105 active:scale-95 ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold text-xs whitespace-nowrap shrink-0 transition cursor-pointer select-none hover:scale-105 active:scale-95 ${
                             isDraft
                               ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 border border-amber-500/20"
                               : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20"
                           }`}
                           title={isDraft ? "当前为草稿，点击立即转为公开" : "当前已公开，点击立即下架为草稿"}
                         >
-                          <span className={`h-1.5 w-1.5 rounded-full ${isDraft ? "bg-amber-500" : "bg-emerald-500"}`} />
+                          <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isDraft ? "bg-amber-500" : "bg-emerald-500"}`} />
                           <span>{isDraft ? "草稿" : "已公开"}</span>
                         </button>
                       </td>
 
                       {/* 访问权限微光状态胶囊 (可直接点击呼出抽屉快速配置) */}
-                      <td className="py-2.5 px-3 text-center">
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap min-w-[88px]">
                         {(() => {
                           const perm = permissionsMap[feed.id];
                           if (perm?.mode === "password") {
@@ -1023,7 +1026,7 @@ export function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => openPermissionForFeed(feed)}
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-theme/10 text-theme font-bold text-xs border border-theme/20 hover:bg-theme/20 hover:scale-105 active:scale-95 transition cursor-pointer select-none"
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-theme/10 text-theme font-bold text-xs whitespace-nowrap shrink-0 border border-theme/20 hover:bg-theme/20 hover:scale-105 active:scale-95 transition cursor-pointer select-none"
                                 title={`独立密码锁 · 提示: ${perm.tip || "无"}`}
                               >
                                 <i className="ri-lock-line text-[11px]" />
@@ -1036,7 +1039,7 @@ export function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => openPermissionForFeed(feed)}
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold text-xs border border-purple-500/20 hover:bg-purple-500/20 hover:scale-105 active:scale-95 transition cursor-pointer select-none"
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold text-xs whitespace-nowrap shrink-0 border border-purple-500/20 hover:bg-purple-500/20 hover:scale-105 active:scale-95 transition cursor-pointer select-none"
                                 title={`口令通行证 · 提示: ${perm.tip || "无"}`}
                               >
                                 <i className="ri-key-2-line text-[11px]" />
@@ -1048,7 +1051,7 @@ export function AdminDashboardPage() {
                             <button
                               type="button"
                               onClick={() => openPermissionForFeed(feed)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-neutral-400 hover:text-theme hover:bg-black/5 dark:hover:bg-white/5 font-medium text-xs transition cursor-pointer select-none"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-neutral-400 hover:text-theme hover:bg-black/5 dark:hover:bg-white/5 font-medium text-xs whitespace-nowrap shrink-0 transition cursor-pointer select-none"
                               title="点击为此文章配置密码锁或口令"
                             >
                               <i className="ri-global-line text-[11px]" />
@@ -1059,12 +1062,12 @@ export function AdminDashboardPage() {
                       </td>
 
                       {/* AI 导读 (点击由 AI 智能重新生成摘要) */}
-                      <td className="py-2.5 px-3 text-center font-mono">
+                      <td className="py-2.5 px-3 text-center font-mono whitespace-nowrap min-w-[88px]">
                         <button
                           type="button"
                           onClick={() => handleRegenerateAISummary(feed)}
                           disabled={regeneratingAiFeedId === feed.id}
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold transition cursor-pointer select-none hover:scale-105 active:scale-95 ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer select-none hover:scale-105 active:scale-95 ${
                             feed.ai_summary || feed.ai_summary_status === "done"
                               ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 border border-purple-500/20"
                               : "bg-black/5 dark:bg-white/5 text-neutral-400 hover:text-theme"
@@ -1087,18 +1090,18 @@ export function AdminDashboardPage() {
                       </td>
 
                       {/* 更新时间 */}
-                      <td className="py-2.5 px-3 text-neutral-400 font-mono text-xs">
+                      <td className="py-2.5 px-3 text-neutral-400 font-mono text-xs whitespace-nowrap">
                         {new Date(feed.updatedAt || feed.createdAt).toLocaleDateString()}
                       </td>
 
                       {/* 操作列 (对齐图 3：置顶、编辑弹窗、权限、删除) */}
                       <td className="py-2.5 px-3 text-right pr-4 whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1 text-xs">
+                        <div className="inline-flex flex-nowrap items-center gap-1.5 text-xs whitespace-nowrap">
                           {/* 置顶/取消置顶按钮 */}
                           <button
                             type="button"
                             onClick={() => handleToggleTop(feed)}
-                            className={`px-2 py-1 rounded-lg font-semibold transition ${
+                            className={`px-2 py-1 rounded-lg font-semibold whitespace-nowrap shrink-0 transition ${
                               isTop
                                 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20"
                                 : "text-neutral-500 hover:text-theme hover:bg-black/5"
@@ -1112,7 +1115,7 @@ export function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={() => openQuickEdit(feed)}
-                            className="px-2 py-1 rounded-lg text-theme hover:bg-theme/10 font-semibold transition"
+                            className="px-2 py-1 rounded-lg text-theme hover:bg-theme/10 font-semibold whitespace-nowrap shrink-0 transition"
                             title="就地编辑此文章"
                           >
                             <span>编辑</span>
@@ -1122,7 +1125,7 @@ export function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={() => openPermissionForFeed(feed)}
-                            className="px-2 py-1 rounded-lg text-neutral-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 font-semibold transition cursor-pointer"
+                            className="px-2 py-1 rounded-lg text-neutral-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 font-semibold whitespace-nowrap shrink-0 transition cursor-pointer"
                             title="权限与密码锁设置"
                           >
                             <span>权限</span>
@@ -1132,7 +1135,7 @@ export function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteFeed(feed)}
-                            className="p-1 rounded-lg text-neutral-400 hover:text-rose-500 transition"
+                            className="p-1 rounded-lg text-neutral-400 hover:text-rose-500 shrink-0 transition"
                             title="删除"
                           >
                             <i className="ri-delete-bin-line text-sm" />
@@ -1330,7 +1333,7 @@ export function AdminDashboardPage() {
                 type="button"
                 onClick={handleSaveCover}
                 disabled={isUploadingCover || !newCoverUrl.trim()}
-                className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition"
+                className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition"
               >
                 更新封面
               </button>
@@ -1350,7 +1353,7 @@ export function AdminDashboardPage() {
           <div className="flex flex-col gap-3.5 max-h-[85vh]">
             <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-base shadow-2xs">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-base shadow-sm">
                   <i className="ri-quill-pen-line" />
                 </span>
                 <div>
@@ -1425,7 +1428,7 @@ export function AdminDashboardPage() {
                   type="button"
                   onClick={handleSaveQuickEdit}
                   disabled={isSavingEdit || !editTitle.trim()}
-                  className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition flex items-center gap-1"
+                  className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition flex items-center gap-1"
                 >
                   {isSavingEdit && <i className="ri-loader-4-line animate-spin" />}
                   <span>{isSavingEdit ? "保存中..." : "保存并即时生效"}</span>
@@ -1440,7 +1443,7 @@ export function AdminDashboardPage() {
       {permissionTarget && (
         <>
           <div
-            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs transition-opacity ani-show"
+            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm transition-opacity ani-show"
             onClick={() => setPermissionTarget(null)}
           />
           <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-[rgb(var(--rin-surface-rgb))] border-l border-[rgb(var(--rin-hairline-rgb))] shadow-2xl p-6 flex flex-col justify-between select-none">
@@ -1478,7 +1481,7 @@ export function AdminDashboardPage() {
                       onClick={() => setCurrentPermMode(m.id as any)}
                       className={`p-3 rounded-2xl border text-left flex flex-col justify-between transition-all ${
                         currentPermMode === m.id
-                          ? "border-theme bg-theme/10 ring-2 ring-theme/30 text-theme shadow-xs"
+                          ? "border-theme bg-theme/10 ring-2 ring-theme/30 text-theme shadow-sm"
                           : "border-black/10 dark:border-white/10 hover:border-black/20 text-neutral-700 dark:text-neutral-300"
                       }`}
                     >
@@ -1537,7 +1540,7 @@ export function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={handleSavePermission}
-                className="px-5 py-2 rounded-xl bg-theme text-white font-bold shadow-xs hover:bg-theme-hover active:scale-95 transition"
+                className="px-5 py-2 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 transition"
               >
                 保存权限并即时生效
               </button>

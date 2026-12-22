@@ -53,9 +53,9 @@ export function AdminOpenListPage() {
       </Helmet>
 
       {/* 顶部运行状态切片中枢 */}
-      <div className="p-4 sm:p-5 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-4 sm:p-5 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-theme/10 text-theme text-2xl shadow-2xs">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-theme/10 text-theme text-2xl shadow-sm">
             <i className="ri-hard-drive-2-line" />
           </span>
           <div>
@@ -84,7 +84,7 @@ export function AdminOpenListPage() {
               href={workerUrl}
               target="_blank"
               rel="noreferrer"
-              className="px-3 py-1.5 rounded-xl border border-black/10 bg-w hover:border-theme text-xs font-semibold t-primary transition flex items-center gap-1 shadow-2xs dark:border-white/10"
+              className="px-3 py-1.5 rounded-xl border border-black/10 bg-w hover:border-theme text-xs font-semibold t-primary transition flex items-center gap-1 shadow-sm dark:border-white/10"
             >
               <i className="ri-external-link-line text-theme" />
               <span>测试访问网盘</span>
@@ -94,7 +94,7 @@ export function AdminOpenListPage() {
             type="button"
             onClick={handleSave}
             disabled={saveStatus === "saving"}
-            className={`px-4 py-1.5 rounded-xl text-xs font-bold shadow-2xs transition-all flex items-center gap-1.5 active:scale-95 disabled:opacity-60 ${
+            className={`px-4 py-1.5 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 active:scale-95 disabled:opacity-60 ${
               saveStatus === "saved"
                 ? "bg-emerald-500 text-white shadow-emerald-500/20"
                 : saveStatus === "error"
@@ -118,7 +118,7 @@ export function AdminOpenListPage() {
       </div>
 
       {/* 模块化配置切片 (2 列网格排布) */}
-      <div className="p-4 sm:p-5 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-xs space-y-4">
+      <div className="p-4 sm:p-5 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-sm space-y-4">
         <div className="flex items-center gap-2 pb-2 border-b border-black/5 dark:border-white/5">
           <i className="ri-settings-4-line text-theme" />
           <h3 className="font-bold text-xs t-primary">核心端点与导航栏展示参数</h3>
@@ -175,7 +175,7 @@ export function AdminOpenListPage() {
               showInNav ? "bg-theme" : "bg-neutral-200 dark:bg-neutral-700"
             }`}
           >
-            <span className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition transform mt-0.5 ${
+            <span className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition transform mt-0.5 ${
               showInNav ? "translate-x-4.5" : "translate-x-1"
             }`} />
           </button>
@@ -183,7 +183,7 @@ export function AdminOpenListPage() {
       </div>
 
       {/* 官方文档与 Cloudflare Workers 分离式部署指引卡片 */}
-      <div className="p-4 sm:p-5 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-xs space-y-3">
+      <div className="p-4 sm:p-5 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-sm space-y-3">
         <div className="flex items-center gap-2 pb-2 border-b border-black/5 dark:border-white/5">
           <i className="ri-book-read-line text-theme" />
           <h3 className="font-bold text-xs t-primary">OpenList 官方文档与部署指南</h3>

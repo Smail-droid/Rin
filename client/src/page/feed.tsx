@@ -176,7 +176,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
       const next = !prev;
       try {
         localStorage.setItem("rin_poster_danmaku_enabled", String(next));
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
       return next;
     });
   };
@@ -301,7 +301,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
             top: verticalPositions[(i + 2) % verticalPositions.length],
           })),
         });
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     };
 
     void fetchDanmakuData();
@@ -543,7 +543,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
 
                       {/* 左下角小展签 */}
                       <div className="absolute bottom-3 left-3 sm:left-4 z-20 flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-bold text-white shadow-2xs font-mono">
+                        <span className="px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-bold text-white shadow-sm font-mono">
                           EXHIBIT #{String(feed.id).padStart(4, "0")}
                         </span>
                       </div>
@@ -682,7 +682,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                               title={(feed as any)?.isLocked ? "此文章受密码保护，点击配置权限" : "设置文章权限与密码锁"}
                               className={`flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer ${
                                 (feed as any)?.isLocked
-                                  ? "bg-amber-500 text-white shadow-xs"
+                                  ? "bg-amber-500 text-white shadow-sm"
                                   : "bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:text-theme"
                               }`}
                             >
@@ -734,10 +734,10 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                   </div>
 
                 {(hasAISummary || showAISummaryState) && (
-                  <div className="my-5 p-4 sm:p-5 rounded-2xl border border-theme/20 dark:border-white/10 bg-theme/[0.03] dark:bg-white/[0.02] shadow-2xs transition-all duration-300">
+                  <div className="my-5 p-4 sm:p-5 rounded-2xl border border-theme/20 dark:border-white/10 bg-theme/[0.03] dark:bg-white/[0.02] shadow-sm transition-all duration-300">
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-lg bg-theme/10 text-theme text-xs shadow-2xs">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-lg bg-theme/10 text-theme text-xs shadow-sm">
                           <i className="ri-sparkling-2-line" />
                         </span>
                         <span className="text-xs font-bold tracking-wide uppercase text-theme">
@@ -872,7 +872,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                     <button
                       type="button"
                       onClick={handleCopyLink}
-                      className="px-3 py-1.5 rounded-xl bg-theme text-white font-bold hover:bg-theme-hover active:scale-95 transition flex items-center gap-1 shadow-2xs"
+                      className="px-3 py-1.5 rounded-xl bg-theme text-white font-bold hover:bg-theme-hover active:scale-95 transition flex items-center gap-1 shadow-sm"
                     >
                       <i className="ri-file-copy-line" />
                       <span>{copiedLink ? "已复制!" : "复制分享链接"}</span>
@@ -961,7 +961,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
           <div className="flex flex-col gap-3.5 max-h-[85vh]">
             <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-base shadow-2xs">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-base shadow-sm">
                   <i className="ri-quill-pen-line" />
                 </span>
                 <div>
@@ -1024,7 +1024,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                   type="button"
                   onClick={handleSaveQuickEdit}
                   disabled={isSavingEdit || !editTitle.trim()}
-                  className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition flex items-center gap-1"
+                  className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition flex items-center gap-1"
                 >
                   {isSavingEdit && <i className="ri-loader-4-line animate-spin" />}
                   <span>{isSavingEdit ? "保存中..." : "保存并在前台生效"}</span>

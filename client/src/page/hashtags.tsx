@@ -11,6 +11,7 @@ import { getTagColorTheme } from "../components/hashtag";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { ProfileContext } from "../state/profile";
 import { siteName } from "../utils/constants";
+import { normalizeTitleFont } from "../utils/theme-color";
 import { emitToast } from "../utils/toast";
 
 type Hashtag = {
@@ -23,16 +24,11 @@ type Hashtag = {
   singleFeedId?: number | null;
 };
 
-type CloudStyle = "hairline" | "washi" | "minimal" | "pill";
-
 const getTagFeeds = (t: Hashtag): number => t.feeds ?? t.count ?? 0;
 
-const CLOUD_STYLE_OPTIONS: Array<{ id: CloudStyle; label: string }> = [
-  { id: "hairline", label: "素雅描边" },
-  { id: "washi", label: "晶透书签" },
-  { id: "minimal", label: "极简排印" },
-  { id: "pill", label: "紧凑哑光" },
-];
+function getErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
 
 const CLOUD_VERTICAL_OFFSETS = ["mt-0", "mt-3", "mt-1.5", "mt-5", "mt-2", "mt-4"] as const;
 
@@ -57,28 +53,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
   // 视图模式：云图 (cloud) / 表格 (datagrid)
   const [viewMode, setViewMode] = useState<"cloud" | "datagrid">("cloud");
 
-  // 云图风格：素雅描边 (默认莫兰迪哑光目录) / 晶透书签 / 极简排印 / 紧凑哑光
-  const [cloudStyle, setCloudStyle] = useState<CloudStyle>(() => {
-    try {
-      const saved = localStorage.getItem("rin_tag_cloud_style");
-      if (saved === "hairline" || saved === "washi" || saved === "minimal" || saved === "pill") {
-        return saved;
-      }
-      return "hairline";
-    } catch {
-      return "hairline";
-    }
-  });
-
-  const handleCloudStyleChange = (st: CloudStyle) => {
-    setCloudStyle(st);
-    try {
-      localStorage.setItem("rin_tag_cloud_style", st);
-    } catch {}
-  };
-
   // 排序与筛选状态
-  const [sortBy, setSortBy] = useState<"latest" | "popular" | "custom">("latest");
+  const [sortBy, setSortBy] = useState<"latest" | "popular">("latest");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "linked" | "unlinked">("all");
   const [isCleaning, setIsCleaning] = useState(false);
@@ -123,10 +99,12 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
               return idxA - idxB;
             });
           }
-        } catch {}
+        } catch (storageErr: unknown) {
+          console.warn("读取本地标签排序缓存失败:", storageErr);
+        }
         setHashtags(list);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("加载标签列表失败:", err);
     }
   }, []);
@@ -167,8 +145,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
       } else if (error) {
         showAlert(String(error.value || "创建标签失败"));
       }
-    } catch (err: any) {
-      showAlert(err.message || "创建标签异常");
+    } catch (err: unknown) {
+      showAlert(getErrorMessage(err, "创建标签异常"));
     } finally {
       setCreating(false);
     }
@@ -203,8 +181,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
       } else if (error) {
         showAlert(String(error.value || "更新标签失败"));
       }
-    } catch (err: any) {
-      showAlert(err.message || "更新标签异常");
+    } catch (err: unknown) {
+      showAlert(getErrorMessage(err, "更新标签异常"));
     } finally {
       setSavingId(null);
     }
@@ -225,8 +203,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
             emitToast(`已删除标签 #${name}`, "success");
             await loadTags();
           }
-        } catch (err: any) {
-          showAlert(err.message || "删除标签异常");
+        } catch (err: unknown) {
+          showAlert(getErrorMessage(err, "删除标签异常"));
         } finally {
           setSavingId(null);
         }
@@ -247,8 +225,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
           setSelectedIds(new Set());
           emitToast(`已批量删除 ${targetCount} 个标签`, "success");
           await loadTags();
-        } catch (err: any) {
-          showAlert(err.message || "批量删除标签异常");
+        } catch (err: unknown) {
+          showAlert(getErrorMessage(err, "批量删除标签异常"));
         }
       }
     );
@@ -270,8 +248,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
             emitToast("空标签清理完成", "success");
           }
           await loadTags();
-        } catch (err: any) {
-          showAlert("清理失败: " + (err?.message || "未知错误"));
+        } catch (err: unknown) {
+          showAlert("清理失败: " + getErrorMessage(err, "未知错误"));
         } finally {
           setIsCleaning(false);
         }
@@ -295,7 +273,10 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
     try {
       localStorage.setItem("rin_admin_tags_order", JSON.stringify(list.map((t) => t.id)));
       emitToast(`标签已调至第 ${targetNum} 位`, "success");
-    } catch {}
+    } catch (storageErr: unknown) {
+      console.warn("保存本地标签排序缓存失败:", storageErr);
+      emitToast(`标签已调至第 ${targetNum} 位`, "info");
+    }
   };
 
   // 关联文章弹窗
@@ -306,18 +287,29 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
     try {
       const [feedsRes, associatedRes] = await Promise.all([
         client.feed.list({ limit: 100 }),
-        fetch(`/api/tag/${tag.id}/feeds`).then((r) => r.json()).catch(() => []),
+        fetch(`/api/tag/${tag.id}/feeds`)
+          .then((r) => r.json())
+          .catch((fetchErr: unknown) => {
+            console.warn("获取标签关联文章列表失败:", fetchErr);
+            return [];
+          }),
       ]);
-      if (feedsRes.data?.data) {
-        setAllFeeds(feedsRes.data.data as any);
+      if (Array.isArray(feedsRes.data?.data)) {
+        setAllFeeds(
+          feedsRes.data.data.map((f) => ({
+            id: f.id,
+            title: f.title || "无标题文章",
+            createdAt: typeof f.createdAt === "string" ? f.createdAt : new Date(f.createdAt).toISOString(),
+          }))
+        );
       }
       if (Array.isArray(associatedRes)) {
         setAssociatedFeedIds(new Set(associatedRes));
       } else {
         setAssociatedFeedIds(new Set());
       }
-    } catch (e: any) {
-      showAlert(e.message || "加载文章关联数据失败");
+    } catch (err: unknown) {
+      showAlert(getErrorMessage(err, "加载文章关联数据失败"));
     } finally {
       setLoadingFeeds(false);
     }
@@ -339,8 +331,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
       } else {
         showAlert("保存关联失败，请稍后重试");
       }
-    } catch (e: any) {
-      showAlert(e.message || "保存关联出现异常");
+    } catch (err: unknown) {
+      showAlert(getErrorMessage(err, "保存关联出现异常"));
     } finally {
       setSavingAssociation(false);
     }
@@ -477,29 +469,30 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
       <ConfirmUI />
 
       <Waiting for={hashtags}>
-        <main className={embeddedInAdmin ? "w-full ani-show" : `${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-16 ani-show`}>
+        <main className={embeddedInAdmin ? "w-full ani-show" : `${GALLERY_CONTAINER_CLASS} py-4 sm:py-5 mb-12 ani-show`}>
           {!embeddedInAdmin ? (
             <PageHeader
               eyebrow={`TOPIC INDEX · ${hashtags?.length || 0}`}
               title={t("hashtags.index_title", { defaultValue: "索引" })}
               subtitle={`按话题聚合全站随想 · 共 ${hashtags?.length || 0} 个标签，关联 ${totalFeedsCount} 篇次`}
               mode={siteConfig.pageHeaderMode}
-              titleFont={siteConfig.themeTitleFont as any}
+              titleFont={normalizeTitleFont(siteConfig.themeTitleFont)}
               titleEffect={siteConfig.themeTitleEffect}
               bannerUrl={siteConfig.pageHeaderBannerUrl}
+              className="!pb-3 !mb-3"
             />
           ) : null}
 
-          {/* 单层均衡控制工具栏 */}
+          {/* 紧凑单行控制工具栏 (h-11 / min-h-[44px]) */}
           <section
             data-hashtags-toolbar="true"
-            className="w-full mb-6 pb-4 border-b border-hairline/80 space-y-2.5"
+            className="w-full mb-4 rounded-xl border border-hairline/80 bg-surface/80 min-h-[44px] py-1.5 px-2.5"
           >
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 min-h-[32px]">
               {/* 左侧：检索 + 分段筛选/排序 */}
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <div className="relative w-full sm:w-52">
-                  <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <div className="relative w-full sm:w-48">
+                  <i className="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
@@ -508,7 +501,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       setCurrentPage(1);
                     }}
                     placeholder="搜索标签或 ID..."
-                    className="w-full rounded-lg border border-hairline bg-surface pl-8 pr-7 py-1.5 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme/55 transition-colors"
+                    className="w-full h-8 rounded-lg border border-hairline bg-canvas/70 pl-7 pr-6 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme/60 transition-colors"
                   />
                   {searchQuery ? (
                     <button
@@ -517,7 +510,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         setSearchQuery("");
                         setCurrentPage(1);
                       }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
                       aria-label="清空搜索"
                     >
                       <i className="ri-close-circle-line text-xs" />
@@ -527,7 +520,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
 
                 {isAdmin ? (
                   <>
-                    <div className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs">
+                    <div className="inline-flex items-center h-8 rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs">
                       {[
                         { id: "all" as const, label: "全部" },
                         { id: "linked" as const, label: "有文章" },
@@ -540,7 +533,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                             setFilterMode(f.id);
                             setCurrentPage(1);
                           }}
-                          className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
+                          className={`rounded-md px-2.5 h-full inline-flex items-center text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
                             filterMode === f.id
                               ? "bg-theme text-white font-medium"
                               : "text-ink-muted hover:text-ink"
@@ -552,11 +545,11 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     </div>
 
                     {effectiveViewMode === "cloud" ? (
-                      <div className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs">
+                      <div className="inline-flex items-center h-8 rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs">
                         <button
                           type="button"
                           onClick={() => setSortBy("latest")}
-                          className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
+                          className={`rounded-md px-2.5 h-full inline-flex items-center text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
                             sortBy === "latest"
                               ? "bg-theme/15 text-theme font-medium"
                               : "text-ink-muted hover:text-ink"
@@ -567,7 +560,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         <button
                           type="button"
                           onClick={() => setSortBy("popular")}
-                          className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
+                          className={`rounded-md px-2.5 h-full inline-flex items-center text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
                             sortBy === "popular"
                               ? "bg-theme/15 text-theme font-medium"
                               : "text-ink-muted hover:text-ink"
@@ -579,11 +572,11 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     ) : null}
                   </>
                 ) : (
-                  <div className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs">
+                  <div className="inline-flex items-center h-8 rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setSortBy("latest")}
-                      className={`rounded-md px-3 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap inline-flex items-center gap-1 ${
+                      className={`rounded-md px-2.5 h-full text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap inline-flex items-center gap-1 ${
                         sortBy === "latest"
                           ? "bg-theme text-white font-medium"
                           : "text-ink-muted hover:text-ink"
@@ -595,7 +588,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     <button
                       type="button"
                       onClick={() => setSortBy("popular")}
-                      className={`rounded-md px-3 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap inline-flex items-center gap-1 ${
+                      className={`rounded-md px-2.5 h-full text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap inline-flex items-center gap-1 ${
                         sortBy === "popular"
                           ? "bg-theme text-white font-medium"
                           : "text-ink-muted hover:text-ink"
@@ -608,70 +601,45 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                 )}
               </div>
 
-              {/* 右侧：视图切换 + 展示风格 + 管理员操作组 */}
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {/* 右侧：视图切换 + 管理员操作组（访客态显示简洁计数） */}
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 {isAdmin ? (
-                  <div className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("cloud")}
-                      className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap ${
-                        viewMode === "cloud"
-                          ? "bg-theme text-white font-medium"
-                          : "text-ink-muted hover:text-ink"
-                      }`}
-                    >
-                      <i className="ri-bookmark-3-line text-xs" />
-                      <span>{t("hashtags_view_cloud_short", { defaultValue: "云图" })}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("datagrid")}
-                      className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap ${
-                        viewMode === "datagrid"
-                          ? "bg-theme text-white font-medium"
-                          : "text-ink-muted hover:text-ink"
-                      }`}
-                    >
-                      <i className="ri-table-line text-xs" />
-                      <span>{t("hashtags_view_table_short", { defaultValue: "表格" })}</span>
-                    </button>
-                  </div>
-                ) : null}
-
-                {effectiveViewMode === "cloud" ? (
-                  <div
-                    role="group"
-                    aria-label="云图风格"
-                    className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs"
-                  >
-                    {CLOUD_STYLE_OPTIONS.map((opt) => (
+                  <>
+                    <div className="inline-flex items-center h-8 rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs">
                       <button
-                        key={opt.id}
                         type="button"
-                        onClick={() => handleCloudStyleChange(opt.id)}
-                        className={`rounded-md px-2.5 py-1 text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap ${
-                          cloudStyle === opt.id
-                            ? "bg-theme/15 text-theme font-medium"
+                        onClick={() => setViewMode("cloud")}
+                        className={`rounded-md px-2.5 h-full text-[11px] transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap ${
+                          viewMode === "cloud"
+                            ? "bg-theme text-white font-medium"
                             : "text-ink-muted hover:text-ink"
                         }`}
                       >
-                        {opt.label}
+                        <i className="ri-bookmark-3-line text-xs" />
+                        <span>{t("hashtags_view_cloud_short", { defaultValue: "云图" })}</span>
                       </button>
-                    ))}
-                  </div>
-                ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("datagrid")}
+                        className={`rounded-md px-2.5 h-full text-[11px] transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap ${
+                          viewMode === "datagrid"
+                            ? "bg-theme text-white font-medium"
+                            : "text-ink-muted hover:text-ink"
+                        }`}
+                      >
+                        <i className="ri-table-line text-xs" />
+                        <span>{t("hashtags_view_table_short", { defaultValue: "表格" })}</span>
+                      </button>
+                    </div>
 
-                {isAdmin ? (
-                  <>
                     <button
                       type="button"
                       onClick={() => setIsCreateOpen((prev) => !prev)}
                       aria-expanded={isCreateOpen}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 h-8 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         isCreateOpen
-                          ? "border-theme/45 bg-theme/10 text-theme"
-                          : "border-hairline bg-surface text-ink hover:border-theme/45 hover:text-theme"
+                          ? "border-theme/50 bg-theme/10 text-theme"
+                          : "border-hairline bg-surface text-ink hover:border-theme/50 hover:text-theme"
                       }`}
                     >
                       <span>{isCreateOpen ? "收起新建" : "+ 新建标签"}</span>
@@ -682,7 +650,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         type="button"
                         onClick={handleCleanUnlinkedTags}
                         disabled={isCleaning}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-300/60 dark:border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                        className="inline-flex items-center gap-1 h-8 rounded-lg border border-rose-300/60 dark:border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 px-2.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                         title="一键彻底清理未关联任何文章的孤儿标签"
                       >
                         <i className={`ri-delete-bin-line text-xs ${isCleaning ? "animate-spin" : ""}`} />
@@ -694,14 +662,18 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       <button
                         type="button"
                         onClick={handleBatchDelete}
-                        className="inline-flex items-center gap-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700 px-3 py-1.5 text-xs font-semibold active:scale-95 transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 h-8 rounded-lg bg-rose-600 text-white hover:bg-rose-700 px-2.5 text-xs font-semibold active:scale-95 transition cursor-pointer whitespace-nowrap"
                       >
                         <i className="ri-delete-bin-6-line text-xs" />
                         <span>批量删除 ({selectedIds.size})</span>
                       </button>
                     ) : null}
                   </>
-                ) : null}
+                ) : (
+                  <span className="px-1.5 text-[11px] font-mono text-ink-muted tabular-nums whitespace-nowrap">
+                    {sortedHashtagsForCloud.length} 个话题
+                  </span>
+                )}
               </div>
             </div>
 
@@ -709,23 +681,23 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
             {isAdmin && isCreateOpen ? (
               <form
                 onSubmit={handleCreateTag}
-                className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-hairline/70 text-xs ani-show-fast"
+                className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-hairline/70 text-xs ani-show-fast"
               >
                 <div className="relative flex-1 min-w-[200px] max-w-sm">
-                  <i className="ri-hashtag absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
+                  <i className="ri-hashtag absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
                   <input
                     type="text"
                     value={newTagName}
                     onChange={(e) => setNewTagName(e.target.value)}
                     placeholder="输入新标签名称（回车创建）..."
                     autoFocus
-                    className="w-full rounded-lg border border-hairline bg-surface pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme/55"
+                    className="w-full h-8 rounded-lg border border-hairline bg-canvas/70 pl-7 pr-3 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme/60"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={creating}
-                  className="rounded-lg bg-theme px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-theme-hover active:scale-95 disabled:opacity-40 transition cursor-pointer inline-flex items-center gap-1"
+                  className="h-8 rounded-lg bg-theme px-3 text-xs font-semibold text-white hover:bg-theme-hover active:scale-95 disabled:opacity-40 transition cursor-pointer inline-flex items-center gap-1"
                 >
                   {creating ? <i className="ri-loader-4-line animate-spin text-xs" /> : <i className="ri-check-line text-xs" />}
                   <span>{creating ? "创建中..." : "确认创建"}</span>
@@ -736,7 +708,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     setIsCreateOpen(false);
                     setNewTagName("");
                   }}
-                  className="rounded-lg px-3 py-1.5 text-xs text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                  className="h-8 rounded-lg px-2.5 text-xs text-ink-muted hover:text-ink transition-colors cursor-pointer"
                 >
                   取消
                 </button>
@@ -744,15 +716,15 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
             ) : null}
           </section>
 
-          {/* 视图 1：莫兰迪哑光标签目录 (Cloud View) */}
+          {/* 视图 1：莫兰迪哑光漂浮标签云 (Cloud View) */}
           {effectiveViewMode === "cloud" ? (
-            <div className="w-full pb-12">
+            <div className="w-full pb-10">
               {sortedHashtagsForCloud.length === 0 ? (
-                <div className="rounded-2xl border border-hairline bg-surface/60 py-20 text-center text-sm text-ink-muted">
+                <div className="rounded-2xl border border-hairline bg-surface/60 py-16 text-center text-sm text-ink-muted">
                   暂无匹配的标签
                 </div>
               ) : (
-                <div className="rounded-2xl border border-hairline bg-surface/60 px-6 py-8 sm:px-10 sm:py-10">
+                <div className="rounded-2xl border border-hairline bg-surface/60 px-5 py-7 sm:px-9 sm:py-9">
                   <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-4">
                     {sortedHashtagsForCloud.map((hashtag, index) => {
                       const feedCount = getTagFeeds(hashtag);
@@ -768,93 +740,29 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       const driftDuration = `${(6.5 + (cloudSeed % 9) * 0.5).toFixed(1)}s`;
                       const driftDelay = `${-((cloudSeed % 11) * 0.65).toFixed(2)}s`;
 
-                      if (cloudStyle === "hairline") {
-                        return (
-                          <Link
-                            key={hashtag.id || index}
-                            href={targetHref}
-                            className={`${
-                              isEmptyTag
-                                ? "me-tag border border-dashed border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-ink-muted opacity-70"
-                                : `${tagTheme.meTagClass} !border-0 border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))]`
-                            } ${offsetClass} ${driftClass} hover:[animation-play-state:paused] !min-h-[1.95rem] !px-3.5 !py-1 active:scale-[0.98] select-none cursor-pointer`}
-                            style={
-                              isEmptyTag
-                                ? { animationDuration: driftDuration, animationDelay: driftDelay }
-                                : {
-                                    backgroundColor: "var(--me-tag-bg)",
-                                    color: "var(--me-tag-fg)",
-                                    animationDuration: driftDuration,
-                                    animationDelay: driftDelay,
-                                  }
-                            }
-                            title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
-                          >
-                            <span>{hashtag.name}</span>
-                            <span className="opacity-75 font-mono text-[11px] ml-1.5 tabular-nums">
-                              {feedCount}
-                            </span>
-                          </Link>
-                        );
-                      }
-
-                      if (cloudStyle === "pill") {
-                        return (
-                          <Link
-                            key={hashtag.id || index}
-                            href={targetHref}
-                            className={`${
-                              isEmptyTag
-                                ? "me-tag border border-dashed border-hairline bg-surface text-ink-muted opacity-70"
-                                : tagTheme.meTagClass
-                            } ${offsetClass} ${driftClass} hover:[animation-play-state:paused] active:scale-[0.98] select-none cursor-pointer`}
-                            style={{ animationDuration: driftDuration, animationDelay: driftDelay }}
-                            title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
-                          >
-                            <span>{hashtag.name}</span>
-                            <span className="opacity-75 font-mono text-[11px] ml-1.5 tabular-nums">
-                              {feedCount}
-                            </span>
-                          </Link>
-                        );
-                      }
-
-                      if (cloudStyle === "minimal") {
-                        return (
-                          <Link
-                            key={hashtag.id || index}
-                            href={targetHref}
-                            className={`inline-flex items-baseline gap-1 text-sm font-medium text-ink hover:text-theme transition-colors select-none cursor-pointer px-2.5 py-1 hover:bg-canvas rounded-lg ${offsetClass} ${driftClass} hover:[animation-play-state:paused]`}
-                            style={{ animationDuration: driftDuration, animationDelay: driftDelay }}
-                            title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
-                          >
-                            <span className="text-ink-muted">#</span>
-                            <span>{hashtag.name}</span>
-                            <span className="text-[11px] font-mono text-ink-muted ml-0.5 tabular-nums">
-                              {feedCount}
-                            </span>
-                          </Link>
-                        );
-                      }
-
-                      /* 晶透书签 (level, zero rotation, organic floating drift) */
                       return (
                         <Link
                           key={hashtag.id || index}
                           href={targetHref}
-                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-hairline bg-surface text-ink hover:border-theme/45 hover:text-theme transition-colors select-none cursor-pointer ${offsetClass} ${driftClass} hover:[animation-play-state:paused] ${
-                            isEmptyTag ? "opacity-65 border-dashed" : ""
-                          }`}
-                          style={{ animationDuration: driftDuration, animationDelay: driftDelay }}
+                          className={`${
+                            isEmptyTag
+                              ? "me-tag border border-dashed border-hairline bg-surface text-ink-muted opacity-70"
+                              : `${tagTheme.meTagClass} border-0`
+                          } ${offsetClass} ${driftClass} hover:[animation-play-state:paused] !min-h-[1.95rem] !px-3.5 !py-1 active:scale-[0.98] select-none cursor-pointer`}
+                          style={
+                            isEmptyTag
+                              ? { animationDuration: driftDuration, animationDelay: driftDelay }
+                              : {
+                                  backgroundColor: "var(--me-tag-bg)",
+                                  color: "var(--me-tag-fg)",
+                                  animationDuration: driftDuration,
+                                  animationDelay: driftDelay,
+                                }
+                          }
                           title={isSingleArticle ? "包含 1 篇文章，点击直达正文" : `包含 ${feedCount} 篇文章`}
                         >
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${
-                              isEmptyTag ? "bg-hairline" : tagTheme.dotClass
-                            }`}
-                          />
-                          <span className="text-xs font-medium">{hashtag.name}</span>
-                          <span className="opacity-75 font-mono text-[11px] text-ink-muted tabular-nums">
+                          <span>{hashtag.name}</span>
+                          <span className="opacity-75 font-mono text-[11px] ml-1.5 tabular-nums">
                             {feedCount}
                           </span>
                         </Link>
@@ -978,7 +886,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                 ) : (
                                   <Link
                                     href={`/hashtag/${encodeURIComponent(tag.name)}`}
-                                    className="inline-flex items-center gap-2 transition-opacity hover:opacity-85"
+                                    className="inline-flex items-center gap-2 transition-opacity hover:opacity-80"
                                   >
                                     <span className={tagTheme.meTagClass}>{tag.name}</span>
                                     {feedCount === 0 ? (

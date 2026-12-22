@@ -66,7 +66,7 @@ describe("AppearancePopover", () => {
     activeSpies.push(spyOn(client.config, "update").mockImplementation(updateConfigMock as any));
     try {
       sessionStorage.clear();
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     document.documentElement.removeAttribute("data-body-font");
     document.documentElement.style.cssText = "";
   });
@@ -78,7 +78,7 @@ describe("AppearancePopover", () => {
     }
     try {
       sessionStorage.clear();
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   });
 
   it("opens the popover panel, closes on Escape/outside click, and contains no duplicate dark/light mode toggle", () => {

@@ -18,6 +18,22 @@
   --rin-glass-blur: 0px;
 }
 
+[data-color-mode="dusk"] {
+  --theme-rgb: 154 78 18;
+  --theme-hover-rgb: 132 67 15;
+  --theme-active-rgb: 112 57 13;
+  --rin-canvas-rgb: 239 230 214;
+  --rin-surface-rgb: 250 244 232;
+  --rin-surface-muted-rgb: 232 222 201;
+  --rin-surface-hover-rgb: 223 211 188;
+  --rin-surface-active-rgb: 212 198 172;
+  --rin-text-rgb: 58 48 37;
+  --rin-text-muted-rgb: 110 94 77;
+  --rin-border-rgb: 110 94 77;
+  --rin-overlay-color: rgb(42 33 23 / 0.56);
+  --rin-shadow-overlay: 0 24px 80px rgb(42 33 23 / 0.24), 0 4px 20px rgb(42 33 23 / 0.14);
+}
+
 [data-color-mode="dark"] {
   --rin-canvas-rgb: 21 22 28;
   --rin-surface-rgb: 30 32 40;

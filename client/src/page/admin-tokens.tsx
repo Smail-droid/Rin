@@ -48,7 +48,7 @@ export function AdminTokensPage() {
         setApiToken(newToken);
         try {
           localStorage.setItem("rin_storage_api_token", newToken);
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
         emitToast(`新的开放图床 API Token 已生成：${newToken}`, "success");
       }
     );
@@ -66,7 +66,7 @@ export function AdminTokensPage() {
       <ConfirmUI />
 
       {/* 核心卡片 1: 开放图床上传 API Token (Typora / PicGo / 脚本一键接入) */}
-      <div className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs flex flex-col gap-4">
+      <div className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col gap-4">
         <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5 flex-wrap gap-2">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 text-lg">
@@ -108,7 +108,7 @@ export function AdminTokensPage() {
             <button
               type="button"
               onClick={() => copyToClipboard(apiToken, "API Token")}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-theme text-white text-xs font-bold shadow-xs hover:bg-theme-hover active:scale-95 transition shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 transition shrink-0 cursor-pointer"
             >
               <i className={copied === "API Token" ? "ri-check-line" : "ri-file-copy-line"} />
               <span>{copied === "API Token" ? "已复制" : "复制 Token"}</span>
@@ -206,7 +206,7 @@ export function AdminTokensPage() {
       </div>
 
       {/* 核心卡片 2: 系统集成与 Webhook 凭证总览 */}
-      <div className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs flex flex-col gap-4">
+      <div className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col gap-4">
         <div className="flex items-center gap-3 pb-3 border-b border-black/5 dark:border-white/5">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 text-lg">
             <i className="ri-puzzle-line" />

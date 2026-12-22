@@ -191,7 +191,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
         const num = parseInt(qId, 10);
         if (num > 0) return num;
       }
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return undefined;
   }, [propId, searchString]);
 
@@ -230,14 +230,14 @@ export function WritingPage({ id: propId }: { id?: number }) {
     try {
       const saved = localStorage.getItem(EDITOR_HEIGHT_STORAGE_KEY);
       if (isHeightPresetKey(saved)) return saved;
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return "auto";
   });
   const [lastManualStep, setLastManualStep] = useState<HeightStepKey>(() => {
     try {
       const saved = localStorage.getItem(EDITOR_HEIGHT_STORAGE_KEY);
       if (isHeightStepKey(saved)) return saved;
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return "md";
   });
 
@@ -246,7 +246,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
     try {
       const saved = localStorage.getItem(EDITOR_WIDTH_STORAGE_KEY);
       if (isWidthModeKey(saved)) return saved;
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return "wide";
   });
 
@@ -261,7 +261,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
     try {
       const saved = localStorage.getItem("rin_ai_prompt_presets");
       if (saved) return JSON.parse(saved);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return [
       { id: "preset_tech_std", stage: "tech", name: "教程提炼", stageLabel: "提炼" },
       { id: "preset_format_std", stage: "format", name: "排版整理", stageLabel: "排版" },
@@ -346,7 +346,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
     }
     try {
       localStorage.setItem(EDITOR_HEIGHT_STORAGE_KEY, next);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   };
 
   const stepEditorHeight = (direction: -1 | 1) => {
@@ -368,7 +368,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
     setWidthMode(next);
     try {
       localStorage.setItem(EDITOR_WIDTH_STORAGE_KEY, next);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   };
 
   const resolvedEditorHeight = useMemo(() => {
@@ -591,7 +591,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
               title={`画布宽度：${mode.label}`}
               className={`rounded-md px-2 py-0.5 font-medium transition cursor-pointer ${
                 active
-                  ? "bg-surface text-theme font-semibold shadow-2xs"
+                  ? "bg-surface text-theme font-semibold shadow-sm"
                   : "text-ink-muted hover:text-ink"
               }`}
             >
@@ -874,7 +874,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                 type="button"
                 onClick={handleRunPipeline}
                 disabled={runningPipeline || !content.trim()}
-                className="inline-flex items-center gap-1 rounded-lg bg-theme/12 px-3 py-1 text-xs font-semibold text-theme hover:bg-theme/20 disabled:opacity-45 transition cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-theme/[0.12] px-3 py-1 text-xs font-semibold text-theme hover:bg-theme/20 disabled:opacity-45 transition cursor-pointer"
               >
                 {runningPipeline ? (
                   <>
@@ -893,7 +893,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
         ) : null}
 
         {/* Writing Canvas */}
-        <FlatPanel className="relative z-10 overflow-hidden rounded-2xl border border-hairline bg-surface p-0 shadow-xs">
+        <FlatPanel className="relative z-10 overflow-hidden rounded-2xl border border-hairline bg-surface p-0 shadow-sm">
           <MarkdownEditor
             content={content}
             setContent={setContent}
@@ -1074,7 +1074,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                 onClick={() => setMediaPickerTab("images")}
                 className={`flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition cursor-pointer ${
                   mediaPickerTab === "images"
-                    ? "bg-surface text-theme shadow-2xs font-semibold"
+                    ? "bg-surface text-theme shadow-sm font-semibold"
                     : "text-ink-muted hover:text-ink"
                 }`}
               >
@@ -1086,7 +1086,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                 onClick={() => setMediaPickerTab("files")}
                 className={`flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition cursor-pointer ${
                   mediaPickerTab === "files"
-                    ? "bg-surface text-theme shadow-2xs font-semibold"
+                    ? "bg-surface text-theme shadow-sm font-semibold"
                     : "text-ink-muted hover:text-ink"
                 }`}
               >

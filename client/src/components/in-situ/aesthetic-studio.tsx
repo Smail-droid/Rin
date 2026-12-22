@@ -24,7 +24,7 @@ export function InSituAestheticStudio() {
     try {
       const visitorSaved = sessionStorage.getItem("rin_visitor_ambience");
       if (visitorSaved !== null) return normalizeAmbienceMode(visitorSaved);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return normalizeAmbienceMode(siteConfig.themeAmbience);
   });
 
@@ -32,21 +32,21 @@ export function InSituAestheticStudio() {
     try {
       const visitorSaved = sessionStorage.getItem("rin_visitor_ambience_intensity");
       if (visitorSaved !== null) return normalizeAmbienceIntensity(visitorSaved);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return normalizeAmbienceIntensity(siteConfig.themeAmbienceIntensity);
   });
 
   useEffect(() => {
     try {
       if (sessionStorage.getItem("rin_visitor_ambience") !== null) return;
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     setAmbienceMode(normalizeAmbienceMode(siteConfig.themeAmbience));
   }, [siteConfig.themeAmbience]);
 
   useEffect(() => {
     try {
       if (sessionStorage.getItem("rin_visitor_ambience_intensity") !== null) return;
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     setAmbienceIntensity(normalizeAmbienceIntensity(siteConfig.themeAmbienceIntensity));
   }, [siteConfig.themeAmbienceIntensity]);
 

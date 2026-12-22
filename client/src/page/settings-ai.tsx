@@ -84,7 +84,7 @@ function parsePromptPresetsValue(raw?: string): PromptPresetItem[] | null {
     if (Array.isArray(parsed) && parsed.length > 0) {
       return parsed;
     }
-  } catch {}
+  } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   return null;
 }
 
@@ -127,7 +127,7 @@ export function AISummarySettings({
       const saved = localStorage.getItem("rin_ai_prompt_presets");
       const fromLocal = saved ? parsePromptPresetsValue(saved) : null;
       if (fromLocal) return fromLocal;
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return DEFAULT_PROMPT_PRESETS;
   });
 
@@ -137,7 +137,7 @@ export function AISummarySettings({
       setPromptPresets(fromServer);
       try {
         localStorage.setItem("rin_ai_prompt_presets", JSON.stringify(fromServer));
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     }
   }, [value.promptPresets]);
 
@@ -148,7 +148,7 @@ export function AISummarySettings({
     const serialized = JSON.stringify(next);
     try {
       localStorage.setItem("rin_ai_prompt_presets", serialized);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 
     // 同步更新启用的阶段与预设序列化值至 value
     const enabledStagesList = next
@@ -298,7 +298,7 @@ export function AISummarySettings({
   return (
     <div className="space-y-4 ani-show select-none">
       {/* 发布自动导读开关 */}
-      <div className="px-5 py-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs flex items-center justify-between gap-4">
+      <div className="px-5 py-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex items-center justify-between gap-4">
         <div className="flex items-center gap-2 min-w-0">
           <h3 className="text-sm font-bold t-primary shrink-0">发布时自动生成导读</h3>
           <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${
@@ -317,7 +317,7 @@ export function AISummarySettings({
       </div>
 
       {/* 模型接入配置 */}
-          <div className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs space-y-3.5">
+          <div className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-3.5">
             <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
               <span className="font-bold text-xs t-primary flex items-center gap-1.5">
                 <i className="ri-cpu-line text-theme" />
@@ -425,7 +425,7 @@ export function AISummarySettings({
           </div>
 
           {/* 提示词多版本预设工坊 (Dense DataGrid 超级表格，支持新增/勾选组合启用) */}
-          <div className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs space-y-3.5">
+          <div className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-3.5">
             <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
               <div className="flex items-center gap-2">
                 <i className="ri-list-settings-line text-theme" />
@@ -442,7 +442,7 @@ export function AISummarySettings({
             </div>
 
             {/* 提示词多版本超级表格 */}
-            <div className="rounded-xl border border-black/10 dark:border-white/10 overflow-hidden shadow-2xs">
+            <div className="rounded-xl border border-black/10 dark:border-white/10 overflow-hidden shadow-sm">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-black/5 bg-black/[0.02] dark:border-white/5 dark:bg-white/[0.02] select-none text-neutral-400 font-mono text-[11px]">
@@ -555,7 +555,7 @@ export function AISummarySettings({
                           setPromptSaveState("idle");
                         }
                       }}
-                      className={`px-3 py-1 rounded-lg text-white text-xs font-bold shadow-2xs transition disabled:opacity-50 ${
+                      className={`px-3 py-1 rounded-lg text-white text-xs font-bold shadow-sm transition disabled:opacity-50 ${
                         promptSaveState === "saved"
                           ? "bg-emerald-600 hover:bg-emerald-600"
                           : "bg-theme hover:bg-theme-hover"
@@ -578,7 +578,7 @@ export function AISummarySettings({
           </div>
 
           {/* 模型测试 */}
-          <div className="px-5 py-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="px-5 py-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <i className="ri-speed-up-line text-theme" />
               <span className="font-bold text-xs t-primary">测试模型连通性</span>
@@ -598,7 +598,7 @@ export function AISummarySettings({
                 type="button"
                 onClick={handleTestModel}
                 disabled={testStatus === "testing"}
-                className="px-3.5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-2xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition"
+                className="px-3.5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition"
               >
                 测试连接
               </button>

@@ -55,16 +55,16 @@ function HeaderLayoutThumb({ layout }: { layout: HeaderLayoutOption }) {
   if (layout === "dock") {
     return (
       <div className="h-11 w-full rounded-xl bg-neutral-100 dark:bg-white/[0.04] px-2 flex items-center justify-between gap-1.5">
-        <div className="h-5 px-2 rounded-full bg-white dark:bg-neutral-800 border border-black/10 dark:border-white/10 flex items-center gap-1 shadow-2xs">
+        <div className="h-5 px-2 rounded-full bg-white dark:bg-neutral-800 border border-black/10 dark:border-white/10 flex items-center gap-1 shadow-sm">
           <span className="h-2 w-2 rounded-full bg-theme" />
           <span className="h-1.5 w-5 rounded bg-neutral-400/70" />
         </div>
-        <div className="h-5 px-2.5 rounded-full bg-white dark:bg-neutral-800 border border-theme/30 flex items-center gap-1.5 shadow-2xs">
+        <div className="h-5 px-2.5 rounded-full bg-white dark:bg-neutral-800 border border-theme/30 flex items-center gap-1.5 shadow-sm">
           <span className="h-1.5 w-3 rounded bg-theme/70" />
           <span className="h-1.5 w-3 rounded bg-neutral-300 dark:bg-neutral-600" />
           <span className="h-1.5 w-3 rounded bg-neutral-300 dark:bg-neutral-600" />
         </div>
-        <div className="h-5 px-1.5 rounded-full bg-white dark:bg-neutral-800 border border-black/10 dark:border-white/10 flex items-center gap-1 shadow-2xs">
+        <div className="h-5 px-1.5 rounded-full bg-white dark:bg-neutral-800 border border-black/10 dark:border-white/10 flex items-center gap-1 shadow-sm">
           <span className="h-2 w-2 rounded-full bg-theme/50" />
           <span className="h-2 w-2 rounded-full bg-neutral-300 dark:bg-neutral-600" />
         </div>
@@ -332,7 +332,7 @@ export function Settings() {
       </Helmet>
       <div className="w-full flex flex-col gap-4 pb-10">
         {/* 顶部 3 大清晰分类 + 唯一粘性保存操作栏 */}
-        <div className="sticky top-16 z-20 flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb)/0.92)] px-3 py-2 shadow-2xs backdrop-blur-xl">
+        <div className="sticky top-16 z-20 flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb)/0.92)] px-3 py-2 shadow-sm backdrop-blur-xl">
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
             {[
               { id: "theme" as const, label: "外观与版式", icon: "ri-palette-line" },
@@ -345,7 +345,7 @@ export function Settings() {
                 onClick={() => setActiveCategory(tab.id)}
                 className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition select-none cursor-pointer ${
                   activeCategory === tab.id
-                    ? "bg-theme text-white shadow-xs"
+                    ? "bg-theme text-white shadow-sm"
                     : "bg-black/5 hover:bg-black/10 text-neutral-600 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10"
                 }`}
               >
@@ -385,7 +385,7 @@ export function Settings() {
                   type="button"
                   onClick={handleSave}
                   disabled={saving || loading || (!hasUnsavedChanges && saveSuccess)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer disabled:opacity-80 ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-80 ${
                     saveSuccess && !hasUnsavedChanges
                       ? "bg-emerald-600 text-white"
                       : "bg-theme text-white hover:bg-theme-hover active:scale-95"
@@ -422,7 +422,7 @@ export function Settings() {
         {activeCategory === "general" && (
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 ani-show">
             {/* Bento Card 1: 站点身份与展示规范 (Identity) */}
-            <section className="col-span-1 lg:col-span-5 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs space-y-4">
+            <section className="col-span-1 lg:col-span-5 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5">
                   <div className="flex items-center gap-2">
                     <i className="ri-user-smile-line text-theme text-base" />
@@ -494,7 +494,7 @@ export function Settings() {
               </section>
 
               {/* Bento Card 2: 前台导航顶栏排布 & 页面页眉 (Navigation & PageHeader) */}
-              <section className="col-span-1 lg:col-span-7 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs space-y-4">
+              <section className="col-span-1 lg:col-span-7 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-black/5 dark:border-white/5 gap-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     <i className="ri-layout-top-line text-theme text-base" />
@@ -688,7 +688,7 @@ export function Settings() {
               </section>
 
               {/* Bento Card 3: 全站核心功能开关矩阵 (Feature Switches) */}
-              <section className="col-span-1 lg:col-span-6 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs space-y-4">
+              <section className="col-span-1 lg:col-span-6 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5">
                   <div className="flex items-center gap-2">
                     <i className="ri-toggle-line text-theme text-base" />
@@ -727,7 +727,7 @@ export function Settings() {
               </section>
 
               {/* Bento Card 4: 站点图标 (Favicon) 与页脚署名/自定义 HTML */}
-              <section className="col-span-1 lg:col-span-6 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs space-y-4">
+              <section className="col-span-1 lg:col-span-6 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5">
                   <div className="flex items-center gap-2">
                     <i className="ri-code-box-line text-theme text-base" />
@@ -776,7 +776,7 @@ export function Settings() {
                     type="button"
                     disabled={uploadingFavicon}
                     onClick={() => faviconInputRef.current?.click()}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white shadow-2xs transition shrink-0 self-start sm:self-auto cursor-pointer disabled:opacity-60 ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white shadow-sm transition shrink-0 self-start sm:self-auto cursor-pointer disabled:opacity-60 ${
                       faviconSaved ? "bg-emerald-600" : "bg-theme hover:bg-theme-hover active:scale-95"
                     }`}
                   >
@@ -844,7 +844,7 @@ export function Settings() {
           {activeCategory === "services" && (
             <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 ani-show">
               {/* Bento Card 1: AI 智能导读总览（详细模型与提示词工坊统一收口于 /admin/ai） */}
-              <section className="col-span-1 lg:col-span-6 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs flex flex-col justify-between space-y-4">
+              <section className="col-span-1 lg:col-span-6 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col justify-between space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5 gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <i className="ri-sparkling-2-line text-theme text-base shrink-0" />
@@ -902,7 +902,7 @@ export function Settings() {
                   </span>
                   <Link
                     href="/admin/ai"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-2xs hover:bg-theme-hover transition shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover transition shrink-0"
                   >
                     <i className="ri-sparkling-2-line" />
                     <span>前往 AI 助手工作台</span>
@@ -912,7 +912,7 @@ export function Settings() {
               </section>
 
               {/* Bento Card 2: 边缘性能维护与数据迁移 */}
-              <section className="col-span-1 lg:col-span-6 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs flex flex-col justify-between space-y-4">
+              <section className="col-span-1 lg:col-span-6 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col justify-between space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5">
                   <div className="flex items-center gap-2">
                     <i className="ri-tools-line text-theme text-base" />
@@ -966,7 +966,7 @@ export function Settings() {
               </section>
 
               {/* Bento Card 3: 友链巡检与申请治理 */}
-              <section className="col-span-1 lg:col-span-12 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs space-y-4">
+              <section className="col-span-1 lg:col-span-12 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-4">
                 <div className="flex items-center gap-2 pb-3 border-b border-black/5 dark:border-white/5">
                   <i className="ri-heart-pulse-line text-theme text-base" />
                   <h3 className="font-bold text-sm t-primary">{t("settings.friend.title")}</h3>
@@ -1011,7 +1011,7 @@ export function Settings() {
               </section>
 
               {/* Bento Card 4: Webhook 外部通知广播 */}
-              <section className="col-span-1 lg:col-span-12 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs space-y-4">
+              <section className="col-span-1 lg:col-span-12 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-black/5 dark:border-white/5 gap-2">
                   <div className="flex items-center gap-2">
                     <i className="ri-broadcast-line text-theme text-base" />
@@ -1122,7 +1122,7 @@ export function Settings() {
                     type="button"
                     onClick={handleTestWebhook}
                     disabled={testingWebhook || !serverConfig.get("webhook_url")}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-theme text-white text-xs font-bold shadow-2xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition shrink-0"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition shrink-0"
                   >
                     <i className={testingWebhook ? "ri-loader-4-line animate-spin" : "ri-send-plane-fill"} />
                     <span>{testingWebhook ? t("settings.webhook.test.sending") : t("settings.webhook.test.button")}</span>

@@ -29,7 +29,7 @@ interface GalleryViewProps {
   onImportR2ToQueue: (file: R2MusicFileItem) => void;
   onDeleteR2PhysicalFile: (file: R2MusicFileItem) => void;
   onOpenCoverModal: (file: R2MusicFileItem) => void;
-  onTriggerUploadClick: () => void;
+  onTriggerUploadClick?: () => void;
   onRefreshR2?: () => void;
   loadingR2?: boolean;
   playlist: MusicTrack[];
@@ -64,7 +64,6 @@ export function GalleryView({
   onImportR2ToQueue,
   onDeleteR2PhysicalFile,
   onOpenCoverModal,
-  onTriggerUploadClick,
   onRefreshR2,
   loadingR2 = false,
   playlist,
@@ -111,8 +110,8 @@ export function GalleryView({
   return (
     <div className="flex flex-col gap-4">
       {/* 搜索与工具控制栏 */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 rounded-2xl border border-hairline bg-surface p-3.5">
-        <div className="flex items-center gap-2 flex-1 flex-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-hairline bg-surface px-3 py-2">
+        <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0">
           {onRefreshR2 ? (
             <button
               type="button"
@@ -126,7 +125,7 @@ export function GalleryView({
             </button>
           ) : null}
 
-          <div className="relative flex-1 min-w-[180px] max-w-md">
+          <div className="relative flex-1 min-w-[160px] max-w-xs">
             <i className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-xs" aria-hidden="true" />
             <input
               type="text"
@@ -150,19 +149,19 @@ export function GalleryView({
           <select
             value={sortR2By}
             onChange={(e) => setSortR2By(e.target.value as "newest" | "largest" | "name")}
-            className="rounded-xl border border-hairline bg-elevated px-2.5 py-1.5 text-xs text-ink outline-none focus:border-theme cursor-pointer"
+            className="h-8 rounded-xl border border-hairline bg-elevated px-2.5 py-1 text-xs text-ink outline-none focus:border-theme cursor-pointer shrink-0"
           >
             <option value="newest">最新上传</option>
             <option value="largest">文件大小</option>
             <option value="name">曲名排序</option>
           </select>
 
-          <div className="inline-flex items-center gap-0.5 rounded-xl border border-hairline bg-canvas/70 p-0.5 text-xs">
+          <div className="inline-flex items-center gap-0.5 rounded-xl border border-hairline bg-canvas/70 p-0.5 text-xs shrink-0">
             <button
               type="button"
               onClick={() => setDisplayLayout("grid")}
               className={`rounded-lg p-1.5 transition cursor-pointer ${
-                displayLayout === "grid" ? "bg-elevated text-theme shadow-2xs" : "text-ink-muted hover:text-ink"
+                displayLayout === "grid" ? "bg-elevated text-theme shadow-sm" : "text-ink-muted hover:text-ink"
               }`}
               title="封面网格"
               aria-label="封面网格视图"
@@ -173,7 +172,7 @@ export function GalleryView({
               type="button"
               onClick={() => setDisplayLayout("list")}
               className={`rounded-lg p-1.5 transition cursor-pointer ${
-                displayLayout === "list" ? "bg-elevated text-theme shadow-2xs" : "text-ink-muted hover:text-ink"
+                displayLayout === "list" ? "bg-elevated text-theme shadow-sm" : "text-ink-muted hover:text-ink"
               }`}
               title="明细表格"
               aria-label="明细表格视图"
@@ -183,7 +182,7 @@ export function GalleryView({
           </div>
 
           {displayLayout === "grid" ? (
-            <div className="inline-flex items-center gap-0.5 rounded-xl border border-hairline bg-canvas/70 p-0.5 text-xs">
+            <div className="inline-flex items-center gap-0.5 rounded-xl border border-hairline bg-canvas/70 p-0.5 text-xs shrink-0">
               {([6, 8, 10] as const).map((col) => (
                 <button
                   key={col}
@@ -192,11 +191,13 @@ export function GalleryView({
                     setGridColumns(col);
                     try {
                       localStorage.setItem("rin_music_grid_cols", String(col));
-                    } catch {}
+                    } catch (err) {
+                      console.warn("[GalleryView] Failed to persist gridColumns preference:", err);
+                    }
                   }}
-                  className={`rounded-lg px-2 py-1 font-mono text-[11px] font-semibold transition cursor-pointer ${
+                  className={`rounded-lg px-2 py-1 font-mono text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
                     gridColumns === col
-                      ? "bg-elevated text-theme shadow-2xs"
+                      ? "bg-elevated text-theme shadow-sm"
                       : "text-ink-muted hover:text-ink"
                   }`}
                   title={`${col} 列布局`}
@@ -208,19 +209,9 @@ export function GalleryView({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap justify-between md:justify-end">
-          <button
-            type="button"
-            onClick={onTriggerUploadClick}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3 py-1.5 text-xs font-semibold text-white hover:bg-theme-hover active:scale-95 transition cursor-pointer shrink-0"
-            title="上传音频文件（支持直接拖放文件或目录到页面）"
-          >
-            <i className="ri-upload-cloud-line text-sm" aria-hidden="true" />
-            <span>上传音频</span>
-          </button>
-
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           {totalPages > 1 ? (
-            <div className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-canvas/70 px-1.5 py-0.5 text-xs select-none">
+            <div className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-canvas/70 px-1.5 py-0.5 text-xs select-none shrink-0">
               <button
                 type="button"
                 onClick={() => handlePageChange(safePage - 1)}
@@ -230,7 +221,7 @@ export function GalleryView({
               >
                 <i className="ri-arrow-left-s-line" aria-hidden="true" />
               </button>
-              <span className="px-1 font-mono text-[11px] text-ink-muted tabular-nums">
+              <span className="px-1 font-mono text-[11px] text-ink-muted tabular-nums whitespace-nowrap">
                 <span className="font-semibold text-ink">{safePage}</span>/{totalPages}
               </span>
               <button
@@ -249,7 +240,7 @@ export function GalleryView({
             type="button"
             onClick={onAutoFetchAllMissingCovers}
             disabled={autoFetchingAllCovers || missingCoversCount === 0}
-            className="inline-flex items-center gap-1 rounded-xl border border-theme/25 bg-theme/[0.06] px-2.5 py-1.5 text-xs font-medium text-theme hover:bg-theme/12 disabled:opacity-45 transition cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-xl border border-theme/25 bg-theme/[0.06] px-2.5 py-1.5 text-xs font-medium text-theme hover:bg-theme/[0.12] disabled:opacity-45 transition cursor-pointer whitespace-nowrap shrink-0"
             title={missingCoversCount === 0 ? "所有曲目均已有封面" : `为缺失封面的 ${missingCoversCount} 首曲目自动匹配封面`}
           >
             {autoFetchingAllCovers ? (
@@ -272,7 +263,7 @@ export function GalleryView({
             <button
               type="button"
               onClick={onBatchImportR2Selected}
-              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <i className="ri-play-list-add-line" aria-hidden="true" />
               <span>加入队列 ({selectedR2Keys.size})</span>
@@ -283,7 +274,7 @@ export function GalleryView({
             type="button"
             onClick={onImportAllR2ToQueue}
             disabled={r2Files.length === 0}
-            className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-elevated px-3 py-1.5 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme disabled:opacity-45 transition cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-elevated px-2.5 py-1.5 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme disabled:opacity-45 transition cursor-pointer whitespace-nowrap shrink-0"
             title="将资产库全部曲目加入曲目队列"
           >
             <i className="ri-play-list-add-line" aria-hidden="true" />

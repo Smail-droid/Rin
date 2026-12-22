@@ -17,9 +17,9 @@
 }
 
 :root {
-  --theme-rgb: 0 122 255;
-  --theme-hover-rgb: 0 102 214;
-  --theme-active-rgb: 0 85 184;
+  --theme-rgb: 0 102 214;
+  --theme-hover-rgb: 0 88 184;
+  --theme-active-rgb: 0 74 156;
   --theme-secondary-rgb: 90 200 250;
   --rin-canvas-rgb: 245 246 248;
   --rin-surface-rgb: 255 255 255;
@@ -33,12 +33,18 @@
   --rin-text-rgb: var(--rin-ink-rgb);
   --rin-text-muted-rgb: var(--rin-ink-muted-rgb);
   --rin-title-font-family: "Noto Serif SC", "Source Han Serif CN", "Source Han Serif CN VF", "Songti SC", "STSong", serif;
+  --rin-sidebar-bg-img: none;
+  --rin-sidebar-bg-opacity: 0;
+  --rin-sidebar-bg-blur: 0px;
+  --rin-main-bg-img: none;
+  --rin-main-bg-opacity: 0;
+  --rin-main-bg-blur: 0px;
 }
 
 [data-color-mode="dusk"] {
-  --theme-rgb: 184 98 28;
-  --theme-hover-rgb: 158 82 20;
-  --theme-active-rgb: 132 68 16;
+  --theme-rgb: 154 78 18;
+  --theme-hover-rgb: 132 67 15;
+  --theme-active-rgb: 112 57 13;
   --theme-secondary-rgb: 217 138 78;
   --rin-canvas-rgb: 239 230 214;
   --rin-surface-rgb: 250 244 232;
@@ -54,9 +60,9 @@
 }
 
 [data-color-mode="dark"] {
-  --theme-rgb: 10 132 255;
-  --theme-hover-rgb: 56 156 255;
-  --theme-active-rgb: 92 174 255;
+  --theme-rgb: 64 156 255;
+  --theme-hover-rgb: 91 170 255;
+  --theme-active-rgb: 106 178 255;
   --theme-secondary-rgb: 100 210 255;
   --rin-canvas-rgb: 22 24 29;
   --rin-surface-rgb: 33 36 44;
@@ -109,6 +115,49 @@ body::before {
 
 body.no-wallpaper::before {
   display: none !important;
+}
+
+/* ============================================================
+   分区皮肤层（侧栏 / 主内容区独立壁纸、透明度、磨砂与导航强调色）
+   ============================================================ */
+.rin-sidebar-skin,
+.rin-main-skin {
+  position: relative;
+  isolation: isolate;
+}
+
+.rin-sidebar-skin::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--rin-sidebar-bg-img, none);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: var(--rin-sidebar-bg-opacity, 0);
+  filter: blur(var(--rin-sidebar-bg-blur, 0px));
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+.rin-main-skin::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--rin-main-bg-img, none);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: var(--rin-main-bg-opacity, 0);
+  filter: blur(var(--rin-main-bg-blur, 0px));
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+.rin-nav-accent {
+  color: rgb(var(--rin-nav-accent-rgb, var(--theme-rgb)));
 }
 
 /* ============================================================

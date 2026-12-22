@@ -161,13 +161,13 @@ function NavItem({
     baseClass = `group relative inline-flex items-center justify-center gap-1 px-3 py-1 rounded-full text-xs whitespace-nowrap shrink-0 transition-all select-none active:scale-95 ${
       selected
         ? "text-theme font-bold bg-theme/15 dark:bg-theme/20 border border-theme/40 dark:border-theme/50 shadow-[0_2px_10px_rgba(var(--theme-rgb),0.25)]"
-        : "font-semibold text-neutral-700 dark:text-neutral-200 bg-black/[0.03] dark:bg-white/[0.06] border border-black/5 dark:border-white/10 hover:border-theme/30 hover:text-theme shadow-2xs active:bg-theme/15 active:text-theme"
+        : "font-semibold text-neutral-700 dark:text-neutral-200 bg-black/[0.03] dark:bg-white/[0.06] border border-black/5 dark:border-white/10 hover:border-theme/30 hover:text-theme shadow-sm active:bg-theme/15 active:text-theme"
     }`;
   } else {
     // 桌面端自然去容器化流派
     baseClass = `group relative inline-flex items-center gap-1.5 cursor-pointer tracking-wider whitespace-nowrap shrink-0 transition-all duration-200 select-none ${tilt} hover:rotate-0 hover:scale-105 ${
       selected
-        ? "text-theme font-bold drop-shadow-xs"
+        ? "text-theme font-bold drop-shadow-sm"
         : "font-medium text-neutral-700 dark:text-neutral-200 hover:text-theme"
     } px-2.5 py-1`;
   }

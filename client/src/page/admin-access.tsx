@@ -141,7 +141,7 @@ export function AdminAccessPage() {
         setTipInput(data.tip || "");
         setSecretInput(data.password || "");
       }
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   };
 
   // 3. 提交加锁方案至服务端 D1
@@ -215,7 +215,7 @@ export function AdminAccessPage() {
 
       {/* 顶部真实指标切片 */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-2xs flex items-center justify-between">
+        <div className="p-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex items-center justify-between">
           <div>
             <div className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
@@ -228,7 +228,7 @@ export function AdminAccessPage() {
           </span>
         </div>
 
-        <div className="p-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-2xs flex items-center justify-between">
+        <div className="p-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex items-center justify-between">
           <div>
             <div className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
@@ -241,7 +241,7 @@ export function AdminAccessPage() {
           </span>
         </div>
 
-        <div className="p-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-2xs flex items-center justify-between">
+        <div className="p-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex items-center justify-between">
           <div>
             <span className="text-[11px] font-mono text-neutral-400 block">云端 D1 鉴权状态</span>
             <span className="text-sm font-bold font-mono text-emerald-500 mt-1 block">真强鉴权守护中</span>
@@ -253,7 +253,7 @@ export function AdminAccessPage() {
       </div>
 
       {/* 主体：文章可见性与锁定规则控制台超级表格 */}
-      <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] overflow-hidden shadow-2xs">
+      <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] overflow-hidden shadow-sm">
         <div className="p-3.5 border-b border-[rgb(var(--rin-hairline-rgb)/0.7)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <i className="ri-shield-keyhole-line text-theme" />
@@ -270,7 +270,7 @@ export function AdminAccessPage() {
                   onClick={() => setStatusFilter(tab.id)}
                   className={`px-2.5 py-0.5 rounded-lg font-semibold transition cursor-pointer ${
                     statusFilter === tab.id
-                      ? "bg-[rgb(var(--rin-surface-rgb))] text-theme shadow-2xs"
+                      ? "bg-[rgb(var(--rin-surface-rgb))] text-theme shadow-sm"
                       : "text-neutral-500 hover:text-[rgb(var(--rin-ink-rgb))]"
                   }`}
                 >
@@ -485,7 +485,7 @@ export function AdminAccessPage() {
               type="button"
               onClick={handleSubmitLock}
               disabled={isSaving || (selectedLockMode !== "public" && !secretInput.trim())}
-              className="px-5 py-2 rounded-xl bg-theme text-white font-bold shadow-xs hover:bg-theme-hover transition cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover transition cursor-pointer disabled:opacity-50"
             >
               {isSaving ? "正在保存..." : "保存策略并在云端生效"}
             </button>

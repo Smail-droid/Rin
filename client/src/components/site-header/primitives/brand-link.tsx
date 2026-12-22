@@ -35,8 +35,8 @@ export function BrandLink({
           className={
             avatarClassName ||
             (compact
-              ? "h-9 w-9 rounded-2xl object-cover ring-1 ring-black/5 shadow-2xs"
-              : "h-11 w-11 rounded-2xl object-cover ring-1 ring-black/5 shadow-xs")
+              ? "h-9 w-9 rounded-2xl object-cover ring-1 ring-black/5 shadow-sm"
+              : "h-11 w-11 rounded-2xl object-cover ring-1 ring-black/5 shadow-sm")
           }
         />
       ) : null}

@@ -7,6 +7,7 @@ import { useMusicPlayer } from "../components/music-player/music-player-context"
 import { VinylDiscArt } from "../components/music-player/vinyl-disc-art";
 import { GALLERY_CONTAINER_CLASS } from "../components/page-header";
 import { R2MediaPickerModal } from "../components/r2-media-picker-modal";
+import { emitToast } from "../utils/toast";
 import {
   gdMusicService,
   syncOpenListFiles,
@@ -55,7 +56,8 @@ export function AdminMusicPage() {
   const [autoPersistR2, setAutoPersistR2State] = useState<boolean>(() => {
     try {
       return localStorage.getItem("rin_music_auto_persist_r2") !== "false";
-    } catch {
+    } catch (err) {
+      console.warn("[AdminMusic] Failed to read autoPersistR2 preference:", err);
       return true;
     }
   });
@@ -64,7 +66,9 @@ export function AdminMusicPage() {
     setAutoPersistR2State(val);
     try {
       localStorage.setItem("rin_music_auto_persist_r2", String(val));
-    } catch {}
+    } catch (err) {
+      console.warn("[AdminMusic] Failed to save autoPersistR2 preference:", err);
+    }
   };
   const [persistR2Status, setPersistR2Status] = useState<"idle" | "saving" | "done">("idle");
 
@@ -73,7 +77,8 @@ export function AdminMusicPage() {
   const [gridColumns, setGridColumns] = useState<6 | 8 | 10>(() => {
     try {
       return (Number(localStorage.getItem("rin_music_grid_cols")) || 6) as 6 | 8 | 10;
-    } catch {
+    } catch (err) {
+      console.warn("[AdminMusic] Failed to read gridColumns preference:", err);
       return 6;
     }
   });
@@ -120,6 +125,10 @@ export function AdminMusicPage() {
   const [deepScanning, setDeepScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState<{ totalFound: number; verified: number; excluded: number } | null>(null);
   const [deepVerifiedTracks, setDeepVerifiedTracks] = useState<MusicTrack[]>([]);
+  const [exploreFeedback, setExploreFeedback] = useState<{
+    type: "error" | "success" | "info";
+    text: string;
+  } | null>(null);
 
   // 直链导入
   const [customName, setCustomName] = useState("");
@@ -221,9 +230,37 @@ export function AdminMusicPage() {
       }
       setSaveStatus("saved");
       setTimeout(() => setSaveStatus("idle"), 2500);
-    } catch {
+    } catch (err) {
+      console.warn("[AdminMusic] Save music config failed:", err);
       setSaveStatus("error");
+      emitToast(err instanceof Error ? err.message : "保存音廊配置失败", "error");
       setTimeout(() => setSaveStatus("idle"), 3000);
+    }
+  };
+
+  const isTrackInList = (list: MusicTrack[], track: MusicTrack) =>
+    list.some(
+      (t) =>
+        String(t.id) === String(track.id) ||
+        (t.name.trim().toLowerCase() === track.name.trim().toLowerCase() &&
+          t.artist.trim().toLowerCase() === track.artist.trim().toLowerCase())
+    );
+
+  const persistPlaylistConfig = async (list: MusicTrack[]): Promise<string | null> => {
+    try {
+      const { error } = await client.config.update("client", {
+        "music.playlist": JSON.stringify(list),
+      });
+      if (error) {
+        const message = typeof error.value === "string" ? error.value : "保存播放列表失败";
+        console.warn("[AdminMusic] Persist music.playlist failed:", message);
+        return message;
+      }
+      return null;
+    } catch (err) {
+      const message = err instanceof Error && err.message ? err.message : "保存播放列表失败";
+      console.warn("[AdminMusic] Persist music.playlist exception:", err);
+      return message;
     }
   };
 
@@ -238,9 +275,9 @@ export function AdminMusicPage() {
     list.splice(targetIdx, 0, moved);
     player.setPlaylist(list);
 
-    try {
-      void client.config.update("client", { "music.playlist": JSON.stringify(list) });
-    } catch {}
+    void persistPlaylistConfig(list).then((errMsg) => {
+      if (errMsg) emitToast(`排序已更新，但同步服务端失败: ${errMsg}`, "error");
+    });
   };
 
   const handleMoveToTop = (trackId: string | number) => {
@@ -250,9 +287,9 @@ export function AdminMusicPage() {
       const [moved] = list.splice(idx, 1);
       list.unshift(moved);
       player.setPlaylist(list);
-      try {
-        void client.config.update("client", { "music.playlist": JSON.stringify(list) });
-      } catch {}
+      void persistPlaylistConfig(list).then((errMsg) => {
+        if (errMsg) emitToast(`置顶已生效，但同步服务端失败: ${errMsg}`, "error");
+      });
     }
   };
 
@@ -262,9 +299,9 @@ export function AdminMusicPage() {
     const unselected = player.playlist.filter((t) => !selectedTrackIds.has(t.id));
     const updated = [...selected, ...unselected];
     player.setPlaylist(updated);
-    try {
-      void client.config.update("client", { "music.playlist": JSON.stringify(updated) });
-    } catch {}
+    void persistPlaylistConfig(updated).then((errMsg) => {
+      if (errMsg) emitToast(`批量置顶已生效，但同步服务端失败: ${errMsg}`, "error");
+    });
   };
 
   const handleSingleTrackPersist = async (track: MusicTrack) => {
@@ -278,19 +315,26 @@ export function AdminMusicPage() {
         pic: track.pic,
         artist: track.artist,
       });
-      if (res.url) {
-        const permanentUrl = res.url;
-        const updated = player.playlist.map((t) =>
-          t.id === track.id ? { ...t, url: permanentUrl, pic: res.pic || t.pic, source: "r2", sourceName: "音廊" } : t
-        );
-        player.setPlaylist(updated);
-        try {
-          await client.config.update("client", { "music.playlist": JSON.stringify(updated) });
-        } catch {}
-        await loadR2Files();
+      if (!res.ok) {
+        emitToast(`转存 R2 失败 (${res.status || "网络"}): ${res.message}`, "error");
+        return;
       }
-    } catch (e) {
-      console.warn("Single persist failed:", e);
+
+      const permanentUrl = res.url;
+      const updated = player.playlist.map((t) =>
+        t.id === track.id ? { ...t, url: permanentUrl, pic: res.pic || t.pic, source: "r2", sourceName: "音廊" } : t
+      );
+      player.setPlaylist(updated);
+      const saveErr = await persistPlaylistConfig(updated);
+      if (saveErr) {
+        emitToast(`音频已转存 R2，但更新歌单配置失败: ${saveErr}`, "error");
+      } else {
+        emitToast(`「${track.name}」已转存至音廊 R2`, "success");
+      }
+      await loadR2Files();
+    } catch (err) {
+      console.warn("Single persist failed:", err);
+      emitToast(`转存 R2 失败: ${err instanceof Error ? err.message : "网络请求异常"}`, "error");
     } finally {
       setPersistingTrackId(null);
     }
@@ -302,17 +346,26 @@ export function AdminMusicPage() {
     if (targets.length === 0) return;
 
     setPersistR2Status("saving");
-    for (let i = 0; i < list.length; i++) {
-      const t = list[i];
-      if (t.source !== "r2" && !t.url.includes("/api/blob/")) {
-        const res = await persistTrackToR2({
-          url: t.url,
-          trackId: t.id,
-          name: `${t.artist} - ${t.name}`,
-          pic: t.pic,
-          artist: t.artist,
-        });
-        if (res.url) {
+    let okCount = 0;
+    let failCount = 0;
+    let lastError = "";
+
+    try {
+      for (let i = 0; i < list.length; i++) {
+        const t = list[i];
+        if (t.source !== "r2" && !t.url.includes("/api/blob/")) {
+          const res = await persistTrackToR2({
+            url: t.url,
+            trackId: t.id,
+            name: `${t.artist} - ${t.name}`,
+            pic: t.pic,
+            artist: t.artist,
+          });
+          if (!res.ok) {
+            failCount++;
+            lastError = `(${res.status || "网络"}) ${res.message}`;
+            continue;
+          }
           list[i] = {
             ...t,
             url: res.url,
@@ -320,18 +373,34 @@ export function AdminMusicPage() {
             source: "r2",
             sourceName: "音廊",
           };
+          okCount++;
         }
       }
+
+      if (okCount === 0) {
+        setPersistR2Status("idle");
+        emitToast(`批量转存 R2 失败: ${lastError || "未成功转存任何曲目"}`, "error");
+        return;
+      }
+
+      player.setPlaylist(list);
+      const saveErr = await persistPlaylistConfig(list);
+      await loadR2Files();
+      setPersistR2Status("done");
+      setTimeout(() => setPersistR2Status("idle"), 2500);
+
+      if (saveErr) {
+        emitToast(`已转存 ${okCount} 首，但同步歌单配置失败: ${saveErr}`, "error");
+      } else if (failCount > 0) {
+        emitToast(`转存完成：成功 ${okCount} 首，失败 ${failCount} 首 (${lastError})`, "info");
+      } else {
+        emitToast(`成功转存 ${okCount} 首至音廊 R2`, "success");
+      }
+    } catch (err) {
+      console.warn("Batch persist R2 failed:", err);
+      setPersistR2Status("idle");
+      emitToast(`批量转存 R2 异常: ${err instanceof Error ? err.message : "未知错误"}`, "error");
     }
-
-    player.setPlaylist(list);
-    setPersistR2Status("done");
-    setTimeout(() => setPersistR2Status("idle"), 2500);
-
-    try {
-      await client.config.update("client", { "music.playlist": JSON.stringify(list) });
-    } catch {}
-    await loadR2Files();
   };
 
   const handleSaveRenameR2 = async (key: string) => {
@@ -391,7 +460,10 @@ export function AdminMusicPage() {
           break;
         }
       }
-    } catch {}
+    } catch (err) {
+      console.warn("[AdminMusic] Auto fetch single cover failed:", err);
+      emitToast("自动匹配封面失败，请稍后重试", "error");
+    }
   };
 
   const handleAutoFetchAllMissingCovers = async () => {
@@ -470,14 +542,21 @@ export function AdminMusicPage() {
     const kw = (kwOverride ?? searchKeyword).trim();
     if (!kw) return;
     setIsSearching(true);
+    setExploreFeedback(null);
     gdMusicService.setEndpoint(gdApi.trim());
     try {
       const src = srcOverride ?? gdSource;
       const finalSource = searchMode === "album" && src !== "all" ? `${src}_album` : src;
       const items = await gdMusicService.search(kw, finalSource, 1, 30);
       setSearchResults(sortSearchResultsByRelevance(items, kw));
-    } catch (e) {
-      console.warn("Search error:", e);
+      if (items.length === 0) {
+        setExploreFeedback({ type: "info", text: `未检索到与「${kw}」匹配的曲目，可尝试更换关键词或音源` });
+      }
+    } catch (err) {
+      console.warn("Search error:", err);
+      const msg = "曲目检索失败，请检查网络或切换音源重试";
+      emitToast(msg, "error");
+      setExploreFeedback({ type: "error", text: msg });
     } finally {
       setIsSearching(false);
     }
@@ -487,6 +566,7 @@ export function AdminMusicPage() {
     const kw = searchKeyword.trim();
     if (!kw) return;
     setDeepScanning(true);
+    setExploreFeedback(null);
     setScanProgress({ totalFound: 0, verified: 0, excluded: 0 });
     setDeepVerifiedTracks([]);
     gdMusicService.setEndpoint(gdApi.trim());
@@ -506,8 +586,11 @@ export function AdminMusicPage() {
         verified: validTracks.length,
         excluded: excludedCount,
       });
-    } catch {
-      setDeepScanning(false);
+    } catch (err) {
+      console.warn("[AdminMusic] Deep scan failed:", err);
+      const msg = "深度校验失败，请稍后重试";
+      emitToast(msg, "error");
+      setExploreFeedback({ type: "error", text: msg });
     } finally {
       setDeepScanning(false);
     }
@@ -522,10 +605,16 @@ export function AdminMusicPage() {
 
   const handleResolveAndPlay = async (item: GdSearchResultItem, playNow = true) => {
     setResolvingId(item.id);
+    setExploreFeedback(null);
     gdMusicService.setEndpoint(gdApi.trim());
     try {
       const { track } = await gdMusicService.resolveTrackWithFallback(item, 320);
-      if (!track || !track.url) return;
+      if (!track || !track.url) {
+        const msg = "未能解析到可用音源，请尝试切换音源或重试";
+        emitToast(msg, "error");
+        setExploreFeedback({ type: "error", text: msg });
+        return;
+      }
 
       if (playNow) {
         player.playTemporaryTrack(track);
@@ -540,16 +629,37 @@ export function AdminMusicPage() {
           pic: track.pic,
           artist: track.artist,
         });
-        if (res.url) {
-          track.url = res.url;
-          track.pic = res.pic || track.pic;
-          track.source = "r2";
-          track.sourceName = "音廊";
+        if (!res.ok) {
+          const msg = `转存 R2 失败 (${res.status || "网络"}): ${res.message}`;
+          emitToast(msg, "error");
+          setExploreFeedback({ type: "error", text: msg });
+          return;
         }
+        track.url = res.url;
+        track.pic = res.pic || track.pic;
+        track.source = "r2";
+        track.sourceName = "音廊";
       }
 
-      player.addTrack(track, false);
-    } catch {
+      const nextList = isTrackInList(player.playlist, track) ? player.playlist : [track, ...player.playlist];
+      player.setPlaylist(nextList);
+      const saveErr = await persistPlaylistConfig(nextList);
+      if (saveErr) {
+        const msg = `同步播放列表失败: ${saveErr}`;
+        emitToast(msg, "error");
+        setExploreFeedback({ type: "error", text: msg });
+        return;
+      }
+      if (track.source === "r2" && isAdmin) {
+        void loadR2Files();
+      }
+      emitToast("已收录至音乐列表", "success");
+      setExploreFeedback({ type: "success", text: `已收录「${track.name}」至音乐列表` });
+    } catch (err) {
+      console.warn("[AdminMusic] Resolve/collect track failed:", err);
+      const msg = err instanceof Error && err.message ? err.message : "解析或收录曲目失败";
+      emitToast(msg, "error");
+      setExploreFeedback({ type: "error", text: msg });
     } finally {
       setResolvingId(null);
     }
@@ -558,11 +668,25 @@ export function AdminMusicPage() {
   const handleBatchCollect = async () => {
     if (!searchResults.length) return;
     setBatchStatus("batching");
+    setExploreFeedback(null);
     gdMusicService.setEndpoint(gdApi.trim());
-    for (const item of searchResults.slice(0, 8)) {
-      try {
-        const { track } = await gdMusicService.resolveTrackWithFallback(item, 320);
-        if (track?.url) {
+
+    let okCount = 0;
+    let failCount = 0;
+    let lastError = "";
+    let persistedAnyToR2 = false;
+    let nextList = [...player.playlist];
+
+    try {
+      for (const item of searchResults.slice(0, 8)) {
+        try {
+          const { track } = await gdMusicService.resolveTrackWithFallback(item, 320);
+          if (!track || !track.url) {
+            failCount++;
+            lastError = `「${item.name}」未能解析到可用音源`;
+            continue;
+          }
+
           if (autoPersistR2 && !track.url.includes("/api/blob/")) {
             const res = await persistTrackToR2({
               url: track.url,
@@ -571,19 +695,68 @@ export function AdminMusicPage() {
               pic: track.pic,
               artist: track.artist,
             });
-            if (res.url) {
-              track.url = res.url;
-              track.pic = res.pic || track.pic;
-              track.source = "r2";
-              track.sourceName = "音廊";
+            if (!res.ok) {
+              failCount++;
+              lastError = `转存 R2 失败 (${res.status || "网络"}): ${res.message}`;
+              continue;
             }
+            track.url = res.url;
+            track.pic = res.pic || track.pic;
+            track.source = "r2";
+            track.sourceName = "音廊";
+            persistedAnyToR2 = true;
           }
-          player.addTrack(track, false);
+
+          if (!isTrackInList(nextList, track)) {
+            nextList = [track, ...nextList];
+          }
+          okCount++;
+        } catch (err) {
+          console.warn(`[AdminMusic] Batch collect failed for ${item.name}:`, err);
+          failCount++;
+          lastError = err instanceof Error && err.message ? err.message : "曲目收录异常";
         }
-      } catch {}
+      }
+
+      if (okCount === 0) {
+        setBatchStatus("idle");
+        const msg = lastError ? `批量收录失败：${lastError}` : "批量收录失败：未能解析到可用音源";
+        emitToast(msg, "error");
+        setExploreFeedback({ type: "error", text: msg });
+        return;
+      }
+
+      player.setPlaylist(nextList);
+      const saveErr = await persistPlaylistConfig(nextList);
+      if (persistedAnyToR2 && isAdmin) {
+        void loadR2Files();
+      }
+      setBatchStatus("done");
+      setTimeout(() => setBatchStatus("idle"), 2500);
+
+      if (saveErr) {
+        const msg = `已加入本地列表 ${okCount} 首，但同步服务端失败：${saveErr}`;
+        emitToast(msg, "error");
+        setExploreFeedback({ type: "error", text: msg });
+      } else if (failCount > 0) {
+        const msg = `收录完成：成功 ${okCount} 首，失败 ${failCount} 首`;
+        emitToast(msg, "info");
+        setExploreFeedback({
+          type: "info",
+          text: lastError ? `${msg}（${lastError}）` : msg,
+        });
+      } else {
+        const msg = `成功收录 ${okCount} 首`;
+        emitToast(msg, "success");
+        setExploreFeedback({ type: "success", text: msg });
+      }
+    } catch (err) {
+      console.warn("[AdminMusic] Batch collect unexpected failure:", err);
+      setBatchStatus("idle");
+      const msg = err instanceof Error && err.message ? `批量收录异常：${err.message}` : "批量收录异常";
+      emitToast(msg, "error");
+      setExploreFeedback({ type: "error", text: msg });
     }
-    setBatchStatus("done");
-    setTimeout(() => setBatchStatus("idle"), 2500);
   };
 
   const handleSyncOpenList = async () => {
@@ -600,7 +773,9 @@ export function AdminMusicPage() {
       } else {
         setOpenListSyncStatus("idle");
       }
-    } catch {
+    } catch (err) {
+      console.warn("[AdminMusic] Sync OpenList failed:", err);
+      emitToast("同步外部曲库失败", "error");
       setOpenListSyncStatus("idle");
     }
   };
@@ -623,17 +798,19 @@ export function AdminMusicPage() {
     const remaining = player.playlist.filter((t) => !selectedTrackIds.has(t.id));
     player.setPlaylist(remaining);
     setSelectedTrackIds(new Set());
-    try {
-      await client.config.update("client", { "music.playlist": JSON.stringify(remaining) });
-    } catch {}
+    const saveErr = await persistPlaylistConfig(remaining);
+    if (saveErr) {
+      emitToast(`已从列表移除，但同步服务端失败: ${saveErr}`, "error");
+    }
   };
 
   const handleDeleteTrack = async (track: MusicTrack) => {
     const remaining = player.playlist.filter((t) => t.id !== track.id);
     player.removeTrack(track.id);
-    try {
-      await client.config.update("client", { "music.playlist": JSON.stringify(remaining) });
-    } catch {}
+    const saveErr = await persistPlaylistConfig(remaining);
+    if (saveErr) {
+      emitToast(`已从列表移除，但同步服务端失败: ${saveErr}`, "error");
+    }
   };
 
   const handleAssignGroup = (groupName: string) => {
@@ -644,9 +821,9 @@ export function AdminMusicPage() {
       return t;
     });
     player.setPlaylist(updated);
-    try {
-      void client.config.update("client", { "music.playlist": JSON.stringify(updated) });
-    } catch {}
+    void persistPlaylistConfig(updated).then((errMsg) => {
+      if (errMsg) emitToast(`分组已更新，但同步服务端失败: ${errMsg}`, "error");
+    });
     setNewGroupName("");
     setShowNewGroupInput(false);
   };
@@ -765,7 +942,7 @@ export function AdminMusicPage() {
             type="button"
             onClick={handleShufflePlay}
             disabled={player.playlist.length === 0 && (!isAdmin || r2Files.length === 0)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-theme-hover active:scale-95 disabled:opacity-40 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-40 transition cursor-pointer"
           >
             <i className="ri-shuffle-line text-sm" aria-hidden="true" />
             <span>随机播放</span>
@@ -1118,9 +1295,10 @@ export function AdminMusicPage() {
               onBatchDelete={handleBatchDelete}
               onResetPlaylist={async () => {
                 player.clearPlaylist();
-                try {
-                  await client.config.update("client", { "music.playlist": "[]" });
-                } catch {}
+                const saveErr = await persistPlaylistConfig([]);
+                if (saveErr) {
+                  emitToast(`播放列表已清空，但同步服务端失败: ${saveErr}`, "error");
+                }
               }}
               persistR2Status={persistR2Status}
               persistingTrackId={persistingTrackId}
@@ -1156,6 +1334,7 @@ export function AdminMusicPage() {
             resolvingId={resolvingId}
             onResolveAndPlay={handleResolveAndPlay}
             playlist={player.playlist}
+            feedbackMessage={exploreFeedback}
           />
         ) : null}
 

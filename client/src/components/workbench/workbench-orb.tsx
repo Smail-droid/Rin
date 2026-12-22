@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSiteConfig } from "../../hooks/useSiteConfig";
+import { HairlineIcon } from "../hairline-icons";
 
 const ORB_POS_STORAGE_KEY = "rin_workbench_orb_pos";
 const ORB_VISIBILITY_STORAGE_KEY = "rin_workbench_orb_visible";
-const ORB_SIZE = 42;
+const ORB_SIZE = 44;
 const VIEWPORT_MARGIN = 12;
-const DRAG_THRESHOLD_PX = 6;
+const MOUSE_DRAG_THRESHOLD_PX = 6;
+const TOUCH_DRAG_THRESHOLD_PX = 14;
 
 interface OrbPosition {
   x: number;
@@ -37,7 +39,9 @@ function readInitialPosition(): OrbPosition {
         return clampPosition(parsed.x, parsed.y);
       }
     }
-  } catch {}
+  } catch (err) {
+    console.warn("[workbench-orb] Failed to read saved position:", err);
+  }
   return clampPosition(window.innerWidth - ORB_SIZE - 20, window.innerHeight - ORB_SIZE - 88);
 }
 
@@ -46,7 +50,9 @@ function readInitialVisibility(configVisible: boolean): boolean {
     const stored = localStorage.getItem(ORB_VISIBILITY_STORAGE_KEY);
     if (stored === "0" || stored === "false") return false;
     if (stored === "1" || stored === "true") return true;
-  } catch {}
+  } catch (err) {
+    console.warn("[workbench-orb] Failed to read visibility preference:", err);
+  }
   return configVisible;
 }
 
@@ -59,21 +65,35 @@ export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void })
   const [dragging, setDragging] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
+  const lastOpenAtRef = useRef<number>(0);
+  const lastDragEndAtRef = useRef<number>(0);
   const dragStateRef = useRef<{
     pointerId: number | null;
+    pointerType: string;
     startX: number;
     startY: number;
     originX: number;
     originY: number;
     moved: boolean;
+    captured: boolean;
   }>({
     pointerId: null,
+    pointerType: "mouse",
     startX: 0,
     startY: 0,
     originX: 0,
     originY: 0,
     moved: false,
+    captured: false,
   });
+
+  const triggerOpenOnce = useCallback(() => {
+    const now = Date.now();
+    if (now - lastDragEndAtRef.current < 320) return;
+    if (now - lastOpenAtRef.current < 280) return;
+    lastOpenAtRef.current = now;
+    onOpen();
+  }, [onOpen]);
 
   const activeImageUrl =
     siteConfig.workbenchOrbIconMode === "custom"
@@ -82,21 +102,20 @@ export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void })
       ? siteConfig.avatar.trim()
       : "";
 
-  // Reset image error state whenever source URL or mode changes
   useEffect(() => {
     setImgFailed(false);
   }, [activeImageUrl, siteConfig.workbenchOrbIconMode]);
 
-  // Sync visibility from config if no local override was explicitly forced
   useEffect(() => {
     try {
       const stored = localStorage.getItem(ORB_VISIBILITY_STORAGE_KEY);
       if (stored !== null) return;
-    } catch {}
+    } catch (err) {
+      console.warn("[workbench-orb] Failed to check stored visibility:", err);
+    }
     setVisible(siteConfig.workbenchOrbVisible);
   }, [siteConfig.workbenchOrbVisible]);
 
-  // Listen to workbench visibility toggle events
   useEffect(() => {
     const handleVisibilityChange = (e: Event) => {
       const next = (e as CustomEvent<{ visible?: boolean }>).detail?.visible;
@@ -104,14 +123,15 @@ export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void })
         setVisible(next);
         try {
           localStorage.setItem(ORB_VISIBILITY_STORAGE_KEY, next ? "1" : "0");
-        } catch {}
+        } catch (err) {
+          console.warn("[workbench-orb] Failed to persist visibility:", err);
+        }
       }
     };
     window.addEventListener("rin:orb-visibility-changed", handleVisibilityChange);
     return () => window.removeEventListener("rin:orb-visibility-changed", handleVisibilityChange);
   }, []);
 
-  // Keep orb inside viewport on resize
   useEffect(() => {
     const handleResize = () => {
       setPosition((prev) => clampPosition(prev.x, prev.y));
@@ -123,22 +143,24 @@ export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void })
   const persistPosition = useCallback((pos: OrbPosition) => {
     try {
       localStorage.setItem(ORB_POS_STORAGE_KEY, JSON.stringify(pos));
-    } catch {}
+    } catch (err) {
+      console.warn("[workbench-orb] Failed to persist position:", err);
+    }
   }, []);
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLButtonElement>) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
-      e.currentTarget.setPointerCapture(e.pointerId);
       dragStateRef.current = {
         pointerId: e.pointerId,
+        pointerType: e.pointerType || "mouse",
         startX: e.clientX,
         startY: e.clientY,
         originX: position.x,
         originY: position.y,
         moved: false,
+        captured: false,
       };
-      setDragging(true);
     },
     [position.x, position.y]
   );
@@ -148,8 +170,18 @@ export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void })
     if (state.pointerId !== e.pointerId) return;
     const dx = e.clientX - state.startX;
     const dy = e.clientY - state.startY;
-    if (!state.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD_PX) {
+    const threshold = state.pointerType === "touch" ? TOUCH_DRAG_THRESHOLD_PX : MOUSE_DRAG_THRESHOLD_PX;
+    if (!state.moved && Math.hypot(dx, dy) > threshold) {
       state.moved = true;
+      setDragging(true);
+      if (!state.captured && typeof e.currentTarget.setPointerCapture === "function") {
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          state.captured = true;
+        } catch (err) {
+          console.warn("[workbench-orb] setPointerCapture skipped:", err);
+        }
+      }
     }
     if (state.moved) {
       setPosition(clampPosition(state.originX + dx, state.originY + dy));
@@ -160,25 +192,39 @@ export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void })
     (e: React.PointerEvent<HTMLButtonElement>, cancelled: boolean) => {
       const state = dragStateRef.current;
       if (state.pointerId !== e.pointerId) return;
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
+      if (state.captured && typeof e.currentTarget.hasPointerCapture === "function" && e.currentTarget.hasPointerCapture(e.pointerId)) {
+        try {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        } catch (err) {
+          console.warn("[workbench-orb] releasePointerCapture skipped:", err);
+        }
       }
       const dx = e.clientX - state.startX;
       const dy = e.clientY - state.startY;
       const wasMoved = state.moved;
 
       dragStateRef.current.pointerId = null;
+      dragStateRef.current.captured = false;
       setDragging(false);
 
       if (wasMoved) {
+        lastDragEndAtRef.current = Date.now();
         const clamped = clampPosition(state.originX + dx, state.originY + dy);
         setPosition(clamped);
         persistPosition(clamped);
       } else if (!cancelled) {
-        onOpen();
+        triggerOpenOnce();
       }
     },
-    [onOpen, persistPosition]
+    [persistPosition, triggerOpenOnce]
+  );
+
+  const handleClick = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      triggerOpenOnce();
+    },
+    [triggerOpenOnce]
   );
 
   if (!visible || typeof document === "undefined") {
@@ -197,10 +243,11 @@ export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void })
       onPointerMove={handlePointerMove}
       onPointerUp={(e) => finishPointer(e, false)}
       onPointerCancel={(e) => finishPointer(e, true)}
+      onClick={handleClick}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onOpen();
+          triggerOpenOnce();
         }
       }}
       style={{
@@ -209,10 +256,10 @@ export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void })
         width: `${ORB_SIZE}px`,
         height: `${ORB_SIZE}px`,
       }}
-      className={`fixed z-[9380] flex items-center justify-center rounded-full border border-hairline bg-elevated/92 backdrop-blur-xl text-ink shadow-[0_6px_22px_rgba(0,0,0,0.16)] touch-none select-none overflow-hidden transition-[border-color,box-shadow,transform] ${
+      className={`fixed z-[9380] flex items-center justify-center rounded-full border border-hairline bg-elevated/95 backdrop-blur-xl text-ink shadow-md touch-none select-none overflow-hidden transition-[border-color,box-shadow,transform] ${
         dragging
-          ? "cursor-grabbing scale-105 border-theme/60 shadow-[0_10px_28px_rgba(0,0,0,0.24)]"
-          : "cursor-grab hover:scale-105 hover:border-theme/50 hover:text-theme active:scale-95"
+          ? "cursor-grabbing scale-105 border-theme/60 shadow-lg"
+          : "cursor-pointer hover:scale-105 hover:border-theme/50 hover:text-theme active:scale-95"
       }`}
     >
       {showImage ? (
@@ -224,7 +271,7 @@ export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void })
           className="h-full w-full object-cover pointer-events-none"
         />
       ) : (
-        <i className="ri-equalizer-line text-[18px] pointer-events-none" />
+        <HairlineIcon name="workbench" size={18} strokeWidth={1.5} className="pointer-events-none" />
       )}
     </button>,
     document.body

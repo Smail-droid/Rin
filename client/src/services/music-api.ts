@@ -84,7 +84,9 @@ export class GdMusicService {
           return this.normalizeResults(data, source);
         }
       }
-    } catch {}
+    } catch (err) {
+      console.warn(`[GdMusicService] Proxy search for source ${source} failed:`, err);
+    }
 
     // 2. 独立调试兜底
     if (this.baseEndpoint && !this.baseEndpoint.startsWith("/")) {
@@ -133,7 +135,9 @@ export class GdMusicService {
         const data = await resp.json();
         if (data?.url) return data.url;
       }
-    } catch {}
+    } catch (err) {
+      console.warn(`[GdMusicService] Proxy song URL failed (${source}/${id}):`, err);
+    }
 
     if (this.baseEndpoint && !this.baseEndpoint.startsWith("/")) {
       try {
@@ -142,7 +146,9 @@ export class GdMusicService {
           const data = await resp.json();
           if (data?.url) return data.url;
         }
-      } catch {}
+      } catch (err) {
+        console.warn(`[GdMusicService] Direct song URL failed (${source}/${id}):`, err);
+      }
     }
 
     return "";
@@ -166,7 +172,9 @@ export class GdMusicService {
         const data = await resp.json();
         if (data?.url) return data.url;
       }
-    } catch {}
+    } catch (err) {
+      console.warn(`[GdMusicService] Proxy song pic failed (${source}/${picId}):`, err);
+    }
 
     if (this.baseEndpoint && !this.baseEndpoint.startsWith("/")) {
       try {
@@ -175,7 +183,9 @@ export class GdMusicService {
           const data = await resp.json();
           if (data?.url) return data.url;
         }
-      } catch {}
+      } catch (err) {
+        console.warn(`[GdMusicService] Direct song pic failed (${source}/${picId}):`, err);
+      }
     }
 
     return "";
@@ -198,7 +208,9 @@ export class GdMusicService {
         const data = await resp.json();
         if (data?.lyric) return data.lyric;
       }
-    } catch {}
+    } catch (err) {
+      console.warn(`[GdMusicService] Proxy song lyric failed (${source}/${lyricId}):`, err);
+    }
 
     if (this.baseEndpoint && !this.baseEndpoint.startsWith("/")) {
       try {
@@ -207,7 +219,9 @@ export class GdMusicService {
           const data = await resp.json();
           if (data?.lyric) return data.lyric;
         }
-      } catch {}
+      } catch (err) {
+        console.warn(`[GdMusicService] Direct song lyric failed (${source}/${lyricId}):`, err);
+      }
     }
 
     return "";
@@ -274,7 +288,9 @@ export class GdMusicService {
             };
           }
         }
-      } catch {}
+      } catch (err) {
+        console.warn(`[GdMusicService] Fallback resolution failed for source ${src}:`, err);
+      }
     }
 
     return { track: null };
@@ -391,6 +407,10 @@ export async function syncOpenListFiles(openlistMusicUrl: string): Promise<Music
   }
 }
 
+export type PersistTrackResult =
+  | { ok: true; url: string; pic?: string }
+  | { ok: false; status: number; message: string };
+
 /**
  * 将第三方临时音频直链高速转存至本站 Cloudflare R2 存储桶，获取永久 HTTPS 直链
  */
@@ -400,7 +420,7 @@ export async function persistTrackToR2(track: {
   name: string;
   pic?: string;
   artist?: string;
-}): Promise<{ url: string | null; pic?: string }> {
+}): Promise<PersistTrackResult> {
   try {
     const token = getAuthToken() || "";
     const resp = await fetch("/api/music/persist-r2", {
@@ -413,14 +433,56 @@ export async function persistTrackToR2(track: {
       body: JSON.stringify(track),
     });
     if (!resp.ok) {
-      console.warn("Persist to R2 failed with status:", resp.status);
-      return { url: null };
+      let message = `HTTP ${resp.status}`;
+      try {
+        const rawText = typeof resp.text === "function" ? await resp.text() : "";
+        if (rawText) {
+          try {
+            const parsed = JSON.parse(rawText) as { error?: unknown; message?: unknown };
+            const extracted =
+              typeof parsed.error === "string" && parsed.error.trim()
+                ? parsed.error.trim()
+                : typeof parsed.message === "string" && parsed.message.trim()
+                ? parsed.message.trim()
+                : "";
+            message = extracted || rawText.trim() || message;
+          } catch (parseErr) {
+            console.warn("[persistTrackToR2] Non-JSON error body:", parseErr);
+            message = rawText.trim() || message;
+          }
+        } else if (typeof resp.json === "function") {
+          const parsed = (await resp.json()) as { error?: unknown; message?: unknown };
+          const extracted =
+            typeof parsed?.error === "string" && parsed.error.trim()
+              ? parsed.error.trim()
+              : typeof parsed?.message === "string" && parsed.message.trim()
+              ? parsed.message.trim()
+              : "";
+          if (extracted) message = extracted;
+        }
+      } catch (readErr) {
+        console.warn("[persistTrackToR2] Failed to read error response:", readErr);
+      }
+      console.warn("Persist to R2 failed:", resp.status, message);
+      return { ok: false, status: resp.status, message };
     }
-    const json = await resp.json();
-    return { url: json.permanentUrl || null, pic: json.pic || track.pic || "" };
-  } catch (e) {
-    console.warn("Persist to R2 failed:", e);
-    return { url: null };
+    const json = (await resp.json()) as { permanentUrl?: string; pic?: string; error?: string; message?: string };
+    if (!json?.permanentUrl) {
+      const message =
+        (typeof json?.error === "string" && json.error.trim()) ||
+        (typeof json?.message === "string" && json.message.trim()) ||
+        "服务端未返回永久音频地址";
+      console.warn("Persist to R2 missing permanentUrl:", message);
+      return { ok: false, status: resp.status, message };
+    }
+    return { ok: true, url: json.permanentUrl, pic: json.pic || track.pic || "" };
+  } catch (err) {
+    console.warn("Persist to R2 failed:", err);
+    return {
+      ok: false,
+      status: 0,
+      message: err instanceof Error && err.message ? err.message : "网络请求失败",
+    };
   }
 }
 
@@ -438,7 +500,8 @@ export async function deleteR2Track(key: string): Promise<boolean> {
       },
     });
     return resp.ok;
-  } catch {
+  } catch (err) {
+    console.warn("[music-api] Delete R2 track failed:", err);
     return false;
   }
 }
@@ -482,7 +545,8 @@ export function uploadR2AudioFileWithProgress(
         try {
           const json = JSON.parse(xhr.responseText);
           resolve(json);
-        } catch {
+        } catch (err) {
+          console.warn("[music-api] Upload R2 success response JSON parse failed:", err);
           resolve({ success: true });
         }
       } else {
@@ -490,7 +554,12 @@ export function uploadR2AudioFileWithProgress(
         try {
           const json = JSON.parse(xhr.responseText);
           if (json.error) err = json.error;
-        } catch {}
+        } catch (parseErr) {
+          console.warn("[music-api] Upload R2 error response JSON parse failed:", parseErr);
+          if (xhr.responseText?.trim()) {
+            err = xhr.responseText.trim();
+          }
+        }
         resolve({ success: false, error: err });
       }
     };
@@ -531,7 +600,8 @@ export async function renameR2Track(key: string, newName: string): Promise<boole
       body: JSON.stringify({ key, newName }),
     });
     return resp.ok;
-  } catch {
+  } catch (err) {
+    console.warn("[music-api] Rename R2 track failed:", err);
     return false;
   }
 }
@@ -552,7 +622,8 @@ export async function updateR2TrackCover(key: string, pic: string): Promise<bool
       body: JSON.stringify({ key, pic }),
     });
     return resp.ok;
-  } catch {
+  } catch (err) {
+    console.warn("[music-api] Update R2 track cover failed:", err);
     return false;
   }
 }
@@ -574,7 +645,8 @@ export async function sniffR2AudioCover(key: string): Promise<{ found: boolean; 
     });
     if (!resp.ok) return { found: false };
     return await resp.json();
-  } catch {
+  } catch (err) {
+    console.warn("[music-api] Sniff R2 audio cover failed:", err);
     return { found: false };
   }
 }
@@ -622,7 +694,8 @@ export async function computeAudioFingerprint(file: File): Promise<string> {
     return Array.from(new Uint8Array(hashBuffer))
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
-  } catch {
+  } catch (err) {
+    console.warn("[music-api] Compute audio fingerprint failed, using fallback:", err);
     return `${file.size}_${file.name}`;
   }
 }
@@ -676,7 +749,8 @@ export async function fetchR2StorageStats(): Promise<R2StorageStats | null> {
     });
     if (!resp.ok) return null;
     return await resp.json();
-  } catch {
+  } catch (err) {
+    console.warn("[music-api] Fetch R2 storage stats failed:", err);
     return null;
   }
 }

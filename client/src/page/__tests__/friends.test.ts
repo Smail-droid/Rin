@@ -86,7 +86,7 @@ afterEach(() => {
   try {
     localStorage.clear();
     sessionStorage.clear();
-  } catch {}
+  } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 });
 
 describe("Friends page helper functions", () => {

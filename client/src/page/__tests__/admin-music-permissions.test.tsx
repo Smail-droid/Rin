@@ -4,10 +4,14 @@ import { afterEach, describe, expect, it, mock } from "bun:test";
 import { PlaylistDataGrid } from "../admin-music/playlist-datagrid";
 import { ExploreView } from "../admin-music/explore-view";
 import { AlbumWallView } from "../admin-music/album-wall-view";
+import { persistTrackToR2 } from "../../services/music-api";
 import type { MusicTrack } from "../../components/music-player/types";
+
+const originalFetch = globalThis.fetch;
 
 afterEach(() => {
   cleanup();
+  globalThis.fetch = originalFetch;
 });
 
 const sampleTracks: MusicTrack[] = [
@@ -142,5 +146,111 @@ describe("Music studio visitor vs admin permission isolation", () => {
 
     fireEvent.click(getByText("按歌手聚合"));
     expect(getByText("周杰伦")).toBeDefined();
+  });
+});
+
+describe("persistTrackToR2 structured error propagation", () => {
+  const samplePayload = {
+    url: "https://cdn.example.com/song.mp3",
+    trackId: "gd_netease_123",
+    name: "周杰伦 - 夜曲",
+    pic: "https://cdn.example.com/cover.jpg",
+    artist: "周杰伦",
+  };
+
+  it("returns { ok: true, url, pic } when server responds with permanentUrl", async () => {
+    globalThis.fetch = mock(async () =>
+      new Response(
+        JSON.stringify({
+          permanentUrl: "https://blog.example.com/api/blob/music/123.mp3",
+          pic: "https://blog.example.com/api/blob/music/123.jpg",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const result = await persistTrackToR2(samplePayload);
+    expect(result).toEqual({
+      ok: true,
+      url: "https://blog.example.com/api/blob/music/123.mp3",
+      pic: "https://blog.example.com/api/blob/music/123.jpg",
+    });
+  });
+
+  it("returns { ok: false, status: 400, message } when server rejects with 400 JSON error", async () => {
+    globalThis.fetch = mock(async () =>
+      new Response(JSON.stringify({ error: "不支持的音频源地址" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const result = await persistTrackToR2(samplePayload);
+    expect(result).toEqual({
+      ok: false,
+      status: 400,
+      message: "不支持的音频源地址",
+    });
+  });
+
+  it("returns { ok: false, status: 403, message } when server rejects unauthorized persist request", async () => {
+    globalThis.fetch = mock(async () =>
+      new Response(JSON.stringify({ message: "需要管理员权限" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const result = await persistTrackToR2(samplePayload);
+    expect(result).toEqual({
+      ok: false,
+      status: 403,
+      message: "需要管理员权限",
+    });
+  });
+
+  it("returns { ok: false, status: 502, message } with plain text body when upstream fails", async () => {
+    globalThis.fetch = mock(async () =>
+      new Response("Upstream audio fetch timed out", {
+        status: 502,
+        headers: { "Content-Type": "text/plain" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const result = await persistTrackToR2(samplePayload);
+    expect(result).toEqual({
+      ok: false,
+      status: 502,
+      message: "Upstream audio fetch timed out",
+    });
+  });
+
+  it("returns { ok: false } when server responds 200 without permanentUrl", async () => {
+    globalThis.fetch = mock(async () =>
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const result = await persistTrackToR2(samplePayload);
+    expect(result).toEqual({
+      ok: false,
+      status: 200,
+      message: "服务端未返回永久音频地址",
+    });
+  });
+
+  it("returns { ok: false, status: 0, message } on network exception", async () => {
+    globalThis.fetch = mock(async () => {
+      throw new Error("Network disconnected");
+    }) as unknown as typeof fetch;
+
+    const result = await persistTrackToR2(samplePayload);
+    expect(result).toEqual({
+      ok: false,
+      status: 0,
+      message: "Network disconnected",
+    });
   });
 });

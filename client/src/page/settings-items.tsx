@@ -46,7 +46,7 @@ export function ItemWithUpload({
           type="button"
           disabled={loading}
           onClick={() => inputRef.current?.click()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-theme-hover active:scale-95 disabled:opacity-60 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-theme-hover active:scale-95 disabled:opacity-60 cursor-pointer"
         >
           {loading ? (
             <i className="ri-loader-4-line animate-spin text-xs" />

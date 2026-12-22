@@ -97,15 +97,15 @@ function VariantThumb({ variant }: { variant: FeedCardVariant }) {
 
   return (
     <div className="h-14 w-full rounded-xl bg-neutral-100 dark:bg-white/[0.04] p-2 grid grid-cols-3 gap-1.5">
-      <div className="rounded bg-white dark:bg-neutral-800 p-1 flex flex-col gap-1 -rotate-2 shadow-2xs">
+      <div className="rounded bg-white dark:bg-neutral-800 p-1 flex flex-col gap-1 -rotate-2 shadow-sm">
         <div className="flex-1 rounded-xs bg-theme/30" />
         <div className="h-1 w-2/3 rounded bg-neutral-300 dark:bg-neutral-600" />
       </div>
-      <div className="rounded bg-white dark:bg-neutral-800 p-1 flex flex-col gap-1 rotate-2 shadow-2xs">
+      <div className="rounded bg-white dark:bg-neutral-800 p-1 flex flex-col gap-1 rotate-2 shadow-sm">
         <div className="flex-1 rounded-xs bg-theme-secondary/35" />
         <div className="h-1 w-1/2 rounded bg-neutral-300 dark:bg-neutral-600" />
       </div>
-      <div className="rounded bg-white dark:bg-neutral-800 p-1 flex flex-col gap-1 -rotate-1 shadow-2xs">
+      <div className="rounded bg-white dark:bg-neutral-800 p-1 flex flex-col gap-1 -rotate-1 shadow-sm">
         <div className="flex-1 rounded-xs bg-theme/25" />
         <div className="h-1 w-3/4 rounded bg-neutral-300 dark:bg-neutral-600" />
       </div>
@@ -292,7 +292,7 @@ export function SettingsAppearancePanel({
       {/* 左侧主调控流 (lg:col-span-7) */}
       <div className="lg:col-span-7 flex flex-col gap-4 order-2 lg:order-1">
       {/* Bento Card A: 主题配色方案 & 自由调色 */}
-      <section className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs flex flex-col justify-between space-y-4">
+      <section className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col justify-between space-y-4">
         <div className="flex items-center justify-between pb-2.5 border-b border-black/5 dark:border-white/5 gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <i className="ri-palette-line text-theme text-base shrink-0" />
@@ -347,7 +347,7 @@ export function SettingsAppearancePanel({
                   }}
                   className={`group flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
                     isSelected
-                      ? "border-theme bg-theme/[0.08] ring-1 ring-theme/25 shadow-2xs"
+                      ? "border-theme bg-theme/[0.08] ring-1 ring-theme/25 shadow-sm"
                       : "border-black/10 dark:border-white/10 hover:border-theme/40"
                   }`}
                 >
@@ -453,11 +453,11 @@ export function SettingsAppearancePanel({
                     setConfigValue("client", "theme.secondary_color", "");
                   }}
                   className={`relative flex h-[26px] w-[26px] items-center justify-center rounded-full transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer ${
-                    isSelected ? "ring-2 ring-offset-2 ring-theme shadow-sm scale-105" : "hover:shadow-xs"
+                    isSelected ? "ring-2 ring-offset-2 ring-theme shadow-sm scale-105" : "hover:shadow-sm"
                   }`}
                   style={{ backgroundColor: color }}
                 >
-                  {isSelected ? <i className="ri-check-line text-[11px] font-bold text-white drop-shadow-xs" /> : null}
+                  {isSelected ? <i className="ri-check-line text-[11px] font-bold text-white drop-shadow-sm" /> : null}
                 </button>
               );
             })}
@@ -466,7 +466,7 @@ export function SettingsAppearancePanel({
               title="打开系统自由调色盘"
               className="relative flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full bg-gradient-to-tr from-rose-500 via-amber-400 via-emerald-400 to-sky-500 text-white shadow-sm transition-transform hover:scale-110 active:scale-95 ring-1 ring-black/10 dark:ring-white/20"
             >
-              <i className="ri-palette-line text-xs drop-shadow-xs" />
+              <i className="ri-palette-line text-xs drop-shadow-sm" />
               <input
                 ref={colorInputRef}
                 type="color"
@@ -528,7 +528,7 @@ export function SettingsAppearancePanel({
       </section>
 
       {/* Bento Card C: 正交标题系统 (标题字族 × 标题质感) + 正文字族 & 字号 */}
-      <section className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs space-y-4">
+      <section className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-4">
         <div className="flex items-center justify-between pb-2.5 border-b border-black/5 dark:border-white/5 gap-2">
           <div className="flex items-center gap-2">
             <i className="ri-font-size-2 text-theme text-base" />
@@ -632,7 +632,7 @@ export function SettingsAppearancePanel({
                   }}
                   className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer text-center ${
                     fontFamily === opt.value
-                      ? "bg-theme text-white shadow-2xs"
+                      ? "bg-theme text-white shadow-sm"
                       : "bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-black/10"
                   }`}
                 >
@@ -671,7 +671,7 @@ export function SettingsAppearancePanel({
       </section>
 
       {/* Bento Card D: 文章卡片版式 (4 套缩略图卡片) + 瀑布流列数 / 对齐 / 间距 / 倾角微调 */}
-      <section className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs space-y-4">
+      <section className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm space-y-4">
         <div className="flex items-center justify-between pb-2.5 border-b border-black/5 dark:border-white/5 gap-2">
           <div className="flex items-center gap-2">
             <i className="ri-layout-masonry-line text-theme text-base" />
@@ -727,7 +727,7 @@ export function SettingsAppearancePanel({
                   onClick={() => setConfigValue("client", "gallery.columns", opt.value)}
                   className={`px-2 py-1 rounded-lg font-semibold transition cursor-pointer ${
                     columns === opt.value
-                      ? "bg-theme text-white shadow-2xs"
+                      ? "bg-theme text-white shadow-sm"
                       : "bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-black/10"
                   }`}
                 >
@@ -750,7 +750,7 @@ export function SettingsAppearancePanel({
                   onClick={() => setConfigValue("client", "gallery.align", opt.value)}
                   className={`flex-1 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                     align === opt.value
-                      ? "bg-theme text-white shadow-2xs"
+                      ? "bg-theme text-white shadow-sm"
                       : "bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-black/10"
                   }`}
                 >
@@ -804,7 +804,7 @@ export function SettingsAppearancePanel({
       </section>
 
       {/* Bento Card E: 氛围粒子特效 + 趣味鼠标指针 + 阅读进度条开关 */}
-      <section className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs flex flex-col justify-between space-y-4">
+      <section className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col justify-between space-y-4">
         <div className="flex items-center justify-between pb-2.5 border-b border-black/5 dark:border-white/5">
           <div className="flex items-center gap-2">
             <i className="ri-sparkling-line text-theme text-base" />
@@ -874,7 +874,7 @@ export function SettingsAppearancePanel({
       </section>
 
       {/* Bento Card F: 背景画布纹理预设与浓度 */}
-      <section className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs flex flex-col justify-between space-y-4">
+      <section className="p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col justify-between space-y-4">
         <div className="flex items-center justify-between pb-2.5 border-b border-black/5 dark:border-white/5">
           <div className="flex items-center gap-2">
             <i className="ri-image-2-line text-theme text-base" />
@@ -951,7 +951,7 @@ export function SettingsAppearancePanel({
       </div>
 
       {/* 右侧粘性实时预览视口 (Bento Card B: 桌面端随滚动始终悬停对照) */}
-      <section className="lg:col-span-5 lg:sticky lg:top-28 order-1 lg:order-2 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-xs flex flex-col justify-between space-y-3.5">
+      <section className="lg:col-span-5 lg:sticky lg:top-28 order-1 lg:order-2 p-5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex flex-col justify-between space-y-3.5">
         <div className="flex items-center justify-between pb-2.5 border-b border-black/5 dark:border-white/5 gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <i className="ri-eye-2-line text-theme text-base shrink-0" />
@@ -1169,7 +1169,7 @@ export function SettingsAppearancePanel({
                 ].map((card, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border p-1.5 shadow-xs transition-transform"
+                    className="rounded-xl border p-1.5 shadow-sm transition-transform"
                     style={{
                       backgroundColor: previewCardSurface,
                       borderColor: previewHairlineHex,

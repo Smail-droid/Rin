@@ -151,7 +151,7 @@ export function HashTag({
           return;
         }
       }
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     setLocation(`/hashtag/${encodeURIComponent(name)}`);
   };
 
@@ -202,7 +202,7 @@ export function ActionTag({
           return;
         }
       }
-    } catch {} finally {
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); } finally {
       setIsLoading(false);
     }
   };
@@ -283,7 +283,7 @@ export function ArticleTagBar({
         try {
           const saved = localStorage.getItem("rin_feed_tag_actions");
           if (saved) return JSON.parse(saved) as string[];
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
         return [];
       })()
     : [];

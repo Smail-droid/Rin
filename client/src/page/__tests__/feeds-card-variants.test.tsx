@@ -59,7 +59,7 @@ afterEach(() => {
   try {
     sessionStorage.clear();
     localStorage.clear();
-  } catch {}
+  } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 });
 
 const sampleFeed = {

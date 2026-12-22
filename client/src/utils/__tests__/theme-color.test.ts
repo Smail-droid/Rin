@@ -3,8 +3,11 @@ import { describe, expect, it } from "bun:test";
 import {
   ACCENT_COLOR_PRESETS,
   DEFAULT_THEME_OPACITY,
+  DEFAULT_THEME_PRESET,
+  MAC_THEMES,
   MULTI_COLOR_PALETTES,
   THEME_PRESETS,
+  applyPartitionSkin,
   applyThemeColor,
   applyThemeFontFamily,
   applyThemeOpacity,
@@ -12,10 +15,12 @@ import {
   applyThemeTitleEffect,
   applyThemeTitleFont,
   applyThemeWallpaper,
+  evaluatePaletteContrast,
   getContrastRatio,
   normalizeThemeColor,
   normalizeThemeOpacity,
 } from "../theme-color";
+import { setThemeMode } from "../darkModeUtils";
 
 describe("theme-color utils", () => {
   describe("normalizeThemeOpacity", () => {
@@ -149,20 +154,21 @@ describe("theme-color utils", () => {
     });
 
     it("applies coordinated sakura_paper semantic surface tokens in light and dark modes with WCAG AA contrast", () => {
+      expect(DEFAULT_THEME_PRESET).toBe("sakura_paper");
       const sakuraPaper = MULTI_COLOR_PALETTES.find((p) => p.id === "sakura_paper")!;
       expect(sakuraPaper).toBeDefined();
-      expect(sakuraPaper.primary).toBe("#D87A90");
+      expect(sakuraPaper.primary).toBe("#A94B63");
 
       document.documentElement.setAttribute("data-color-mode", "light");
       applyThemePalette(sakuraPaper);
 
-      expect(document.documentElement.style.getPropertyValue("--theme-rgb")).toBe("216 122 144");
+      expect(document.documentElement.style.getPropertyValue("--theme-rgb")).toBe("169 75 99");
       expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("253 251 252");
       expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("255 255 255");
       expect(document.documentElement.style.getPropertyValue("--rin-elevated-rgb")).toBe("255 255 255");
       expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("45 38 40");
       expect(document.documentElement.style.getPropertyValue("--rin-text-rgb")).toBe("45 38 40");
-      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("142 130 134");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("107 95 99");
       expect(document.documentElement.style.getPropertyValue("--rin-hairline-rgb")).toBe("232 213 219");
 
       document.documentElement.setAttribute("data-color-mode", "dark");
@@ -175,6 +181,14 @@ describe("theme-color utils", () => {
       expect(document.documentElement.style.getPropertyValue("--rin-text-rgb")).toBe("244 239 241");
       expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("161 152 156");
 
+      expect(MULTI_COLOR_PALETTES.length).toBe(THEME_PRESETS.length);
+      expect(MULTI_COLOR_PALETTES.length).toBe(20);
+      for (const preset of THEME_PRESETS) {
+        const matched = MULTI_COLOR_PALETTES.find((p) => p.id === preset.id);
+        expect(matched).toBeDefined();
+        expect(matched!.primary.toLowerCase()).toBe(preset.color.toLowerCase());
+      }
+
       for (const palette of MULTI_COLOR_PALETTES) {
         expect(getContrastRatio(palette.inkLight, palette.tintLight)).toBeGreaterThanOrEqual(4.5);
         expect(getContrastRatio(palette.inkLight, palette.surfaceLight)).toBeGreaterThanOrEqual(4.5);
@@ -185,13 +199,69 @@ describe("theme-color utils", () => {
         }
       }
 
+      // Upgraded primary & muted contrast checks on light surface
+      expect(getContrastRatio(sakuraPaper.inkMutedLight, sakuraPaper.tintLight)).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(sakuraPaper.primary, sakuraPaper.surfaceLight)).toBeGreaterThanOrEqual(4.5);
+      for (const id of ["golden_sunset", "mint_soda", "forest_mist"]) {
+        const p = MULTI_COLOR_PALETTES.find((x) => x.id === id)!;
+        expect(getContrastRatio(p.primary, p.surfaceLight)).toBeGreaterThanOrEqual(4.5);
+      }
+
       document.documentElement.setAttribute("data-color-mode", "light");
+    });
+
+    it("guarantees WCAG AA >= 4.5:1 across all 3 MAC_THEMES for body, code, and accent-on-surface", () => {
+      expect(MAC_THEMES.length).toBe(3);
+      for (const theme of MAC_THEMES) {
+        const report = evaluatePaletteContrast(theme.id);
+        expect(report.bodyRatio).toBeGreaterThanOrEqual(4.5);
+        expect(report.bodySafe).toBe(true);
+        expect(report.codeRatio).toBeGreaterThanOrEqual(4.5);
+        expect(report.codeSafe).toBe(true);
+        expect(report.accentRatio).toBeGreaterThanOrEqual(4.5);
+        expect(report.accentSafe).toBe(true);
+        expect(getContrastRatio(theme.tokens.accent, theme.tokens.surface)).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it("applies and clears partition skin CSS variables cleanly", () => {
+      applyPartitionSkin({
+        sidebarBgUrl: "https://example.com/side.jpg",
+        sidebarOpacity: 45,
+        sidebarBlur: 6,
+        mainBgUrl: "radial-gradient(circle, rgba(169,75,99,0.12), transparent)",
+        mainOpacity: 25,
+        mainBlur: 2,
+        activeAccent: "#9A4E12",
+      });
+      const rootStyle = document.documentElement.style;
+      expect(rootStyle.getPropertyValue("--rin-sidebar-bg-img")).toBe("url('https://example.com/side.jpg')");
+      expect(rootStyle.getPropertyValue("--rin-sidebar-bg-opacity")).toBe("0.45");
+      expect(rootStyle.getPropertyValue("--rin-sidebar-bg-blur")).toBe("6px");
+      expect(rootStyle.getPropertyValue("--rin-main-bg-img")).toBe("radial-gradient(circle, rgba(169,75,99,0.12), transparent)");
+      expect(rootStyle.getPropertyValue("--rin-main-bg-opacity")).toBe("0.25");
+      expect(rootStyle.getPropertyValue("--rin-main-bg-blur")).toBe("2px");
+      expect(rootStyle.getPropertyValue("--rin-nav-accent-rgb")).toBe("154 78 18");
+
+      applyPartitionSkin({});
+      expect(rootStyle.getPropertyValue("--rin-sidebar-bg-img")).toBe("none");
+      expect(rootStyle.getPropertyValue("--rin-sidebar-bg-opacity")).toBe("0");
+      expect(rootStyle.getPropertyValue("--rin-main-bg-img")).toBe("none");
+      expect(rootStyle.getPropertyValue("--rin-nav-accent-rgb")).toBe("");
+    });
+
+    it("debounces theme-transitioning class cleanup on rapid setThemeMode toggles", () => {
+      setThemeMode("dark");
+      setThemeMode("dusk");
+      setThemeMode("light");
+      expect(document.documentElement.classList.contains("theme-transitioning")).toBe(true);
+      expect(document.documentElement.getAttribute("data-color-mode")).toBe("light");
     });
 
     it("uses sakura_paper as calm fallback when applyThemeColor receives undefined", () => {
       document.documentElement.setAttribute("data-color-mode", "light");
       applyThemeColor(undefined);
-      expect(document.documentElement.style.getPropertyValue("--theme-rgb")).toBe("216 122 144");
+      expect(document.documentElement.style.getPropertyValue("--theme-rgb")).toBe("169 75 99");
       expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("253 251 252");
       expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("45 38 40");
     });

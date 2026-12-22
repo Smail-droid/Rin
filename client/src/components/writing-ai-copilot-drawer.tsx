@@ -78,7 +78,7 @@ export function WritingAICopilotDrawer({
       try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     }
     return null;
   };
@@ -89,7 +89,7 @@ export function WritingAICopilotDrawer({
       const saved = localStorage.getItem("rin_ai_prompt_presets");
       const fromLocal = saved ? parseDrawerPresets(saved) : null;
       if (fromLocal) return fromLocal;
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return [
       { id: "preset_tech_std", stage: "tech", name: "教程技术命令提炼", prompt: "请提取核心执行命令与配置..." },
       { id: "preset_format_std", stage: "format", name: "文章正文直接排版整理", prompt: "请规范标题层级与中英空格..." },
@@ -178,7 +178,7 @@ export function WritingAICopilotDrawer({
             setPromptPresets(serverPresets);
             try {
               localStorage.setItem("rin_ai_prompt_presets", JSON.stringify(serverPresets));
-            } catch {}
+            } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
           }
         }
       });
@@ -190,7 +190,7 @@ export function WritingAICopilotDrawer({
     const serialized = JSON.stringify(next);
     try {
       localStorage.setItem("rin_ai_prompt_presets", serialized);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     try {
       const updateRes = await client.config.update("server", {
         "ai_summary.prompt_presets": serialized,
@@ -521,7 +521,7 @@ export function WritingAICopilotDrawer({
                 onClick={() => setAiSettingsOpen((prev) => !prev)}
                 className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
                   aiSettingsOpen
-                    ? "bg-theme text-white shadow-2xs"
+                    ? "bg-theme text-white shadow-sm"
                     : "text-neutral-400 hover:bg-neutral-100 hover:text-theme dark:hover:bg-white/5"
                 }`}
                 title="AI 模型与服务商就地配置"
@@ -704,7 +704,7 @@ export function WritingAICopilotDrawer({
                   type="button"
                   onClick={handleSaveAndTestAI}
                   disabled={testingAi}
-                  className="px-4 py-2 rounded-xl bg-theme text-white text-xs font-bold shadow-xs hover:bg-theme-hover active:scale-95 transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   {testingAi ? <i className="ri-loader-4-line animate-spin" /> : <i className="ri-shield-check-line" />}
                   <span>{testingAi ? "测试中..." : "保存并测试连通性"}</span>
@@ -719,7 +719,7 @@ export function WritingAICopilotDrawer({
               onClick={() => setActiveTab("chat")}
               className={`flex-1 flex items-center justify-center gap-1.5 rounded-xl py-1 text-xs font-semibold transition ${
                 activeTab === "chat"
-                  ? "bg-theme text-white shadow-2xs"
+                  ? "bg-theme text-white shadow-sm"
                   : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
               }`}
             >
@@ -731,7 +731,7 @@ export function WritingAICopilotDrawer({
               onClick={() => setActiveTab("presets")}
               className={`flex-1 flex items-center justify-center gap-1.5 rounded-xl py-1 text-xs font-semibold transition ${
                 activeTab === "presets"
-                  ? "bg-theme text-white shadow-2xs"
+                  ? "bg-theme text-white shadow-sm"
                   : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
               }`}
             >
@@ -743,7 +743,7 @@ export function WritingAICopilotDrawer({
               onClick={() => setActiveTab("pipeline")}
               className={`flex-1 flex items-center justify-center gap-1.5 rounded-xl py-1 text-xs font-semibold transition ${
                 activeTab === "pipeline"
-                  ? "bg-theme text-white shadow-2xs"
+                  ? "bg-theme text-white shadow-sm"
                   : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
               }`}
             >
@@ -754,7 +754,7 @@ export function WritingAICopilotDrawer({
 
           {/* Notification Toast */}
           {copiedToast && (
-            <div className="mx-3 mt-1.5 rounded-lg bg-theme text-white px-2.5 py-1 text-xs font-semibold shadow-xs text-center ani-show">
+            <div className="mx-3 mt-1.5 rounded-lg bg-theme text-white px-2.5 py-1 text-xs font-semibold shadow-sm text-center ani-show">
               {copiedToast}
             </div>
           )}
@@ -776,7 +776,7 @@ export function WritingAICopilotDrawer({
                       }}
                       className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold transition select-none ${
                         isSelected
-                          ? "bg-theme text-white shadow-2xs"
+                          ? "bg-theme text-white shadow-sm"
                           : "bg-black/5 text-neutral-600 hover:bg-theme/10 hover:text-theme dark:bg-white/5 dark:text-neutral-300"
                       }`}
                       title={persona.systemInstruction}
@@ -828,8 +828,8 @@ export function WritingAICopilotDrawer({
                     <div
                       className={`group relative max-w-[92%] rounded-2xl p-3 text-xs leading-relaxed ${
                         msg.role === "user"
-                          ? "bg-theme text-white rounded-br-none shadow-2xs"
-                          : "bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/5 rounded-bl-none t-primary shadow-2xs"
+                          ? "bg-theme text-white rounded-br-none shadow-sm"
+                          : "bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/5 rounded-bl-none t-primary shadow-sm"
                       }`}
                     >
                       {msg.role === "assistant" ? (
@@ -908,7 +908,7 @@ export function WritingAICopilotDrawer({
                     <button
                       type="submit"
                       disabled={chatLoading || !inputQuestion.trim()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-4 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-theme-hover disabled:opacity-50 transition"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-4 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-theme-hover disabled:opacity-50 transition"
                     >
                       <i className="ri-send-plane-fill" />
                       <span>发送</span>
@@ -1027,7 +1027,7 @@ export function WritingAICopilotDrawer({
                         key={st.id}
                         className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer select-none transition ${
                           isChecked
-                            ? "border-theme bg-theme/5 shadow-2xs"
+                            ? "border-theme bg-theme/5 shadow-sm"
                             : "border-black/5 bg-black/[0.015] hover:border-black/10 dark:border-white/5"
                         }`}
                       >
@@ -1052,7 +1052,7 @@ export function WritingAICopilotDrawer({
                   type="button"
                   onClick={handleRunPipeline}
                   disabled={pipelineLoading || !articleContent.trim() || pipelineStages.length === 0}
-                  className="mt-3 w-full rounded-xl bg-theme py-2.5 text-xs font-bold text-white shadow-xs hover:bg-theme-hover disabled:opacity-50 transition flex items-center justify-center gap-2"
+                  className="mt-3 w-full rounded-xl bg-theme py-2.5 text-xs font-bold text-white shadow-sm hover:bg-theme-hover disabled:opacity-50 transition flex items-center justify-center gap-2"
                 >
                   {pipelineLoading ? (
                     <>
@@ -1088,7 +1088,7 @@ export function WritingAICopilotDrawer({
                                 navigator.clipboard.writeText(pipelineResult.summary || "");
                                 showToast("已复制摘要纯文本！");
                               }}
-                              className="rounded-md bg-w px-2 py-0.5 text-[10px] font-semibold text-theme border border-theme/20 shadow-2xs"
+                              className="rounded-md bg-w px-2 py-0.5 text-[10px] font-semibold text-theme border border-theme/20 shadow-sm"
                             >
                               仅复制摘要
                             </button>
@@ -1100,7 +1100,7 @@ export function WritingAICopilotDrawer({
                                   showToast("已填入文章简介！");
                                 }
                               }}
-                              className="rounded-md bg-theme px-2 py-0.5 text-[10px] font-semibold text-white shadow-2xs"
+                              className="rounded-md bg-theme px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm"
                             >
                               应用为简介
                             </button>
@@ -1126,7 +1126,7 @@ export function WritingAICopilotDrawer({
                             navigator.clipboard.writeText(pipelineResult.result);
                             showToast("已复制正文纯 Markdown！");
                           }}
-                          className="rounded-md bg-w px-2 py-0.5 text-[10px] font-semibold t-primary border border-black/10 shadow-2xs hover:bg-neutral-100 dark:border-white/10"
+                          className="rounded-md bg-w px-2 py-0.5 text-[10px] font-semibold t-primary border border-black/10 shadow-sm hover:bg-neutral-100 dark:border-white/10"
                         >
                           仅复制正文
                         </button>
@@ -1136,7 +1136,7 @@ export function WritingAICopilotDrawer({
                             onReplaceContent(pipelineResult.result);
                             showToast("已替换正文！可按 Ctrl+Z 撤销");
                           }}
-                          className="rounded-md bg-theme px-2 py-0.5 text-[10px] font-semibold text-white shadow-2xs hover:bg-theme-hover"
+                          className="rounded-md bg-theme px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm hover:bg-theme-hover"
                         >
                           替换正文
                         </button>

@@ -169,7 +169,7 @@ export function UnifiedCommentComposer({
   return (
     <div
       className={`relative border border-black/10 bg-w dark:border-white/10 transition-all ${
-        compact ? "rounded-2xl p-3 sm:p-4 shadow-xs" : "rounded-3xl p-4 sm:p-6 shadow-md"
+        compact ? "rounded-2xl p-3 sm:p-4 shadow-sm" : "rounded-3xl p-4 sm:p-6 shadow-md"
       }`}
     >
       {!compact ? (
@@ -181,7 +181,7 @@ export function UnifiedCommentComposer({
         <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-black/5 dark:border-white/5">
           <div className="flex items-center gap-2.5">
             <div
-              className={`relative shrink-0 bg-black/[0.03] p-0.5 shadow-xs ring-2 ring-theme/20 dark:bg-white/[0.04] overflow-hidden ${
+              className={`relative shrink-0 bg-black/[0.03] p-0.5 shadow-sm ring-2 ring-theme/20 dark:bg-white/[0.04] overflow-hidden ${
                 compact ? "h-9 w-9 rounded-xl" : "h-11 w-11 rounded-2xl"
               }`}
             >
@@ -392,7 +392,7 @@ export function CommentContentRenderer({ content }: { content: string }) {
           }
           const codeText = codeLines.join("\n");
           return (
-            <div key={index} className="my-2 rounded-xl border border-black/10 dark:border-white/10 overflow-hidden bg-[#1e1e1e] text-[#d4d4d4] font-mono text-xs shadow-xs">
+            <div key={index} className="my-2 rounded-xl border border-black/10 dark:border-white/10 overflow-hidden bg-[#1e1e1e] text-[#d4d4d4] font-mono text-xs shadow-sm">
               <div className="flex items-center justify-between px-3 py-1.5 bg-black/30 border-b border-white/5 select-none">
                 <div className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-rose-500/80 inline-block" />
@@ -641,7 +641,7 @@ export function GalleryComments({
     <div className="w-full max-w-4xl mx-auto my-8 px-2 sm:px-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-black/5 dark:border-white/5">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-theme/10 text-theme text-lg shadow-2xs">
+          <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-theme/10 text-theme text-lg shadow-sm">
             <i className="ri-chat-heart-line" />
           </span>
           <div>

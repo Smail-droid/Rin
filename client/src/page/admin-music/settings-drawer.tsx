@@ -38,7 +38,7 @@ export function MusicSettingsDrawer({
   if (!expanded) return null;
 
   return (
-    <div className="p-4 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-xs space-y-4 ani-show">
+    <div className="p-4 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-sm space-y-4 ani-show">
       <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
         <span className="font-bold text-xs t-primary">电台运行参数</span>
         <button

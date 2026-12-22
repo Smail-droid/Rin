@@ -5,6 +5,7 @@ import { defaultClientConfig } from "../state/config";
 import {
   applyCustomPalettes,
   applyGalleryTiltDegree,
+  applyPartitionSkin,
   applyThemeColor,
   applyThemeCustomCursor,
   applyThemeFontFamily,
@@ -18,8 +19,7 @@ import { readBootstrappedClientConfig } from "./bootstrap-config";
 import { client } from "./runtime";
 
 function applyViewportScaling() {
-  const highResolutionThreshold = 2560;
-  document.documentElement.style.fontSize = window.screen.width >= highResolutionThreshold ? "125%" : "100%";
+  document.documentElement.style.fontSize = "100%";
 }
 
 type AppliedDomSnapshot = {
@@ -37,6 +37,7 @@ type AppliedDomSnapshot = {
   tiltDegree?: number;
   customPalettes?: string;
   customPalettesEnabled?: boolean;
+  partitionSkin?: string;
 };
 
 /** 增量脏检查应用 DOM/CSS 副作用，避免改一个颜色时重刷全站字体/字号/壁纸引发整页重排 */
@@ -53,7 +54,7 @@ function applyDomConfigIncremental(nextConfig: Record<string, unknown>, prev: Ap
 
   const color = typeof nextConfig["theme.color"] === "string" ? nextConfig["theme.color"] : undefined;
   const secondary = typeof nextConfig["theme.secondary_color"] === "string" ? nextConfig["theme.secondary_color"] : undefined;
-  const preset = typeof nextConfig["theme.preset"] === "string" ? nextConfig["theme.preset"] : "mac_default";
+  const preset = typeof nextConfig["theme.preset"] === "string" ? nextConfig["theme.preset"] : "sakura_paper";
 
   if (
     customPalettesRaw !== prev.customPalettes ||
@@ -62,6 +63,17 @@ function applyDomConfigIncremental(nextConfig: Record<string, unknown>, prev: Ap
     prev.customPalettes = customPalettesRaw;
     prev.customPalettesEnabled = customPalettesEnabled;
     applyCustomPalettes(customPalettesRaw, customPalettesEnabled);
+  }
+
+  const partitionSkinRaw =
+    typeof nextConfig["theme.partition_skin"] === "string"
+      ? nextConfig["theme.partition_skin"]
+      : nextConfig["theme.partition_skin"]
+      ? JSON.stringify(nextConfig["theme.partition_skin"])
+      : "";
+  if (partitionSkinRaw !== prev.partitionSkin) {
+    prev.partitionSkin = partitionSkinRaw;
+    applyPartitionSkin(partitionSkinRaw);
   }
 
   if (color !== prev.color || secondary !== prev.secondary || preset !== prev.preset) {
@@ -138,7 +150,7 @@ export function useAppBootstrap() {
       if (cached) {
         return JSON.parse(cached);
       }
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return undefined;
   });
   const [config, setConfig] = useState<ConfigWrapper>(new ConfigWrapper({}, new Map()));
@@ -152,7 +164,11 @@ export function useAppBootstrap() {
 
     const updateClientConfig = (nextConfig: Record<string, unknown>, writeSession = true) => {
       if (writeSession) {
-        sessionStorage.setItem("config", JSON.stringify(nextConfig));
+        try {
+          sessionStorage.setItem("config", JSON.stringify(nextConfig));
+        } catch (err) {
+          console.warn("[bootstrap] Failed to cache client config:", err);
+        }
       }
       setConfig(new ConfigWrapper(nextConfig, defaultClientConfig));
       applyDomConfigIncremental(nextConfig, appliedDomRef.current);
@@ -168,17 +184,17 @@ export function useAppBootstrap() {
         };
         try {
           sessionStorage.setItem("cached_profile", JSON.stringify(nextProfile));
-        } catch {}
+        } catch (err) {
+          console.warn("[bootstrap] Failed to cache profile:", err);
+        }
         setProfile(nextProfile);
       } else if (error) {
         try {
-          const cached = sessionStorage.getItem("cached_profile") || localStorage.getItem("cached_profile");
-          if (cached) {
-            setProfile(JSON.parse(cached));
-            return;
-          }
           sessionStorage.removeItem("cached_profile");
-        } catch {}
+          localStorage.removeItem("cached_profile");
+        } catch (err) {
+          console.warn("[bootstrap] Failed to clear stale profile cache:", err);
+        }
         setProfile(null);
       }
     });
@@ -192,7 +208,7 @@ export function useAppBootstrap() {
       try {
         const configObject = JSON.parse(cachedConfig) as Record<string, unknown>;
         updateClientConfig(configObject, false);
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     }
 
     // 异步向边缘服务端同步最新的 D1 真实配置（以服务端权威配置为主，仅叠加显式会话级访客覆盖）
@@ -209,7 +225,7 @@ export function useAppBootstrap() {
                 merged = { ...merged, ...parsed };
               }
             }
-          } catch {}
+          } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
           updateClientConfig(merged, true);
         }
       })
@@ -221,7 +237,7 @@ export function useAppBootstrap() {
         try {
           const configObject = JSON.parse(cached) as Record<string, unknown>;
           updateClientConfig(configObject, false);
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
       }
     };
     window.addEventListener("rin:config-updated", handleConfigEvent);

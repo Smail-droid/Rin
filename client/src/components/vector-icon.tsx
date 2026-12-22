@@ -1,4 +1,6 @@
-const EMOJI_TO_REMIX_ICON: Record<string, string> = {
+import type { ComponentPropsWithoutRef } from "react";
+
+const EMOJI_TO_REMIX_ICON: Readonly<Record<string, string>> = {
   "🐾": "ri-user-smile-line",
   "🐱": "ri-user-smile-line",
   "🐶": "ri-user-smile-line",
@@ -36,35 +38,43 @@ const EMOJI_TO_REMIX_ICON: Record<string, string> = {
   "📜": "ri-file-list-3-line",
 };
 
+const EMOJI_PATTERN = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+
+export interface VectorIconProps extends Omit<ComponentPropsWithoutRef<"i">, "aria-hidden"> {
+  name?: string | null;
+  fallback?: string;
+}
+
+function resolveVectorIconClass(name: string | null | undefined, fallback: string): string {
+  const iconStr = (name ?? "").trim();
+  if (!iconStr) {
+    return fallback;
+  }
+
+  if (iconStr.startsWith("ri-")) {
+    return iconStr;
+  }
+
+  const mapped = EMOJI_TO_REMIX_ICON[iconStr];
+  if (mapped) {
+    return mapped;
+  }
+
+  if (EMOJI_PATTERN.test(iconStr)) {
+    return fallback;
+  }
+
+  return fallback;
+}
+
 export function VectorIcon({
   name,
   fallback = "ri-sparkling-2-line",
   className = "",
-}: {
-  name?: string | null;
-  fallback?: string;
-  className?: string;
-}) {
-  const iconStr = (name || "").trim();
-  if (!iconStr) {
-    return <i className={`${fallback} ${className}`} />;
-  }
+  ...rest
+}: VectorIconProps) {
+  const iconClass = resolveVectorIconClass(name, fallback);
+  const mergedClassName = className ? `${iconClass} ${className}`.trim() : iconClass;
 
-  // If already a remix icon class
-  if (iconStr.startsWith("ri-")) {
-    return <i className={`${iconStr} ${className}`} />;
-  }
-
-  // If mapped from an emoji
-  const mapped = EMOJI_TO_REMIX_ICON[iconStr];
-  if (mapped) {
-    return <i className={`${mapped} ${className}`} />;
-  }
-
-  // If contains emoji/unicode characters, sanitize to fallback vector icon
-  if (/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(iconStr)) {
-    return <i className={`${fallback} ${className}`} />;
-  }
-
-  return <i className={`${fallback} ${className}`} />;
+  return <i {...rest} className={mergedClassName} aria-hidden="true" />;
 }

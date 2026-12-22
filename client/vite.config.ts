@@ -89,13 +89,16 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
-      // Output visualizer stats file
-      visualizer({
-        filename: '../dist/client/stats.html',
-        gzipSize: true,
-        brotliSize: true,
-        open: !isDev && process.env.RIN_ANALYZE === 'true'
-      })
+      ...(process.env.RIN_ANALYZE === 'true'
+        ? [
+            visualizer({
+              filename: '../.analyze/stats.html',
+              gzipSize: true,
+              brotliSize: true,
+              open: !isDev,
+            }),
+          ]
+        : []),
     ],
     server: {
       proxy: {

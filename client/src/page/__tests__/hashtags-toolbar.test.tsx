@@ -71,7 +71,7 @@ afterEach(() => {
   try {
     localStorage.clear();
     sessionStorage.clear();
-  } catch {}
+  } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 });
 
 const sampleTags = [
@@ -147,9 +147,10 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     expect(toolbar?.contains(searchInput)).toBe(true);
     expect(getByRole("button", { name: /最新/ }).isConnected).toBe(true);
     expect(getByRole("button", { name: /热门/ }).isConnected).toBe(true);
-    expect(getByRole("button", { name: /素雅描边/ }).isConnected).toBe(true);
-    expect(getByRole("button", { name: /晶透书签/ }).isConnected).toBe(true);
-    expect(getByRole("button", { name: /极简排印/ }).isConnected).toBe(true);
+    // Redundant cloud style switcher removed; unified Morandi matte floating tag cloud
+    expect(queryByRole("button", { name: /素雅描边/ })).toBeNull();
+    expect(queryByRole("button", { name: /晶透书签/ })).toBeNull();
+    expect(queryByRole("button", { name: /极简排印/ })).toBeNull();
 
     // Visitor cannot see admin-only controls
     expect(queryByRole("button", { name: /表格/ })).toBeNull();
@@ -163,10 +164,10 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
       { timeout: 5000 },
     );
 
-    // Default calm hairline pill styling on tags
+    // Unified Morandi matte floating tag styling
     const designLink = getByText("DesignSystem").closest("a");
-    expect(designLink?.className).toContain("border-[rgb(var(--rin-hairline-rgb))]");
-    expect(designLink?.className).toContain("bg-[rgb(var(--rin-surface-rgb))]");
+    expect(designLink?.className).toContain("me-tag");
+    expect(designLink?.className).toMatch(/tag-cloud-drift-/);
     expect(getByText("Cloudflare").isConnected).toBe(true);
   }, 15000);
 

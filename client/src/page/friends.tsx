@@ -106,7 +106,9 @@ export function parseNodeSeekPastedText(text: string): {
                     bio: typeof d.bio === "string" && d.bio.trim() ? d.bio.trim() : undefined,
                 };
             }
-        } catch {}
+        } catch (err) {
+            console.warn("Failed to parse NodeSeek JSON candidate:", err);
+        }
     }
 
     // 2. 字段级数值抽取（兼容 DevTools 键值对拷贝与前台网页划选文本）
@@ -191,7 +193,9 @@ export function sanitizeAvatarUrl(url: string | null | undefined): string {
         let raw = generalWeservMatch[1];
         try {
             raw = decodeURIComponent(raw);
-        } catch {}
+        } catch (err) {
+            console.warn("Failed to decode weserv avatar URL:", err);
+        }
         if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
             raw = `https://${raw}`;
         }
@@ -214,7 +218,9 @@ export async function fetchClientAvatarBase64(uid: string): Promise<string | nul
                 reader.readAsDataURL(blob);
             });
         }
-    } catch {}
+    } catch (err) {
+        console.warn("Failed to fetch client avatar base64:", err);
+    }
     return null;
 }
 
@@ -254,7 +260,9 @@ export async function fetchClientSideNsDetail(uid: string): Promise<NodeSeekUser
             const data = await res.json();
             if (data?.detail) return normalizeNsDetail(data.detail);
         }
-    } catch {}
+    } catch (err) {
+        console.warn("Direct NodeSeek detail fetch failed:", err);
+    }
 
     // 2. 浏览器受同源 CORS 限制时，通过公用无头代理穿透直读
     try {
@@ -266,7 +274,9 @@ export async function fetchClientSideNsDetail(uid: string): Promise<NodeSeekUser
             const parsed = JSON.parse(clean);
             if (parsed?.detail) return normalizeNsDetail(parsed.detail);
         }
-    } catch {}
+    } catch (err) {
+        console.warn("Microlink NodeSeek detail fetch failed:", err);
+    }
 
     return null;
 }
@@ -316,7 +326,9 @@ export function parseFriendCategory(
                 if (k === "ns" && v) {
                     try {
                         nsData = JSON.parse(decodeURIComponent(v));
-                    } catch {}
+                    } catch (err) {
+                        console.warn("Failed to parse friend nsData metadata:", err);
+                    }
                 }
             }
         });
@@ -472,7 +484,9 @@ export function formatFriendDesc(
         if (meta.nsData) {
             try {
                 metaParts.push(`ns:${encodeURIComponent(JSON.stringify(meta.nsData))}`);
-            } catch {}
+            } catch (err) {
+                console.warn("Failed to serialize friend nsData metadata:", err);
+            }
         }
     }
     const metaStr = metaParts.length > 0 ? `<!--${metaParts.join("|")}-->` : "";
@@ -528,7 +542,8 @@ export function FriendsPage() {
             const saved = localStorage.getItem("rin_friends_view_style");
             if (saved === "compact" || saved === "polaroid") return saved;
             return "card";
-        } catch {
+        } catch (err) {
+            console.warn("Failed to read friends view style from localStorage:", err);
             return "card";
         }
     });
@@ -620,14 +635,14 @@ export function FriendsPage() {
                     setNsUserData(finalNsDetail);
                     if (finalNsDetail.member_name) {
                         setFormName(finalNsDetail.member_name);
-                        setExtractBtnFeedback(`✓ 已识别: ${finalNsDetail.member_name}`);
+                        setExtractBtnFeedback(`已识别: ${finalNsDetail.member_name}`);
                     }
                     if (finalNsDetail.bio && !formDesc) {
                         setFormDesc(finalNsDetail.bio.trim().slice(0, 200));
                     }
                 } else if (data.inferredName && (!formName || formName.includes("NodeSeek#"))) {
                     setFormName(data.inferredName);
-                    setExtractBtnFeedback(`✓ 已识别: ${data.inferredName}`);
+                    setExtractBtnFeedback(`已识别: ${data.inferredName}`);
                 }
                 if (data.suggestedDesc && !formDesc) {
                     setFormDesc(data.suggestedDesc);
@@ -771,7 +786,9 @@ export function FriendsPage() {
         setViewStyle(style);
         try {
             localStorage.setItem("rin_friends_view_style", style);
-        } catch {}
+        } catch (err) {
+            console.warn("Failed to persist friends view style:", err);
+        }
     };
 
     const handleApprove = async (id: number) => {
@@ -978,7 +995,9 @@ export function FriendsPage() {
                     });
                     successCount++;
                 }
-            } catch {}
+            } catch (err) {
+                console.warn(`Batch refresh failed for friend ${f.id}:`, err);
+            }
         }
         setIsBatchRefreshing(false);
         setBatchProgress(null);
@@ -1051,7 +1070,7 @@ export function FriendsPage() {
                         <button
                             type="button"
                             onClick={() => setIsAddModalOpen(true)}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-theme px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-theme-hover transition active:scale-95 cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-theme px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover transition active:scale-95 cursor-pointer whitespace-nowrap"
                         >
                             <i className="ri-add-line text-sm" />
                             <span>
@@ -1080,7 +1099,7 @@ export function FriendsPage() {
                                 onClick={() => setActiveCategory(cat)}
                                 className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition cursor-pointer ${
                                     isActive
-                                        ? "bg-theme text-white shadow-2xs font-semibold"
+                                        ? "bg-theme text-white shadow-sm font-semibold"
                                         : "border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:border-theme/40"
                                 }`}
                             >
@@ -1127,7 +1146,7 @@ export function FriendsPage() {
                     <div
                         role="group"
                         aria-label="视图切换"
-                        className="inline-flex items-center p-0.5 rounded-full bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] shrink-0"
+                        className="inline-flex items-center bg-ink/[0.05] p-0.5 rounded-lg border border-hairline/70 shrink-0"
                     >
                         {[
                             { id: "card" as const, label: "横版名片", icon: "ri-layout-grid-line" },
@@ -1137,11 +1156,12 @@ export function FriendsPage() {
                             <button
                                 key={modeOpt.id}
                                 type="button"
+                                aria-pressed={viewStyle === modeOpt.id}
                                 onClick={() => handleViewStyleChange(modeOpt.id)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer whitespace-nowrap ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap ${
                                     viewStyle === modeOpt.id
-                                        ? "bg-theme text-white shadow-2xs font-semibold"
-                                        : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
+                                        ? "bg-surface text-ink shadow-sm font-semibold"
+                                        : "text-ink-muted hover:text-ink"
                                 }`}
                                 title={modeOpt.label}
                             >
@@ -1167,18 +1187,20 @@ export function FriendsPage() {
                                 <button
                                     type="button"
                                     onClick={() => handleApprove(p.id)}
-                                    className="text-emerald-600 hover:text-emerald-700 font-bold ml-1 cursor-pointer"
+                                    className="inline-flex items-center justify-center text-emerald-600 hover:text-emerald-700 font-bold ml-1 cursor-pointer"
                                     title="通过审核"
+                                    aria-label={`通过 ${p.name} 的友链申请`}
                                 >
-                                    ✓
+                                    <i className="ri-check-line text-sm" />
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => handleReject(p.id)}
-                                    className="text-rose-500 hover:text-rose-600 font-bold ml-1 cursor-pointer"
+                                    className="inline-flex items-center justify-center text-rose-500 hover:text-rose-600 font-bold ml-1 cursor-pointer"
                                     title="拒绝申请"
+                                    aria-label={`拒绝 ${p.name} 的友链申请`}
                                 >
-                                    ✕
+                                    <i className="ri-close-line text-sm" />
                                 </button>
                             </div>
                         ))}
@@ -1216,7 +1238,7 @@ export function FriendsPage() {
                     ))}
                 </div>
             ) : viewStyle === "polaroid" ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 items-start">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-start">
                     {filteredFriends.map((friend, idx) => (
                         <PolaroidFriendCard
                             key={friend.id}
@@ -1235,7 +1257,7 @@ export function FriendsPage() {
                     ))}
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 items-start">
                     {filteredFriends.map((friend, idx) => (
                         <FriendCard
                             key={friend.id}
@@ -1269,7 +1291,8 @@ export function FriendsPage() {
                     <button
                         type="button"
                         onClick={() => setIsAddModalOpen(false)}
-                        className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+                        className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer"
+                        aria-label="关闭弹窗"
                     >
                         <i className="ri-close-line text-lg" />
                     </button>
@@ -1336,8 +1359,9 @@ export function FriendsPage() {
                         <div className="flex items-center justify-between mb-1">
                             <label className="text-neutral-500">NodeSeek 空间或数字 UID (选填)</label>
                             {extractBtnFeedback && (
-                                <span className="text-[11px] text-emerald-600 font-bold animate-fade-in">
-                                    {extractBtnFeedback}
+                                <span className="inline-flex items-center gap-0.5 text-[11px] text-emerald-600 font-bold animate-fade-in">
+                                    <i className="ri-check-line text-xs" />
+                                    <span>{extractBtnFeedback}</span>
                                 </span>
                             )}
                         </div>
@@ -1603,7 +1627,9 @@ function useFriendNsRefresh(
                             };
                         }
                     }
-                } catch {}
+                } catch (err) {
+                    console.warn("Failed to read NodeSeek data from clipboard:", err);
+                }
             }
 
             // 头像处理：优先使用服务端转存好的 R2 链接 (带时间戳刷新防缓存)；如果服务端没有成功写 R2，则使用官方直链回退
@@ -1619,7 +1645,9 @@ function useFriendNsRefresh(
                 if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
                     try {
                         await navigator.clipboard.writeText(apiHintUrl);
-                    } catch {}
+                    } catch (err) {
+                        console.warn("Failed to copy NodeSeek API URL to clipboard:", err);
+                    }
                 }
 
                 // 自动打开接口新标签（在用户的正常浏览器环境中秒开）
@@ -1658,7 +1686,9 @@ function useFriendNsRefresh(
                                 setTimeout(() => setRefreshNsDone(false), 2500);
                             }
                         }
-                    } catch {}
+                    } catch (err) {
+                        console.warn("Failed to sync NodeSeek data on window focus:", err);
+                    }
                 };
                 window.addEventListener("focus", onWindowFocusBack);
             }
@@ -1806,12 +1836,12 @@ function FriendCard({
     const canExpandDesc = displayDesc.length > 68;
 
     return (
-        <article className="group relative p-4 rounded-2xl bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] shadow-2xs hover:border-theme/40 hover:shadow-md transition-all duration-200 flex flex-col justify-between font-sans">
+        <article className="group relative p-3.5 rounded-2xl bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] shadow-sm hover:border-theme/40 hover:shadow-md transition-all duration-200 flex flex-col font-sans">
             {/* 顶角悬浮管理微胶囊 */}
             {profile?.permission ? (
                 <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity bg-[rgb(var(--rin-elevated-rgb))] p-0.5 rounded-xl border border-[rgb(var(--rin-hairline-rgb))] shadow-xs"
+                    className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity bg-[rgb(var(--rin-elevated-rgb))] p-0.5 rounded-xl border border-[rgb(var(--rin-hairline-rgb))] shadow-sm"
                 >
                     {uid ? (
                         <button
@@ -1820,6 +1850,7 @@ function FriendCard({
                             disabled={isRefreshingNs}
                             className="h-6 w-6 rounded-lg flex items-center justify-center text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 transition cursor-pointer"
                             title={refreshNsDone ? "更正成功！" : "更正/同步坛友资产"}
+                            aria-label="更正或同步坛友资产"
                         >
                             <i className={`ri-refresh-line text-xs ${isRefreshingNs ? "animate-spin" : ""}`} />
                         </button>
@@ -1829,6 +1860,7 @@ function FriendCard({
                         onClick={onEdit}
                         className="h-6 w-6 rounded-lg flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
                         title="编辑友链"
+                        aria-label={`编辑友链 ${displayName}`}
                     >
                         <i className="ri-edit-line text-xs" />
                     </button>
@@ -1837,6 +1869,7 @@ function FriendCard({
                         onClick={onDelete}
                         className="h-6 w-6 rounded-lg flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
                         title="删除友链"
+                        aria-label={`删除友链 ${displayName}`}
                     >
                         <i className="ri-delete-bin-line text-xs" />
                     </button>
@@ -1862,7 +1895,7 @@ function FriendCard({
                             src={sanitizeAvatarUrl(parsed.nsAvatar)}
                             alt="NodeSeek"
                             fallbackText="N"
-                            className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full object-cover border-2 border-[rgb(var(--rin-surface-rgb))] shadow-xs"
+                            className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full object-cover border-2 border-[rgb(var(--rin-surface-rgb))] shadow-sm"
                             title="NodeSeek 坛友认证"
                         />
                     ) : null}
@@ -1904,9 +1937,10 @@ function FriendCard({
                         href={safeHttpUrl(friend.url)}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme transition truncate block font-mono"
+                        className="inline-flex items-center gap-0.5 max-w-full text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme transition font-mono"
                     >
-                        {cleanHost} ↗
+                        <span className="truncate">{cleanHost}</span>
+                        <i className="ri-arrow-right-up-line text-[11px] shrink-0" aria-hidden="true" />
                     </a>
 
                     <div className="pt-0.5">
@@ -1933,7 +1967,7 @@ function FriendCard({
 
             {/* 底部发丝分隔线：单行紧凑 NodeSeek 元信息 + 待审/管理员排序 */}
             {(uid || nsData || friend.accepted === 0 || (profile?.permission && onReorder)) ? (
-                <div className="mt-3 pt-2.5 border-t border-[rgb(var(--rin-hairline-rgb)/0.65)] flex items-center justify-between gap-2">
+                <div className="mt-2.5 pt-2 border-t border-[rgb(var(--rin-hairline-rgb)/0.65)] flex items-center justify-between gap-2">
                     <NodeSeekMetaInline uid={uid} nsData={nsData} />
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1981,6 +2015,7 @@ function FriendCard({
                                     }}
                                     className="w-9 text-center rounded bg-[rgb(var(--rin-canvas-rgb))] border border-[rgb(var(--rin-hairline-rgb))] hover:border-theme focus:border-theme outline-none text-[10px] font-mono font-bold py-0.5"
                                     title="输入排序序号敲回车即时排序 (数字越小越靠前，0 为默认)"
+                                    aria-label={`${displayName} 排序序号`}
                                 />
                             </div>
                         ) : null}
@@ -2076,7 +2111,12 @@ function CompactFriendRow({
                         className="text-[10px] text-purple-600 dark:text-purple-400 hover:underline px-1 py-0.5 rounded cursor-pointer"
                         title="更正坛友资产"
                     >
-                        {isRefreshingNs ? "更正中" : refreshNsDone ? "✓ 已更正" : "更正"}
+                        {isRefreshingNs ? "更正中" : refreshNsDone ? (
+                            <span className="inline-flex items-center gap-0.5">
+                                <i className="ri-check-line text-xs" />
+                                <span>已更正</span>
+                            </span>
+                        ) : "更正"}
                     </button>
                 ) : null}
                 <a
@@ -2085,6 +2125,7 @@ function CompactFriendRow({
                     rel="noreferrer"
                     className="text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme p-1"
                     title="访问站点"
+                    aria-label={`访问 ${friend.name}`}
                 >
                     <i className="ri-external-link-line" />
                 </a>
@@ -2100,10 +2141,10 @@ function CompactFriendRow({
                                 </button>
                             </div>
                         ) : null}
-                        <button type="button" onClick={onEdit} className="text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme p-1 cursor-pointer" title="编辑">
+                        <button type="button" onClick={onEdit} className="text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme p-1 cursor-pointer" title="编辑" aria-label={`编辑友链 ${friend.name}`}>
                             <i className="ri-edit-line" />
                         </button>
-                        <button type="button" onClick={onDelete} className="text-[rgb(var(--rin-ink-muted-rgb))] hover:text-rose-500 p-1 cursor-pointer" title="删除">
+                        <button type="button" onClick={onDelete} className="text-[rgb(var(--rin-ink-muted-rgb))] hover:text-rose-500 p-1 cursor-pointer" title="删除" aria-label={`删除友链 ${friend.name}`}>
                             <i className="ri-delete-bin-line" />
                         </button>
                     </>
@@ -2141,12 +2182,12 @@ function PolaroidFriendCard({
     const tilt = index % 2 === 0 ? "hover:rotate-[0.6deg]" : "hover:-rotate-[0.6deg]";
 
     return (
-        <article className={`group relative pt-3.5 pb-3.5 px-3.5 sm:px-4 bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] shadow-xs hover:shadow-lg hover:border-theme/40 transition-all duration-300 rounded-2xl font-sans flex flex-col justify-between ${tilt}`}>
+        <article className={`group relative pt-3.5 pb-3.5 px-3.5 sm:px-4 bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] shadow-sm hover:shadow-lg hover:border-theme/40 transition-all duration-300 rounded-2xl font-sans flex flex-col ${tilt}`}>
             {/* 顶角悬浮管理微胶囊 */}
             {profile?.permission ? (
                 <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity bg-[rgb(var(--rin-elevated-rgb))] p-0.5 rounded-lg border border-[rgb(var(--rin-hairline-rgb))] shadow-xs"
+                    className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity bg-[rgb(var(--rin-elevated-rgb))] p-0.5 rounded-lg border border-[rgb(var(--rin-hairline-rgb))] shadow-sm"
                 >
                     {uid ? (
                         <button
@@ -2155,6 +2196,7 @@ function PolaroidFriendCard({
                             disabled={isRefreshingNs}
                             className="h-5 w-5 rounded flex items-center justify-center text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 transition cursor-pointer"
                             title={refreshNsDone ? "更正成功！" : "更正/同步坛友资产"}
+                            aria-label="更正或同步坛友资产"
                         >
                             <i className={`ri-refresh-line text-xs ${isRefreshingNs ? "animate-spin" : ""}`} />
                         </button>
@@ -2164,6 +2206,7 @@ function PolaroidFriendCard({
                         onClick={onEdit}
                         className="h-5 w-5 rounded flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
                         title="编辑友链"
+                        aria-label={`编辑友链 ${displayName}`}
                     >
                         <i className="ri-edit-line text-xs" />
                     </button>
@@ -2172,6 +2215,7 @@ function PolaroidFriendCard({
                         onClick={onDelete}
                         className="h-5 w-5 rounded flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
                         title="删除友链"
+                        aria-label={`删除友链 ${displayName}`}
                     >
                         <i className="ri-delete-bin-line text-xs" />
                     </button>
@@ -2437,7 +2481,8 @@ function EditFriendModal({
                 <button
                     type="button"
                     onClick={onClose}
-                    className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+                    className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer"
+                    aria-label="关闭编辑友链弹窗"
                 >
                     <i className="ri-close-line text-lg" />
                 </button>
@@ -2526,13 +2571,19 @@ function EditFriendModal({
                                                 return;
                                             }
                                         }
-                                    } catch {}
+                                    } catch (err) {
+                                        console.warn("Failed to read clipboard in EditFriendModal:", err);
+                                    }
                                 }
                                 // 2. 若剪贴板无数据，唤起官方接口并监听切回
                                 if (editUid) {
                                     const apiHintUrl = `https://www.nodeseek.com/api/account/getInfo/${editUid}?readme=1`;
                                     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-                                        try { await navigator.clipboard.writeText(apiHintUrl); } catch {}
+                                        try {
+                                            await navigator.clipboard.writeText(apiHintUrl);
+                                        } catch (err) {
+                                            console.warn("Failed to copy NodeSeek API URL in EditFriendModal:", err);
+                                        }
                                     }
                                     window.open(apiHintUrl, "_blank");
                                     const onFocusBack = async () => {
@@ -2546,7 +2597,9 @@ function EditFriendModal({
                                                 if (p.days !== undefined) setNsDays(p.days);
                                                 if (p.name && (!name || name.includes("NodeSeek#") || name.startsWith("UID:"))) setName(p.name);
                                             }
-                                        } catch {}
+                                        } catch (err) {
+                                            console.warn("Failed to sync NodeSeek data on focus in EditFriendModal:", err);
+                                        }
                                     };
                                     window.addEventListener("focus", onFocusBack);
                                 }
@@ -2570,7 +2623,10 @@ function EditFriendModal({
                             />
                         </div>
                         <div>
-                            <label className="block text-[11px] text-neutral-500 mb-0.5">鸡腿数 (🍗)</label>
+                            <label className="flex items-center gap-1 text-[11px] text-neutral-500 mb-0.5">
+                                <i className="ri-copper-coin-line text-amber-500 text-xs" />
+                                <span>鸡腿数</span>
+                            </label>
                             <input
                                 type="number"
                                 value={nsCoin}
@@ -2580,7 +2636,10 @@ function EditFriendModal({
                             />
                         </div>
                         <div>
-                            <label className="block text-[11px] text-neutral-500 mb-0.5">加入天数 (🕒)</label>
+                            <label className="flex items-center gap-1 text-[11px] text-neutral-500 mb-0.5">
+                                <i className="ri-time-line text-sky-500 text-xs" />
+                                <span>加入天数</span>
+                            </label>
                             <input
                                 type="number"
                                 value={nsDays}
@@ -2734,7 +2793,7 @@ function ManageCategoriesModal({
                     <i className="ri-folder-settings-line text-theme" />
                     <span>星廊分类自定义管理</span>
                 </div>
-                <button type="button" onClick={onClose} className="p-1 rounded text-neutral-400 hover:text-neutral-600">
+                <button type="button" onClick={onClose} className="p-1 rounded text-neutral-400 hover:text-neutral-600 cursor-pointer" aria-label="关闭分类管理弹窗">
                     <i className="ri-close-line text-lg" />
                 </button>
             </div>
@@ -2759,6 +2818,7 @@ function ManageCategoriesModal({
                             disabled={idx === 0}
                             className="p-1 rounded text-neutral-400 hover:text-theme disabled:opacity-30 cursor-pointer"
                             title="上移"
+                            aria-label={`上移分类 ${cat}`}
                         >
                             <i className="ri-arrow-up-line text-xs" />
                         </button>
@@ -2768,6 +2828,7 @@ function ManageCategoriesModal({
                             disabled={idx === categories.length - 1}
                             className="p-1 rounded text-neutral-400 hover:text-theme disabled:opacity-30 cursor-pointer"
                             title="下移"
+                            aria-label={`下移分类 ${cat}`}
                         >
                             <i className="ri-arrow-down-line text-xs" />
                         </button>
@@ -2777,6 +2838,7 @@ function ManageCategoriesModal({
                             disabled={categories.length <= 1}
                             className="p-1 rounded text-neutral-400 hover:text-rose-500 disabled:opacity-30 cursor-pointer"
                             title="删除分类"
+                            aria-label={`删除分类 ${cat}`}
                         >
                             <i className="ri-delete-bin-line text-xs" />
                         </button>
@@ -2813,7 +2875,7 @@ function ManageCategoriesModal({
                     type="button"
                     onClick={handleConfirmSave}
                     disabled={isSaving}
-                    className="px-4 py-1.5 rounded-xl bg-theme text-white font-bold shadow-xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer"
                 >
                     {isSaving ? "保存中..." : "保存生效"}
                 </button>

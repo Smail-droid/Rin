@@ -12,10 +12,7 @@ export function getStoredThemeMode(): ThemeMode {
   return "light";
 }
 
-export function isNightTime(): boolean {
-  const hour = new Date().getHours();
-  return hour >= 18 || hour < 6;
-}
+let transitionTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function resolveColorMode(mode: ThemeMode): ResolvedColorMode {
   if (mode === "light" || mode === "dusk" || mode === "dark") {
@@ -29,9 +26,13 @@ export function resolveColorMode(mode: ThemeMode): ResolvedColorMode {
 
 export function setThemeMode(mode: ThemeMode) {
   if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem("theme", mode);
-  } catch {}
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem("theme", mode);
+    } catch (err) {
+      console.warn("[darkModeUtils] Failed to persist theme preference:", err);
+    }
+  }
 
   const root = document.documentElement;
   root.classList.add("theme-transitioning");
@@ -43,9 +44,13 @@ export function setThemeMode(mode: ThemeMode) {
 
   window.dispatchEvent(new Event("colorSchemeChange"));
 
-  setTimeout(() => {
+  if (transitionTimer !== null) {
+    clearTimeout(transitionTimer);
+  }
+  transitionTimer = setTimeout(() => {
     root.classList.remove("theme-transitioning");
-  }, 380);
+    transitionTimer = null;
+  }, 420);
 }
 
 export function listenSystemMode() {

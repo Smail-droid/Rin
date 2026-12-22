@@ -1,6 +1,7 @@
 const DEFAULT_THEME_COLOR = "#fc466b";
-const DEFAULT_CALM_PRESET_ID = "sakura_paper";
-const DEFAULT_CALM_PRIMARY_COLOR = "#d87a90";
+export const DEFAULT_THEME_PRESET = "sakura_paper";
+const DEFAULT_CALM_PRESET_ID = DEFAULT_THEME_PRESET;
+const DEFAULT_CALM_PRIMARY_COLOR = "#a94b63";
 const DEFAULT_CALM_SECONDARY_COLOR = "#e7a1b0";
 const DEFAULT_SECONDARY_COLOR = "#ff85a1";
 export const DEFAULT_THEME_OPACITY = 100;
@@ -124,7 +125,7 @@ export const MULTI_COLOR_PALETTES: MultiColorPalette[] = [
   {
     id: "sakura_paper",
     name: "樱雪纸墨",
-    primary: "#D87A90",
+    primary: "#A94B63",
     primaryDark: "#E48FA3",
     secondary: "#E7A1B0",
     accent: "#F4DCE2",
@@ -132,7 +133,7 @@ export const MULTI_COLOR_PALETTES: MultiColorPalette[] = [
     surfaceLight: "#FFFFFF",
     elevatedLight: "#FFFFFF",
     inkLight: "#2D2628",
-    inkMutedLight: "#8E8286",
+    inkMutedLight: "#6B5F63",
     hairlineLight: "#E8D5DB",
     tintDark: "#141215",
     surfaceDark: "#1C191D",
@@ -250,7 +251,7 @@ export const MULTI_COLOR_PALETTES: MultiColorPalette[] = [
   {
     id: "mint_soda",
     name: "薄荷苏打",
-    primary: "#14b8a6",
+    primary: "#0F766E",
     primaryDark: "#2dd4bf",
     secondary: "#2dd4bf",
     accent: "#99f6e4",
@@ -271,7 +272,7 @@ export const MULTI_COLOR_PALETTES: MultiColorPalette[] = [
   {
     id: "forest_mist",
     name: "森屿绿野",
-    primary: "#10b981",
+    primary: "#047857",
     primaryDark: "#34d399",
     secondary: "#34d399",
     accent: "#a7f3d0",
@@ -292,7 +293,7 @@ export const MULTI_COLOR_PALETTES: MultiColorPalette[] = [
   {
     id: "golden_sunset",
     name: "落日熔金",
-    primary: "#f59e0b",
+    primary: "#B45309",
     primaryDark: "#fbbf24",
     secondary: "#fbbf24",
     accent: "#fde68a",
@@ -331,11 +332,221 @@ export const MULTI_COLOR_PALETTES: MultiColorPalette[] = [
     hairlineDark: "#2e313b",
     description: "纯粹纸墨黑白，经典耐看",
   },
+  {
+    id: "cyber_cold",
+    name: "赛博冷萃",
+    primary: "#00c4ff",
+    primaryDark: "#38d9ff",
+    secondary: "#38bdf8",
+    accent: "#70e1ff",
+    tintLight: "#f5fcff",
+    surfaceLight: "#ffffff",
+    elevatedLight: "#ffffff",
+    inkLight: "#132a36",
+    inkMutedLight: "#4d6673",
+    hairlineLight: "#d4edf7",
+    tintDark: "#0d161d",
+    surfaceDark: "#15222c",
+    elevatedDark: "#1d2e3b",
+    inkDark: "#eaf7ff",
+    inkMutedDark: "#90afc2",
+    hairlineDark: "#263b4b",
+    description: "冰蓝电光冷萃，通透未来科技质感",
+  },
+  {
+    id: "rose_cream",
+    name: "玫瑰奶霜",
+    primary: "#f43f5e",
+    primaryDark: "#fb7185",
+    secondary: "#fb7185",
+    accent: "#fecdd3",
+    tintLight: "#fff9fa",
+    surfaceLight: "#ffffff",
+    elevatedLight: "#ffffff",
+    inkLight: "#2f1b20",
+    inkMutedLight: "#755860",
+    hairlineLight: "#f5dbe0",
+    tintDark: "#191215",
+    surfaceDark: "#241a1f",
+    elevatedDark: "#2f2229",
+    inkDark: "#fdf2f4",
+    inkMutedDark: "#b3969e",
+    hairlineDark: "#3f2e36",
+    description: "丝滑甜润的玫瑰奶霜，柔和典雅",
+  },
+  {
+    id: "ocean_abyss",
+    name: "蔚蓝深海",
+    primary: "#2563eb",
+    primaryDark: "#60a5fa",
+    secondary: "#60a5fa",
+    accent: "#93c5fd",
+    tintLight: "#f6f9ff",
+    surfaceLight: "#ffffff",
+    elevatedLight: "#ffffff",
+    inkLight: "#172542",
+    inkMutedLight: "#526485",
+    hairlineLight: "#d8e4f7",
+    tintDark: "#0f1524",
+    surfaceDark: "#172036",
+    elevatedDark: "#1f2b47",
+    inkDark: "#eff4ff",
+    inkMutedDark: "#94a7cc",
+    hairlineDark: "#293859",
+    description: "澄澈蔚蓝深海，明亮而沉静",
+  },
+  {
+    id: "lilac_dream",
+    name: "迷雾丁香",
+    primary: "#c026d3",
+    primaryDark: "#e879f9",
+    secondary: "#e879f9",
+    accent: "#f0abfc",
+    tintLight: "#fdf8ff",
+    surfaceLight: "#ffffff",
+    elevatedLight: "#ffffff",
+    inkLight: "#2d1833",
+    inkMutedLight: "#705578",
+    hairlineLight: "#efd9f5",
+    tintDark: "#18111d",
+    surfaceDark: "#23192b",
+    elevatedDark: "#2e2138",
+    inkDark: "#faefff",
+    inkMutedDark: "#b096ba",
+    hairlineDark: "#3e2d4c",
+    description: "微风吹拂的丁香花海，轻盈曼妙",
+  },
+  {
+    id: "caramel_amber",
+    name: "暖橘蜜糖",
+    primary: "#f97316",
+    primaryDark: "#fb923c",
+    secondary: "#fb923c",
+    accent: "#fed7aa",
+    tintLight: "#fffaf5",
+    surfaceLight: "#ffffff",
+    elevatedLight: "#ffffff",
+    inkLight: "#302013",
+    inkMutedLight: "#755e4d",
+    hairlineLight: "#f3e1cf",
+    tintDark: "#1a140f",
+    surfaceDark: "#261d16",
+    elevatedDark: "#33271d",
+    inkDark: "#fff4eb",
+    inkMutedDark: "#b59e8d",
+    hairlineDark: "#453629",
+    description: "明亮暖橘蜜糖，活力温暖手账感",
+  },
+  {
+    id: "moss_rain",
+    name: "初霁嫩芽",
+    primary: "#84cc16",
+    primaryDark: "#a3e635",
+    secondary: "#a3e635",
+    accent: "#bef264",
+    tintLight: "#fafdf5",
+    surfaceLight: "#ffffff",
+    elevatedLight: "#ffffff",
+    inkLight: "#212e14",
+    inkMutedLight: "#596949",
+    hairlineLight: "#e0edd0",
+    tintDark: "#12180e",
+    surfaceDark: "#1b2415",
+    elevatedDark: "#24301c",
+    inkDark: "#f3fae9",
+    inkMutedDark: "#9db08b",
+    hairlineDark: "#314226",
+    description: "雨后初霁的嫩绿新芽，朝气盎然",
+  },
+  {
+    id: "obsidian_slate",
+    name: "清雾石板",
+    primary: "#475569",
+    primaryDark: "#94a3b8",
+    secondary: "#94a3b8",
+    accent: "#cbd5e1",
+    tintLight: "#f8fafc",
+    surfaceLight: "#ffffff",
+    elevatedLight: "#ffffff",
+    inkLight: "#1e293b",
+    inkMutedLight: "#526075",
+    hairlineLight: "#dce3ec",
+    tintDark: "#11151c",
+    surfaceDark: "#1a202b",
+    elevatedDark: "#232b3a",
+    inkDark: "#f1f5f9",
+    inkMutedDark: "#9aa6b8",
+    hairlineDark: "#2e384a",
+    description: "理性克制石板灰调，清爽干练",
+  },
+  {
+    id: "peach_coral",
+    name: "珊瑚蜜桃",
+    primary: "#fb7185",
+    primaryDark: "#fda4af",
+    secondary: "#fda4af",
+    accent: "#fecdd3",
+    tintLight: "#fff9fa",
+    surfaceLight: "#ffffff",
+    elevatedLight: "#ffffff",
+    inkLight: "#301c20",
+    inkMutedLight: "#755a60",
+    hairlineLight: "#f5dde1",
+    tintDark: "#1a1315",
+    surfaceDark: "#261c1f",
+    elevatedDark: "#322529",
+    inkDark: "#fff2f4",
+    inkMutedDark: "#b5989e",
+    hairlineDark: "#443238",
+    description: "清甜初熟珊瑚蜜桃，活泼灵动",
+  },
+  {
+    id: "aurora_teal",
+    name: "极光青翠",
+    primary: "#06b6d4",
+    primaryDark: "#22d3ee",
+    secondary: "#22d3ee",
+    accent: "#a5f3fc",
+    tintLight: "#f5fdff",
+    surfaceLight: "#ffffff",
+    elevatedLight: "#ffffff",
+    inkLight: "#142b30",
+    inkMutedLight: "#4d686e",
+    hairlineLight: "#d4eef2",
+    tintDark: "#0d171a",
+    surfaceDark: "#152328",
+    elevatedDark: "#1d3037",
+    inkDark: "#ebfcff",
+    inkMutedDark: "#8fb0b8",
+    hairlineDark: "#263f47",
+    description: "北极星空下的晶莹青蓝极光",
+  },
+  {
+    id: "crimson_flame",
+    name: "朱砂绯红",
+    primary: "#ef4444",
+    primaryDark: "#f87171",
+    secondary: "#f87171",
+    accent: "#fca5a5",
+    tintLight: "#fff8f8",
+    surfaceLight: "#ffffff",
+    elevatedLight: "#ffffff",
+    inkLight: "#301919",
+    inkMutedLight: "#755757",
+    hairlineLight: "#f5dcdc",
+    tintDark: "#1a1212",
+    surfaceDark: "#261a1a",
+    elevatedDark: "#332222",
+    inkDark: "#fff1f1",
+    inkMutedDark: "#b59696",
+    hairlineDark: "#452f2f",
+    description: "鲜明朱砂正红，热烈醒目",
+  },
 ];
 
 /** 20 套完整高颜值主题预设（以樱雪纸墨为温润默认，完整保留经典调色板） */
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: "sakura_paper", name: "樱雪纸墨", color: "#D87A90", secondary: "#E7A1B0", previewBg: "#FDFBFC", accent: "#F4DCE2", description: "莫兰迪樱雪暖纸与温润墨棕，静谧画廊默认皮肤" },
+  { id: "sakura_paper", name: "樱雪纸墨", color: "#A94B63", secondary: "#E7A1B0", previewBg: "#FDFBFC", accent: "#F4DCE2", description: "莫兰迪樱雪暖纸与温润墨棕，静谧画廊默认皮肤" },
   { id: "warm_wheat", name: "暖麦护眼", color: "#B87A4B", secondary: "#D6A374", previewBg: "#FAF6EE", accent: "#F3E4D2", description: "温和麦穗纸底与棕墨排印，久读不刺眼" },
   { id: "sakura", name: "经典蔷薇", color: "#fc466b", secondary: "#ff85a1", previewBg: "#fff1f3", accent: "#ffd0da", description: "经典蔷薇绯红，生机与浪漫交织" },
   { id: "paper_ink", name: "极简纸墨", color: "#27272a", secondary: "#71717a", previewBg: "#f4f4f5", accent: "#e4e4e7", description: "极简纯粹纸墨，水墨书卷雅致风范" },
@@ -343,10 +554,10 @@ export const THEME_PRESETS: ThemePreset[] = [
   { id: "aoi_sora", name: "和风青空", color: "#0ea5e9", secondary: "#38bdf8", previewBg: "#e0f2fe", accent: "#7dd3fc", description: "海风拂过澄澈天际，辽阔明亮" },
   { id: "midnight_deep", name: "午夜深邃", color: "#6366f1", secondary: "#818cf8", previewBg: "#eef2ff", accent: "#a5b4fc", description: "静谧午夜深蓝星空，专注而内敛" },
   { id: "violet_twilight", name: "暮光紫霞", color: "#8b5cf6", secondary: "#a78bfa", previewBg: "#f5f3ff", accent: "#c4b5fd", description: "落霞与晚霭交融的梦幻紫韵" },
-  { id: "forest_mist", name: "森屿绿野", color: "#10b981", secondary: "#34d399", previewBg: "#ecfdf5", accent: "#6ee7b7", description: "清新翡翠森林，自然鲜活气息" },
-  { id: "golden_sunset", name: "落日熔金", color: "#f59e0b", secondary: "#fbbf24", previewBg: "#fffbeb", accent: "#fde68a", description: "暖阳晚霞熔金，温馨治愈的暮色" },
+  { id: "forest_mist", name: "森屿绿野", color: "#047857", secondary: "#34d399", previewBg: "#ecfdf5", accent: "#6ee7b7", description: "清新翡翠森林，自然鲜活气息" },
+  { id: "golden_sunset", name: "落日熔金", color: "#B45309", secondary: "#fbbf24", previewBg: "#fffbeb", accent: "#fde68a", description: "暖阳晚霞熔金，温馨治愈的暮色" },
   { id: "rose_cream", name: "玫瑰奶霜", color: "#f43f5e", secondary: "#fb7185", previewBg: "#fff1f2", accent: "#fecdd3", description: "丝滑甜润的玫瑰奶霜，柔和典雅" },
-  { id: "mint_soda", name: "薄荷苏打", color: "#14b8a6", secondary: "#2dd4bf", previewBg: "#f0fdfa", accent: "#99f6e4", description: "清凉通透薄荷气泡，沁人心脾" },
+  { id: "mint_soda", name: "薄荷苏打", color: "#0F766E", secondary: "#2dd4bf", previewBg: "#f0fdfa", accent: "#99f6e4", description: "清凉通透薄荷气泡，沁人心脾" },
   { id: "ocean_abyss", name: "蔚蓝深海", color: "#2563eb", secondary: "#60a5fa", previewBg: "#eff6ff", accent: "#93c5fd", description: "澄澈蔚蓝深海，明亮而沉静" },
   { id: "lilac_dream", name: "迷雾丁香", color: "#c026d3", secondary: "#e879f9", previewBg: "#fdf4ff", accent: "#f0abfc", description: "微风吹拂的丁香花海，轻盈曼妙" },
   { id: "caramel_amber", name: "暖橘蜜糖", color: "#f97316", secondary: "#fb923c", previewBg: "#fff7ed", accent: "#fed7aa", description: "明亮暖橘蜜糖，活力温暖手账感" },
@@ -479,7 +690,7 @@ export function findPaletteByIdOrColor(presetId?: string | null, colorHex?: stri
     if (byId) return byId;
     if (presetId === "default") return findPaletteById("sakura_paper");
     if (presetId === "rose_mist" || presetId === "cherry_peach") return findPaletteById("sakura");
-    if (presetId === "sea_mist" || presetId === "sea_salt" || presetId === "cyber_cold") return findPaletteById("aoi_sora");
+    if (presetId === "sea_mist" || presetId === "sea_salt") return findPaletteById("aoi_sora");
     if (presetId === "wisteria_dusk" || presetId === "twilight_nebula") return findPaletteById("violet_twilight");
     if (presetId === "moss_tea" || presetId === "forest_sun") return findPaletteById("forest_mist");
     if (presetId === "amber_latte" || presetId === "sunset_caramel") return findPaletteById("golden_sunset");
@@ -550,7 +761,7 @@ export const MAC_THEMES: MacThemeDefinition[] = [
     name: "素昼",
     badge: "通透浅色",
     description: "清透白玻璃与访达蓝点缀，明净轻盈",
-    swatches: ["#F5F6F8", "#FFFFFF", "#007AFF", "#1D1D1F"],
+    swatches: ["#F5F6F8", "#FFFFFF", "#0066D6", "#1D1D1F"],
     tokens: {
       canvas: "#F5F6F8",
       surface: "#FFFFFF",
@@ -559,7 +770,7 @@ export const MAC_THEMES: MacThemeDefinition[] = [
       ink: "#1D1D1F",
       inkMuted: "#6E6E73",
       hairline: "#E2E5EA",
-      accent: "#007AFF",
+      accent: "#0066D6",
       accentSecondary: "#5AC8FA",
       codeBg: "#F1F5F9",
       codeInk: "#1E293B",
@@ -570,7 +781,7 @@ export const MAC_THEMES: MacThemeDefinition[] = [
     name: "暮色",
     badge: "暖纸护眼",
     description: "温润羊皮纸底色，柔化夜间阅读对比",
-    swatches: ["#EFE6D6", "#FAF4E8", "#B8621C", "#44689E"],
+    swatches: ["#EFE6D6", "#FAF4E8", "#9A4E12", "#44689E"],
     tokens: {
       canvas: "#EFE6D6",
       surface: "#FAF4E8",
@@ -579,7 +790,7 @@ export const MAC_THEMES: MacThemeDefinition[] = [
       ink: "#3A3025",
       inkMuted: "#6E5E4D",
       hairline: "#D8C9B2",
-      accent: "#B8621C",
+      accent: "#9A4E12",
       accentSecondary: "#D98A4E",
       codeBg: "#E8DEC9",
       codeInk: "#2D261F",
@@ -590,7 +801,7 @@ export const MAC_THEMES: MacThemeDefinition[] = [
     name: "夜阑",
     badge: "深灰玻璃",
     description: "分层深灰磨砂质感，拒绝死黑高对比压迫",
-    swatches: ["#16181D", "#252830", "#0A84FF", "#F2F2F7"],
+    swatches: ["#16181D", "#252830", "#409CFF", "#F2F2F7"],
     tokens: {
       canvas: "#16181D",
       surface: "#21242C",
@@ -599,7 +810,7 @@ export const MAC_THEMES: MacThemeDefinition[] = [
       ink: "#F2F2F7",
       inkMuted: "#9FA4B0",
       hairline: "#323744",
-      accent: "#0A84FF",
+      accent: "#409CFF",
       accentSecondary: "#64D2FF",
       codeBg: "#1C2028",
       codeInk: "#E2E8F0",
@@ -619,19 +830,25 @@ export function evaluatePaletteContrast(
   bodySafe: boolean;
   codeRatio: number;
   codeSafe: boolean;
+  accentRatio: number;
+  accentSafe: boolean;
 } {
   const base = getMacThemeDefinition(baseMode).tokens;
   const surface = normalizeHex(custom?.surface, base.surface);
   const ink = normalizeHex(custom?.ink, base.ink);
   const codeBg = normalizeHex(custom?.codeBg, base.codeBg);
   const codeInk = normalizeHex(custom?.codeInk, base.codeInk);
+  const accent = normalizeHex(custom?.accent, base.accent);
   const bodyRatio = Number(getContrastRatio(ink, surface).toFixed(2));
   const codeRatio = Number(getContrastRatio(codeInk, codeBg).toFixed(2));
+  const accentRatio = Number(getContrastRatio(accent, surface).toFixed(2));
   return {
     bodyRatio,
     bodySafe: bodyRatio >= 4.5,
     codeRatio,
     codeSafe: codeRatio >= 4.5,
+    accentRatio,
+    accentSafe: accentRatio >= 4.5,
   };
 }
 
@@ -680,7 +897,7 @@ export function applyThemeColor(
   const root = document.documentElement;
   const attrMode = root.getAttribute("data-color-mode");
   const colorMode: MacThemeId =
-    attrMode === "dark" || root.classList.contains("dark")
+    attrMode === "dark"
       ? "dark"
       : attrMode === "dusk"
       ? "dusk"
@@ -736,7 +953,7 @@ export function applyThemeColor(
     elevatedHex = isDark
       ? matchedPalette?.elevatedDark || defaultPalette.elevatedDark
       : matchedPalette?.elevatedLight || defaultPalette.elevatedLight;
-    sidebarHex = isDark ? macBase.sidebar : macBase.sidebar;
+    sidebarHex = macBase.sidebar;
     inkHex = isDark
       ? matchedPalette?.inkDark || defaultPalette.inkDark
       : matchedPalette?.inkLight || defaultPalette.inkLight;
@@ -944,7 +1161,7 @@ export function applyThemeWallpaper(url: string | undefined | null, opacity?: nu
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const cleanUrl = (url || "").trim();
-  const isDark = root.getAttribute("data-color-mode") === "dark" || root.classList.contains("dark");
+  const isDark = root.getAttribute("data-color-mode") === "dark";
 
   if (!cleanUrl || cleanUrl === "none" || cleanUrl === "empty") {
     root.style.setProperty("--rin-wallpaper-url", "none");
@@ -988,4 +1205,93 @@ export function applyGalleryTiltDegree(degree: number) {
   if (typeof document === "undefined") return;
   const clamped = Math.min(10, Math.max(0, degree));
   document.documentElement.style.setProperty("--rin-tilt-degree", `${clamped}deg`);
+}
+
+/** 分区皮肤与导航强调色配置（参考 Nodesek 分区皮肤 / 分区微调） */
+export interface PartitionSkinConfig {
+  sidebarBgUrl?: string;
+  sidebarOpacity?: number;
+  sidebarBlur?: number;
+  mainBgUrl?: string;
+  mainOpacity?: number;
+  mainBlur?: number;
+  sidebarAccent?: string;
+  activeAccent?: string;
+}
+
+function formatPartitionBgImage(rawUrl: string | undefined): string {
+  const clean = (rawUrl || "").trim();
+  if (!clean || clean === "none" || clean === "empty") return "none";
+  if (/^(radial-gradient|linear-gradient|conic-gradient|repeating-linear-gradient|repeating-radial-gradient|url)\(/i.test(clean)) {
+    return clean;
+  }
+  const safe = clean.replace(/['"\r\n\\]/g, "");
+  return safe ? `url('${safe}')` : "none";
+}
+
+function clampPartitionOpacity(value: unknown, fallback: number): string {
+  const parsed = typeof value === "number" ? value : Number.parseFloat(String(value ?? ""));
+  if (Number.isNaN(parsed)) return (fallback / 100).toFixed(2);
+  const clamped = Math.min(100, Math.max(0, parsed));
+  return (clamped / 100).toFixed(2);
+}
+
+function clampPartitionBlur(value: unknown): string {
+  const parsed = typeof value === "number" ? value : Number.parseFloat(String(value ?? ""));
+  if (Number.isNaN(parsed)) return "0px";
+  const clamped = Math.min(32, Math.max(0, Math.round(parsed)));
+  return `${clamped}px`;
+}
+
+export function parsePartitionSkin(raw: unknown): PartitionSkinConfig {
+  if (!raw) return {};
+  if (typeof raw === "object") return raw as PartitionSkinConfig;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? (parsed as PartitionSkinConfig) : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+export function applyPartitionSkin(raw: unknown): PartitionSkinConfig {
+  const config = parsePartitionSkin(raw);
+  if (typeof document === "undefined") return config;
+  const root = document.documentElement;
+
+  const sidebarImg = formatPartitionBgImage(config.sidebarBgUrl);
+  const mainImg = formatPartitionBgImage(config.mainBgUrl);
+
+  setRootVarIfChanged(root, "--rin-sidebar-bg-img", sidebarImg);
+  setRootVarIfChanged(
+    root,
+    "--rin-sidebar-bg-opacity",
+    sidebarImg === "none" ? "0" : clampPartitionOpacity(config.sidebarOpacity, 35)
+  );
+  setRootVarIfChanged(root, "--rin-sidebar-bg-blur", clampPartitionBlur(config.sidebarBlur));
+
+  setRootVarIfChanged(root, "--rin-main-bg-img", mainImg);
+  setRootVarIfChanged(
+    root,
+    "--rin-main-bg-opacity",
+    mainImg === "none" ? "0" : clampPartitionOpacity(config.mainOpacity, 35)
+  );
+  setRootVarIfChanged(root, "--rin-main-bg-blur", clampPartitionBlur(config.mainBlur));
+
+  const accentCandidate = config.activeAccent || config.sidebarAccent;
+  const validHex =
+    typeof accentCandidate === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(accentCandidate.trim())
+      ? normalizeHex(accentCandidate)
+      : null;
+
+  if (validHex) {
+    setRootVarIfChanged(root, "--rin-nav-accent-rgb", toCssRgb(hexToRgb(validHex)));
+  } else {
+    root.style.removeProperty("--rin-nav-accent-rgb");
+  }
+
+  return config;
 }

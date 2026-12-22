@@ -125,11 +125,11 @@ export function BottomPlayerDock({
           MHub & Navidrome 风格：一体化播放底座 (支持顶部吸顶或底部固定)
           ========================================================================= */}
       {mode === "top" ? (
-        <div className="sticky top-2 z-30 w-full rounded-2xl border border-black/10 dark:border-white/10 bg-white/95 dark:bg-[#12161f]/95 backdrop-blur-2xl shadow-xs p-2.5 sm:p-3 select-none mb-3">
+        <div className="sticky top-2 z-30 w-full rounded-2xl border border-black/10 dark:border-white/10 bg-white/95 dark:bg-[#12161f]/95 backdrop-blur-2xl shadow-sm p-2.5 sm:p-3 select-none mb-3">
           <div className="w-full flex items-center justify-between gap-4">
             {/* 左侧：正在播放曲目信息 (1:1 封面 + 旋转黑胶 + 律动波形) */}
             <div className="flex items-center gap-3 min-w-0 w-1/4">
-              <div className="relative h-11 w-11 rounded-xl overflow-hidden shrink-0 shadow-xs border border-black/10 dark:border-white/10 bg-neutral-900 flex items-center justify-center">
+              <div className="relative h-11 w-11 rounded-xl overflow-hidden shrink-0 shadow-sm border border-black/10 dark:border-white/10 bg-neutral-900 flex items-center justify-center">
                 {track?.pic ? (
                   <img
                     src={track.pic}

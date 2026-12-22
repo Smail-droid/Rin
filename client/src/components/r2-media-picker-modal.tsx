@@ -35,7 +35,9 @@ export function R2MediaPickerModal({
           setFiles(imageItems);
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        console.warn("[R2MediaPickerModal] Failed to load storage files:", err);
+      })
       .finally(() => setLoading(false));
   }, [isOpen]);
 
@@ -58,7 +60,7 @@ export function R2MediaPickerModal({
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-base shadow-2xs">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-base shadow-sm">
               <i className="ri-folder-image-line" />
             </span>
             <div>
@@ -71,6 +73,7 @@ export function R2MediaPickerModal({
           <button
             onClick={onClose}
             type="button"
+            aria-label="关闭图库选择器"
             className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
           >
             <i className="ri-close-line text-lg" />
@@ -85,7 +88,7 @@ export function R2MediaPickerModal({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="搜索图片文件名..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-black/5 dark:bg-white/5 border border-transparent focus:border-theme/40 outline-hidden transition"
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-black/5 dark:bg-white/5 border border-transparent focus:border-theme/40 outline-none transition"
           />
         </div>
 

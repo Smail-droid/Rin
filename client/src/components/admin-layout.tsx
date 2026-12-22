@@ -3,7 +3,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { client } from "../app/runtime";
-import { getStoredThemeMode, setThemeMode, useColorMode, type ThemeMode } from "../utils/darkModeUtils";
+import {
+  getStoredThemeMode,
+  setThemeMode,
+  useColorMode,
+  type ThemeMode,
+} from "../utils/darkModeUtils";
+import { HairlineIcon } from "./hairline-icons";
 
 export type NavItem = {
   href: string;
@@ -15,22 +21,20 @@ export type NavItem = {
 
 export const ADMIN_NAV_ITEMS: NavItem[] = [
   { href: "/admin/dashboard", icon: "ri-dashboard-3-line", label: "内容总览", group: "content" },
-  { href: "/admin/files", icon: "ri-gallery-line", label: "图床画廊", group: "content" },
+  { href: "/admin/files", icon: "ri-gallery-line", label: "影集图床", group: "content" },
   { href: "/admin/music", icon: "ri-music-2-line", label: "音廊电台", group: "content" },
   { href: "/admin/tags", icon: "ri-hashtag", label: "标签整理", group: "content" },
   { href: "/admin/access", icon: "ri-lock-password-line", label: "内容加锁", group: "security" },
   { href: "/admin/tokens", icon: "ri-key-2-line", label: "图床口令", group: "security" },
-  { href: "/admin/settings", icon: "ri-equalizer-line", label: "站点设置", group: "system" },
   { href: "/admin/ai", icon: "ri-sparkling-2-line", label: "AI 助手", group: "system" },
   { href: "/admin/ops", icon: "ri-pulse-line", label: "系统运维", group: "system" },
   { href: "/admin/queue-status", icon: "ri-stack-line", label: "任务队列", group: "system" },
-  { href: "/admin/openlist", icon: "ri-folder-cloud-line", label: "网盘挂载", group: "system" },
 ];
 
 const NAV_GROUP_LABELS: Record<"content" | "security" | "system", string> = {
   content: "内容管理",
   security: "安全与访问",
-  system: "配置与运维",
+  system: "智能与运维",
 };
 
 export function AdminLayout({
@@ -58,9 +62,16 @@ export function AdminLayout({
     setThemeMode(next);
   };
 
+  const openWorkbench = (section?: string) => {
+    setMobileMenuOpen(false);
+    window.dispatchEvent(new CustomEvent("rin:open-workbench", { detail: { section } }));
+  };
+
   const handleLogout = async () => {
     try {
       await client.user.logout();
+    } catch (err) {
+      console.warn("[admin-layout] Failed to logout cleanly:", err);
     } finally {
       window.location.href = "/";
     }
@@ -96,7 +107,7 @@ export function AdminLayout({
     const q = searchQuery.trim().toLowerCase();
     if (!q) return ADMIN_NAV_ITEMS;
     return ADMIN_NAV_ITEMS.filter(
-      (item) => item.label.toLowerCase().includes(q) || item.href.toLowerCase().includes(q),
+      (item) => item.label.toLowerCase().includes(q) || item.href.toLowerCase().includes(q)
     );
   }, [searchQuery]);
 
@@ -111,15 +122,22 @@ export function AdminLayout({
       .filter((section) => section.items.length > 0);
   }, [filteredNavItems]);
 
+  const themeTooltip =
+    colorMode === "dark"
+      ? "当前: 夜阑模式 (点击切换为素昼)"
+      : colorMode === "dusk"
+      ? "当前: 暮色模式 (点击切换为夜阑)"
+      : "当前: 素昼模式 (点击切换为暮色)";
+
   return (
     <div className="min-h-screen w-full max-w-full bg-[rgb(var(--rin-canvas-rgb))] text-[rgb(var(--rin-ink-rgb))] flex transition-colors duration-200 overflow-x-hidden">
       {/* 移动端全屏半透明遮罩背景 */}
-      {mobileMenuOpen && (
+      {mobileMenuOpen ? (
         <div
           onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs lg:hidden ani-show"
+          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden ani-show"
         />
-      )}
+      ) : null}
 
       {/* ====================================================================
           1. Refero 静谧左侧导航栏 (画廊语义表面 + 发丝描边 + 分组秩序)
@@ -144,7 +162,7 @@ export function AdminLayout({
                   className="h-8 w-8 rounded-xl object-cover border border-[rgb(var(--rin-hairline-rgb))] group-hover:scale-105 transition-transform shrink-0"
                 />
               ) : (
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-theme/12 text-theme font-bold text-xs border border-theme/20">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-theme/[0.12] text-theme font-bold text-xs border border-theme/20">
                   80H
                 </span>
               )}
@@ -182,9 +200,9 @@ export function AdminLayout({
                           : "text-[rgb(var(--rin-ink-muted-rgb))] hover:bg-[rgb(var(--rin-ink-rgb)/0.04)] hover:text-[rgb(var(--rin-ink-rgb))] font-medium"
                       }`}
                     >
-                      {isActive && (
+                      {isActive ? (
                         <span className="absolute left-0 top-2 bottom-2 w-[2.5px] rounded-r bg-theme" />
-                      )}
+                      ) : null}
                       <i
                         className={`${item.icon} text-base shrink-0 transition-transform group-hover:scale-105 ${
                           isActive ? "text-theme" : "opacity-80"
@@ -199,8 +217,16 @@ export function AdminLayout({
           </nav>
         </div>
 
-        {/* Bottom Area: Front-Office & Logout */}
+        {/* Bottom Area: Workbench, Front-Office & Logout */}
         <div className="flex flex-col border-t border-[rgb(var(--rin-hairline-rgb)/0.7)] p-3 gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => openWorkbench("site")}
+            className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-theme bg-theme/[0.08] hover:bg-theme/[0.14] transition-colors cursor-pointer text-left"
+          >
+            <HairlineIcon name="workbench" size={14} strokeWidth={1.5} />
+            <span>打开工作台配置</span>
+          </button>
           <Link
             href="/"
             className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-[rgb(var(--rin-ink-muted-rgb))] hover:bg-[rgb(var(--rin-ink-rgb)/0.04)] hover:text-[rgb(var(--rin-ink-rgb))] transition-colors"
@@ -240,16 +266,29 @@ export function AdminLayout({
               type="button"
               onClick={toggleTheme}
               className="flex h-8 w-8 items-center justify-center rounded-xl hover:bg-[rgb(var(--rin-ink-rgb)/0.05)] transition-all active:scale-95 select-none cursor-pointer"
-              title={colorMode === "dark" ? "当前: 暗黑模式 (点击切换为浅色)" : "当前: 浅色模式 (点击切换为暗黑)"}
+              title={themeTooltip}
             >
-              <i className={colorMode === "dark" ? "ri-moon-line text-rose-400 text-base" : "ri-sun-line text-amber-500 text-base"} />
+              <HairlineIcon
+                name={colorMode === "dark" ? "night" : colorMode === "dusk" ? "dusk" : "day"}
+                size={16}
+                strokeWidth={1.5}
+                className={
+                  colorMode === "dark"
+                    ? "text-sky-400"
+                    : colorMode === "dusk"
+                    ? "text-amber-600"
+                    : "text-amber-500"
+                }
+              />
             </button>
 
             <div className="flex items-center gap-2 text-xs min-w-0">
               <span className="font-mono text-[11px] uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))] hidden sm:inline">
                 工作台
               </span>
-              <span className="text-[rgb(var(--rin-ink-muted-rgb))] opacity-50 hidden sm:inline">/</span>
+              <span className="text-[rgb(var(--rin-ink-muted-rgb))] opacity-50 hidden sm:inline">
+                /
+              </span>
               <span className="font-semibold text-[rgb(var(--rin-ink-rgb))] truncate">{title}</span>
               {description ? (
                 <span className="hidden xl:inline text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] truncate max-w-md border-l border-[rgb(var(--rin-hairline-rgb))] pl-2.5 ml-0.5">
@@ -335,6 +374,15 @@ export function AdminLayout({
             )}
 
             <div className="flex items-center gap-1.5 text-xs text-[rgb(var(--rin-ink-muted-rgb))]">
+              <button
+                type="button"
+                onClick={() => openWorkbench("site")}
+                className="hidden sm:inline-flex items-center gap-1 rounded-xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-2.5 py-1.5 hover:border-theme/40 hover:text-theme transition font-medium text-[rgb(var(--rin-ink-rgb))] cursor-pointer"
+                title="打开 macOS 统一工作台"
+              >
+                <HairlineIcon name="workbench" size={13} strokeWidth={1.5} />
+                <span>工作台</span>
+              </button>
               <Link
                 href="/writing"
                 className="hidden sm:inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 hover:bg-[rgb(var(--rin-ink-rgb)/0.05)] hover:text-theme transition font-medium"
@@ -356,9 +404,7 @@ export function AdminLayout({
 
         {/* Main Content Area */}
         <main className="flex-1 w-full max-w-full p-4 sm:p-6 lg:p-8 overflow-x-hidden transition-all duration-150">
-          <div className="w-full max-w-7xl mx-auto flex flex-col gap-5">
-            {children}
-          </div>
+          <div className="w-full max-w-7xl mx-auto flex flex-col gap-5">{children}</div>
         </main>
       </div>
     </div>

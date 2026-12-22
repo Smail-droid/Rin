@@ -135,7 +135,7 @@ export function AdminOpsHubPage() {
       {/* ====================================================================
           第 1 层：顶部通栏 SEO 引擎直达卡片 + Sitemap 快速操作 (高 80px 紧凑)
           ==================================================================== */}
-      <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-3.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-3.5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-theme/10 text-theme text-lg">
             <i className="ri-search-eye-line" />
@@ -201,7 +201,7 @@ export function AdminOpsHubPage() {
           ==================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
         {/* 左半屏：系统健康诊断 Dense DataGrid */}
-        <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] overflow-hidden shadow-2xs flex flex-col">
+        <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] overflow-hidden shadow-sm flex flex-col">
           {/* 表头操作栏 */}
           <div className="p-3.5 border-b border-[rgb(var(--rin-hairline-rgb)/0.7)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -288,7 +288,7 @@ export function AdminOpsHubPage() {
         </div>
 
         {/* 右半屏：增量数据回填与异步任务 Dense DataGrid */}
-        <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] overflow-hidden shadow-2xs flex flex-col">
+        <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] overflow-hidden shadow-sm flex flex-col">
           {/* 表头操作栏 */}
           <div className="p-3.5 border-b border-[rgb(var(--rin-hairline-rgb)/0.7)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -349,7 +349,7 @@ export function AdminOpsHubPage() {
                         type="button"
                         disabled={runningTask !== null || compatStatus.aiSummary.eligible === 0}
                         onClick={() => runAISummaryBackfill(false)}
-                        className="px-2.5 py-1 rounded-lg bg-theme text-white text-xs font-bold shadow-2xs hover:bg-theme-hover disabled:opacity-40 transition flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-lg bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover disabled:opacity-40 transition flex items-center gap-1"
                       >
                         {runningTask === "ai-summary" && <i className="ri-loader-4-line animate-spin text-xs" />}
                         <span>增量回填</span>
@@ -395,7 +395,7 @@ export function AdminOpsHubPage() {
                       type="button"
                       disabled={runningTask !== null || compatStatus.blurhash.eligible === 0}
                       onClick={runBlurhashBackfill}
-                      className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold shadow-2xs hover:bg-blue-700 disabled:opacity-40 transition flex items-center gap-1"
+                      className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold shadow-sm hover:bg-blue-700 disabled:opacity-40 transition flex items-center gap-1"
                     >
                       {runningTask === "blurhash" && <i className="ri-loader-4-line animate-spin text-xs" />}
                       <span>执行生成</span>

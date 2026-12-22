@@ -96,7 +96,7 @@ export function AdminAIPage() {
       </Helmet>
 
       <div className="flex flex-col gap-4">
-        <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb)/0.92)] px-4 py-2.5 shadow-2xs backdrop-blur-xl">
+        <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb)/0.92)] px-4 py-2.5 shadow-sm backdrop-blur-xl">
           <div className="flex items-center gap-2 text-xs text-[rgb(var(--rin-ink-muted-rgb))]">
             <i className="ri-sparkling-2-line text-theme text-base" />
             <span className="font-semibold text-[rgb(var(--rin-ink-rgb))]">AI 模型与提示词工作台</span>

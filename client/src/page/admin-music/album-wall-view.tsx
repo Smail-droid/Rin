@@ -172,7 +172,7 @@ export function AlbumWallView({
               onClick={() => handleGroupModeChange("album")}
               className={`rounded-lg px-3 py-1 font-medium transition cursor-pointer ${
                 groupBy === "album"
-                  ? "bg-elevated text-theme font-semibold shadow-2xs"
+                  ? "bg-elevated text-theme font-semibold shadow-sm"
                   : "text-ink-muted hover:text-ink"
               }`}
             >
@@ -183,7 +183,7 @@ export function AlbumWallView({
               onClick={() => handleGroupModeChange("artist")}
               className={`rounded-lg px-3 py-1 font-medium transition cursor-pointer ${
                 groupBy === "artist"
-                  ? "bg-elevated text-theme font-semibold shadow-2xs"
+                  ? "bg-elevated text-theme font-semibold shadow-sm"
                   : "text-ink-muted hover:text-ink"
               }`}
             >
@@ -263,7 +263,7 @@ export function AlbumWallView({
                     onPlay(selectedGroup.tracks[0]);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-theme-hover active:scale-95 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover active:scale-95 transition cursor-pointer"
               >
                 <i className="ri-play-fill text-sm" aria-hidden="true" />
                 <span>全部播放</span>
@@ -311,7 +311,7 @@ export function AlbumWallView({
                       title={isTrackPlaying ? "暂停" : "播放"}
                       className={`h-7 w-7 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer ${
                         isTrackPlaying
-                          ? "bg-theme text-white shadow-2xs"
+                          ? "bg-theme text-white shadow-sm"
                           : "bg-theme/10 text-theme hover:bg-theme hover:text-white"
                       }`}
                     >

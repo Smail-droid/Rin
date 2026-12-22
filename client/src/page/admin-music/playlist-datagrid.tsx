@@ -92,7 +92,7 @@ export function PlaylistDataGrid({
   return (
     <div className="flex flex-col gap-3.5 ani-show">
       {/* 分组与过滤条 */}
-      <div className="p-3.5 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="p-3.5 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 flex-wrap flex-1">
           <span className="font-bold text-xs t-primary mr-1">分类：</span>
           <div className="flex items-center gap-1 rounded-xl bg-black/5 dark:bg-white/5 p-0.5 text-xs mr-2">
@@ -110,7 +110,7 @@ export function PlaylistDataGrid({
                   setSelectedGroupTag("");
                 }}
                 className={`px-2 py-0.5 rounded-lg font-semibold transition ${
-                  playlistFilterMode === m.id ? "bg-w text-theme font-bold shadow-2xs" : "text-neutral-400"
+                  playlistFilterMode === m.id ? "bg-w text-theme font-bold shadow-sm" : "text-neutral-400"
                 }`}
               >
                 {m.label}
@@ -246,7 +246,7 @@ export function PlaylistDataGrid({
             type="button"
             onClick={() => onAssignGroup(newGroupName)}
             disabled={!selectedTrackIds.size || !newGroupName.trim()}
-            className="px-3.5 py-1.5 rounded-xl bg-theme text-white font-bold disabled:opacity-40 shadow-xs"
+            className="px-3.5 py-1.5 rounded-xl bg-theme text-white font-bold disabled:opacity-40 shadow-sm"
           >
             将已选项归入此组
           </button>
@@ -376,7 +376,7 @@ export function PlaylistDataGrid({
                             if (isCur && isPlaying) onPause();
                             else onPlay(track);
                           }}
-                          className={`h-7 w-7 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 shadow-2xs ${
+                          className={`h-7 w-7 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 shadow-sm ${
                             isCur && isPlaying
                               ? "bg-theme text-white shadow-theme/30 scale-105"
                               : "bg-theme/10 hover:bg-theme text-theme hover:text-white"

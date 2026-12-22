@@ -77,6 +77,7 @@ export const SITE_CONFIG_KEYS = {
     themeColorMode: "theme.color_mode", // "light" | "dusk" | "dark" | "system"
     themeCustomPalettes: "theme.custom_palettes",
     themeCustomPalettesEnabled: "theme.custom_palettes_enabled",
+    themePartitionSkin: "theme.partition_skin",
     themeAmbienceIntensity: "theme.ambience_intensity", // "off" | "subtle" | "standard"
     workbenchOrbVisible: "workbench.orb_visible",
     workbenchOrbIconMode: "workbench.orb_icon_mode", // "default" | "avatar" | "custom"
@@ -290,6 +291,7 @@ export function useSiteConfig() {
         themeColorMode: (config.get<string>(SITE_CONFIG_KEYS.themeColorMode) || "light") as "light" | "dusk" | "dark" | "system",
         themeCustomPalettes: config.get<string>(SITE_CONFIG_KEYS.themeCustomPalettes) || "",
         themeCustomPalettesEnabled: config.get(SITE_CONFIG_KEYS.themeCustomPalettesEnabled) === true || config.get(SITE_CONFIG_KEYS.themeCustomPalettesEnabled) === "true",
+        themePartitionSkin: config.get<string>(SITE_CONFIG_KEYS.themePartitionSkin) || "",
         themeAmbience: config.get<string>(SITE_CONFIG_KEYS.themeAmbience) || "none",
         themeAmbienceIntensity: (config.get<string>(SITE_CONFIG_KEYS.themeAmbienceIntensity) || "subtle") as "off" | "subtle" | "standard",
         themeCustomColorEnabled: config.getBoolean(SITE_CONFIG_KEYS.themeCustomColorEnabled),
@@ -425,7 +427,7 @@ export function useSiteConfig() {
                     const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
                     if (Array.isArray(parsed) && parsed.length > 0) return parsed as string[];
                 }
-            } catch {}
+            } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
             return ["友邻博客", "主机算力", "探针测速", "极客工具", "技术社区", "漫游灵感"];
         })(),
     };

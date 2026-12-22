@@ -134,7 +134,7 @@ export function ArticleAccessModal({
         <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5">
           <div className="flex items-center gap-2.5">
             <span
-              className={`flex h-8 w-8 items-center justify-center rounded-xl text-base shadow-2xs ${
+              className={`flex h-8 w-8 items-center justify-center rounded-xl text-base shadow-sm ${
                 isCurrentlyLocked
                   ? "bg-amber-500/10 text-amber-500 ring-1 ring-amber-500/20"
                   : "bg-emerald-500/10 text-emerald-500 ring-1 ring-emerald-500/20"
@@ -152,6 +152,7 @@ export function ArticleAccessModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="关闭文章权限设置弹窗"
             className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer"
           >
             <i className="ri-close-line text-lg" />
@@ -182,7 +183,7 @@ export function ArticleAccessModal({
                   onClick={() => setLockMode("public")}
                   className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition cursor-pointer select-none ${
                     lockMode === "public"
-                      ? "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold shadow-2xs ring-1 ring-emerald-500/30"
+                      ? "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold shadow-sm ring-1 ring-emerald-500/30"
                       : "border-black/10 dark:border-white/10 bg-black/[0.01] hover:bg-black/5 text-neutral-600 dark:text-neutral-400"
                   }`}
                 >
@@ -196,7 +197,7 @@ export function ArticleAccessModal({
                   onClick={() => setLockMode("password")}
                   className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition cursor-pointer select-none ${
                     lockMode === "password"
-                      ? "border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold shadow-2xs ring-1 ring-amber-500/30"
+                      ? "border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold shadow-sm ring-1 ring-amber-500/30"
                       : "border-black/10 dark:border-white/10 bg-black/[0.01] hover:bg-black/5 text-neutral-600 dark:text-neutral-400"
                   }`}
                 >
@@ -220,7 +221,7 @@ export function ArticleAccessModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="输入解锁密码（如 80hou-vip）..."
-                    className="w-full rounded-xl border border-amber-500/30 bg-white/80 dark:bg-neutral-900/80 px-3 py-1.5 text-xs t-primary outline-hidden focus:border-amber-500 font-mono"
+                    className="w-full rounded-xl border border-amber-500/30 bg-white/80 dark:bg-neutral-900/80 px-3 py-1.5 text-xs t-primary outline-none focus:border-amber-500 font-mono"
                   />
                 </div>
 
@@ -234,7 +235,7 @@ export function ArticleAccessModal({
                     value={tip}
                     onChange={(e) => setTip(e.target.value)}
                     placeholder="例如：输入公众号暗号获取、或特定社群通行证..."
-                    className="w-full rounded-xl border border-amber-500/30 bg-white/80 dark:bg-neutral-900/80 px-3 py-1.5 text-xs t-primary outline-hidden focus:border-amber-500"
+                    className="w-full rounded-xl border border-amber-500/30 bg-white/80 dark:bg-neutral-900/80 px-3 py-1.5 text-xs t-primary outline-none focus:border-amber-500"
                   />
                 </div>
               </div>
@@ -273,7 +274,7 @@ export function ArticleAccessModal({
                   type="button"
                   onClick={handleSave}
                   disabled={saving}
-                  className="px-4 py-1.5 rounded-xl bg-theme text-white font-bold shadow-2xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer flex items-center gap-1"
+                  className="px-4 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer flex items-center gap-1"
                 >
                   {saving && <i className="ri-loader-4-line animate-spin text-xs" />}
                   <span>{saving ? "保存中..." : "保存权限"}</span>

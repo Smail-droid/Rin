@@ -8,24 +8,31 @@ import {
   useSiteConfig,
   type SidebarNavItemConfig,
 } from "../../hooks/useSiteConfig";
+import { ClientConfigContext } from "../../state/config";
 import { ProfileContext } from "../../state/profile";
 import { setThemeMode, useColorMode, type ResolvedColorMode } from "../../utils/darkModeUtils";
 import {
   MAC_THEMES,
+  MULTI_COLOR_PALETTES,
   TITLE_EFFECT_OPTIONS,
   TITLE_FONT_OPTIONS,
   applyCustomPalettes,
+  applyPartitionSkin,
   applyThemeColor,
   applyThemeFontFamily,
   applyThemeFontSize,
+  applyThemePalette,
   applyThemeTitleEffect,
   applyThemeTitleFont,
   evaluatePaletteContrast,
   getMacThemeDefinition,
   parseCustomPalettes,
+  parsePartitionSkin,
   type CustomBasePalette,
   type CustomPalettesByScheme,
   type MacThemeId,
+  type MultiColorPalette,
+  type PartitionSkinConfig,
   type ThemeFontFamily,
   type TitleEffect,
   type TitleFont,
@@ -37,15 +44,31 @@ import {
   type AmbienceIntensity,
   type AmbienceMode,
 } from "../ambient-effects-canvas";
-import { HairlineIcon, type HairlineIconName } from "../hairline-icons";
+import {
+  HairlineIcon,
+  resolveHairlineIconName,
+  type HairlineIconName,
+} from "../hairline-icons";
 
-export type WorkbenchSectionId = "appearance" | "navigation" | "reading" | "quicknav" | "site";
+export type WorkbenchSectionId =
+  | "appearance"
+  | "skin"
+  | "navigation"
+  | "reading"
+  | "site"
+  | "ai"
+  | "security"
+  | "openlist"
+  | "ops";
+
+type WorkbenchSectionGroup = "personal" | "admin";
 
 interface WorkbenchSectionMeta {
   id: WorkbenchSectionId;
   label: string;
   subtitle: string;
   icon: HairlineIconName;
+  group: WorkbenchSectionGroup;
   adminOnly?: boolean;
 }
 
@@ -53,32 +76,69 @@ const WORKBENCH_SECTIONS: WorkbenchSectionMeta[] = [
   {
     id: "appearance",
     label: "外观主题",
-    subtitle: "素昼 / 暮色 / 夜阑三态主题基调、悬浮球样式与自定义色板保护",
-    icon: "day",
+    subtitle: "素昼 / 暮色 / 夜阑三态基调、画廊色盘、悬浮球样式与对比度保护",
+    icon: "palette",
+    group: "personal",
+  },
+  {
+    id: "skin",
+    label: "分区皮肤",
+    subtitle: "独立定制侧边栏与主画布背景纹理、透明度、磨砂模糊及强调色微调",
+    icon: "skin",
+    group: "personal",
   },
   {
     id: "navigation",
-    label: "侧边栏与布局",
-    subtitle: "侧边栏开关与顺序、首页视图模式与音乐播放器停靠",
-    icon: "sidebarLeft",
+    label: "布局侧栏",
+    subtitle: "侧边栏显隐与折叠、首页默认视图、页面栏目排序与播放器停靠",
+    icon: "layout",
+    group: "personal",
   },
   {
     id: "reading",
-    label: "氛围与阅读",
-    subtitle: "克制环境粒子、正文字体、标题排版与阅读字号",
-    icon: "articles",
-  },
-  {
-    id: "quicknav",
-    label: "快捷直达",
-    subtitle: "全站页面与内容管理入口一键跳转",
-    icon: "home",
+    label: "阅读氛围",
+    subtitle: "克制环境粒子、正文字体、标题排版、阅读字号与顶部进度条",
+    icon: "reading",
+    group: "personal",
   },
   {
     id: "site",
     label: "站点配置",
-    subtitle: "编辑站点名称、简介与站长头像并同步全站",
-    icon: "workbench",
+    subtitle: "站点名称、简介、头像、分页数、页脚署名与基础开关",
+    icon: "site",
+    group: "admin",
+    adminOnly: true,
+  },
+  {
+    id: "ai",
+    label: "智能助手",
+    subtitle: "AI 导读总开关与模型提示词工坊快捷入口",
+    icon: "ai",
+    group: "admin",
+    adminOnly: true,
+  },
+  {
+    id: "security",
+    label: "安全访问",
+    subtitle: "公共图床上传权限、内容加锁与图床口令管理入口",
+    icon: "shield",
+    group: "admin",
+    adminOnly: true,
+  },
+  {
+    id: "openlist",
+    label: "网盘挂载",
+    subtitle: "配置 OpenList Worker 挂载地址与前台导航展示策略",
+    icon: "cloud",
+    group: "admin",
+    adminOnly: true,
+  },
+  {
+    id: "ops",
+    label: "系统运维",
+    subtitle: "全站内容管理、系统健康诊断、异步队列与撰写工坊直达",
+    icon: "ops",
+    group: "admin",
     adminOnly: true,
   },
 ];
@@ -113,18 +173,45 @@ const PALETTE_FIELDS: Array<{ key: keyof CustomBasePalette; label: string; hint:
   { key: "codeInk", label: "代码块文字", hint: "codeInk" },
 ];
 
-const ADMIN_QUICK_ACTIONS: Array<{ label: string; desc: string; href: string; icon: HairlineIconName }> = [
-  { label: "撰写新文章", desc: "进入创作工作台", href: "/writing", icon: "moments" },
-  { label: "影集画廊", desc: "管理 R2 视觉资产", href: "/gallery", icon: "gallery" },
-  { label: "音廊管理", desc: "曲库与播放队列", href: "/music", icon: "music" },
-  { label: "索引管理", desc: "整理全站标签索引", href: "/hashtags", icon: "hashtags" },
-  { label: "星邻管理", desc: "审核与维护友链", href: "/friends", icon: "friends" },
-  { label: "AI 助手", desc: "模型与提示词配置", href: "/admin/ai", icon: "workbench" },
-  { label: "完整后台", desc: "全站概览与系统运维", href: "/admin/dashboard", icon: "home" },
+const SIDEBAR_ACCENT_PRESETS: Array<{ label: string; hex: string }> = [
+  { label: "访达蓝", hex: "#0066D6" },
+  { label: "莫兰迪玫瑰", hex: "#A94B63" },
+  { label: "暖棕琥珀", hex: "#9A4E12" },
+  { label: "青瓷松石", hex: "#0F766E" },
+  { label: "紫罗兰", hex: "#7C3AED" },
+  { label: "跟随主题", hex: "" },
+];
+
+const OPS_QUICK_ENTRIES: Array<{
+  label: string;
+  desc: string;
+  href: string;
+  icon: HairlineIconName;
+}> = [
+  { label: "内容总览", desc: "全站资产统计与运行指标", href: "/admin/dashboard", icon: "home" },
+  { label: "影集图床", desc: "管理 R2 视觉资产与画廊", href: "/gallery", icon: "gallery" },
+  { label: "音廊电台", desc: "管理曲库与沉浸式播放队列", href: "/music", icon: "music" },
+  { label: "标签整理", desc: "查看并整理全站标签索引", href: "/hashtags", icon: "hashtags" },
+  { label: "系统诊断", desc: "健康巡检、SEO 与离线回填", href: "/admin/ops", icon: "ops" },
+  { label: "任务队列", desc: "边缘分布式异步队列状态", href: "/admin/queue-status", icon: "queue" },
+  { label: "撰写手记", desc: "进入沉浸式文章创作工坊", href: "/writing", icon: "moments" },
+];
+
+const SECURITY_QUICK_ENTRIES: Array<{
+  label: string;
+  desc: string;
+  href: string;
+  icon: HairlineIconName;
+}> = [
+  { label: "内容加锁", desc: "管理隐私文章保护与授权验证规则", href: "/admin/access", icon: "shield" },
+  { label: "图床口令", desc: "配置外部图床上传凭证与接入密钥", href: "/admin/tokens", icon: "pin" },
 ];
 
 function isValidSection(value: string | undefined, isAdmin: boolean): WorkbenchSectionId {
   if (!value) return "appearance";
+  if (value === "quicknav") {
+    return isAdmin ? "ops" : "navigation";
+  }
   const found = WORKBENCH_SECTIONS.find((s) => s.id === value);
   if (!found) return "appearance";
   if (found.adminOnly && !isAdmin) return "appearance";
@@ -137,7 +224,8 @@ function readSessionJson(key: string): Record<string, unknown> {
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-  } catch {
+  } catch (err) {
+    console.warn(`[workbench-modal] Failed to read sessionStorage key "${key}":`, err);
     return {};
   }
 }
@@ -148,9 +236,14 @@ function writeLocalConfigPatch(patch: Record<string, unknown>, writeVisitorOverr
     sessionStorage.setItem("config", JSON.stringify({ ...currentConfig, ...patch }));
     if (writeVisitorOverrides) {
       const currentOverrides = readSessionJson("rin_visitor_overrides");
-      sessionStorage.setItem("rin_visitor_overrides", JSON.stringify({ ...currentOverrides, ...patch }));
+      sessionStorage.setItem(
+        "rin_visitor_overrides",
+        JSON.stringify({ ...currentOverrides, ...patch })
+      );
     }
-  } catch {}
+  } catch (err) {
+    console.warn("[workbench-modal] Failed to write local config patch:", err);
+  }
   window.dispatchEvent(new Event("rin:config-updated"));
 }
 
@@ -171,7 +264,9 @@ function clearVisitorOverrideKeys(keys: string[]) {
         sessionStorage.setItem("rin_visitor_overrides", JSON.stringify(current));
       }
     }
-  } catch {}
+  } catch (err) {
+    console.warn("[workbench-modal] Failed to clear visitor override keys:", err);
+  }
 }
 
 function ToggleSwitch({
@@ -191,11 +286,11 @@ function ToggleSwitch({
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
-        checked ? "border-theme bg-theme" : "border-hairline bg-ink/12"
+        checked ? "border-theme bg-theme" : "border-hairline bg-ink/[0.12]"
       }`}
     >
       <span
-        className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+        className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
           checked ? "translate-x-[18px]" : "translate-x-[2px]"
         }`}
       />
@@ -214,6 +309,7 @@ export function WorkbenchModal({
 }) {
   const [, setLocation] = useLocation();
   const siteConfig = useSiteConfig();
+  const rawClientConfig = useContext(ClientConfigContext);
   const profile = useContext(ProfileContext);
   const colorMode = useColorMode();
   const isAdmin = Boolean(profile?.permission);
@@ -225,23 +321,38 @@ export function WorkbenchModal({
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [pendingAdminChanges, setPendingAdminChanges] = useState<Record<string, unknown>>({});
 
-  // Draft states synced from siteConfig when modal opens
+  // Section 1: Appearance
+  const [themePreset, setThemePreset] = useState<string>(siteConfig.themePreset);
   const [orbVisible, setOrbVisible] = useState<boolean>(siteConfig.workbenchOrbVisible);
-  const [orbIconMode, setOrbIconMode] = useState<"default" | "avatar" | "custom">(siteConfig.workbenchOrbIconMode);
+  const [orbIconMode, setOrbIconMode] = useState<"default" | "avatar" | "custom">(
+    siteConfig.workbenchOrbIconMode
+  );
   const [orbCustomUrl, setOrbCustomUrl] = useState<string>(siteConfig.workbenchOrbCustomUrl);
-
-  const [customPalettesEnabled, setCustomPalettesEnabled] = useState<boolean>(siteConfig.themeCustomPalettesEnabled);
+  const [customPalettesEnabled, setCustomPalettesEnabled] = useState<boolean>(
+    siteConfig.themeCustomPalettesEnabled
+  );
   const [customPalettes, setCustomPalettes] = useState<CustomPalettesByScheme>(() =>
     parseCustomPalettes(siteConfig.themeCustomPalettes)
   );
 
+  // Section 2: Partition Skin
+  const [partitionSkin, setPartitionSkin] = useState<PartitionSkinConfig>(() =>
+    parsePartitionSkin(siteConfig.themePartitionSkin)
+  );
+
+  // Section 3: Layout & Sidebar
   const [sidebarEnabled, setSidebarEnabled] = useState<boolean>(siteConfig.navSidebarEnabled);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(siteConfig.navSidebarCollapsed);
   const [homepageMode, setHomepageMode] = useState<"bubbles" | "articles">(siteConfig.homepageMode);
-  const [musicDockPosition, setMusicDockPosition] = useState<"top" | "bottom">(siteConfig.musicDockPosition);
-  const [musicDefaultExpanded, setMusicDefaultExpanded] = useState<boolean>(siteConfig.musicDefaultExpanded);
+  const [musicDockPosition, setMusicDockPosition] = useState<"top" | "bottom">(
+    siteConfig.musicDockPosition
+  );
+  const [musicDefaultExpanded, setMusicDefaultExpanded] = useState<boolean>(
+    siteConfig.musicDefaultExpanded
+  );
   const [navItems, setNavItems] = useState<SidebarNavItemConfig[]>(siteConfig.navItemsConfig);
 
+  // Section 4: Reading & Ambience
   const [ambienceMode, setAmbienceMode] = useState<AmbienceMode>(() =>
     normalizeAmbienceMode(siteConfig.themeAmbience)
   );
@@ -258,12 +369,39 @@ export function WorkbenchModal({
     (siteConfig.themeTitleEffect as TitleEffect) || "clean"
   );
   const [fontSize, setFontSize] = useState<number>(siteConfig.themeFontSize || 16);
+  const [readingProgress, setReadingProgress] = useState<boolean>(siteConfig.themeReadingProgress);
 
+  // Section 5: Site Config (Admin)
   const [siteName, setSiteName] = useState<string>(siteConfig.name);
   const [siteDescription, setSiteDescription] = useState<string>(siteConfig.description);
   const [siteAvatar, setSiteAvatar] = useState<string>(siteConfig.avatar);
+  const [sitePageSize, setSitePageSize] = useState<number>(siteConfig.pageSize || 5);
+  const [footerByText, setFooterByText] = useState<string>(
+    String(rawClientConfig.get("footer.by_text") ?? "")
+  );
+  const [footerByUrl, setFooterByUrl] = useState<string>(
+    String(rawClientConfig.get("footer.by_url") ?? "")
+  );
+  const [rssEnabled, setRssEnabled] = useState<boolean>(rawClientConfig.getBoolean("rss"));
+  const [loginEnabled, setLoginEnabled] = useState<boolean>(
+    rawClientConfig.get("login.enabled") !== false &&
+      rawClientConfig.get("login.enabled") !== "false"
+  );
 
-  // Sync section & snapshots when modal opens
+  // Section 6: AI Assistant (Admin)
+  const [aiSummaryEnabled, setAiSummaryEnabled] = useState<boolean>(siteConfig.aiSummaryEnabled);
+
+  // Section 7: Security & Access (Admin)
+  const [allowPublicUpload, setAllowPublicUpload] = useState<boolean>(
+    siteConfig.storageAllowPublicUpload
+  );
+
+  // Section 8: OpenList Mount (Admin)
+  const [openlistWorkerUrl, setOpenlistWorkerUrl] = useState<string>(siteConfig.openlistWorkerUrl);
+  const [openlistShowInNav, setOpenlistShowInNav] = useState<boolean>(siteConfig.openlistShowInNav);
+  const [openlistNavTitle, setOpenlistNavTitle] = useState<string>(siteConfig.openlistNavTitle);
+
+  // Sync draft state snapshot when modal opens
   useEffect(() => {
     if (!open) return;
     setActiveSection(isValidSection(initialSection, isAdmin));
@@ -271,18 +409,23 @@ export function WorkbenchModal({
     setSaveState("idle");
     setPendingAdminChanges({});
 
+    setThemePreset(siteConfig.themePreset);
+
     let localOrbVisible = siteConfig.workbenchOrbVisible;
     try {
       const stored = localStorage.getItem("rin_workbench_orb_visible");
       if (stored === "0" || stored === "false") localOrbVisible = false;
       if (stored === "1" || stored === "true") localOrbVisible = true;
-    } catch {}
+    } catch (err) {
+      console.warn("[workbench-modal] Failed to read orb visibility:", err);
+    }
     setOrbVisible(localOrbVisible);
     setOrbIconMode(siteConfig.workbenchOrbIconMode);
     setOrbCustomUrl(siteConfig.workbenchOrbCustomUrl);
 
     setCustomPalettesEnabled(siteConfig.themeCustomPalettesEnabled);
     setCustomPalettes(parseCustomPalettes(siteConfig.themeCustomPalettes));
+    setPartitionSkin(parsePartitionSkin(siteConfig.themePartitionSkin));
 
     setSidebarEnabled(siteConfig.navSidebarEnabled);
     setSidebarCollapsed(siteConfig.navSidebarCollapsed);
@@ -298,17 +441,34 @@ export function WorkbenchModal({
       if (savedMode !== null) activeAmbience = normalizeAmbienceMode(savedMode);
       const savedIntensity = sessionStorage.getItem("rin_visitor_ambience_intensity");
       if (savedIntensity !== null) activeIntensity = normalizeAmbienceIntensity(savedIntensity);
-    } catch {}
+    } catch (err) {
+      console.warn("[workbench-modal] Failed to read visitor ambience preference:", err);
+    }
     setAmbienceMode(activeAmbience);
     setAmbienceIntensity(activeIntensity);
     setBodyFont((siteConfig.themeFontFamily as ThemeFontFamily) || "sans");
     setTitleFont((siteConfig.themeTitleFont as TitleFont) || "serif");
     setTitleEffect((siteConfig.themeTitleEffect as TitleEffect) || "clean");
     setFontSize(siteConfig.themeFontSize || 16);
+    setReadingProgress(siteConfig.themeReadingProgress);
 
     setSiteName(siteConfig.name);
     setSiteDescription(siteConfig.description);
     setSiteAvatar(siteConfig.avatar);
+    setSitePageSize(siteConfig.pageSize || 5);
+    setFooterByText(String(rawClientConfig.get("footer.by_text") ?? ""));
+    setFooterByUrl(String(rawClientConfig.get("footer.by_url") ?? ""));
+    setRssEnabled(rawClientConfig.getBoolean("rss"));
+    setLoginEnabled(
+      rawClientConfig.get("login.enabled") !== false &&
+        rawClientConfig.get("login.enabled") !== "false"
+    );
+
+    setAiSummaryEnabled(siteConfig.aiSummaryEnabled);
+    setAllowPublicUpload(siteConfig.storageAllowPublicUpload);
+    setOpenlistWorkerUrl(siteConfig.openlistWorkerUrl);
+    setOpenlistShowInNav(siteConfig.openlistShowInNav);
+    setOpenlistNavTitle(siteConfig.openlistNavTitle);
   }, [open, initialSection, isAdmin]);
 
   // Lock background scroll while modal is open
@@ -321,9 +481,19 @@ export function WorkbenchModal({
     };
   }, [open]);
 
-  const visibleSections = useMemo(
-    () => WORKBENCH_SECTIONS.filter((sec) => !sec.adminOnly || isAdmin),
+  const personalSections = useMemo(
+    () => WORKBENCH_SECTIONS.filter((sec) => sec.group === "personal"),
+    []
+  );
+
+  const adminSections = useMemo(
+    () => (isAdmin ? WORKBENCH_SECTIONS.filter((sec) => sec.group === "admin") : []),
     [isAdmin]
+  );
+
+  const visibleSections = useMemo(
+    () => [...personalSections, ...adminSections],
+    [personalSections, adminSections]
   );
 
   const currentSectionMeta = useMemo(
@@ -342,29 +512,51 @@ export function WorkbenchModal({
     [isAdmin]
   );
 
+  // Clean 3-state macOS theme switch WITHOUT clobbering custom palette or curated palette
   const handleSelectMacTheme = useCallback(
     (mode: ResolvedColorMode) => {
-      const def = getMacThemeDefinition(mode);
       setThemeMode(mode);
-      applyThemeColor(def.tokens.accent, def.tokens.accentSecondary, "mac_default");
       setEditingScheme(mode);
+      stageChange({ [SITE_CONFIG_KEYS.themeColorMode]: mode });
+    },
+    [stageChange]
+  );
+
+  const handleSelectCuratedPalette = useCallback(
+    (palette: MultiColorPalette) => {
+      setThemePreset(palette.id);
+      applyThemePalette(palette);
       stageChange({
-        [SITE_CONFIG_KEYS.themeColorMode]: mode,
-        [SITE_CONFIG_KEYS.themePreset]: "mac_default",
-        [SITE_CONFIG_KEYS.themeColor]: def.tokens.accent,
-        [SITE_CONFIG_KEYS.themeSecondaryColor]: def.tokens.accentSecondary,
+        [SITE_CONFIG_KEYS.themePreset]: palette.id,
+        [SITE_CONFIG_KEYS.themeColor]: palette.primary,
+        [SITE_CONFIG_KEYS.themeSecondaryColor]: palette.secondary,
       });
     },
     [stageChange]
   );
+
+  const handleSelectMacNativePalette = useCallback(() => {
+    const def = getMacThemeDefinition(colorMode);
+    setThemePreset("mac_default");
+    applyThemeColor(def.tokens.accent, def.tokens.accentSecondary, "mac_default");
+    stageChange({
+      [SITE_CONFIG_KEYS.themePreset]: "mac_default",
+      [SITE_CONFIG_KEYS.themeColor]: def.tokens.accent,
+      [SITE_CONFIG_KEYS.themeSecondaryColor]: def.tokens.accentSecondary,
+    });
+  }, [colorMode, stageChange]);
 
   const handleToggleOrbVisible = useCallback(
     (next: boolean) => {
       setOrbVisible(next);
       try {
         localStorage.setItem("rin_workbench_orb_visible", next ? "1" : "0");
-      } catch {}
-      window.dispatchEvent(new CustomEvent("rin:orb-visibility-changed", { detail: { visible: next } }));
+      } catch (err) {
+        console.warn("[workbench-modal] Failed to persist orb visibility:", err);
+      }
+      window.dispatchEvent(
+        new CustomEvent("rin:orb-visibility-changed", { detail: { visible: next } })
+      );
       stageChange({ [SITE_CONFIG_KEYS.workbenchOrbVisible]: next });
     },
     [stageChange]
@@ -432,6 +624,30 @@ export function WorkbenchModal({
     emitToast("已重置当前基底配色", "info");
   }, [editingScheme, customPalettesEnabled, stageChange]);
 
+  const handleUpdatePartitionSkin = useCallback(
+    (patch: Partial<PartitionSkinConfig>) => {
+      setPartitionSkin((prev) => {
+        const next: PartitionSkinConfig = { ...prev, ...patch };
+        applyPartitionSkin(next);
+        stageChange({
+          [SITE_CONFIG_KEYS.themePartitionSkin]: JSON.stringify(next),
+        });
+        return next;
+      });
+    },
+    [stageChange]
+  );
+
+  const handleResetPartitionSkin = useCallback(() => {
+    const empty: PartitionSkinConfig = {};
+    setPartitionSkin(empty);
+    applyPartitionSkin(empty);
+    stageChange({
+      [SITE_CONFIG_KEYS.themePartitionSkin]: JSON.stringify(empty),
+    });
+    emitToast("已还原默认磨砂皮肤", "info");
+  }, [stageChange]);
+
   const handleToggleSidebarEnabled = useCallback(
     (next: boolean) => {
       setSidebarEnabled(next);
@@ -443,7 +659,9 @@ export function WorkbenchModal({
   const handleToggleSidebarCollapsed = useCallback(
     (next: boolean) => {
       setSidebarCollapsed(next);
-      window.dispatchEvent(new CustomEvent("rin:sidebar-collapse-changed", { detail: { collapsed: next } }));
+      window.dispatchEvent(
+        new CustomEvent("rin:sidebar-collapse-changed", { detail: { collapsed: next } })
+      );
       stageChange({ [SITE_CONFIG_KEYS.navSidebarCollapsed]: next });
     },
     [stageChange]
@@ -511,14 +729,17 @@ export function WorkbenchModal({
   const handleAmbienceMode = useCallback(
     (mode: AmbienceMode) => {
       setAmbienceMode(mode);
-      const nextIntensity = mode !== "none" && ambienceIntensity === "off" ? "subtle" : ambienceIntensity;
+      const nextIntensity =
+        mode !== "none" && ambienceIntensity === "off" ? "subtle" : ambienceIntensity;
       if (nextIntensity !== ambienceIntensity) {
         setAmbienceIntensity(nextIntensity);
       }
       try {
         sessionStorage.setItem("rin_visitor_ambience", mode);
         sessionStorage.setItem("rin_visitor_ambience_intensity", nextIntensity);
-      } catch {}
+      } catch (err) {
+        console.warn("[workbench-modal] Failed to persist ambience mode:", err);
+      }
       window.dispatchEvent(
         new CustomEvent("rin:ambience-updated", { detail: { mode, intensity: nextIntensity } })
       );
@@ -535,7 +756,9 @@ export function WorkbenchModal({
       setAmbienceIntensity(intensity);
       try {
         sessionStorage.setItem("rin_visitor_ambience_intensity", intensity);
-      } catch {}
+      } catch (err) {
+        console.warn("[workbench-modal] Failed to persist ambience intensity:", err);
+      }
       window.dispatchEvent(
         new CustomEvent("rin:ambience-updated", { detail: { intensity } })
       );
@@ -584,12 +807,20 @@ export function WorkbenchModal({
     [stageChange]
   );
 
-  const handleSiteFieldChange = useCallback(
-    (key: string, value: string) => {
-      if (key === SITE_CONFIG_KEYS.name) setSiteName(value);
-      if (key === SITE_CONFIG_KEYS.description) setSiteDescription(value);
-      if (key === SITE_CONFIG_KEYS.avatar) setSiteAvatar(value);
-      stageChange({ [key]: value });
+  const handleReadingProgress = useCallback(
+    (next: boolean) => {
+      setReadingProgress(next);
+      stageChange({ [SITE_CONFIG_KEYS.themeReadingProgress]: next });
+    },
+    [stageChange]
+  );
+
+  const handleSitePageSize = useCallback(
+    (rawValue: string) => {
+      const parsed = Number.parseInt(rawValue, 10);
+      const clamped = Number.isNaN(parsed) ? 5 : Math.min(50, Math.max(1, parsed));
+      setSitePageSize(clamped);
+      stageChange({ [SITE_CONFIG_KEYS.pageSize]: clamped });
     },
     [stageChange]
   );
@@ -599,8 +830,10 @@ export function WorkbenchModal({
 
     const payload: Record<string, unknown> = {
       [SITE_CONFIG_KEYS.themeColorMode]: colorMode,
+      [SITE_CONFIG_KEYS.themePreset]: themePreset,
       [SITE_CONFIG_KEYS.themeCustomPalettesEnabled]: customPalettesEnabled,
       [SITE_CONFIG_KEYS.themeCustomPalettes]: JSON.stringify(customPalettes),
+      [SITE_CONFIG_KEYS.themePartitionSkin]: JSON.stringify(partitionSkin),
       [SITE_CONFIG_KEYS.workbenchOrbVisible]: orbVisible,
       [SITE_CONFIG_KEYS.workbenchOrbIconMode]: orbIconMode,
       [SITE_CONFIG_KEYS.workbenchOrbCustomUrl]: orbCustomUrl.trim(),
@@ -616,35 +849,55 @@ export function WorkbenchModal({
       [SITE_CONFIG_KEYS.themeTitleFont]: titleFont,
       [SITE_CONFIG_KEYS.themeTitleEffect]: titleEffect,
       [SITE_CONFIG_KEYS.themeFontSize]: fontSize,
+      [SITE_CONFIG_KEYS.themeReadingProgress]: readingProgress,
       [SITE_CONFIG_KEYS.name]: siteName.trim(),
       [SITE_CONFIG_KEYS.description]: siteDescription.trim(),
       [SITE_CONFIG_KEYS.avatar]: siteAvatar.trim(),
+      [SITE_CONFIG_KEYS.pageSize]: sitePageSize,
+      "footer.by_text": footerByText.trim(),
+      "footer.by_url": footerByUrl.trim(),
+      rss: rssEnabled,
+      "login.enabled": loginEnabled,
+      [SITE_CONFIG_KEYS.aiSummaryEnabled]: aiSummaryEnabled,
+      [SITE_CONFIG_KEYS.storageAllowPublicUpload]: allowPublicUpload,
+      [SITE_CONFIG_KEYS.openlistWorkerUrl]: openlistWorkerUrl.trim(),
+      [SITE_CONFIG_KEYS.openlistShowInNav]: openlistShowInNav,
+      [SITE_CONFIG_KEYS.openlistNavTitle]: openlistNavTitle.trim() || "资源列表",
       ...pendingAdminChanges,
     };
 
     setSaveState("saving");
-    const { error } = await client.config.update("client", payload);
-    if (error) {
+    try {
+      const { error } = await client.config.update("client", payload);
+      if (error) {
+        setSaveState("idle");
+        emitToast(`保存失败：${error.value}`, "error");
+        return;
+      }
+
+      clearVisitorOverrideKeys(Object.keys(payload));
+      writeLocalConfigPatch(payload, false);
+      setPendingAdminChanges({});
+      setSaveState("saved");
+      emitToast("已同步保存至全站配置", "success");
+
+      window.setTimeout(() => {
+        setSaveState((prev) => (prev === "saved" ? "idle" : prev));
+      }, 2200);
+    } catch (err) {
+      console.warn("[workbench-modal] Failed to save global config:", err);
       setSaveState("idle");
-      emitToast(`保存失败：${error.value}`, "error");
-      return;
+      const message = err instanceof Error ? err.message : "网络请求异常";
+      emitToast(`保存失败：${message}`, "error");
     }
-
-    clearVisitorOverrideKeys(Object.keys(payload));
-    writeLocalConfigPatch(payload, false);
-    setPendingAdminChanges({});
-    setSaveState("saved");
-    emitToast("已同步保存至全站配置", "success");
-
-    window.setTimeout(() => {
-      setSaveState((prev) => (prev === "saved" ? "idle" : prev));
-    }, 2200);
   }, [
     isAdmin,
     saveState,
     colorMode,
+    themePreset,
     customPalettesEnabled,
     customPalettes,
+    partitionSkin,
     orbVisible,
     orbIconMode,
     orbCustomUrl,
@@ -660,9 +913,20 @@ export function WorkbenchModal({
     titleFont,
     titleEffect,
     fontSize,
+    readingProgress,
     siteName,
     siteDescription,
     siteAvatar,
+    sitePageSize,
+    footerByText,
+    footerByUrl,
+    rssEnabled,
+    loginEnabled,
+    aiSummaryEnabled,
+    allowPublicUpload,
+    openlistWorkerUrl,
+    openlistShowInNav,
+    openlistNavTitle,
     pendingAdminChanges,
   ]);
 
@@ -685,12 +949,12 @@ export function WorkbenchModal({
     [editingScheme, editingPalette]
   );
 
-  const enabledQuickPages = useMemo(
-    () => navItems.filter((item) => item.enabled),
-    [navItems]
-  );
-
   const hasUnsavedAdminChanges = Object.keys(pendingAdminChanges).length > 0;
+  const activeSidebarAccent = (
+    partitionSkin.activeAccent ||
+    partitionSkin.sidebarAccent ||
+    ""
+  ).toUpperCase();
 
   if (!open || typeof document === "undefined") {
     return null;
@@ -708,7 +972,7 @@ export function WorkbenchModal({
       aria-modal="true"
       aria-label="macOS 工作台"
     >
-      <div className="w-[min(920px,94vw)] h-[min(82vh,700px)] flex flex-col md:flex-row rounded-2xl border border-hairline bg-surface/95 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.3)] overflow-hidden text-ink ani-show-fast">
+      <div className="w-[min(960px,94vw)] h-[min(84vh,720px)] flex flex-col md:flex-row rounded-2xl border border-hairline bg-surface/95 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.3)] overflow-hidden text-ink ani-show-fast">
         {/* Left Column: macOS Sidebar (desktop) / Top Tab Strip (mobile) */}
         <aside className="w-full md:w-[216px] shrink-0 border-b md:border-b-0 md:border-r border-hairline bg-sidebar/90 flex flex-col select-none">
           {/* Window Traffic Light Header */}
@@ -722,8 +986,14 @@ export function WorkbenchModal({
                   title="关闭"
                   className="h-3 w-3 rounded-full bg-[#FF5F56] border border-black/10 hover:brightness-90 transition"
                 />
-                <span className="h-3 w-3 rounded-full bg-[#FFBD2E] border border-black/10" aria-hidden="true" />
-                <span className="h-3 w-3 rounded-full bg-[#27C93F] border border-black/10" aria-hidden="true" />
+                <span
+                  className="h-3 w-3 rounded-full bg-[#FFBD2E] border border-black/10"
+                  aria-hidden="true"
+                />
+                <span
+                  className="h-3 w-3 rounded-full bg-[#27C93F] border border-black/10"
+                  aria-hidden="true"
+                />
               </div>
               <span className="text-[13px] font-semibold tracking-tight text-ink">工作台</span>
             </div>
@@ -733,16 +1003,19 @@ export function WorkbenchModal({
               aria-label="关闭窗口"
               className="md:hidden flex h-7 w-7 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06]"
             >
-              <i className="ri-close-line text-base" />
+              <HairlineIcon name="close" size={16} strokeWidth={1.5} />
             </button>
           </div>
 
-          {/* Section Navigation */}
+          {/* Section Navigation (Grouped into 个人偏好 + 站点管理) */}
           <nav
             aria-label="工作台分类"
             className="flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto px-2.5 py-2 md:py-2.5 md:flex-1"
           >
-            {visibleSections.map((section) => {
+            <div className="hidden md:block px-2.5 pt-0.5 pb-1 text-[10px] font-semibold tracking-wider text-ink-muted/80">
+              个人偏好
+            </div>
+            {personalSections.map((section) => {
               const active = activeSection === section.id;
               return (
                 <button
@@ -751,7 +1024,7 @@ export function WorkbenchModal({
                   onClick={() => setActiveSection(section.id)}
                   className={`flex items-center gap-2.5 rounded-[7px] px-2.5 py-1.5 md:h-[34px] text-[13px] whitespace-nowrap shrink-0 transition-colors ${
                     active
-                      ? "bg-theme/12 text-theme font-semibold"
+                      ? "bg-theme/[0.12] text-theme font-semibold"
                       : "text-ink-muted hover:text-ink hover:bg-ink/[0.05] font-medium"
                   }`}
                 >
@@ -760,17 +1033,51 @@ export function WorkbenchModal({
                 </button>
               );
             })}
+
+            {isAdmin ? (
+              <>
+                <div className="hidden md:block mt-2.5 pt-2.5 border-t border-hairline/70 px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-ink-muted/80">
+                  站点管理
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="md:hidden mx-1 my-1 w-px shrink-0 bg-hairline"
+                />
+                {adminSections.map((section) => {
+                  const active = activeSection === section.id;
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      onClick={() => setActiveSection(section.id)}
+                      className={`flex items-center gap-2.5 rounded-[7px] px-2.5 py-1.5 md:h-[34px] text-[13px] whitespace-nowrap shrink-0 transition-colors ${
+                        active
+                          ? "bg-theme/[0.12] text-theme font-semibold"
+                          : "text-ink-muted hover:text-ink hover:bg-ink/[0.05] font-medium"
+                      }`}
+                    >
+                      <HairlineIcon name={section.icon} size={16} strokeWidth={1.45} />
+                      <span>{section.label}</span>
+                    </button>
+                  );
+                })}
+              </>
+            ) : null}
           </nav>
 
           {/* Bottom Orb Visibility Toggle & Version (Desktop) */}
           <div className="hidden md:flex flex-col gap-2.5 border-t border-hairline/70 px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-ink-muted">悬浮球显示</span>
-              <ToggleSwitch checked={orbVisible} onChange={handleToggleOrbVisible} label="切换悬浮球显示" />
+              <ToggleSwitch
+                checked={orbVisible}
+                onChange={handleToggleOrbVisible}
+                label="切换悬浮球显示"
+              />
             </div>
             <div className="flex items-center justify-between text-[11px] text-ink-muted/80">
               <span>macOS Gallery</span>
-              <span className="font-mono">v2.0</span>
+              <span className="font-mono">v2.1</span>
             </div>
           </div>
         </aside>
@@ -783,7 +1090,9 @@ export function WorkbenchModal({
               <h2 className="text-[15px] font-semibold tracking-tight text-ink truncate">
                 {currentSectionMeta.label}
               </h2>
-              <p className="text-xs text-ink-muted truncate mt-0.5">{currentSectionMeta.subtitle}</p>
+              <p className="text-xs text-ink-muted truncate mt-0.5">
+                {currentSectionMeta.subtitle}
+              </p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
@@ -805,7 +1114,7 @@ export function WorkbenchModal({
                     </>
                   ) : saveState === "saved" ? (
                     <>
-                      <i className="ri-check-line text-sm" />
+                      <HairlineIcon name="check" size={14} strokeWidth={1.8} />
                       <span>已同步全站</span>
                     </>
                   ) : (
@@ -828,14 +1137,14 @@ export function WorkbenchModal({
                 aria-label="关闭工作台"
                 className="hidden md:flex h-7 w-7 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
               >
-                <i className="ri-close-line text-base" />
+                <HairlineIcon name="close" size={16} strokeWidth={1.5} />
               </button>
             </div>
           </header>
 
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
-            {/* SECTION 1: APPEARANCE */}
+            {/* SECTION 1: APPEARANCE (外观主题) */}
             {activeSection === "appearance" ? (
               <>
                 {/* 3 macOS Themes */}
@@ -844,7 +1153,7 @@ export function WorkbenchModal({
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                       macOS 三态主题
                     </h3>
-                    <span className="text-[11px] text-ink-muted">点击立即切换</span>
+                    <span className="text-[11px] text-ink-muted">切换模式不覆盖自定义色板</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {MAC_THEMES.map((theme) => {
@@ -856,14 +1165,20 @@ export function WorkbenchModal({
                           onClick={() => handleSelectMacTheme(theme.id)}
                           className={`group flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
                             active
-                              ? "border-theme bg-theme/[0.06]"
+                              ? "border-theme bg-theme/[0.08]"
                               : "border-hairline bg-canvas/40 hover:border-ink-muted/40 hover:bg-canvas/80"
                           }`}
                         >
                           <div className="w-full flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink">
                               <HairlineIcon
-                                name={theme.id === "light" ? "day" : theme.id === "dusk" ? "dusk" : "night"}
+                                name={
+                                  theme.id === "light"
+                                    ? "day"
+                                    : theme.id === "dusk"
+                                    ? "dusk"
+                                    : "night"
+                                }
                                 size={15}
                                 strokeWidth={1.45}
                                 className={active ? "text-theme" : "text-ink-muted"}
@@ -895,25 +1210,95 @@ export function WorkbenchModal({
                   </div>
                 </section>
 
+                {/* Curated Gallery Palettes */}
+                <section className="space-y-3 rounded-xl border border-hairline bg-canvas/40 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-ink">画廊精选色盘</h3>
+                      <p className="text-[11px] text-ink-muted mt-0.5">
+                        内置语义协调多色系方案，或切回 macOS 原生默认色阶
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSelectMacNativePalette}
+                      className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-xs font-medium transition-colors shrink-0 ${
+                        themePreset === "mac_default"
+                          ? "border-theme bg-theme/[0.12] text-theme"
+                          : "border-hairline bg-surface text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      <HairlineIcon name="reset" size={12} strokeWidth={1.5} />
+                      <span>macOS 原生</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {MULTI_COLOR_PALETTES.map((palette) => {
+                      const active = themePreset === palette.id;
+                      const dotColor =
+                        colorMode === "dark" ? palette.primaryDark : palette.primary;
+                      return (
+                        <button
+                          key={palette.id}
+                          type="button"
+                          onClick={() => handleSelectCuratedPalette(palette)}
+                          title={palette.description}
+                          className={`flex items-center gap-2 rounded-[9px] border px-2.5 py-2 text-left transition-colors ${
+                            active
+                              ? "border-theme bg-theme/[0.08] text-theme"
+                              : "border-hairline bg-surface text-ink hover:border-ink-muted/40"
+                          }`}
+                        >
+                          <span
+                            className="h-4 w-4 shrink-0 rounded-full border border-black/15 dark:border-white/20"
+                            style={{ backgroundColor: dotColor }}
+                          />
+                          <span className="truncate text-xs font-medium">{palette.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
                 {/* Floating Orb Icon Customization */}
                 <section className="space-y-3 rounded-xl border border-hairline bg-canvas/40 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h3 className="text-[13px] font-semibold text-ink">悬浮球图标定制</h3>
-                      <p className="text-[11px] text-ink-muted mt-0.5">自定义可拖动工作台悬浮球的显示图标</p>
+                      <p className="text-[11px] text-ink-muted mt-0.5">
+                        自定义可拖动工作台悬浮球的显示图标
+                      </p>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="flex md:hidden items-center gap-2">
                         <span className="text-xs text-ink-muted">显示</span>
-                        <ToggleSwitch checked={orbVisible} onChange={handleToggleOrbVisible} label="悬浮球显示" />
+                        <ToggleSwitch
+                          checked={orbVisible}
+                          onChange={handleToggleOrbVisible}
+                          label="悬浮球显示"
+                        />
                       </div>
                       <div className="flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-elevated overflow-hidden shrink-0">
                         {orbIconMode === "custom" && orbCustomUrl.trim() ? (
-                          <img src={orbCustomUrl.trim()} alt="自定义预览" className="h-full w-full object-cover" />
+                          <img
+                            src={orbCustomUrl.trim()}
+                            alt="自定义预览"
+                            className="h-full w-full object-cover"
+                          />
                         ) : orbIconMode === "avatar" && siteConfig.avatar ? (
-                          <img src={siteConfig.avatar} alt="头像预览" className="h-full w-full object-cover" />
+                          <img
+                            src={siteConfig.avatar}
+                            alt="头像预览"
+                            className="h-full w-full object-cover"
+                          />
                         ) : (
-                          <HairlineIcon name="workbench" size={16} strokeWidth={1.45} className="text-theme" />
+                          <HairlineIcon
+                            name="workbench"
+                            size={16}
+                            strokeWidth={1.45}
+                            className="text-theme"
+                          />
                         )}
                       </div>
                     </div>
@@ -924,7 +1309,7 @@ export function WorkbenchModal({
                       [
                         { id: "default", label: "默认图标", icon: "workbench" as HairlineIconName },
                         { id: "avatar", label: "站长头像", icon: "user" as HairlineIconName },
-                        { id: "custom", label: "自定义 URL", icon: "gallery" as HairlineIconName },
+                        { id: "custom", label: "自定义图", icon: "gallery" as HairlineIconName },
                       ] as const
                     ).map((opt) => {
                       const active = orbIconMode === opt.id;
@@ -935,7 +1320,7 @@ export function WorkbenchModal({
                           onClick={() => handleOrbIconMode(opt.id)}
                           className={`flex items-center justify-center gap-1.5 rounded-[8px] border py-2 px-2 text-xs font-medium transition-colors ${
                             active
-                              ? "border-theme bg-theme/10 text-theme"
+                              ? "border-theme bg-theme/[0.10] text-theme"
                               : "border-hairline bg-surface text-ink-muted hover:text-ink"
                           }`}
                         >
@@ -948,7 +1333,10 @@ export function WorkbenchModal({
 
                   {orbIconMode === "custom" ? (
                     <div className="space-y-1.5">
-                      <label htmlFor="workbench-orb-url" className="block text-[11px] font-medium text-ink-muted">
+                      <label
+                        htmlFor="workbench-orb-url"
+                        className="block text-[11px] font-medium text-ink-muted"
+                      >
                         自定义图片 URL
                       </label>
                       <input
@@ -971,7 +1359,7 @@ export function WorkbenchModal({
                         自定义配色组合（含阅读区代码块安全保护）
                       </h3>
                       <p className="text-[11px] text-ink-muted mt-0.5">
-                        按基底独立微调语义色值，实时校验正文与代码块的 WCAG AA 对比度
+                        按基底独立微调语义色值，实时校验正文、代码块与强调色的 WCAG AA 对比度
                       </p>
                     </div>
                     <ToggleSwitch
@@ -981,7 +1369,7 @@ export function WorkbenchModal({
                     />
                   </div>
 
-                  {/* Base Scheme Switcher + Contrast Status Pill */}
+                  {/* Base Scheme Switcher + Contrast Status Pills */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="inline-flex rounded-[8px] border border-hairline bg-surface p-0.5">
                       {(
@@ -1011,27 +1399,59 @@ export function WorkbenchModal({
                         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                           contrastReport.bodySafe
                             ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                            : "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                            : "border-amber-500/35 bg-amber-500/[0.12] text-amber-700 dark:text-amber-300"
                         }`}
                       >
-                        <i className={contrastReport.bodySafe ? "ri-shield-check-line" : "ri-error-warning-line"} />
+                        <i
+                          className={
+                            contrastReport.bodySafe
+                              ? "ri-shield-check-line"
+                              : "ri-error-warning-line"
+                          }
+                        />
                         <span>正文 {contrastReport.bodyRatio}:1</span>
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                           contrastReport.codeSafe
                             ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                            : "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                            : "border-amber-500/35 bg-amber-500/[0.12] text-amber-700 dark:text-amber-300"
                         }`}
                       >
-                        <i className={contrastReport.codeSafe ? "ri-code-s-slash-line" : "ri-error-warning-line"} />
+                        <i
+                          className={
+                            contrastReport.codeSafe
+                              ? "ri-code-s-slash-line"
+                              : "ri-error-warning-line"
+                          }
+                        />
                         <span>代码 {contrastReport.codeRatio}:1</span>
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                          contrastReport.accentSafe
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : "border-amber-500/35 bg-amber-500/[0.12] text-amber-700 dark:text-amber-300"
+                        }`}
+                      >
+                        <i
+                          className={
+                            contrastReport.accentSafe
+                              ? "ri-contrast-2-line"
+                              : "ri-error-warning-line"
+                          }
+                        />
+                        <span>强调 {contrastReport.accentRatio}:1</span>
                       </span>
                     </div>
                   </div>
 
                   {/* Color Pickers Grid */}
-                  <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${customPalettesEnabled ? "" : "opacity-65"}`}>
+                  <div
+                    className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${
+                      customPalettesEnabled ? "" : "opacity-65"
+                    }`}
+                  >
                     {PALETTE_FIELDS.map((field) => {
                       const fallbackHex = editingBaseTokens[field.key];
                       const currentHex = editingPalette[field.key] || fallbackHex;
@@ -1041,8 +1461,12 @@ export function WorkbenchModal({
                           className="flex items-center justify-between gap-2.5 rounded-[9px] border border-hairline bg-surface px-3 py-2"
                         >
                           <div className="min-w-0">
-                            <span className="block text-xs font-medium text-ink">{field.label}</span>
-                            <span className="block text-[10px] font-mono text-ink-muted">{field.hint}</span>
+                            <span className="block text-xs font-medium text-ink">
+                              {field.label}
+                            </span>
+                            <span className="block text-[10px] font-mono text-ink-muted">
+                              {field.hint}
+                            </span>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <input
@@ -1067,14 +1491,14 @@ export function WorkbenchModal({
 
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-[11px] text-ink-muted">
-                      WCAG AA 推荐正文与代码块对比度均不低于 4.5:1
+                      WCAG AA 推荐正文、代码块与强调色对比度均不低于 4.5:1
                     </span>
                     <button
                       type="button"
                       onClick={handleResetSchemePalette}
                       className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors"
                     >
-                      <i className="ri-refresh-line text-xs" />
+                      <HairlineIcon name="reset" size={12} strokeWidth={1.5} />
                       <span>一键重置基底</span>
                     </button>
                   </div>
@@ -1082,7 +1506,263 @@ export function WorkbenchModal({
               </>
             ) : null}
 
-            {/* SECTION 2: NAVIGATION & LAYOUT */}
+            {/* SECTION 2: PARTITION SKIN (分区皮肤) */}
+            {activeSection === "skin" ? (
+              <>
+                {/* Sidebar Skin */}
+                <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-ink">侧边栏皮肤</h3>
+                      <p className="text-[11px] text-ink-muted mt-0.5">
+                        为左侧导航栏叠加独立背景图像、不透明度与毛玻璃模糊层
+                      </p>
+                    </div>
+                    {partitionSkin.sidebarBgUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => handleUpdatePartitionSkin({ sidebarBgUrl: "" })}
+                        className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors shrink-0"
+                      >
+                        <HairlineIcon name="close" size={12} strokeWidth={1.5} />
+                        <span>清除图片</span>
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="wb-skin-sidebar-url"
+                      className="block text-xs font-medium text-ink"
+                    >
+                      侧边栏背景图 URL
+                    </label>
+                    <input
+                      id="wb-skin-sidebar-url"
+                      type="url"
+                      value={partitionSkin.sidebarBgUrl || ""}
+                      onChange={(e) =>
+                        handleUpdatePartitionSkin({ sidebarBgUrl: e.target.value })
+                      }
+                      placeholder="https://example.com/sidebar-texture.webp"
+                      className="rin-field"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <label htmlFor="wb-skin-sidebar-opacity" className="font-medium text-ink">
+                          侧栏贴图透明度
+                        </label>
+                        <span className="font-mono text-theme font-semibold">
+                          {partitionSkin.sidebarOpacity ?? 35}%
+                        </span>
+                      </div>
+                      <input
+                        id="wb-skin-sidebar-opacity"
+                        type="range"
+                        min={0}
+                        max={80}
+                        step={1}
+                        value={Math.min(80, Math.max(0, partitionSkin.sidebarOpacity ?? 35))}
+                        onChange={(e) =>
+                          handleUpdatePartitionSkin({ sidebarOpacity: Number(e.target.value) })
+                        }
+                        className="w-full accent-theme cursor-pointer"
+                      />
+                      <div className="flex justify-between text-[10px] font-mono text-ink-muted">
+                        <span>0%</span>
+                        <span>40%</span>
+                        <span>80%</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <label htmlFor="wb-skin-sidebar-blur" className="font-medium text-ink">
+                          侧栏磨砂模糊
+                        </label>
+                        <span className="font-mono text-theme font-semibold">
+                          {partitionSkin.sidebarBlur ?? 0}px
+                        </span>
+                      </div>
+                      <input
+                        id="wb-skin-sidebar-blur"
+                        type="range"
+                        min={0}
+                        max={20}
+                        step={1}
+                        value={Math.min(20, Math.max(0, partitionSkin.sidebarBlur ?? 0))}
+                        onChange={(e) =>
+                          handleUpdatePartitionSkin({ sidebarBlur: Number(e.target.value) })
+                        }
+                        className="w-full accent-theme cursor-pointer"
+                      />
+                      <div className="flex justify-between text-[10px] font-mono text-ink-muted">
+                        <span>0px</span>
+                        <span>10px</span>
+                        <span>20px</span>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Main Canvas Skin */}
+                <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-ink">主画布皮肤</h3>
+                      <p className="text-[11px] text-ink-muted mt-0.5">
+                        为主阅读画布叠加轻透背景层，自动限制透明度以守护文字可读性
+                      </p>
+                    </div>
+                    {partitionSkin.mainBgUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => handleUpdatePartitionSkin({ mainBgUrl: "" })}
+                        className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors shrink-0"
+                      >
+                        <HairlineIcon name="close" size={12} strokeWidth={1.5} />
+                        <span>清除图片</span>
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="wb-skin-main-url"
+                      className="block text-xs font-medium text-ink"
+                    >
+                      主画布背景图 URL
+                    </label>
+                    <input
+                      id="wb-skin-main-url"
+                      type="url"
+                      value={partitionSkin.mainBgUrl || ""}
+                      onChange={(e) => handleUpdatePartitionSkin({ mainBgUrl: e.target.value })}
+                      placeholder="https://example.com/canvas-backdrop.webp"
+                      className="rin-field"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <label htmlFor="wb-skin-main-opacity" className="font-medium text-ink">
+                          主画布贴图透明度
+                        </label>
+                        <span className="font-mono text-theme font-semibold">
+                          {partitionSkin.mainOpacity ?? 25}%
+                        </span>
+                      </div>
+                      <input
+                        id="wb-skin-main-opacity"
+                        type="range"
+                        min={0}
+                        max={60}
+                        step={1}
+                        value={Math.min(60, Math.max(0, partitionSkin.mainOpacity ?? 25))}
+                        onChange={(e) =>
+                          handleUpdatePartitionSkin({ mainOpacity: Number(e.target.value) })
+                        }
+                        className="w-full accent-theme cursor-pointer"
+                      />
+                      <div className="flex justify-between text-[10px] font-mono text-ink-muted">
+                        <span>0%</span>
+                        <span>30%</span>
+                        <span>60%</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <label htmlFor="wb-skin-main-blur" className="font-medium text-ink">
+                          主画布磨砂模糊
+                        </label>
+                        <span className="font-mono text-theme font-semibold">
+                          {partitionSkin.mainBlur ?? 0}px
+                        </span>
+                      </div>
+                      <input
+                        id="wb-skin-main-blur"
+                        type="range"
+                        min={0}
+                        max={20}
+                        step={1}
+                        value={Math.min(20, Math.max(0, partitionSkin.mainBlur ?? 0))}
+                        onChange={(e) =>
+                          handleUpdatePartitionSkin({ mainBlur: Number(e.target.value) })
+                        }
+                        className="w-full accent-theme cursor-pointer"
+                      />
+                      <div className="flex justify-between text-[10px] font-mono text-ink-muted">
+                        <span>0px</span>
+                        <span>10px</span>
+                        <span>20px</span>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Sidebar Accent Fine-Tuning */}
+                <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-ink">侧栏强调微调</h3>
+                      <p className="text-[11px] text-ink-muted mt-0.5">
+                        独立控制左侧导航激活指示色，与正文主题色互不干扰
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleResetPartitionSkin}
+                      className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors shrink-0"
+                    >
+                      <HairlineIcon name="reset" size={12} strokeWidth={1.5} />
+                      <span>还原默认磨砂</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {SIDEBAR_ACCENT_PRESETS.map((preset) => {
+                      const active = preset.hex
+                        ? activeSidebarAccent === preset.hex.toUpperCase()
+                        : !activeSidebarAccent;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            handleUpdatePartitionSkin({
+                              activeAccent: preset.hex,
+                              sidebarAccent: preset.hex,
+                            })
+                          }
+                          className={`flex items-center gap-2 rounded-[9px] border px-3 py-2 text-xs font-medium transition-colors ${
+                            active
+                              ? "border-theme bg-theme/[0.10] text-theme"
+                              : "border-hairline bg-surface text-ink-muted hover:text-ink"
+                          }`}
+                        >
+                          {preset.hex ? (
+                            <span
+                              className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15 dark:border-white/20"
+                              style={{ backgroundColor: preset.hex }}
+                            />
+                          ) : (
+                            <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-dashed border-theme bg-theme/[0.15]" />
+                          )}
+                          <span className="truncate">{preset.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </>
+            ) : null}
+
+            {/* SECTION 3: NAVIGATION & LAYOUT (布局侧栏) */}
             {activeSection === "navigation" ? (
               <>
                 {/* Sidebar Master Switches */}
@@ -1091,7 +1771,7 @@ export function WorkbenchModal({
                     <div>
                       <p className="text-[13px] font-semibold text-ink">启用左侧边栏</p>
                       <p className="text-[11px] text-ink-muted mt-0.5">
-                        关闭后隐藏桌面端侧栏，自动启用底部悬浮音乐条，仍可通过悬浮球与首页星系中枢畅游全站
+                        关闭后隐藏桌面端侧栏，自动启用悬浮音乐条，仍可通过悬浮球与首页星系中枢畅游全站
                       </p>
                     </div>
                     <ToggleSwitch
@@ -1115,7 +1795,7 @@ export function WorkbenchModal({
                   </div>
                 </section>
 
-                {/* Homepage Mode & Music Dock */}
+                {/* Homepage Mode & Fallback Player Dock */}
                 <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-2.5">
                     <h3 className="text-[13px] font-semibold text-ink">首页默认视图</h3>
@@ -1123,7 +1803,11 @@ export function WorkbenchModal({
                       {(
                         [
                           { id: "bubbles", label: "星廊星系中枢", icon: "home" as HairlineIconName },
-                          { id: "articles", label: "手记归档流", icon: "articles" as HairlineIconName },
+                          {
+                            id: "articles",
+                            label: "手记归档流",
+                            icon: "articles" as HairlineIconName,
+                          },
                         ] as const
                       ).map((opt) => {
                         const active = homepageMode === opt.id;
@@ -1134,7 +1818,7 @@ export function WorkbenchModal({
                             onClick={() => handleHomepageMode(opt.id)}
                             className={`flex flex-col items-start gap-1.5 rounded-[9px] border p-3 text-left transition-colors ${
                               active
-                                ? "border-theme bg-theme/10 text-theme"
+                                ? "border-theme bg-theme/[0.10] text-theme"
                                 : "border-hairline bg-surface text-ink-muted hover:text-ink"
                             }`}
                           >
@@ -1147,12 +1831,17 @@ export function WorkbenchModal({
                   </div>
 
                   <div className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-3">
-                    <h3 className="text-[13px] font-semibold text-ink">音乐播放器停靠</h3>
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-ink">备用播放器停靠</h3>
+                      <p className="text-[11px] text-ink-muted mt-0.5">
+                        侧边栏隐藏时悬浮播放器的停靠位置
+                      </p>
+                    </div>
                     <div className="grid grid-cols-2 gap-2">
                       {(
                         [
-                          { id: "bottom", label: "底部停靠", icon: "ri-layout-bottom-2-line" },
-                          { id: "top", label: "顶部停靠", icon: "ri-layout-top-2-line" },
+                          { id: "bottom", label: "底部", icon: "ri-layout-bottom-2-line" },
+                          { id: "top", label: "顶部", icon: "ri-layout-top-2-line" },
                         ] as const
                       ).map((opt) => {
                         const active = musicDockPosition === opt.id;
@@ -1163,7 +1852,7 @@ export function WorkbenchModal({
                             onClick={() => handleMusicDockPosition(opt.id)}
                             className={`flex items-center justify-center gap-1.5 rounded-[8px] border py-2 text-xs font-medium transition-colors ${
                               active
-                                ? "border-theme bg-theme/10 text-theme"
+                                ? "border-theme bg-theme/[0.10] text-theme"
                                 : "border-hairline bg-surface text-ink-muted hover:text-ink"
                             }`}
                           >
@@ -1198,7 +1887,7 @@ export function WorkbenchModal({
                       onClick={handleResetNavOrder}
                       className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors"
                     >
-                      <i className="ri-refresh-line text-xs" />
+                      <HairlineIcon name="reset" size={12} strokeWidth={1.5} />
                       <span>重置顺序</span>
                     </button>
                   </div>
@@ -1213,11 +1902,19 @@ export function WorkbenchModal({
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-canvas text-ink-muted">
-                            <HairlineIcon name={item.id} size={15} strokeWidth={1.5} />
+                            <HairlineIcon
+                              name={resolveHairlineIconName(item.id)}
+                              size={15}
+                              strokeWidth={1.5}
+                            />
                           </span>
                           <div className="min-w-0">
-                            <span className="block truncate text-[13px] font-medium text-ink">{item.label}</span>
-                            <span className="block truncate text-[10px] font-mono text-ink-muted">{item.href}</span>
+                            <span className="block truncate text-[13px] font-medium text-ink">
+                              {item.label}
+                            </span>
+                            <span className="block truncate text-[10px] font-mono text-ink-muted">
+                              {item.href}
+                            </span>
                           </div>
                         </div>
 
@@ -1230,7 +1927,7 @@ export function WorkbenchModal({
                             aria-label={`上移 ${item.label}`}
                             className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-hairline text-ink-muted hover:text-ink hover:bg-canvas disabled:opacity-30 transition-colors"
                           >
-                            <i className="ri-arrow-up-line text-xs" />
+                            <HairlineIcon name="chevronUp" size={13} strokeWidth={1.6} />
                           </button>
                           <button
                             type="button"
@@ -1240,7 +1937,7 @@ export function WorkbenchModal({
                             aria-label={`下移 ${item.label}`}
                             className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-hairline text-ink-muted hover:text-ink hover:bg-canvas disabled:opacity-30 transition-colors"
                           >
-                            <i className="ri-arrow-down-line text-xs" />
+                            <HairlineIcon name="chevronDown" size={13} strokeWidth={1.6} />
                           </button>
                           <div className="pl-1">
                             <ToggleSwitch
@@ -1257,18 +1954,16 @@ export function WorkbenchModal({
               </>
             ) : null}
 
-            {/* SECTION 3: AMBIENCE & READING */}
+            {/* SECTION 4: READING & AMBIENCE (阅读氛围) */}
             {activeSection === "reading" ? (
               <>
                 {/* Restrained Ambient Particles */}
                 <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-[13px] font-semibold text-ink">环境氛围粒子</h3>
-                      <p className="text-[11px] text-ink-muted mt-0.5">
-                        自动避开阅读正文区，默认采用低密度极简柔和模式
-                      </p>
-                    </div>
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-ink">环境氛围粒子</h3>
+                    <p className="text-[11px] text-ink-muted mt-0.5">
+                      自动避开阅读正文区，默认采用低密度极简柔和模式
+                    </p>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1281,7 +1976,7 @@ export function WorkbenchModal({
                           onClick={() => handleAmbienceMode(opt.id)}
                           className={`flex items-center justify-center gap-1.5 rounded-[8px] border py-2 text-xs font-medium transition-colors ${
                             active
-                              ? "border-theme bg-theme/10 text-theme"
+                              ? "border-theme bg-theme/[0.10] text-theme"
                               : "border-hairline bg-surface text-ink-muted hover:text-ink"
                           }`}
                         >
@@ -1314,7 +2009,7 @@ export function WorkbenchModal({
                   </div>
                 </section>
 
-                {/* Body Font & Font Size */}
+                {/* Body Font, Font Size & Reading Progress Bar */}
                 <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
                   <div className="space-y-2.5">
                     <h3 className="text-[13px] font-semibold text-ink">正文字体</h3>
@@ -1328,7 +2023,7 @@ export function WorkbenchModal({
                             onClick={() => handleBodyFont(opt.id)}
                             className={`flex flex-col items-start rounded-[9px] border p-2.5 text-left transition-colors ${
                               active
-                                ? "border-theme bg-theme/10 text-theme"
+                                ? "border-theme bg-theme/[0.10] text-theme"
                                 : "border-hairline bg-surface text-ink-muted hover:text-ink"
                             }`}
                           >
@@ -1341,12 +2036,17 @@ export function WorkbenchModal({
                   </div>
 
                   {/* Font Size Slider */}
-                  <div className="space-y-2 pt-1 border-t border-hairline/70">
+                  <div className="space-y-2 pt-2 border-t border-hairline/70">
                     <div className="flex items-center justify-between">
-                      <label htmlFor="workbench-font-size" className="text-[13px] font-semibold text-ink">
+                      <label
+                        htmlFor="workbench-font-size"
+                        className="text-[13px] font-semibold text-ink"
+                      >
                         阅读基准字号
                       </label>
-                      <span className="font-mono text-xs font-semibold text-theme">{fontSize}px</span>
+                      <span className="font-mono text-xs font-semibold text-theme">
+                        {fontSize}px
+                      </span>
                     </div>
                     <input
                       id="workbench-font-size"
@@ -1364,6 +2064,21 @@ export function WorkbenchModal({
                       <span>20px 舒展</span>
                     </div>
                   </div>
+
+                  {/* Reading Progress Bar Toggle */}
+                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-hairline/70">
+                    <div>
+                      <p className="text-[13px] font-semibold text-ink">顶部阅读进度条</p>
+                      <p className="text-[11px] text-ink-muted mt-0.5">
+                        浏览长文手记时在视口顶端以极细线条指示阅读进度
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={readingProgress}
+                      onChange={handleReadingProgress}
+                      label="开启顶部阅读进度条"
+                    />
+                  </div>
                 </section>
 
                 {/* Title Font & Title Effect */}
@@ -1380,12 +2095,14 @@ export function WorkbenchModal({
                             onClick={() => handleTitleFont(opt.id)}
                             className={`flex flex-col items-start rounded-[9px] border p-2.5 text-left transition-colors ${
                               active
-                                ? "border-theme bg-theme/10 text-theme"
+                                ? "border-theme bg-theme/[0.10] text-theme"
                                 : "border-hairline bg-surface text-ink-muted hover:text-ink"
                             }`}
                           >
                             <span className="text-xs font-semibold">{opt.label}</span>
-                            <span className="text-[10px] opacity-75 mt-0.5 line-clamp-1">{opt.description}</span>
+                            <span className="text-[10px] opacity-75 mt-0.5 line-clamp-1">
+                              {opt.description}
+                            </span>
                           </button>
                         );
                       })}
@@ -1404,12 +2121,14 @@ export function WorkbenchModal({
                             onClick={() => handleTitleEffect(opt.id)}
                             className={`flex flex-col items-start rounded-[9px] border p-2.5 text-left transition-colors ${
                               active
-                                ? "border-theme bg-theme/10 text-theme"
+                                ? "border-theme bg-theme/[0.10] text-theme"
                                 : "border-hairline bg-surface text-ink-muted hover:text-ink"
                             }`}
                           >
                             <span className="text-xs font-semibold">{opt.label}</span>
-                            <span className="text-[10px] opacity-75 mt-0.5 line-clamp-1">{opt.description}</span>
+                            <span className="text-[10px] opacity-75 mt-0.5 line-clamp-1">
+                              {opt.description}
+                            </span>
                           </button>
                         );
                       })}
@@ -1419,89 +2138,37 @@ export function WorkbenchModal({
               </>
             ) : null}
 
-            {/* SECTION 4: QUICK NAV */}
-            {activeSection === "quicknav" ? (
-              <>
-                <section className="space-y-2.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    空间导航
-                  </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {enabledQuickPages.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleNavigate(item.href)}
-                        className="flex items-center gap-2.5 rounded-[10px] border border-hairline bg-canvas/40 px-3.5 py-2.5 text-left hover:border-theme/50 hover:bg-theme/[0.05] transition-colors group"
-                      >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-surface border border-hairline/70 text-ink-muted group-hover:text-theme transition-colors">
-                          <HairlineIcon name={item.id} size={15} strokeWidth={1.5} />
-                        </span>
-                        <div className="min-w-0">
-                          <span className="block truncate text-[13px] font-semibold text-ink group-hover:text-theme transition-colors">
-                            {item.label}
-                          </span>
-                          <span className="block truncate text-[10px] font-mono text-ink-muted">{item.href}</span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
-                {isAdmin ? (
-                  <section className="space-y-2.5 pt-2">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                        博主管理直达
-                      </h3>
-                      <span className="text-[11px] text-theme font-medium">管理员专属</span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {ADMIN_QUICK_ACTIONS.map((action) => (
-                        <button
-                          key={action.href}
-                          type="button"
-                          onClick={() => handleNavigate(action.href)}
-                          className="flex items-center justify-between gap-3 rounded-[10px] border border-hairline bg-canvas/40 px-3.5 py-2.5 text-left hover:border-theme/50 hover:bg-theme/[0.05] transition-colors group"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-theme/10 text-theme">
-                              <HairlineIcon name={action.icon} size={15} strokeWidth={1.5} />
-                            </span>
-                            <div className="min-w-0">
-                              <span className="block truncate text-[13px] font-semibold text-ink group-hover:text-theme transition-colors">
-                                {action.label}
-                              </span>
-                              <span className="block truncate text-[11px] text-ink-muted">{action.desc}</span>
-                            </div>
-                          </div>
-                          <i className="ri-arrow-right-s-line text-ink-muted group-hover:text-theme shrink-0" />
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                ) : null}
-              </>
-            ) : null}
-
-            {/* SECTION 5: SITE CONFIG (ADMIN ONLY) */}
+            {/* SECTION 5: SITE CONFIG (站点配置 — ADMIN ONLY) */}
             {activeSection === "site" && isAdmin ? (
               <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
                 <div className="flex items-center gap-3.5 pb-3 border-b border-hairline">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-surface overflow-hidden">
                     {siteAvatar.trim() ? (
-                      <img src={siteAvatar.trim()} alt={siteName} className="h-full w-full object-cover" />
+                      <img
+                        src={siteAvatar.trim()}
+                        alt={siteName}
+                        className="h-full w-full object-cover"
+                      />
                     ) : (
-                      <HairlineIcon name="user" size={20} strokeWidth={1.45} className="text-ink-muted" />
+                      <HairlineIcon
+                        name="user"
+                        size={20}
+                        strokeWidth={1.45}
+                        className="text-ink-muted"
+                      />
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink truncate">{siteName || "未命名站点"}</p>
-                    <p className="text-xs text-ink-muted truncate mt-0.5">{siteDescription || "暂无站点简介"}</p>
+                    <p className="text-sm font-semibold text-ink truncate">
+                      {siteName || "未命名站点"}
+                    </p>
+                    <p className="text-xs text-ink-muted truncate mt-0.5">
+                      {siteDescription || "暂无站点简介"}
+                    </p>
                   </div>
                 </div>
 
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label htmlFor="wb-site-name" className="block text-xs font-medium text-ink">
                       站点名称
@@ -1510,51 +2177,396 @@ export function WorkbenchModal({
                       id="wb-site-name"
                       type="text"
                       value={siteName}
-                      onChange={(e) => handleSiteFieldChange(SITE_CONFIG_KEYS.name, e.target.value)}
+                      onChange={(e) => {
+                        setSiteName(e.target.value);
+                        stageChange({ [SITE_CONFIG_KEYS.name]: e.target.value });
+                      }}
                       placeholder="输入站点名称"
                       className="rin-field"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label htmlFor="wb-site-desc" className="block text-xs font-medium text-ink">
-                      站点简介
-                    </label>
-                    <textarea
-                      id="wb-site-desc"
-                      rows={3}
-                      value={siteDescription}
-                      onChange={(e) => handleSiteFieldChange(SITE_CONFIG_KEYS.description, e.target.value)}
-                      placeholder="输入站点一句话简介"
-                      className="rin-field resize-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="wb-site-avatar" className="block text-xs font-medium text-ink">
-                      站长头像 URL
+                    <label
+                      htmlFor="wb-site-page-size"
+                      className="block text-xs font-medium text-ink"
+                    >
+                      每页文章数量
                     </label>
                     <input
-                      id="wb-site-avatar"
-                      type="url"
-                      value={siteAvatar}
-                      onChange={(e) => handleSiteFieldChange(SITE_CONFIG_KEYS.avatar, e.target.value)}
-                      placeholder="https://example.com/avatar.webp"
-                      className="rin-field"
+                      id="wb-site-page-size"
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={sitePageSize}
+                      onChange={(e) => handleSitePageSize(e.target.value)}
+                      className="rin-field font-mono"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end pt-2 border-t border-hairline">
+                <div className="space-y-1.5">
+                  <label htmlFor="wb-site-desc" className="block text-xs font-medium text-ink">
+                    站点简介
+                  </label>
+                  <textarea
+                    id="wb-site-desc"
+                    rows={2}
+                    value={siteDescription}
+                    onChange={(e) => {
+                      setSiteDescription(e.target.value);
+                      stageChange({ [SITE_CONFIG_KEYS.description]: e.target.value });
+                    }}
+                    placeholder="输入站点一句话简介"
+                    className="rin-field resize-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="wb-site-avatar" className="block text-xs font-medium text-ink">
+                    站长头像 URL
+                  </label>
+                  <input
+                    id="wb-site-avatar"
+                    type="url"
+                    value={siteAvatar}
+                    onChange={(e) => {
+                      setSiteAvatar(e.target.value);
+                      stageChange({ [SITE_CONFIG_KEYS.avatar]: e.target.value });
+                    }}
+                    placeholder="https://example.com/avatar.webp"
+                    className="rin-field"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-hairline/70">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="wb-footer-by-text"
+                      className="block text-xs font-medium text-ink"
+                    >
+                      页脚署名文字
+                    </label>
+                    <input
+                      id="wb-footer-by-text"
+                      type="text"
+                      value={footerByText}
+                      onChange={(e) => {
+                        setFooterByText(e.target.value);
+                        stageChange({ "footer.by_text": e.target.value });
+                      }}
+                      placeholder="例如 80hou"
+                      className="rin-field"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="wb-footer-by-url"
+                      className="block text-xs font-medium text-ink"
+                    >
+                      页脚署名链接
+                    </label>
+                    <input
+                      id="wb-footer-by-url"
+                      type="url"
+                      value={footerByUrl}
+                      onChange={(e) => {
+                        setFooterByUrl(e.target.value);
+                        stageChange({ "footer.by_url": e.target.value });
+                      }}
+                      placeholder="https://example.com"
+                      className="rin-field font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="divide-y divide-hairline rounded-[10px] border border-hairline bg-surface">
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <div>
+                      <p className="text-xs font-semibold text-ink">原生 RSS 订阅源</p>
+                      <p className="text-[11px] text-ink-muted">
+                        对外提供 /feed 与 /rss.xml 订阅入口
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={rssEnabled}
+                      onChange={(next) => {
+                        setRssEnabled(next);
+                        stageChange({ rss: next });
+                      }}
+                      label="开启原生 RSS 订阅源"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <div>
+                      <p className="text-xs font-semibold text-ink">开放访客登录</p>
+                      <p className="text-[11px] text-ink-muted">
+                        控制前台登录入口是否对普通访客开放
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={loginEnabled}
+                      onChange={(next) => {
+                        setLoginEnabled(next);
+                        stageChange({ "login.enabled": next });
+                      }}
+                      label="开放访客登录"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-hairline">
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate("/admin/settings")}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-theme transition-colors"
+                  >
+                    <HairlineIcon name="external" size={13} strokeWidth={1.5} />
+                    <span>打开完整高级设置</span>
+                  </button>
                   <button
                     type="button"
                     onClick={handleSaveGlobal}
                     disabled={saveState === "saving"}
                     className="inline-flex items-center gap-1.5 rounded-[8px] bg-theme px-4 py-2 text-xs font-semibold text-white hover:bg-theme-hover disabled:opacity-60 transition-colors"
                   >
-                    <i className={saveState === "saving" ? "ri-loader-4-line animate-spin" : "ri-save-3-line"} />
+                    <i
+                      className={
+                        saveState === "saving" ? "ri-loader-4-line animate-spin" : "ri-save-3-line"
+                      }
+                    />
                     <span>{saveState === "saving" ? "保存中..." : "保存站点配置"}</span>
                   </button>
+                </div>
+              </section>
+            ) : null}
+
+            {/* SECTION 6: AI ASSISTANT (智能助手 — ADMIN ONLY) */}
+            {activeSection === "ai" && isAdmin ? (
+              <section className="space-y-3.5">
+                <div className="rounded-xl border border-hairline bg-canvas/40 p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-ink">发布时自动生成文章导读</h3>
+                    <p className="text-[11px] text-ink-muted mt-0.5">
+                      新文章发布或触发离线队列回填时，自动调用大模型生成导读摘要
+                    </p>
+                  </div>
+                  <ToggleSwitch
+                    checked={aiSummaryEnabled}
+                    onChange={(next) => {
+                      setAiSummaryEnabled(next);
+                      stageChange({ [SITE_CONFIG_KEYS.aiSummaryEnabled]: next });
+                    }}
+                    label="发布时自动生成文章导读"
+                  />
+                </div>
+
+                <div className="rounded-xl border border-hairline bg-canvas/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-theme/[0.10] text-theme">
+                      <HairlineIcon name="ai" size={18} strokeWidth={1.45} />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-[13px] font-semibold text-ink">
+                        AI 服务商、模型与提示词工坊
+                      </h3>
+                      <p className="text-[11px] text-ink-muted mt-0.5">
+                        配置 OpenAI / Claude / Gemini 端点密钥、拉取模型列表并管理提示词预设
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate("/admin/ai")}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-hairline bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-theme/50 hover:text-theme transition-colors shrink-0 self-start sm:self-auto"
+                  >
+                    <span>进入 AI 助手工坊</span>
+                    <HairlineIcon name="chevronRight" size={13} strokeWidth={1.6} />
+                  </button>
+                </div>
+              </section>
+            ) : null}
+
+            {/* SECTION 7: SECURITY & ACCESS (安全访问 — ADMIN ONLY) */}
+            {activeSection === "security" && isAdmin ? (
+              <section className="space-y-3.5">
+                <div className="rounded-xl border border-hairline bg-canvas/40 p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-ink">开放公共图床上传</h3>
+                    <p className="text-[11px] text-ink-muted mt-0.5">
+                      关闭时仅管理员或持有效图床口令的客户端允许写入 R2 存储桶
+                    </p>
+                  </div>
+                  <ToggleSwitch
+                    checked={allowPublicUpload}
+                    onChange={(next) => {
+                      setAllowPublicUpload(next);
+                      stageChange({ [SITE_CONFIG_KEYS.storageAllowPublicUpload]: next });
+                    }}
+                    label="开放公共图床上传"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {SECURITY_QUICK_ENTRIES.map((entry) => (
+                    <button
+                      key={entry.href}
+                      type="button"
+                      onClick={() => handleNavigate(entry.href)}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-4 py-3.5 text-left hover:border-theme/50 hover:bg-theme/[0.06] transition-colors group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-theme/[0.10] text-theme">
+                          <HairlineIcon name={entry.icon} size={16} strokeWidth={1.5} />
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block truncate text-[13px] font-semibold text-ink group-hover:text-theme transition-colors">
+                            {entry.label}
+                          </span>
+                          <span className="block truncate text-[11px] text-ink-muted mt-0.5">
+                            {entry.desc}
+                          </span>
+                        </div>
+                      </div>
+                      <HairlineIcon
+                        name="chevronRight"
+                        size={14}
+                        strokeWidth={1.6}
+                        className="text-ink-muted group-hover:text-theme shrink-0"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            {/* SECTION 8: OPENLIST MOUNT (网盘挂载 — ADMIN ONLY) */}
+            {activeSection === "openlist" && isAdmin ? (
+              <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="wb-openlist-url"
+                    className="block text-xs font-medium text-ink"
+                  >
+                    OpenList Worker 地址
+                  </label>
+                  <input
+                    id="wb-openlist-url"
+                    type="url"
+                    value={openlistWorkerUrl}
+                    onChange={(e) => {
+                      setOpenlistWorkerUrl(e.target.value);
+                      stageChange({ [SITE_CONFIG_KEYS.openlistWorkerUrl]: e.target.value });
+                    }}
+                    placeholder="https://openlist.example.com"
+                    className="rin-field font-mono"
+                  />
+                  <p className="text-[11px] text-ink-muted">
+                    填写边缘代理或 OpenList 实例根地址，用于聚合目录索引与文件直链浏览
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="wb-openlist-title"
+                    className="block text-xs font-medium text-ink"
+                  >
+                    导航展示名称
+                  </label>
+                  <input
+                    id="wb-openlist-title"
+                    type="text"
+                    value={openlistNavTitle}
+                    onChange={(e) => {
+                      setOpenlistNavTitle(e.target.value);
+                      stageChange({ [SITE_CONFIG_KEYS.openlistNavTitle]: e.target.value });
+                    }}
+                    placeholder="资源列表"
+                    className="rin-field"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-[10px] border border-hairline bg-surface px-3.5 py-2.5">
+                  <div>
+                    <p className="text-xs font-semibold text-ink">在导航栏展示网盘入口</p>
+                    <p className="text-[11px] text-ink-muted">
+                      开启后将在站点导航区显示 OpenList 挂载目录链接
+                    </p>
+                  </div>
+                  <ToggleSwitch
+                    checked={openlistShowInNav}
+                    onChange={(next) => {
+                      setOpenlistShowInNav(next);
+                      stageChange({ [SITE_CONFIG_KEYS.openlistShowInNav]: next });
+                    }}
+                    label="在导航栏展示网盘入口"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-hairline">
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate("/admin/openlist")}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-theme transition-colors"
+                  >
+                    <HairlineIcon name="external" size={13} strokeWidth={1.5} />
+                    <span>打开网盘目录视图</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveGlobal}
+                    disabled={saveState === "saving"}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-theme px-4 py-2 text-xs font-semibold text-white hover:bg-theme-hover disabled:opacity-60 transition-colors"
+                  >
+                    <i
+                      className={
+                        saveState === "saving" ? "ri-loader-4-line animate-spin" : "ri-save-3-line"
+                      }
+                    />
+                    <span>{saveState === "saving" ? "保存中..." : "保存网盘配置"}</span>
+                  </button>
+                </div>
+              </section>
+            ) : null}
+
+            {/* SECTION 9: SYSTEM OPS (系统运维 — ADMIN ONLY) */}
+            {activeSection === "ops" && isAdmin ? (
+              <section className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                    管理与运维直达
+                  </h3>
+                  <span className="text-[11px] text-theme font-medium">管理员专属</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {OPS_QUICK_ENTRIES.map((action) => (
+                    <button
+                      key={action.href}
+                      type="button"
+                      onClick={() => handleNavigate(action.href)}
+                      className="flex items-center justify-between gap-3 rounded-[10px] border border-hairline bg-canvas/40 px-3.5 py-3 text-left hover:border-theme/50 hover:bg-theme/[0.06] transition-colors group"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-theme/[0.10] text-theme">
+                          <HairlineIcon name={action.icon} size={15} strokeWidth={1.5} />
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block truncate text-[13px] font-semibold text-ink group-hover:text-theme transition-colors">
+                            {action.label}
+                          </span>
+                          <span className="block truncate text-[11px] text-ink-muted">
+                            {action.desc}
+                          </span>
+                        </div>
+                      </div>
+                      <HairlineIcon
+                        name="chevronRight"
+                        size={14}
+                        strokeWidth={1.6}
+                        className="text-ink-muted group-hover:text-theme shrink-0"
+                      />
+                    </button>
+                  ))}
                 </div>
               </section>
             ) : null}

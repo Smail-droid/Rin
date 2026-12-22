@@ -88,7 +88,7 @@ beforeEach(() => {
   );
   try {
     sessionStorage.clear();
-  } catch {}
+  } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 });
 
 afterEach(() => {

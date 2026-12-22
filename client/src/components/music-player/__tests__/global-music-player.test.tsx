@@ -89,7 +89,7 @@ describe("GlobalMusicPlayer 停靠展开与音乐盒悬浮球交互", () => {
   beforeEach(() => {
     try {
       window.localStorage?.clear();
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     mockLocalStorage.clear();
   });
 

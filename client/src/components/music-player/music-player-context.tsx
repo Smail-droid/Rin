@@ -85,13 +85,13 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return sanitizePlaylist(parsed);
       }
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     // 其次读取后台配置的歌单
     if (siteConfig.musicPlaylist) {
       try {
         const parsed = JSON.parse(siteConfig.musicPlaylist);
         if (Array.isArray(parsed)) return sanitizePlaylist(parsed);
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     }
     return DEFAULT_PRESET_TRACKS;
   });
@@ -104,7 +104,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     try {
       const saved = localStorage.getItem("rin_music_volume");
       if (saved !== null) return parseFloat(saved);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return 0.75;
   });
   const [isMuted, setIsMuted] = useState<boolean>(false);
@@ -112,7 +112,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     try {
       const saved = localStorage.getItem("rin_music_mode") as PlayMode;
       if (["loop", "single", "random"].includes(saved)) return saved;
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return "loop";
   });
 
@@ -132,9 +132,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           setPlaylistState(sanitized);
           try {
             localStorage.setItem("rin_music_playlist", JSON.stringify(sanitized));
-          } catch {}
+          } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
         }
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     }
   }, [siteConfig.musicPlaylist]);
 
@@ -147,7 +147,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           if (Array.isArray(parsed)) {
             setPlaylistState(sanitizePlaylist(parsed));
           }
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
       }
     };
     window.addEventListener("storage", handleStorage);
@@ -256,7 +256,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
     try {
       localStorage.setItem("rin_music_volume", String(clamped));
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   }, []);
 
   const toggleMute = useCallback(() => {
@@ -273,14 +273,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     setPlayModeState(mode);
     try {
       localStorage.setItem("rin_music_mode", mode);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   }, []);
 
   const setPlaylist = useCallback((tracks: MusicTrack[]) => {
     setPlaylistState(tracks);
     try {
       localStorage.setItem("rin_music_playlist", JSON.stringify(tracks));
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   }, []);
 
   const playTemporaryTrack = useCallback((track: MusicTrack) => {
@@ -312,7 +312,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       targetIdx = 0;
       try {
         localStorage.setItem("rin_music_playlist", JSON.stringify(nextList));
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
       return nextList;
     });
 
@@ -329,7 +329,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       const nextList = prev.filter((t) => t.id !== id);
       try {
         localStorage.setItem("rin_music_playlist", JSON.stringify(nextList));
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
       return nextList;
     });
   }, []);
@@ -339,7 +339,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     pause();
     try {
       localStorage.setItem("rin_music_playlist", "[]");
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   }, [pause]);
 
   // 同步音量与设置 no-referrer 避免源站防盗链
@@ -349,7 +349,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       audioRef.current.muted = isMuted;
       try {
         (audioRef.current as any).referrerPolicy = "no-referrer";
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     }
   }, [volume, isMuted]);
 

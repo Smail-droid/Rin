@@ -6,6 +6,61 @@ import { Helmet } from "react-helmet";
 import { siteName } from '../utils/constants';
 import { useTranslation } from "react-i18next";
 import { buildLoginPath, HIDDEN_LOGIN_REDIRECT } from "../utils/auth-redirect";
+import { safeHttpUrl } from "../utils/url";
+
+const ALLOWED_FOOTER_TAGS = new Set(["A", "SPAN", "P", "BR", "SMALL", "STRONG", "EM", "DIV", "B", "I"]);
+
+function sanitizeFooterFragment(html: string): DocumentFragment {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+
+    const cleanNode = (node: Node): Node | null => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            return document.createTextNode(node.textContent || "");
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+            return null;
+        }
+        const el = node as HTMLElement;
+        const tag = el.tagName.toUpperCase();
+        if (tag === "SCRIPT" || tag === "STYLE" || tag === "IFRAME" || tag === "OBJECT" || tag === "EMBED") {
+            return null;
+        }
+        if (!ALLOWED_FOOTER_TAGS.has(tag)) {
+            const frag = document.createDocumentFragment();
+            el.childNodes.forEach((child) => {
+                const cleaned = cleanNode(child);
+                if (cleaned) frag.appendChild(cleaned);
+            });
+            return frag;
+        }
+        const safeEl = document.createElement(tag.toLowerCase());
+        if (tag === "A") {
+            const safeHref = safeHttpUrl(el.getAttribute("href") || "");
+            if (safeHref) {
+                safeEl.setAttribute("href", safeHref);
+                safeEl.setAttribute("target", "_blank");
+                safeEl.setAttribute("rel", "noopener noreferrer");
+            }
+        }
+        const cls = el.getAttribute("class");
+        if (cls) {
+            safeEl.setAttribute("class", cls);
+        }
+        el.childNodes.forEach((child) => {
+            const cleaned = cleanNode(child);
+            if (cleaned) safeEl.appendChild(cleaned);
+        });
+        return safeEl;
+    };
+
+    const output = document.createDocumentFragment();
+    template.content.childNodes.forEach((child) => {
+        const cleaned = cleanNode(child);
+        if (cleaned) output.appendChild(cleaned);
+    });
+    return output;
+}
 
 function Footer() {
     const { t } = useTranslation();
@@ -14,45 +69,18 @@ function Footer() {
     const config = useContext(ClientConfigContext);
     const footerHtml = config.get<string>('footer');
     const footerHtmlRef = useRef<HTMLDivElement | null>(null);
-    const mountedScriptNodesRef = useRef<HTMLScriptElement[]>([]);
     const loginEnabled = config.getBoolean('login.enabled');
     const [doubleClickTimes, setDoubleClickTimes] = useState(0);
 
     const byText = config.get<string>("footer.by_text") || "80hou";
-    const byUrl = config.get<string>("footer.by_url") || "https://www.nodeseek.com/space/39375#/general";
+    const byUrl = safeHttpUrl(config.get<string>("footer.by_url") || "https://www.nodeseek.com/space/39375#/general") || "https://www.nodeseek.com/space/39375#/general";
 
     useEffect(() => {
         const container = footerHtmlRef.current;
         if (!container) return;
-
-        mountedScriptNodesRef.current.forEach((script) => script.remove());
-        mountedScriptNodesRef.current = [];
         container.replaceChildren();
-
         if (!footerHtml) return;
-
-        const template = document.createElement('template');
-        template.innerHTML = footerHtml;
-
-        const scripts = Array.from(template.content.querySelectorAll('script'));
-        scripts.forEach((script) => script.remove());
-
-        container.appendChild(template.content.cloneNode(true));
-
-        scripts.forEach((script) => {
-            const newScript = document.createElement('script');
-            Array.from(script.attributes).forEach((attr) => {
-                newScript.setAttribute(attr.name, attr.value);
-            });
-            newScript.textContent = script.textContent;
-            container.appendChild(newScript);
-            mountedScriptNodesRef.current.push(newScript);
-        });
-
-        return () => {
-            mountedScriptNodesRef.current.forEach((script) => script.remove());
-            mountedScriptNodesRef.current = [];
-        };
+        container.appendChild(sanitizeFooterFragment(footerHtml));
     }, [footerHtml]);
 
     return (
@@ -63,8 +91,8 @@ function Footer() {
                 <link rel="alternate" type="application/json" title={siteName} href="/rss.json" />
             </Helmet>
             <div className="flex flex-col mb-4 space-y-2 justify-center items-center t-primary ani-show">
-                <div ref={footerHtmlRef} />
-                <p className='text-xs text-neutral-500 font-normal link-line'>
+                <div ref={footerHtmlRef} className="text-xs text-ink-muted link-line" />
+                <p className='text-xs text-ink-muted font-normal link-line'>
                     <span onDoubleClick={() => {
                         if (doubleClickTimes >= 2) {
                             setDoubleClickTimes(0);
@@ -75,7 +103,7 @@ function Footer() {
                             setDoubleClickTimes(doubleClickTimes + 1);
                         }
                     }}>
-                        © {new Date().getFullYear()} Powered by <a className='hover:underline text-theme font-medium' href={byUrl} target="_blank" rel="noreferrer">{byText}</a>
+                        © {new Date().getFullYear()} Powered by <a className='hover:underline text-theme font-medium' href={byUrl} target="_blank" rel="noopener noreferrer">{byText}</a>
                     </span>
                     {config.getBoolean('rss') && <>
                         <Spliter />

@@ -393,7 +393,7 @@ export function AboutPage() {
           parsed[SITE_CONFIG_KEYS.aboutProfileConfig] = serialized;
           sessionStorage.setItem("config", JSON.stringify(parsed));
           window.dispatchEvent(new Event("rin:config-updated"));
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 
         emitToast("关于页配置已保存", "success");
         setEditorOpen(false);
@@ -753,7 +753,7 @@ export function AboutPage() {
                   src={siteConfig.avatar}
                   alt={aboutProfile.displayName}
                   fallbackText={aboutProfile.displayName}
-                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-hairline bg-surface shadow-xs"
+                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-hairline bg-surface shadow-sm"
                 />
               </div>
 

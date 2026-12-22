@@ -323,14 +323,14 @@ function MarkdownCodeBlock({
   const [copied, setCopied] = React.useState(false);
 
   return (
-    <div className="relative group my-4 rounded-2xl border border-black/10 dark:border-white/10 overflow-hidden shadow-xs bg-[#fafafa] dark:bg-[#1e1e24] transition-all">
+    <div className="relative group my-4 rounded-2xl border border-black/10 dark:border-white/10 overflow-hidden shadow-sm bg-[#fafafa] dark:bg-[#1e1e24] transition-all">
       {/* Mac Code Header Bar */}
       <div className="flex items-center justify-between px-3.5 py-2 border-b border-black/5 dark:border-white/5 bg-black/[0.03] dark:bg-white/[0.03] select-none">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-400 inline-block shadow-2xs" />
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400 inline-block shadow-2xs" />
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 inline-block shadow-2xs" />
+            <span className="h-2.5 w-2.5 rounded-full bg-rose-400 inline-block shadow-sm" />
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-400 inline-block shadow-sm" />
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 inline-block shadow-sm" />
           </div>
           {rawLanguage && (
             <span className="ml-2 font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-theme/10 text-theme border border-theme/20">
@@ -630,7 +630,7 @@ export function Markdown({ content }: { content: string }) {
 
         table({ children, ...props }: any) {
           return (
-            <div className="my-6 w-full overflow-x-auto rounded-2xl border border-black/10 bg-w shadow-2xs dark:border-white/10">
+            <div className="my-6 w-full overflow-x-auto rounded-2xl border border-black/10 bg-w shadow-sm dark:border-white/10">
               <table className="w-full text-left text-xs sm:text-sm border-collapse" {...props}>
                 {children}
               </table>
@@ -707,7 +707,7 @@ export function Markdown({ content }: { content: string }) {
               className={`${props.className || ""} mt-8 mb-4 text-2xl sm:text-3xl font-extrabold t-primary tracking-tight flex items-center gap-2.5 pb-2.5 border-b border-theme/20`.trim()}
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
             >
-              <span className="flex h-6 w-1.5 rounded-full bg-theme shrink-0 shadow-xs" />
+              <span className="flex h-6 w-1.5 rounded-full bg-theme shrink-0 shadow-sm" />
               <span className="break-words [overflow-wrap:anywhere] flex-1">{highlightLeadingNumber(children)}</span>
             </h1>
           );
@@ -720,7 +720,7 @@ export function Markdown({ content }: { content: string }) {
               className={`${props.className || ""} mt-7 mb-3 text-xl sm:text-2xl font-bold t-primary tracking-tight flex items-center gap-2.5 pb-1.5 border-b border-theme/15`.trim()}
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
             >
-              <span className="h-5 w-1 rounded-full bg-theme/85 shrink-0 shadow-2xs" />
+              <span className="h-5 w-1 rounded-full bg-theme/85 shrink-0 shadow-sm" />
               <span className="break-words [overflow-wrap:anywhere] flex-1">{highlightLeadingNumber(children)}</span>
             </h2>
           );

@@ -20,7 +20,7 @@ export function normalizeAmbienceIntensity(value: unknown): AmbienceIntensity {
 function isDarkModeActive(): boolean {
   if (typeof document === "undefined") return false;
   const root = document.documentElement;
-  return root.getAttribute("data-color-mode") === "dark" || root.classList.contains("dark");
+  return root.getAttribute("data-color-mode") === "dark";
 }
 
 /**

@@ -109,7 +109,7 @@ function AtelierCoverImage({
         if (!blurhash || !canvasRef.current) return;
         try {
             drawBlurhashToCanvas(canvasRef.current, blurhash);
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     }, [blurhash]);
 
     useEffect(() => {
@@ -469,7 +469,7 @@ export function AtelierPhotoCard({
                 onDragOver={onDragOver}
                 onDrop={onDrop}
                 onDragEnd={onDragEnd}
-                className={`group relative block w-full rounded-xl overflow-hidden bg-surface border border-hairline/70 shadow-xs hover:shadow-lg transition-all duration-300 ${
+                className={`group relative block w-full rounded-xl overflow-hidden bg-surface border border-hairline/70 shadow-sm hover:shadow-lg transition-all duration-300 ${
                     isDragging ? "opacity-35 scale-95 ring-2 ring-theme" : ""
                 } ${isDragOver ? "ring-4 ring-theme/40" : ""}`}
             >
@@ -486,7 +486,7 @@ export function AtelierPhotoCard({
                                 onMoveStep?.(`feed:${feed.id}`, "prev");
                             }}
                             title="向前移动一个槽位"
-                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-xs backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-xs transition hover:text-theme cursor-pointer"
                         >
                             <i className="ri-arrow-left-s-line text-xs" />
                         </button>
@@ -495,7 +495,7 @@ export function AtelierPhotoCard({
                                 title="按住拖拽调整位置"
                                 draggable
                                 onDragStart={onDragStart}
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-xs backdrop-blur-xs transition hover:text-theme cursor-grab active:cursor-grabbing select-none"
+                                className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-xs transition hover:text-theme cursor-grab active:cursor-grabbing select-none"
                             >
                                 <i className="ri-drag-move-2-line text-xs" />
                             </div>
@@ -508,7 +508,7 @@ export function AtelierPhotoCard({
                                 onMoveStep?.(`feed:${feed.id}`, "next");
                             }}
                             title="向后移动一个槽位"
-                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-xs backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-xs transition hover:text-theme cursor-pointer"
                         >
                             <i className="ri-arrow-right-s-line text-xs" />
                         </button>
@@ -520,7 +520,7 @@ export function AtelierPhotoCard({
                                 onOpenAccessModal?.(feed);
                             }}
                             title={feed.isLocked ? "此文章受密码保护，点击配置权限" : "设置文章权限与密码锁"}
-                            className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-xs backdrop-blur-xs transition cursor-pointer ${
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-sm backdrop-blur-xs transition cursor-pointer ${
                                 feed.isLocked
                                     ? "bg-amber-500 border-amber-500 text-white"
                                     : "bg-surface/90 border-hairline text-ink hover:text-theme"
@@ -536,7 +536,7 @@ export function AtelierPhotoCard({
                                 onToggleTop?.(feed.id, feed.top === 1 ? 0 : 1);
                             }}
                             title={feed.top === 1 ? "取消置顶" : "置顶"}
-                            className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-xs backdrop-blur-xs transition cursor-pointer ${
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-sm backdrop-blur-xs transition cursor-pointer ${
                                 feed.top === 1
                                     ? "bg-theme border-theme text-white"
                                     : "bg-surface/90 border-hairline text-ink hover:text-theme"
@@ -552,7 +552,7 @@ export function AtelierPhotoCard({
                                 onEditCover?.(feed);
                             }}
                             title="更换封面"
-                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-xs backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-xs transition hover:text-theme cursor-pointer"
                         >
                             <i className="ri-image-edit-line text-xs" />
                         </button>
@@ -564,7 +564,7 @@ export function AtelierPhotoCard({
                                 setLocation(`/writing/${feed.id}`);
                             }}
                             title="全屏编辑文章"
-                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-xs backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-xs transition hover:text-theme cursor-pointer"
                         >
                             <i className="ri-edit-line text-xs" />
                         </button>
@@ -652,7 +652,7 @@ function StickyNoteItem({
                         onMoveStep?.(type, "prev");
                     }}
                     title="向前移动一个槽位"
-                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-500 hover:text-theme shadow-xs transition hover:scale-110 select-none"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-500 hover:text-theme shadow-sm transition hover:scale-110 select-none"
                 >
                     <i className="ri-arrow-left-s-line text-xs" />
                 </button>
@@ -660,7 +660,7 @@ function StickyNoteItem({
                     title="按住拖放重排次序"
                     draggable
                     onDragStart={onDragStart}
-                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-500 hover:text-theme shadow-xs cursor-grab active:cursor-grabbing transition hover:scale-110 select-none"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-500 hover:text-theme shadow-sm cursor-grab active:cursor-grabbing transition hover:scale-110 select-none"
                 >
                     <i className="ri-drag-move-2-line text-xs" />
                 </div>
@@ -671,7 +671,7 @@ function StickyNoteItem({
                         onMoveStep?.(type, "next");
                     }}
                     title="向后移动一个槽位"
-                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-500 hover:text-theme shadow-xs transition hover:scale-110 select-none"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-500 hover:text-theme shadow-sm transition hover:scale-110 select-none"
                 >
                     <i className="ri-arrow-right-s-line text-xs" />
                 </button>
@@ -682,7 +682,7 @@ function StickyNoteItem({
                         onEditNote?.(type);
                     }}
                     title="就地编辑便签设置"
-                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-600 dark:text-neutral-200 shadow-xs transition hover:scale-110 hover:text-theme select-none"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-600 dark:text-neutral-200 shadow-sm transition hover:scale-110 hover:text-theme select-none"
                 >
                     <i className="ri-settings-3-line text-xs" />
                 </button>
@@ -709,7 +709,7 @@ function StickyNoteItem({
                 {...dragHandlers}
             >
                 <Link href={meta.url} className="flex items-center gap-3 min-w-0 flex-1">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-theme/10 text-theme text-sm shrink-0 shadow-2xs ring-1 ring-theme/20 group-hover:scale-105 transition-transform">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-theme/10 text-theme text-sm shrink-0 shadow-sm ring-1 ring-theme/20 group-hover:scale-105 transition-transform">
                         <VectorIcon name={meta.icon} fallback="ri-bookmark-3-line" />
                     </span>
                     <div className="flex flex-col min-w-0">
@@ -908,7 +908,7 @@ function StickyNoteItem({
             <div
                 {...dragHandlers}
                 onClick={() => setLocation(spec.url)}
-                className={`group relative break-inside-avoid mb-4 flex items-center justify-between px-3.5 py-2 rounded-full shadow-2xs hover:shadow-md transition-all duration-300 hover:scale-[1.01] cursor-pointer select-none overflow-hidden border border-[rgb(var(--rin-hairline-rgb))] ${
+                className={`group relative break-inside-avoid mb-4 flex items-center justify-between px-3.5 py-2 rounded-full shadow-sm hover:shadow-md transition-all duration-300 hover:scale-[1.01] cursor-pointer select-none overflow-hidden border border-[rgb(var(--rin-hairline-rgb))] ${
                     hasBg ? "bg-neutral-900 min-h-[50px]" : "bg-[rgb(var(--rin-surface-rgb)/0.85)] backdrop-blur-md hover:border-theme/40"
                 } ${dragStyleClasses}`}
             >
@@ -928,7 +928,7 @@ function StickyNoteItem({
                 {showTextOverlay ? (
                     <div className="relative z-10 flex w-full items-center justify-between gap-3 min-w-0">
                         <div className="flex items-center gap-2.5 min-w-0">
-                            <span className={`flex h-7 w-7 items-center justify-center rounded-full shrink-0 shadow-2xs transition-transform group-hover:scale-105 ${
+                            <span className={`flex h-7 w-7 items-center justify-center rounded-full shrink-0 shadow-sm transition-transform group-hover:scale-105 ${
                                 hasBg ? "bg-white/20 text-white backdrop-blur-md" : "bg-theme/10 text-theme ring-1 ring-theme/20"
                             }`}>
                                 <VectorIcon name={spec.icon} fallback={spec.fallbackIcon} />
@@ -1019,7 +1019,7 @@ function StickyNoteItem({
         <div
             {...dragHandlers}
             onClick={type === "search" ? undefined : () => setLocation(spec.url)}
-            className={`group relative break-inside-avoid mb-5 block w-full rounded-2xl p-3.5 shadow-2xs hover:shadow-md transition-all duration-300 transform ${
+            className={`group relative break-inside-avoid mb-5 block w-full rounded-2xl p-3.5 shadow-sm hover:shadow-md transition-all duration-300 transform ${
                 siteConfig.feedCardVariant === "poster" ? "" : `${spec.tiltClass} hover:rotate-0`
             } hover:scale-[1.01] cursor-pointer select-none overflow-hidden border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] ${dragStyleClasses}`}
         >
@@ -1106,7 +1106,7 @@ function NextDeckFlipCard({
             if (data?.url) {
                 try {
                     await navigator.clipboard.writeText(data.url);
-                } catch {}
+                } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
                 emitToast("图片上传成功，直链已复制到剪贴板", "success");
             } else {
                 showAlert(`上传失败：${error?.value || "网络错误"}`);
@@ -1256,7 +1256,7 @@ function NextDeckFlipCard({
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={uploading}
-                                className="inline-flex items-center justify-center gap-1 rounded-xl bg-theme px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition hover:bg-theme-hover active:scale-95 disabled:opacity-50"
+                                className="inline-flex items-center justify-center gap-1 rounded-xl bg-theme px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-theme-hover active:scale-95 disabled:opacity-50"
                             >
                                 <i className={uploading ? "ri-loader-4-line animate-spin" : "ri-upload-cloud-2-line"} />
                                 <span>{uploading ? "上传中" : "传图"}</span>
@@ -1361,7 +1361,7 @@ export function FeedsPage() {
                     };
                 }
             }
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 
         // 2. 本地缓存兜底
         try {
@@ -1377,7 +1377,7 @@ export function FeedsPage() {
                     aliases: parsed.aliases || {},
                 };
             }
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
         return { enabled: true, hiddenIds: [], customOrder: [], limit: 8, palette: "pastel", aliases: {} };
     });
 
@@ -1398,7 +1398,7 @@ export function FeedsPage() {
                     aliases: parsed.aliases || {},
                 }));
             }
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     }, [(siteConfig as any).homepageTagsConfig]);
 
     const limit = 36;
@@ -1527,7 +1527,7 @@ export function FeedsPage() {
                 const parsed = JSON.parse(saved);
                 if (Array.isArray(parsed) && parsed.length > 0) return parsed;
             }
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
         return [];
     });
 
@@ -1536,7 +1536,7 @@ export function FeedsPage() {
         try {
             localStorage.removeItem("rin_gallery_stream_order");
             localStorage.removeItem("rin_atelier_notes_order");
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     };
 
     const getItemKey = (item: { type: "photo" | "note" | "deck"; data?: any; noteType?: any }) => {
@@ -1562,7 +1562,7 @@ export function FeedsPage() {
             setStreamOrder(nextOrder);
             try {
                 localStorage.setItem("rin_gallery_stream_order", JSON.stringify(nextOrder));
-            } catch {}
+            } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
         }
         dragEndTimestampRef.current = Date.now();
         setDraggedStreamItem(null);
@@ -1584,7 +1584,7 @@ export function FeedsPage() {
         setStreamOrder(nextOrder);
         try {
             localStorage.setItem("rin_gallery_stream_order", JSON.stringify(nextOrder));
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     };
 
     // 快捷打开文章封面置换
@@ -1802,7 +1802,7 @@ export function FeedsPage() {
         setHomepageTagsConfig(next);
         try {
             localStorage.setItem("rin_gallery_homepage_tags_config", JSON.stringify(next));
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 
         // 持久化到服务端全局配置中心，确保访客端、无痕模式 100% 同步！
         try {
@@ -1839,10 +1839,10 @@ export function FeedsPage() {
         }
         if (p === "cyber") {
             const cyber = [
-                "bg-fuchsia-500/10 text-fuchsia-600 border-fuchsia-500/30 dark:bg-fuchsia-950/50 dark:text-fuchsia-300 shadow-xs",
-                "bg-cyan-500/10 text-cyan-600 border-cyan-500/30 dark:bg-cyan-950/50 dark:text-cyan-300 shadow-xs",
-                "bg-lime-500/10 text-lime-600 border-lime-500/30 dark:bg-lime-950/50 dark:text-lime-300 shadow-xs",
-                "bg-pink-500/10 text-pink-600 border-pink-500/30 dark:bg-pink-950/50 dark:text-pink-300 shadow-xs",
+                "bg-fuchsia-500/10 text-fuchsia-600 border-fuchsia-500/30 dark:bg-fuchsia-950/50 dark:text-fuchsia-300 shadow-sm",
+                "bg-cyan-500/10 text-cyan-600 border-cyan-500/30 dark:bg-cyan-950/50 dark:text-cyan-300 shadow-sm",
+                "bg-lime-500/10 text-lime-600 border-lime-500/30 dark:bg-lime-950/50 dark:text-lime-300 shadow-sm",
+                "bg-pink-500/10 text-pink-600 border-pink-500/30 dark:bg-pink-950/50 dark:text-pink-300 shadow-sm",
             ];
             return cyber[index % cyber.length];
         }
@@ -1992,14 +1992,14 @@ export function FeedsPage() {
         setHomepageTagsConfig(resetVal);
         try {
             localStorage.removeItem("rin_gallery_homepage_tags_config");
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     };
 
     const handleToggleTop = async (feedId: number, nextTop: number) => {
         try {
             await client.feed.setTop(feedId, nextTop);
             fetchFeeds(listState, 1, false);
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     };
 
     useEffect(() => {
@@ -2174,7 +2174,7 @@ export function FeedsPage() {
                                     current: currentVariantLabel,
                                     defaultValue: `切换文章版式（当前：${currentVariantLabel}）`,
                                 })}
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-3 py-1.5 text-xs font-medium text-[rgb(var(--rin-ink-rgb))] shadow-2xs transition hover:border-theme/45 hover:text-theme cursor-pointer whitespace-nowrap"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-3 py-1.5 text-xs font-medium text-[rgb(var(--rin-ink-rgb))] shadow-sm transition hover:border-theme/45 hover:text-theme cursor-pointer whitespace-nowrap"
                             >
                                 <i className="ri-layout-masonry-line text-xs text-theme" />
                                 <span>{currentVariantLabel}</span>
@@ -2189,7 +2189,7 @@ export function FeedsPage() {
                                         ? t("ai_summary.disable_hint", { defaultValue: "点击即刻关闭全站文章导读" })
                                         : t("ai_summary.enable_hint", { defaultValue: "点击即刻开启全站文章导读" })
                                 }
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium shadow-2xs transition cursor-pointer whitespace-nowrap ${
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition cursor-pointer whitespace-nowrap ${
                                     siteConfig.aiSummaryEnabled
                                         ? "border-theme/30 bg-theme/10 text-theme font-semibold"
                                         : "border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-muted-rgb))] hover:border-theme/40 hover:text-theme"
@@ -2208,7 +2208,7 @@ export function FeedsPage() {
                                     type="button"
                                     onClick={() => setIsTagSettingsOpen(true)}
                                     title="管理画廊首页推荐标签展示与顺序 (Dense DataGrid)"
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-3 py-1.5 text-xs font-medium text-[rgb(var(--rin-ink-muted-rgb))] shadow-2xs transition hover:border-theme/45 hover:text-theme cursor-pointer whitespace-nowrap"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-3 py-1.5 text-xs font-medium text-[rgb(var(--rin-ink-muted-rgb))] shadow-sm transition hover:border-theme/45 hover:text-theme cursor-pointer whitespace-nowrap"
                                 >
                                     <i className="ri-price-tag-3-line text-xs text-theme" />
                                     <span>标签管理</span>
@@ -2220,7 +2220,7 @@ export function FeedsPage() {
                                     type="button"
                                     onClick={resetStreamOrder}
                                     title={t("notes.reset_order_title", { defaultValue: "恢复文章与便签为默认排布次序" })}
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 shadow-2xs transition select-none active:scale-95 cursor-pointer whitespace-nowrap"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 shadow-sm transition select-none active:scale-95 cursor-pointer whitespace-nowrap"
                                 >
                                     <i className="ri-restart-line text-xs" />
                                     <span>{t("notes.reset_order", { defaultValue: "恢复默认排序" })}</span>
@@ -2228,12 +2228,12 @@ export function FeedsPage() {
                             ) : null}
 
                             {profile?.permission ? (
-                                <div className="inline-flex items-center gap-0.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-1 text-xs shadow-2xs">
+                                <div className="inline-flex items-center gap-0.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-1 text-xs shadow-sm">
                                     <Link
                                         href="/?type=normal"
                                         className={`rounded-full px-3 py-1 transition whitespace-nowrap ${
                                             listState === "normal"
-                                                ? "bg-theme text-white shadow-2xs font-bold"
+                                                ? "bg-theme text-white shadow-sm font-bold"
                                                 : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme"
                                         }`}
                                     >
@@ -2243,7 +2243,7 @@ export function FeedsPage() {
                                         href="/?type=draft"
                                         className={`rounded-full px-3 py-1 transition whitespace-nowrap ${
                                             listState === "draft"
-                                                ? "bg-theme text-white shadow-2xs font-bold"
+                                                ? "bg-theme text-white shadow-sm font-bold"
                                                 : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme"
                                         }`}
                                     >
@@ -2253,7 +2253,7 @@ export function FeedsPage() {
                                         href="/?type=unlisted"
                                         className={`rounded-full px-3 py-1 transition whitespace-nowrap ${
                                             listState === "unlisted"
-                                                ? "bg-theme text-white shadow-2xs font-bold"
+                                                ? "bg-theme text-white shadow-sm font-bold"
                                                 : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme"
                                         }`}
                                     >
@@ -2431,7 +2431,7 @@ export function FeedsPage() {
                                 const nextPage = Math.floor(currentFeedData.length / limit) + 1;
                                 fetchFeeds(listState, nextPage, true);
                             }}
-                            className="inline-flex items-center gap-2 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-6 py-2.5 text-xs font-bold text-[rgb(var(--rin-ink-rgb))] shadow-xs hover:border-theme hover:text-theme hover:scale-105 active:scale-95 transition-all select-none"
+                            className="inline-flex items-center gap-2 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-6 py-2.5 text-xs font-bold text-[rgb(var(--rin-ink-rgb))] shadow-sm hover:border-theme hover:text-theme hover:scale-105 active:scale-95 transition-all select-none"
                         >
                             <i className="ri-arrow-down-line text-theme text-sm" />
                             <span>浏览下一页画廊相片</span>
@@ -2544,7 +2544,7 @@ export function FeedsPage() {
                                 type="button"
                                 onClick={handleSaveFeedCover}
                                 disabled={isUploadingFeedCover || !feedCoverUrl.trim()}
-                                className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition"
+                                className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition"
                             >
                                 更新封面
                             </button>
@@ -2564,7 +2564,7 @@ export function FeedsPage() {
                     <div className="flex flex-col gap-4 text-xs">
                         <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
                             <div className="flex items-center gap-2">
-                                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-base shadow-2xs">
+                                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-base shadow-sm">
                                     <i className="ri-equalizer-line" />
                                 </span>
                                 <div>
@@ -2596,7 +2596,7 @@ export function FeedsPage() {
                                     noteShow ? "bg-theme" : "bg-neutral-200 dark:bg-neutral-700"
                                 }`}
                             >
-                                <span className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition transform mt-1 ${
+                                <span className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition transform mt-1 ${
                                     noteShow ? "translate-x-6" : "translate-x-1"
                                 }`} />
                             </button>
@@ -2620,7 +2620,7 @@ export function FeedsPage() {
                                             onClick={() => setNoteStyle(v.id)}
                                             className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-center transition select-none ${
                                                 noteStyle === v.id
-                                                    ? "border-theme bg-theme/10 ring-1 ring-theme/30 text-theme font-bold shadow-2xs"
+                                                    ? "border-theme bg-theme/10 ring-1 ring-theme/30 text-theme font-bold shadow-sm"
                                                     : "border-black/10 dark:border-white/10 bg-black/[0.01] hover:bg-black/5 text-neutral-600 dark:text-neutral-400"
                                             }`}
                                         >
@@ -2698,7 +2698,7 @@ export function FeedsPage() {
                                         setStreamOrder(next);
                                         try {
                                             localStorage.setItem("rin_gallery_stream_order", JSON.stringify(next));
-                                        } catch {}
+                                        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
                                         emitToast("已成功将此便签与目标文章对调位置！", "success");
                                     }
                                     e.target.value = "";
@@ -2749,7 +2749,7 @@ export function FeedsPage() {
                                         onClick={() => setNoteIcon(ico)}
                                         className={`h-8 rounded-lg flex items-center justify-center text-sm transition cursor-pointer ${
                                             noteIcon === ico
-                                                ? "bg-theme text-white shadow-2xs scale-105"
+                                                ? "bg-theme text-white shadow-sm scale-105"
                                                 : "bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:text-theme hover:bg-theme/10"
                                         }`}
                                         title={ico}
@@ -2893,7 +2893,7 @@ export function FeedsPage() {
                                 type="button"
                                 onClick={handleSaveNoteSettings}
                                 disabled={isSavingNote}
-                                className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition"
+                                className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition"
                             >
                                 {isSavingNote ? "保存中..." : "保存并在前台生效"}
                             </button>
@@ -2913,7 +2913,7 @@ export function FeedsPage() {
                     <div className="flex flex-col gap-2.5 sm:gap-3.5 flex-1 min-h-0 overflow-hidden">
                         <div className="flex items-center justify-between pb-2.5 border-b border-black/5 dark:border-white/5 shrink-0">
                             <div className="flex items-center gap-2 min-w-0">
-                                <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-sm sm:text-base shadow-2xs shrink-0">
+                                <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-sm sm:text-base shadow-sm shrink-0">
                                     <i className="ri-price-tag-3-line" />
                                 </span>
                                 <div className="min-w-0">
@@ -2925,7 +2925,7 @@ export function FeedsPage() {
                                 <button
                                     type="button"
                                     onClick={() => setIsTagSettingsOpen(false)}
-                                    className="sm:hidden px-3 py-1 rounded-lg bg-theme text-white text-xs font-bold shadow-2xs hover:bg-theme-hover active:scale-95 transition"
+                                    className="sm:hidden px-3 py-1 rounded-lg bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 transition"
                                 >
                                     完成
                                 </button>
@@ -2958,7 +2958,7 @@ export function FeedsPage() {
                                     }}
                                     className={`px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer select-none ${
                                         homepageTagsConfig.enabled && homepageTagsConfig.limit !== 0
-                                            ? "bg-theme text-white shadow-2xs"
+                                            ? "bg-theme text-white shadow-sm"
                                             : "bg-neutral-200 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300"
                                     }`}
                                 >
@@ -2993,7 +2993,7 @@ export function FeedsPage() {
                                                 onClick={() => handleSelectTagLimit(opt.val)}
                                                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition select-none cursor-pointer ${
                                                     isSel
-                                                        ? "bg-theme text-white shadow-2xs font-bold"
+                                                        ? "bg-theme text-white shadow-sm font-bold"
                                                         : "bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-400 hover:bg-black/10"
                                                 }`}
                                             >
@@ -3026,7 +3026,7 @@ export function FeedsPage() {
                                                 onClick={() => updateTagsConfig({ palette: p.id })}
                                                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition select-none flex items-center gap-1 ${
                                                     isSel
-                                                        ? "bg-theme text-white shadow-2xs font-bold"
+                                                        ? "bg-theme text-white shadow-sm font-bold"
                                                         : "bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-400 hover:bg-black/10"
                                                 }`}
                                             >
@@ -3051,7 +3051,7 @@ export function FeedsPage() {
                                 <button
                                     type="button"
                                     onClick={handleSelectAllTags}
-                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme hover:text-theme text-xs font-semibold t-primary transition shadow-2xs active:scale-95 cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme hover:text-theme text-xs font-semibold t-primary transition shadow-sm active:scale-95 cursor-pointer"
                                     title="开启所有标签的首页展示"
                                 >
                                     全选 (全部启用)
@@ -3059,7 +3059,7 @@ export function FeedsPage() {
                                 <button
                                     type="button"
                                     onClick={handleInvertTagsVisibility}
-                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme hover:text-theme text-xs font-semibold t-primary transition shadow-2xs active:scale-95 cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme hover:text-theme text-xs font-semibold t-primary transition shadow-sm active:scale-95 cursor-pointer"
                                     title="反转所有标签的展示开关"
                                 >
                                     反选
@@ -3067,7 +3067,7 @@ export function FeedsPage() {
                                 <button
                                     type="button"
                                     onClick={handleDisableAllTags}
-                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:bg-black/5 text-xs text-neutral-400 hover:text-rose-500 transition shadow-2xs active:scale-95 cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:bg-black/5 text-xs text-neutral-400 hover:text-rose-500 transition shadow-sm active:scale-95 cursor-pointer"
                                     title="关闭全部标签展示"
                                 >
                                     全关
@@ -3176,7 +3176,7 @@ export function FeedsPage() {
                                                                     updateTagsConfig({ aliases: newAliases });
                                                                     setEditingTagAliasId(null);
                                                                 }}
-                                                                className="px-2.5 py-1 rounded-lg bg-theme text-white text-xs font-bold shadow-2xs hover:bg-theme-hover active:scale-95 transition"
+                                                                className="px-2.5 py-1 rounded-lg bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 transition"
                                                             >
                                                                 确定
                                                             </button>
@@ -3231,7 +3231,7 @@ export function FeedsPage() {
                                                         }`}
                                                         title={!isHidden ? "已开启首页展示" : "已隐藏"}
                                                     >
-                                                        <span className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition transform mt-0.5 ${
+                                                        <span className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition transform mt-0.5 ${
                                                             !isHidden ? "translate-x-4.5" : "translate-x-1"
                                                         }`} />
                                                     </button>
@@ -3278,7 +3278,7 @@ export function FeedsPage() {
                             <button
                                 type="button"
                                 onClick={() => setIsTagSettingsOpen(false)}
-                                className="px-5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-xs hover:bg-theme-hover active:scale-95 transition cursor-pointer"
+                                className="px-5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 transition cursor-pointer"
                             >
                                 完成
                             </button>

@@ -22,6 +22,7 @@ interface ExploreViewProps {
   resolvingId: string | number | null;
   onResolveAndPlay: (item: GdSearchResultItem, playNow: boolean) => void;
   playlist: MusicTrack[];
+  feedbackMessage?: { type: "error" | "success" | "info"; text: string } | null;
 }
 
 export function ExploreView({
@@ -45,6 +46,7 @@ export function ExploreView({
   resolvingId,
   onResolveAndPlay,
   playlist,
+  feedbackMessage = null,
 }: ExploreViewProps) {
   return (
     <div className="flex flex-col gap-4 ani-show">
@@ -75,7 +77,7 @@ export function ExploreView({
                 onClick={() => setSearchMode("song")}
                 className={`rounded-lg px-2.5 py-1 font-medium transition cursor-pointer ${
                   searchMode === "song"
-                    ? "bg-elevated text-theme font-semibold shadow-2xs"
+                    ? "bg-elevated text-theme font-semibold shadow-sm"
                     : "text-ink-muted hover:text-ink"
                 }`}
               >
@@ -86,7 +88,7 @@ export function ExploreView({
                 onClick={() => setSearchMode("album")}
                 className={`rounded-lg px-2.5 py-1 font-medium transition cursor-pointer ${
                   searchMode === "album"
-                    ? "bg-elevated text-theme font-semibold shadow-2xs"
+                    ? "bg-elevated text-theme font-semibold shadow-sm"
                     : "text-ink-muted hover:text-ink"
                 }`}
               >
@@ -124,7 +126,7 @@ export function ExploreView({
               type="button"
               onClick={() => onDeepScanAndVerify(3)}
               disabled={deepScanning || isSearching}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer select-none"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer select-none"
               title="连续翻页检索并探测可用性，自动剔除失效曲目"
             >
               {deepScanning ? (
@@ -136,6 +138,32 @@ export function ExploreView({
             </button>
           </div>
         </div>
+
+        {/* 操作状态反馈提示 */}
+        {feedbackMessage ? (
+          <div
+            role={feedbackMessage.type === "error" ? "alert" : "status"}
+            className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ani-show ${
+              feedbackMessage.type === "error"
+                ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                : feedbackMessage.type === "success"
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                : "border-theme/25 bg-theme/[0.06] text-ink"
+            }`}
+          >
+            <i
+              className={
+                feedbackMessage.type === "error"
+                  ? "ri-error-warning-line text-sm shrink-0"
+                  : feedbackMessage.type === "success"
+                  ? "ri-checkbox-circle-line text-sm shrink-0"
+                  : "ri-information-line text-sm shrink-0 text-theme"
+              }
+              aria-hidden="true"
+            />
+            <span className="min-w-0 break-words">{feedbackMessage.text}</span>
+          </div>
+        ) : null}
 
         {/* 校验进度与一键导入栏 */}
         {scanProgress ? (

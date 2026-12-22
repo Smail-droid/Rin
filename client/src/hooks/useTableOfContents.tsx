@@ -118,7 +118,7 @@ const useTableOfContents = (selector: string) => {
                                 }}
                                 className={`cursor-pointer transition-all duration-200 select-none block truncate ${
                                     isActive
-                                        ? "bg-theme/10 text-theme font-bold rounded-xl px-3 py-1.5 border-l-2 border-theme shadow-2xs"
+                                        ? "bg-theme/10 text-theme font-bold rounded-xl px-3 py-1.5 border-l-2 border-theme shadow-sm"
                                         : "text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl px-3 py-1.5"
                                 }`}
                                 style={{ paddingLeft: `${Math.max(12, item.marginLeft + 8)}px` }}

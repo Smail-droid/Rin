@@ -26,6 +26,9 @@ export function CoverEditModal({
   return createPortal(
     <div
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="更换专辑封面"
       className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 ani-show"
     >
       <div
@@ -40,6 +43,7 @@ export function CoverEditModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="关闭专辑封面编辑弹窗"
             className="text-neutral-400 hover:text-neutral-600 p-1 rounded-lg"
           >
             <i className="ri-close-line text-lg" />
@@ -100,7 +104,7 @@ export function CoverEditModal({
               type="button"
               onClick={() => onSave(coverTargetFile, coverInputUrl)}
               disabled={!coverInputUrl.trim()}
-              className="px-4 py-1.5 rounded-xl bg-theme text-white font-bold shadow-xs hover:bg-theme-hover disabled:opacity-40"
+              className="px-4 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover disabled:opacity-40"
             >
               保存并生效
             </button>

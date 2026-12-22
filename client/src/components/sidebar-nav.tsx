@@ -1,13 +1,12 @@
 import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { client } from "../app/runtime";
 import { useSiteConfig, type SidebarNavItemConfig } from "../hooks/useSiteConfig";
 import { ProfileContext, type Profile } from "../state/profile";
 import { removeAuthToken } from "../utils/auth";
 import { setThemeMode, useColorMode, type ResolvedColorMode } from "../utils/darkModeUtils";
-import { applyThemeColor, getMacThemeDefinition } from "../utils/theme-color";
-import { HairlineIcon, type HairlineIconName } from "./hairline-icons";
+import { HairlineIcon, resolveHairlineIconName, type HairlineIconName } from "./hairline-icons";
 import { ImageWithFallback } from "./image-with-fallback";
 import { useMusicPlayer } from "./music-player/music-player-context";
 
@@ -31,8 +30,6 @@ function isNavItemActive(location: string, href: string): boolean {
 
 function switchMacThemeMode(mode: ResolvedColorMode) {
   setThemeMode(mode);
-  const def = getMacThemeDefinition(mode);
-  applyThemeColor(def.tokens.accent, def.tokens.accentSecondary, "mac_default");
 }
 
 function readStoredCollapsed(defaultCollapsed: boolean): boolean {
@@ -40,7 +37,9 @@ function readStoredCollapsed(defaultCollapsed: boolean): boolean {
     const raw = localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
     if (raw === "1" || raw === "true") return true;
     if (raw === "0" || raw === "false") return false;
-  } catch {}
+  } catch (err) {
+    console.warn("[SidebarNav] Failed to read collapsed state from localStorage:", err);
+  }
   return defaultCollapsed;
 }
 
@@ -111,7 +110,8 @@ function QuickSearchModal({
             setResults([]);
           }
         })
-        .catch(() => {
+        .catch((err) => {
+          console.warn("[SidebarNav] Quick search request failed:", err);
           if (!cancelled) setResults([]);
         })
         .finally(() => {
@@ -172,7 +172,7 @@ function QuickSearchModal({
               className="flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
               aria-label="清空搜索"
             >
-              <i className="ri-close-line text-sm" />
+              <HairlineIcon name="close" size={14} strokeWidth={1.5} />
             </button>
           ) : (
             <kbd className="hidden sm:inline-flex items-center rounded border border-hairline px-1.5 py-0.5 text-[10px] font-mono text-ink-muted">
@@ -185,7 +185,7 @@ function QuickSearchModal({
           {query.trim().length > 0 ? (
             loading ? (
               <div className="flex items-center justify-center gap-2 py-8 text-xs text-ink-muted">
-                <i className="ri-loader-4-line animate-spin text-theme text-base" />
+                <HairlineIcon name="reset" size={15} strokeWidth={1.5} className="animate-spin text-theme" />
                 <span>正在检索...</span>
               </div>
             ) : results.length > 0 ? (
@@ -209,15 +209,15 @@ function QuickSearchModal({
                 <button
                   type="button"
                   onClick={() => navigateTo(`/search/${encodeURIComponent(query.trim())}`)}
-                  className="mt-1 w-full flex items-center justify-between rounded-[7px] border-t border-hairline px-2.5 py-2 text-xs font-medium text-theme hover:bg-theme/8 transition-colors"
+                  className="mt-1 w-full flex items-center justify-between rounded-[7px] border-t border-hairline px-2.5 py-2 text-xs font-medium text-theme hover:bg-theme/[0.08] transition-colors"
                 >
                   <span>查看关于 "{query.trim()}" 的全部搜索结果</span>
-                  <i className="ri-arrow-right-line" />
+                  <HairlineIcon name="chevronRight" size={14} strokeWidth={1.5} />
                 </button>
               </div>
             ) : (
               <div className="py-8 text-center text-xs text-ink-muted">
-                <i className="ri-inbox-line block text-xl mb-1.5 opacity-60" />
+                <HairlineIcon name="search" size={20} strokeWidth={1.45} className="mx-auto mb-1.5 opacity-60" />
                 <span>未找到匹配的文章</span>
               </div>
             )
@@ -232,7 +232,7 @@ function QuickSearchModal({
                     onClick={() => navigateTo(item.href)}
                     className="flex items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] text-ink-muted hover:text-ink hover:bg-ink/[0.05] transition-colors"
                   >
-                    <HairlineIcon name={item.id} size={15} strokeWidth={1.45} />
+                    <HairlineIcon name={resolveHairlineIconName(item.id)} size={15} strokeWidth={1.45} />
                     <span className="truncate">{item.label}</span>
                   </button>
                 ))}
@@ -352,6 +352,17 @@ function SidebarMusicPlayer({
     seek(ratio * duration);
   };
 
+  const handleSeekKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (duration <= 0) return;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      seek(Math.max(0, currentTime - 5));
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      seek(Math.min(duration, currentTime + 5));
+    }
+  };
+
   const handleCyclePlayMode = () => {
     const nextMode = playMode === "loop" ? "random" : playMode === "random" ? "single" : "loop";
     setPlayMode(nextMode);
@@ -385,7 +396,7 @@ function SidebarMusicPlayer({
             style={{ left: popoverPos.left, bottom: popoverPos.bottom }}
             role="dialog"
             aria-label="曲目播放队列"
-            className="fixed z-[9999] w-72 max-w-[calc(100vw-24px)] max-h-80 flex flex-col overflow-hidden rounded-xl border border-hairline bg-elevated/96 backdrop-blur-2xl shadow-[0_18px_50px_rgba(0,0,0,0.2)] text-ink ani-show-fast"
+            className="fixed z-[9999] w-72 max-w-[calc(100vw-24px)] max-h-80 flex flex-col overflow-hidden rounded-xl border border-hairline bg-elevated/95 backdrop-blur-2xl shadow-[0_18px_50px_rgba(0,0,0,0.2)] text-ink ani-show-fast"
           >
             <div className="flex items-center justify-between border-b border-hairline/80 px-3 py-2.5">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -409,7 +420,7 @@ function SidebarMusicPlayer({
                   aria-label="关闭播放队列"
                   className="flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
                 >
-                  <i className="ri-close-line text-sm" />
+                  <HairlineIcon name="close" size={14} strokeWidth={1.5} />
                 </button>
               </div>
             </div>
@@ -464,7 +475,7 @@ function SidebarMusicPlayer({
                         title="移出队列"
                         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted opacity-0 group-hover/qitem:opacity-100 focus-visible:opacity-100 hover:text-rose-500 hover:bg-rose-500/10 transition-all"
                       >
-                        <i className="ri-close-line text-xs" />
+                        <HairlineIcon name="close" size={12} strokeWidth={1.5} />
                       </button>
                     </div>
                   );
@@ -557,13 +568,15 @@ function SidebarMusicPlayer({
         <div
           ref={progressRef}
           onClick={handleSeekClick}
+          onKeyDown={handleSeekKeyDown}
+          tabIndex={0}
           role="slider"
           aria-label="播放进度"
           aria-valuemin={0}
           aria-valuemax={Math.round(duration || 0)}
           aria-valuenow={Math.round(currentTime || 0)}
-          title="点击调整播放进度"
-          className="group/prog mt-2.5 py-1 cursor-pointer"
+          title="点击或使用左右方向键调整播放进度"
+          className="group/prog mt-2.5 py-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-theme/60"
         >
           <div className="h-[2px] w-full rounded-full bg-hairline group-hover/prog:h-[3px] transition-all overflow-hidden">
             <div
@@ -689,18 +702,7 @@ function SidebarContent({
   siteAvatar,
   musicEnabled,
 }: SidebarContentProps) {
-  const [, setLocation] = useLocation();
   const isCompact = collapsed && !isDrawer;
-
-  const handleLink = (href: string) => {
-    setLocation(href);
-    onNavigate?.();
-  };
-
-  const handleOpenWorkbench = () => {
-    onNavigate?.();
-    window.dispatchEvent(new CustomEvent("rin:open-workbench"));
-  };
 
   const handleCycleTheme = () => {
     const idx = THEME_MODES.findIndex((m) => m.id === colorMode);
@@ -711,7 +713,9 @@ function SidebarContent({
   const handleLogout = async () => {
     try {
       sessionStorage.removeItem("cached_profile");
-    } catch {}
+    } catch (err) {
+      console.warn("[SidebarNav] Failed to clear cached profile on logout:", err);
+    }
     await client.user.logout();
     removeAuthToken();
     window.location.reload();
@@ -728,9 +732,9 @@ function SidebarContent({
           isCompact ? "justify-center px-2 py-3.5" : "justify-between px-3.5 py-3.5"
         }`}
       >
-        <button
-          type="button"
-          onClick={() => handleLink("/")}
+        <Link
+          href="/"
+          onClick={() => onNavigate?.()}
           title={siteName}
           className={`flex items-center gap-2.5 min-w-0 text-left group ${isCompact ? "justify-center" : "flex-1"}`}
         >
@@ -742,7 +746,7 @@ function SidebarContent({
               className="h-7 w-7 rounded-[7px] shrink-0 ring-1 ring-hairline"
             />
           ) : (
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-theme/12 text-theme text-xs font-semibold">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-theme/[0.12] text-theme text-xs font-semibold">
               {siteName.slice(0, 1).toUpperCase()}
             </span>
           )}
@@ -751,7 +755,7 @@ function SidebarContent({
               {siteName}
             </span>
           ) : null}
-        </button>
+        </Link>
 
         {isDrawer ? (
           <button
@@ -760,7 +764,7 @@ function SidebarContent({
             aria-label="关闭侧边栏"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
           >
-            <i className="ri-close-line text-base" />
+            <HairlineIcon name="close" size={16} strokeWidth={1.5} />
           </button>
         ) : !isCompact && onToggleCollapse ? (
           <button
@@ -795,23 +799,23 @@ function SidebarContent({
         {navItems.map((item) => {
           const active = isNavItemActive(location, item.href);
           return (
-            <button
+            <Link
               key={item.id}
-              type="button"
-              onClick={() => handleLink(item.href)}
+              href={item.href}
+              onClick={() => onNavigate?.()}
               title={item.label}
               aria-current={active ? "page" : undefined}
               className={`w-full flex items-center rounded-[8px] text-[14.5px] tracking-[0.01em] transition-colors ${
                 isCompact ? "justify-center py-2.5 px-0" : "gap-3 py-2.5 px-3 text-left"
               } ${
                 active
-                  ? "bg-theme/12 text-theme font-semibold"
+                  ? "bg-theme/[0.12] text-theme font-semibold"
                   : "text-ink-muted hover:text-ink hover:bg-ink/[0.05] font-medium"
               }`}
             >
-              <HairlineIcon name={item.id} size={18} strokeWidth={1.45} />
+              <HairlineIcon name={resolveHairlineIconName(item.id)} size={18} strokeWidth={1.45} />
               {!isCompact ? <span className="truncate">{item.label}</span> : null}
-            </button>
+            </Link>
           );
         })}
       </nav>
@@ -883,7 +887,7 @@ function SidebarContent({
                   aria-pressed={active}
                   className={`flex h-7 items-center justify-center gap-1 rounded-[5px] text-[11px] transition-colors ${
                     active
-                      ? "bg-surface text-theme font-semibold shadow-2xs"
+                      ? "bg-surface text-theme font-semibold shadow-sm"
                       : "text-ink-muted hover:text-ink"
                   }`}
                 >
@@ -895,20 +899,6 @@ function SidebarContent({
           </div>
         )}
 
-        {/* Workbench Trigger */}
-        <button
-          type="button"
-          onClick={handleOpenWorkbench}
-          title="打开 macOS 工作台"
-          aria-label="打开工作台"
-          className={`w-full flex items-center h-8 rounded-[7px] text-[13px] font-medium text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors ${
-            isCompact ? "justify-center px-0" : "gap-2.5 px-2.5"
-          }`}
-        >
-          <HairlineIcon name="workbench" size={16} strokeWidth={1.45} />
-          {!isCompact ? <span className="truncate">工作台</span> : null}
-        </button>
-
         {/* Login / User Status */}
         {profile ? (
           <div
@@ -916,9 +906,9 @@ function SidebarContent({
               isCompact ? "justify-center" : "justify-between gap-1 px-1.5 py-1 hover:bg-ink/[0.04]"
             } transition-colors`}
           >
-            <button
-              type="button"
-              onClick={() => handleLink(profile.permission ? "/admin/dashboard" : "/profile")}
+            <Link
+              href={profile.permission ? "/admin/dashboard" : "/profile"}
+              onClick={() => onNavigate?.()}
               title={profile.name || "个人中心"}
               className={`flex items-center min-w-0 ${isCompact ? "justify-center h-8 w-8" : "gap-2 flex-1 text-left"}`}
             >
@@ -930,7 +920,7 @@ function SidebarContent({
                   className="h-6 w-6 rounded-full shrink-0 ring-1 ring-hairline"
                 />
               ) : (
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-theme/12 text-theme">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-theme/[0.12] text-theme">
                   <HairlineIcon name="user" size={13} strokeWidth={1.5} />
                 </span>
               )}
@@ -942,7 +932,7 @@ function SidebarContent({
                   ) : null}
                 </span>
               ) : null}
-            </button>
+            </Link>
             {!isCompact ? (
               <button
                 type="button"
@@ -951,14 +941,14 @@ function SidebarContent({
                 aria-label="退出登录"
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-ink-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
               >
-                <i className="ri-logout-box-r-line text-[13px]" />
+                <HairlineIcon name="external" size={13} strokeWidth={1.5} />
               </button>
             ) : null}
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => handleLink("/login")}
+          <Link
+            href="/login"
+            onClick={() => onNavigate?.()}
             title="登录"
             aria-label="登录"
             className={`w-full flex items-center h-8 rounded-[7px] text-[13px] font-medium text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors ${
@@ -967,7 +957,7 @@ function SidebarContent({
           >
             <HairlineIcon name="user" size={16} strokeWidth={1.45} />
             {!isCompact ? <span className="truncate">登录</span> : null}
-          </button>
+          </Link>
         )}
       </div>
     </div>
@@ -1029,7 +1019,7 @@ export function SidebarNav({
       <aside
         aria-label="站点导航栏"
         data-sidebar-collapsed={collapsed ? "true" : "false"}
-        className={`hidden lg:flex sticky top-0 h-screen shrink-0 flex-col border-r border-hairline bg-sidebar/85 backdrop-blur-xl transition-[width] duration-200 ease-out z-30 ${
+        className={`hidden lg:flex !sticky top-0 h-screen shrink-0 flex-col rin-sidebar-skin border-r border-hairline/70 bg-sidebar/85 backdrop-blur-xl transition-[width] duration-200 ease-out z-30 ${
           collapsed ? "w-[64px]" : "w-[228px]"
         }`}
       >
@@ -1061,7 +1051,7 @@ export function SidebarNav({
               aria-modal="true"
               aria-label="移动端导航抽屉"
             >
-              <aside className="w-[264px] max-w-[82vw] h-full border-r border-hairline bg-sidebar/95 backdrop-blur-2xl shadow-2xl">
+              <aside className="rin-sidebar-skin w-[264px] max-w-[82vw] h-full border-r border-hairline/70 bg-sidebar/95 backdrop-blur-2xl shadow-2xl">
                 <SidebarContent
                   collapsed={false}
                   isDrawer={true}
@@ -1121,7 +1111,9 @@ export function SidebarShell({
         setCollapsed(next);
         try {
           localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, next ? "1" : "0");
-        } catch {}
+        } catch (err) {
+          console.warn("[SidebarNav] Failed to persist sidebar collapsed state:", err);
+        }
       }
     };
     window.addEventListener("rin:sidebar-collapse-changed", handleSidebarCollapseEvent);
@@ -1150,7 +1142,9 @@ export function SidebarShell({
       const next = !prev;
       try {
         localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, next ? "1" : "0");
-      } catch {}
+      } catch (err) {
+        console.warn("[SidebarNav] Failed to persist sidebar collapsed state:", err);
+      }
       return next;
     });
   }, []);
@@ -1172,14 +1166,14 @@ export function SidebarShell({
             onClick={() => setMobileOpen(true)}
             aria-label="打开导航菜单"
             title="菜单"
-            className="fixed top-3 left-3 z-40 lg:hidden flex h-9 w-9 items-center justify-center rounded-[9px] border border-hairline bg-surface/85 backdrop-blur-xl text-ink shadow-xs hover:bg-elevated active:scale-95 transition"
+            className="fixed top-3 left-3 z-40 lg:hidden flex h-9 w-9 items-center justify-center rounded-[9px] border border-hairline/70 bg-surface/85 backdrop-blur-xl text-ink shadow-sm hover:bg-elevated active:scale-95 transition"
           >
-            <i className="ri-menu-2-line text-base" />
+            <HairlineIcon name="sidebarRight" size={16} strokeWidth={1.5} />
           </button>
         </>
       ) : null}
 
-      <div className="flex-1 min-w-0 flex flex-col relative">
+      <div className="rin-main-skin flex-1 min-w-0 flex flex-col relative">
         {headerExtra ? (
           <div className="fixed top-3 right-4 z-40 flex items-center gap-1.5">
             {headerExtra}

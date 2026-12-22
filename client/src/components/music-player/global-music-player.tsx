@@ -104,7 +104,7 @@ export function GlobalMusicPlayer() {
       const stored = localStorage.getItem(COLLAPSED_STORAGE_KEY);
       if (stored === "true") return true;
       if (stored === "false") return false;
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return !defaultExpanded;
   });
 
@@ -125,7 +125,7 @@ export function GlobalMusicPlayer() {
           return parsed;
         }
       }
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return null;
   });
 
@@ -280,7 +280,7 @@ export function GlobalMusicPlayer() {
     setIsCollapsed(false);
     try {
       localStorage.setItem(COLLAPSED_STORAGE_KEY, "false");
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   };
 
   const collapsePlayer = (e?: React.MouseEvent) => {
@@ -300,7 +300,7 @@ export function GlobalMusicPlayer() {
     setShowPlaylistPopover(false);
     try {
       localStorage.setItem(COLLAPSED_STORAGE_KEY, "true");
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   };
 
   // Orb pointer handlers (distinguishes drag > 6px from click/tap)
@@ -339,7 +339,7 @@ export function GlobalMusicPlayer() {
         setShowOrbTooltip(false);
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
       }
       const nextPos = clampOrbPos(orbDragStartRef.current.initX + deltaX, orbDragStartRef.current.initY + deltaY);
       orbLatestPosRef.current = nextPos;
@@ -354,7 +354,7 @@ export function GlobalMusicPlayer() {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 
     const wasDragging = orbHasMovedRef.current;
     setIsDraggingOrb(false);
@@ -363,7 +363,7 @@ export function GlobalMusicPlayer() {
       if (orbLatestPosRef.current) {
         try {
           localStorage.setItem(ORB_POS_STORAGE_KEY, JSON.stringify(orbLatestPosRef.current));
-        } catch {}
+        } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
       }
     } else {
       expandPlayer();
@@ -377,7 +377,7 @@ export function GlobalMusicPlayer() {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     setIsDraggingOrb(false);
     orbHasMovedRef.current = false;
   };
@@ -412,7 +412,7 @@ export function GlobalMusicPlayer() {
     setIsDraggingDock(true);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   };
 
   const handleDockHandlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -438,7 +438,7 @@ export function GlobalMusicPlayer() {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   };
 
   // Interactive thin hairline progress seek bar
@@ -457,7 +457,7 @@ export function GlobalMusicPlayer() {
     if (!el) return;
     try {
       el.setPointerCapture(e.pointerId);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     setIsDraggingProgress(true);
     setDragRatio(computeProgressRatio(e.clientX));
   };
@@ -477,7 +477,7 @@ export function GlobalMusicPlayer() {
         if (el.hasPointerCapture(e.pointerId)) {
           el.releasePointerCapture(e.pointerId);
         }
-      } catch {}
+      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     }
     setIsDraggingProgress(false);
     if (dragRatio !== null && duration > 0) {
@@ -574,7 +574,7 @@ export function GlobalMusicPlayer() {
                       animationPlayState: isPlaying ? "running" : "paused",
                     }}
                   />
-                  <span className="absolute inset-0 m-auto flex h-3 w-3 items-center justify-center rounded-full border border-hairline bg-elevated/95 shadow-2xs">
+                  <span className="absolute inset-0 m-auto flex h-3 w-3 items-center justify-center rounded-full border border-hairline bg-elevated/95 shadow-sm">
                     <span className="h-1 w-1 rounded-full bg-theme" />
                   </span>
                 </>
@@ -656,7 +656,7 @@ export function GlobalMusicPlayer() {
       >
         {/* Left: 36×36 Album Cover + Title & Artist / Lyrics */}
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-none sm:w-[220px] md:w-[260px] lg:w-[300px]">
-          <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-hairline bg-surface shadow-2xs">
+          <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-hairline bg-surface shadow-sm">
             {currentTrack?.pic ? (
               <img
                 src={currentTrack.pic}
@@ -708,7 +708,7 @@ export function GlobalMusicPlayer() {
             onClick={togglePlay}
             aria-label={isPlaying ? "暂停播放" : "开始播放"}
             title={isPlaying ? "暂停" : "播放"}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-theme text-white shadow-2xs hover:bg-theme-hover active:scale-95 transition cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-theme/60"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-theme text-white shadow-sm hover:bg-theme-hover active:scale-95 transition cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-theme/60"
           >
             <i
               className={
@@ -763,7 +763,7 @@ export function GlobalMusicPlayer() {
             title={showLyrics ? "显示歌手名" : "显示实时歌词"}
             className={`hidden sm:inline-flex h-7 items-center justify-center rounded-lg px-1.5 font-mono text-[10px] font-semibold tracking-wide transition cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-theme/50 ${
               showLyrics
-                ? "bg-theme/12 text-theme"
+                ? "bg-theme/[0.12] text-theme"
                 : "text-ink-muted hover:bg-ink/5 hover:text-ink"
             }`}
           >
@@ -811,7 +811,7 @@ export function GlobalMusicPlayer() {
             title={`曲目队列 (${playlist.length})`}
             className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg px-1.5 transition cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-theme/50 ${
               showPlaylistPopover
-                ? "bg-theme/12 text-theme"
+                ? "bg-theme/[0.12] text-theme"
                 : "text-ink-muted hover:bg-ink/5 hover:text-ink"
             }`}
           >
@@ -827,7 +827,7 @@ export function GlobalMusicPlayer() {
             title="前往音廊"
             className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-theme/50 ${
               isMusicRoute
-                ? "bg-theme/12 text-theme"
+                ? "bg-theme/[0.12] text-theme"
                 : "text-ink-muted hover:bg-ink/5 hover:text-ink"
             }`}
           >

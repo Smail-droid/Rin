@@ -44,6 +44,46 @@ const AdminMusicPage = lazy(() => import("../page/admin-music").then((m) => ({ d
 const AdminTokensPage = lazy(() => import("../page/admin-tokens").then((m) => ({ default: m.AdminTokensPage })));
 const AdminAccessPage = lazy(() => import("../page/admin-access").then((m) => ({ default: m.AdminAccessPage })));
 
+const RESERVED_ALIAS_SEGMENTS = new Set([
+  "api",
+  "assets",
+  "admin",
+  "static",
+  "cdn-cgi",
+  "favicon.ico",
+  "robots.txt",
+  "sitemap.xml",
+  "manifest.json",
+  "rss.xml",
+  "atom.xml",
+  "feed.xml",
+  "sw.js",
+]);
+
+function isValidFeedAlias(rawAlias: string | undefined): boolean {
+  if (!rawAlias) return false;
+  let decoded = rawAlias;
+  try {
+    decoded = decodeURIComponent(rawAlias);
+  } catch (err) {
+    console.warn("[routes] Invalid URL-encoded alias segment:", rawAlias, err);
+    return false;
+  }
+  const trimmed = decoded.trim();
+  if (!trimmed || trimmed === "." || trimmed === "..") return false;
+  const normalized = trimmed.toLowerCase();
+  if (
+    RESERVED_ALIAS_SEGMENTS.has(normalized) ||
+    normalized.startsWith("api/") ||
+    normalized.startsWith("assets/") ||
+    normalized.startsWith("admin/")
+  ) {
+    return false;
+  }
+  if (/[\\/]/.test(trimmed)) return false;
+  return true;
+}
+
 function RouteLoadingFallback() {
   return (
     <div className="flex flex-col items-center justify-center py-24 ani-show min-h-[300px]" role="status" aria-label="Loading page">
@@ -237,14 +277,6 @@ export function AppRoutes() {
         <ProfilePage />
       </AppRoute>
 
-      <TocRoute path="/feed/:id">
-        {(params, toc, cleanup) => <FeedPage id={params.id || ""} TOC={toc} clean={cleanup} />}
-      </TocRoute>
-
-      <TocRoute path="/:alias">
-        {(params, toc, cleanup) => <FeedPage id={params.alias || ""} TOC={toc} clean={cleanup} />}
-      </TocRoute>
-
       <AppRoute path="/user/github">
         <TipsPage>
           <Tips value={t("error.api_url")} type="error" />
@@ -262,6 +294,38 @@ export function AppRoutes() {
           <Tips value={t("error.github_callback")} type="error" />
         </TipsPage>
       </AppRoute>
+
+      <AppRoute path="/api/*">
+        <ErrorPage error={t("error.not_found")} />
+      </AppRoute>
+
+      <AppRoute path="/assets/*">
+        <ErrorPage error={t("error.not_found")} />
+      </AppRoute>
+
+      <AppRoute path="/admin/*">
+        <ErrorPage error={t("error.not_found")} />
+      </AppRoute>
+
+      <TocRoute path="/feed/:id">
+        {(params, toc, cleanup) =>
+          params.id && params.id.trim() ? (
+            <FeedPage id={params.id} TOC={toc} clean={cleanup} />
+          ) : (
+            <ErrorPage error={t("error.not_found")} />
+          )
+        }
+      </TocRoute>
+
+      <TocRoute path="/:alias">
+        {(params, toc, cleanup) =>
+          isValidFeedAlias(params.alias) ? (
+            <FeedPage id={params.alias!} TOC={toc} clean={cleanup} />
+          ) : (
+            <ErrorPage error={t("error.not_found")} />
+          )
+        }
+      </TocRoute>
 
       <AppRoute>
         <ErrorPage error={t("error.not_found")} />

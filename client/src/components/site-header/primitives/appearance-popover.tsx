@@ -105,7 +105,7 @@ export function AppearancePopover({
     try {
       const saved = sessionStorage.getItem("rin_visitor_ambience");
       if (saved !== null) return normalizeAmbienceMode(saved);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return normalizeAmbienceMode(siteConfig.themeAmbience);
   });
   const [selectedPreset, setSelectedPreset] = useState<string>(() => {
@@ -129,7 +129,7 @@ export function AppearancePopover({
   useEffect(() => {
     try {
       if (sessionStorage.getItem("rin_visitor_ambience") !== null) return;
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     setAmbience(normalizeAmbienceMode(siteConfig.themeAmbience));
   }, [siteConfig.themeAmbience]);
 
@@ -236,7 +236,7 @@ export function AppearancePopover({
       const parsed = cached ? JSON.parse(cached) : {};
       const next = { ...parsed, ...updates };
       sessionStorage.setItem("config", JSON.stringify(next));
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("rin:config-updated"));
     }
@@ -260,7 +260,7 @@ export function AppearancePopover({
     setAmbience(next);
     try {
       sessionStorage.setItem("rin_visitor_ambience", next);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("rin:ambience-updated", { detail: { mode: next } }));
     }
@@ -356,7 +356,7 @@ export function AppearancePopover({
                         onClick={() => handleSelectAmbience(item.id)}
                         className={`rounded-lg px-1.5 py-1 text-xs transition-all cursor-pointer ${
                           active
-                            ? "bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] font-semibold ring-1 ring-theme/45 shadow-2xs"
+                            ? "bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] font-semibold ring-1 ring-theme/45 shadow-sm"
                             : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
                         }`}
                       >
@@ -442,7 +442,7 @@ export function AppearancePopover({
                         onClick={() => handleSelectFontFamily(opt.id)}
                         className={`rounded-lg px-1 py-1 text-[11px] whitespace-nowrap transition-all cursor-pointer ${
                           active
-                            ? "bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] font-semibold ring-1 ring-theme/45 shadow-2xs"
+                            ? "bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] font-semibold ring-1 ring-theme/45 shadow-sm"
                             : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
                         }`}
                       >
@@ -498,10 +498,10 @@ export function AppearancePopover({
           plain
             ? `flex h-8 w-8 items-center justify-center rounded-full transition-colors select-none cursor-pointer ${
                 isOpen
-                  ? "bg-theme/12 text-theme"
+                  ? "bg-theme/[0.12] text-theme"
                   : "text-neutral-500 hover:bg-black/5 hover:text-theme dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-theme"
               }`
-            : `flex h-8 w-8 items-center justify-center rounded-full border bg-[rgb(var(--rin-surface-rgb))] shadow-2xs transition-all select-none cursor-pointer ${
+            : `flex h-8 w-8 items-center justify-center rounded-full border bg-[rgb(var(--rin-surface-rgb))] shadow-sm transition-all select-none cursor-pointer ${
                 isOpen
                   ? "border-theme text-theme"
                   : "border-[rgb(var(--rin-hairline-rgb))] text-[rgb(var(--rin-ink-muted-rgb))] hover:border-theme hover:text-theme"

@@ -98,7 +98,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
               siteConfig={siteConfig}
               compact
               className="flex items-center gap-2 group shrink-0 min-w-0"
-              avatarClassName="h-7 w-7 sm:h-8 sm:w-8 rounded-xl shadow-2xs shrink-0 group-hover:scale-105 transition-transform"
+              avatarClassName="h-7 w-7 sm:h-8 sm:w-8 rounded-xl shadow-sm shrink-0 group-hover:scale-105 transition-transform"
               titleClassName="text-sm sm:text-base font-bold tracking-tight text-[rgb(var(--rin-ink-rgb))] group-hover:text-theme transition-colors truncate max-w-[96px] sm:max-w-none"
               showDescription={false}
             />
@@ -143,7 +143,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
               siteConfig={siteConfig}
               compact
               className="flex items-center gap-2 min-w-0"
-              avatarClassName="h-6 w-6 sm:h-7 sm:w-7 rounded-xl shadow-xs shrink-0"
+              avatarClassName="h-6 w-6 sm:h-7 sm:w-7 rounded-xl shadow-sm shrink-0"
               titleClassName="text-xs sm:text-sm font-bold tracking-tight text-[rgb(var(--rin-ink-rgb))] truncate max-w-[84px] sm:max-w-none"
               showDescription={false}
             />
@@ -191,7 +191,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
           siteConfig={siteConfig}
           compact
           className="flex items-center gap-2 sm:gap-3 shrink min-w-0"
-          avatarClassName="h-7 w-7 sm:h-9 sm:w-9 rounded-xl sm:rounded-2xl shadow-xs shrink-0"
+          avatarClassName="h-7 w-7 sm:h-9 sm:w-9 rounded-xl sm:rounded-2xl shadow-sm shrink-0"
           titleClassName="text-sm sm:text-lg font-bold tracking-tight text-[rgb(var(--rin-ink-rgb))] truncate max-w-[96px] sm:max-w-none"
           showDescription={false}
         />

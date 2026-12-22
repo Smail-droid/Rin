@@ -42,7 +42,7 @@ export function AudioUploadCenter({
   if (uploadTasks.length === 0) return null;
 
   return (
-    <div className="p-4 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-xs space-y-3.5 ani-show">
+    <div className="p-4 rounded-2xl border border-black/10 bg-w dark:border-white/10 shadow-sm space-y-3.5 ani-show">
       {/* 顶部标题与分区切换 Tab 栏 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2.5 border-b border-black/5 dark:border-white/5 gap-3">
         <div className="flex items-center gap-2 flex-wrap">
@@ -69,7 +69,7 @@ export function AudioUploadCenter({
                 onClick={() => setUploadFilterTab(tab.id as UploadFilterTab)}
                 className={`px-2 py-0.5 rounded-lg transition flex items-center gap-1 select-none ${
                   uploadFilterTab === tab.id
-                    ? "bg-w text-theme font-bold shadow-2xs"
+                    ? "bg-w text-theme font-bold shadow-sm"
                     : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
                 }`}
               >

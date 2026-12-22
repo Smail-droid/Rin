@@ -71,8 +71,8 @@ export function ThemeToggle({ className = "", plain = false }: { className?: str
         title={titleText}
         className={
           plain
-            ? "flex h-8 w-8 items-center justify-center transition-transform hover:scale-115 active:scale-95 select-none relative"
-            : "flex h-8 w-8 items-center justify-center rounded-full border border-black/10 dark:border-white/10 bg-w hover:border-theme shadow-2xs transition-transform hover:scale-110 active:scale-95 select-none relative"
+            ? "flex h-8 w-8 items-center justify-center transition-transform hover:scale-110 active:scale-95 select-none relative"
+            : "flex h-8 w-8 items-center justify-center rounded-full border border-black/10 dark:border-white/10 bg-w hover:border-theme shadow-sm transition-transform hover:scale-110 active:scale-95 select-none relative"
         }
       >
         {storedMode === "system" ? (
@@ -309,7 +309,7 @@ export function LanguageSwitch({ className, plain = false, popoverUp = false }: 
     void i18n.changeLanguage(targetLng);
     try {
       localStorage.setItem("i18nextLng", targetLng);
-    } catch {}
+    } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   };
 
   // 1. 如果后台设置为【一键即时切换】模式 (默认)
@@ -324,7 +324,7 @@ export function LanguageSwitch({ className, plain = false, popoverUp = false }: 
           className={
             plain
               ? "flex h-8 px-2.5 items-center justify-center gap-1 rounded-full text-xs font-bold text-neutral-600 transition-all hover:text-theme hover:bg-black/5 dark:text-neutral-300 dark:hover:text-white dark:hover:bg-white/10 select-none"
-              : "flex h-8 px-2.5 rounded-full border border-black/10 dark:border-white/10 bg-w items-center justify-center gap-1 text-xs font-bold t-primary bg-button hover:border-theme hover:text-theme shadow-2xs active:scale-95 transition-all select-none"
+              : "flex h-8 px-2.5 rounded-full border border-black/10 dark:border-white/10 bg-w items-center justify-center gap-1 text-xs font-bold t-primary bg-button hover:border-theme hover:text-theme shadow-sm active:scale-95 transition-all select-none"
           }
         >
           <i className="ri-translate-2 text-sm text-theme" />
@@ -346,7 +346,7 @@ export function LanguageSwitch({ className, plain = false, popoverUp = false }: 
             className={
               plain
                 ? "flex h-8 px-2 items-center justify-center gap-1 text-neutral-500 hover:text-theme transition dark:text-neutral-400 select-none"
-                : "flex h-8 px-2.5 rounded-full border border-black/10 dark:border-white/10 bg-w items-center justify-center gap-1 text-xs font-bold t-primary bg-button hover:border-theme shadow-2xs select-none"
+                : "flex h-8 px-2.5 rounded-full border border-black/10 dark:border-white/10 bg-w items-center justify-center gap-1 text-xs font-bold t-primary bg-button hover:border-theme shadow-sm select-none"
             }
           >
             <i className="ri-translate-2 text-sm text-theme" />
@@ -371,7 +371,7 @@ export function LanguageSwitch({ className, plain = false, popoverUp = false }: 
                 void i18n.changeLanguage(code);
                 try {
                   localStorage.setItem("i18nextLng", code);
-                } catch {}
+                } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
               }}
               className={`w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-left transition select-none ${
                 currentLng === code
@@ -425,7 +425,7 @@ export function UserAvatar({
               className={
                 plain
                   ? "group flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-neutral-500 transition-all hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-100"
-                  : `flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border bg-w shadow-2xs transition ${
+                  : `flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border bg-w shadow-sm transition ${
                       profile.permission
                         ? "border-theme/40 hover:border-theme ring-2 ring-theme/15"
                         : "border-black/10 dark:border-white/10 hover:border-theme"
@@ -564,7 +564,7 @@ export function UserAvatar({
                 setIsOpen(false);
                 try {
                   sessionStorage.removeItem("cached_profile");
-                } catch {}
+                } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
                 await client.user.logout();
                 removeAuthToken();
                 window.location.reload();

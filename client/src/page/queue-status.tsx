@@ -339,7 +339,7 @@ export function QueueStatusPage() {
           ==================================================================== */}
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 select-none">
         {/* 卡片 1: 队列绑定状态 */}
-        <div className="relative flex flex-col justify-between p-4 rounded-2xl border border-black/10 bg-w shadow-xs dark:border-white/10 overflow-hidden">
+        <div className="relative flex flex-col justify-between p-4 rounded-2xl border border-black/10 bg-w shadow-sm dark:border-white/10 overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
               <span className={`h-2 w-2 rounded-full ${queueConfigured ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
@@ -363,7 +363,7 @@ export function QueueStatusPage() {
         {/* 卡片 2: 排队任务 (可点击联动 & 查看清单) */}
         <div
           onClick={() => setStatusFilter("pending")}
-          className={`relative flex flex-col justify-between p-4 rounded-2xl border bg-w shadow-xs cursor-pointer transition-all duration-200 overflow-hidden group hover:-translate-y-0.5 ${
+          className={`relative flex flex-col justify-between p-4 rounded-2xl border bg-w shadow-sm cursor-pointer transition-all duration-200 overflow-hidden group hover:-translate-y-0.5 ${
             statusFilter === "pending"
               ? "border-amber-500 ring-2 ring-amber-500/20 shadow-amber-500/10 shadow-md"
               : "border-black/10 dark:border-white/10 hover:border-amber-500/40"
@@ -398,7 +398,7 @@ export function QueueStatusPage() {
         {/* 卡片 3: 处理中任务 (可点击联动 & 查看清单) */}
         <div
           onClick={() => setStatusFilter("processing")}
-          className={`relative flex flex-col justify-between p-4 rounded-2xl border bg-w shadow-xs cursor-pointer transition-all duration-200 overflow-hidden group hover:-translate-y-0.5 ${
+          className={`relative flex flex-col justify-between p-4 rounded-2xl border bg-w shadow-sm cursor-pointer transition-all duration-200 overflow-hidden group hover:-translate-y-0.5 ${
             statusFilter === "processing"
               ? "border-sky-500 ring-2 ring-sky-500/20 shadow-sky-500/10 shadow-md"
               : "border-black/10 dark:border-white/10 hover:border-sky-500/40"
@@ -433,7 +433,7 @@ export function QueueStatusPage() {
         {/* 卡片 4: 已完成任务 (可点击联动 & 查看清单) */}
         <div
           onClick={() => setStatusFilter("completed")}
-          className={`relative flex flex-col justify-between p-4 rounded-2xl border bg-w shadow-xs cursor-pointer transition-all duration-200 overflow-hidden group hover:-translate-y-0.5 ${
+          className={`relative flex flex-col justify-between p-4 rounded-2xl border bg-w shadow-sm cursor-pointer transition-all duration-200 overflow-hidden group hover:-translate-y-0.5 ${
             statusFilter === "completed"
               ? "border-emerald-500 ring-2 ring-emerald-500/20 shadow-emerald-500/10 shadow-md"
               : "border-black/10 dark:border-white/10 hover:border-emerald-500/40"
@@ -468,7 +468,7 @@ export function QueueStatusPage() {
         {/* 卡片 5: 失败任务 (可点击联动 & 查看清单) */}
         <div
           onClick={() => setStatusFilter("failed")}
-          className={`relative flex flex-col justify-between p-4 rounded-2xl border bg-w shadow-xs cursor-pointer transition-all duration-200 overflow-hidden group hover:-translate-y-0.5 col-span-2 sm:col-span-1 ${
+          className={`relative flex flex-col justify-between p-4 rounded-2xl border bg-w shadow-sm cursor-pointer transition-all duration-200 overflow-hidden group hover:-translate-y-0.5 col-span-2 sm:col-span-1 ${
             statusFilter === "failed"
               ? "border-rose-500 ring-2 ring-rose-500/20 shadow-rose-500/10 shadow-md"
               : "border-black/10 dark:border-white/10 hover:border-rose-500/40"
@@ -522,7 +522,7 @@ export function QueueStatusPage() {
               onClick={() => setStatusFilter(tab.id)}
               className={`px-3 py-1.5 rounded-xl font-semibold transition select-none ${
                 statusFilter === tab.id
-                  ? "bg-theme text-white shadow-xs font-bold scale-[1.02]"
+                  ? "bg-theme text-white shadow-sm font-bold scale-[1.02]"
                   : "bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-400 hover:bg-black/10"
               }`}
             >
@@ -596,7 +596,7 @@ export function QueueStatusPage() {
       {/* ====================================================================
           3. 异步任务调度明细表 (专注于流水线状态、任务类型、报错排查与调度重试)
           ==================================================================== */}
-      <div className="rounded-2xl border border-black/10 bg-w dark:border-white/10 overflow-hidden shadow-xs">
+      <div className="rounded-2xl border border-black/10 bg-w dark:border-white/10 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
@@ -857,7 +857,7 @@ export function QueueStatusPage() {
                   setPageSize(newSize);
                   setCurrentPage(1);
                 }}
-                className="appearance-none rounded-lg border border-black/10 bg-white dark:bg-neutral-800 py-1 pl-2.5 pr-7 text-xs font-medium text-neutral-700 dark:text-neutral-200 outline-none focus:border-theme dark:border-white/10 cursor-pointer shadow-2xs hover:border-black/20 dark:hover:border-white/20 transition"
+                className="appearance-none rounded-lg border border-black/10 bg-white dark:bg-neutral-800 py-1 pl-2.5 pr-7 text-xs font-medium text-neutral-700 dark:text-neutral-200 outline-none focus:border-theme dark:border-white/10 cursor-pointer shadow-sm hover:border-black/20 dark:hover:border-white/20 transition"
               >
                 <option value={10}>10 条/页</option>
                 <option value={20}>20 条/页</option>
@@ -874,7 +874,7 @@ export function QueueStatusPage() {
               type="button"
               onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
               disabled={safeCurrentPage <= 1}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-black/10 bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-theme hover:text-theme disabled:opacity-30 disabled:pointer-events-none transition shadow-2xs text-xs dark:border-white/10"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-black/10 bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-theme hover:text-theme disabled:opacity-30 disabled:pointer-events-none transition shadow-sm text-xs dark:border-white/10"
               title="上一页"
             >
               <i className="ri-arrow-left-s-line" />
@@ -898,8 +898,8 @@ export function QueueStatusPage() {
                   onClick={() => setCurrentPage(pageNum)}
                   className={`flex h-7 min-w-[28px] px-2 items-center justify-center rounded-lg text-xs font-mono font-medium transition ${
                     isActive
-                      ? "bg-theme text-white font-bold shadow-2xs shadow-theme/20"
-                      : "border border-black/10 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-theme hover:text-theme shadow-2xs dark:border-white/10"
+                      ? "bg-theme text-white font-bold shadow-sm shadow-theme/20"
+                      : "border border-black/10 bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-theme hover:text-theme shadow-sm dark:border-white/10"
                   }`}
                 >
                   {pageNum}
@@ -912,7 +912,7 @@ export function QueueStatusPage() {
               type="button"
               onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
               disabled={safeCurrentPage >= totalPages}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-black/10 bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-theme hover:text-theme disabled:opacity-30 disabled:pointer-events-none transition shadow-2xs text-xs dark:border-white/10"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-black/10 bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-theme hover:text-theme disabled:opacity-30 disabled:pointer-events-none transition shadow-sm text-xs dark:border-white/10"
               title="下一页"
             >
               <i className="ri-arrow-right-s-line" />
@@ -934,7 +934,7 @@ export function QueueStatusPage() {
                 }}
                 onBlur={handleJumpPage}
                 placeholder={String(safeCurrentPage)}
-                className="h-7 w-12 rounded-lg border border-black/10 bg-white dark:bg-neutral-800 text-center font-mono text-xs text-neutral-700 dark:text-neutral-200 outline-none focus:border-theme dark:border-white/10 shadow-2xs"
+                className="h-7 w-12 rounded-lg border border-black/10 bg-white dark:bg-neutral-800 text-center font-mono text-xs text-neutral-700 dark:text-neutral-200 outline-none focus:border-theme dark:border-white/10 shadow-sm"
               />
               <span>页</span>
             </div>
