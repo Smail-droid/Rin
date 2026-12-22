@@ -1,5 +1,16 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { client } from "../../app/runtime";
 import {
@@ -8,6 +19,7 @@ import {
   useSiteConfig,
   type SidebarNavItemConfig,
 } from "../../hooks/useSiteConfig";
+import { importWordPressFile, uploadFavicon } from "../../page/settings-helpers";
 import { ClientConfigContext } from "../../state/config";
 import { ProfileContext } from "../../state/profile";
 import { setThemeMode, useColorMode, type ResolvedColorMode } from "../../utils/darkModeUtils";
@@ -50,11 +62,32 @@ import {
   type HairlineIconName,
 } from "../hairline-icons";
 
+// Lazy-loaded real admin views (kept out of visitor initial bundle)
+const LazyAdminDashboardPage = lazy(() =>
+  import("../../page/admin-dashboard").then((m) => ({ default: m.AdminDashboardPage }))
+);
+const LazyAdminAIPage = lazy(() =>
+  import("../../page/admin-ai").then((m) => ({ default: m.AdminAIPage }))
+);
+const LazyAdminAccessPage = lazy(() =>
+  import("../../page/admin-access").then((m) => ({ default: m.AdminAccessPage }))
+);
+const LazyAdminTokensPage = lazy(() =>
+  import("../../page/admin-tokens").then((m) => ({ default: m.AdminTokensPage }))
+);
+const LazyAdminOpsHubPage = lazy(() =>
+  import("../../page/admin-ops").then((m) => ({ default: m.AdminOpsHubPage }))
+);
+const LazyQueueStatusPage = lazy(() =>
+  import("../../page/queue-status").then((m) => ({ default: m.QueueStatusPage }))
+);
+
 export type WorkbenchSectionId =
   | "appearance"
   | "skin"
   | "navigation"
   | "reading"
+  | "dashboard"
   | "site"
   | "ai"
   | "security"
@@ -62,6 +95,9 @@ export type WorkbenchSectionId =
   | "ops";
 
 type WorkbenchSectionGroup = "personal" | "admin";
+type PageHeaderModeOption = "clean" | "banner" | "hidden";
+type SecuritySubTab = "access" | "tokens";
+type OpsSubTab = "health" | "queue";
 
 interface WorkbenchSectionMeta {
   id: WorkbenchSectionId;
@@ -102,9 +138,17 @@ const WORKBENCH_SECTIONS: WorkbenchSectionMeta[] = [
     group: "personal",
   },
   {
+    id: "dashboard",
+    label: "内容总览",
+    subtitle: "全站资产统计、文章巡检管理、置顶草稿切换与就地快速编辑",
+    icon: "articles",
+    group: "admin",
+    adminOnly: true,
+  },
+  {
     id: "site",
     label: "站点配置",
-    subtitle: "站点名称、简介、头像、分页数、页脚署名与基础开关",
+    subtitle: "站点信息、页眉形态、页脚署名、Favicon、Webhook 推送与数据迁移",
     icon: "site",
     group: "admin",
     adminOnly: true,
@@ -112,7 +156,7 @@ const WORKBENCH_SECTIONS: WorkbenchSectionMeta[] = [
   {
     id: "ai",
     label: "智能助手",
-    subtitle: "AI 导读总开关与模型提示词工坊快捷入口",
+    subtitle: "大模型服务商接入、端点连通性测试与提示词预设工作台",
     icon: "ai",
     group: "admin",
     adminOnly: true,
@@ -120,7 +164,7 @@ const WORKBENCH_SECTIONS: WorkbenchSectionMeta[] = [
   {
     id: "security",
     label: "安全访问",
-    subtitle: "公共图床上传权限、内容加锁与图床口令管理入口",
+    subtitle: "文章内容加锁、外部图床上传口令凭证与访客上传开关",
     icon: "shield",
     group: "admin",
     adminOnly: true,
@@ -136,7 +180,7 @@ const WORKBENCH_SECTIONS: WorkbenchSectionMeta[] = [
   {
     id: "ops",
     label: "系统运维",
-    subtitle: "全站内容管理、系统健康诊断、异步队列与撰写工坊直达",
+    subtitle: "系统健康巡检、SEO 收录广播、离线回填与边缘异步任务队列",
     icon: "ops",
     group: "admin",
     adminOnly: true,
@@ -182,40 +226,37 @@ const SIDEBAR_ACCENT_PRESETS: Array<{ label: string; hex: string }> = [
   { label: "跟随主题", hex: "" },
 ];
 
-const OPS_QUICK_ENTRIES: Array<{
+const PAGE_HEADER_MODE_OPTIONS: Array<{
+  id: PageHeaderModeOption;
   label: string;
   desc: string;
-  href: string;
-  icon: HairlineIconName;
+  icon: string;
 }> = [
-  { label: "内容总览", desc: "全站资产统计与运行指标", href: "/admin/dashboard", icon: "home" },
-  { label: "影集图床", desc: "管理 R2 视觉资产与画廊", href: "/gallery", icon: "gallery" },
-  { label: "音廊电台", desc: "管理曲库与沉浸式播放队列", href: "/music", icon: "music" },
-  { label: "标签整理", desc: "查看并整理全站标签索引", href: "/hashtags", icon: "hashtags" },
-  { label: "系统诊断", desc: "健康巡检、SEO 与离线回填", href: "/admin/ops", icon: "ops" },
-  { label: "任务队列", desc: "边缘分布式异步队列状态", href: "/admin/queue-status", icon: "queue" },
-  { label: "撰写手记", desc: "进入沉浸式文章创作工坊", href: "/writing", icon: "moments" },
+  { id: "clean", label: "极简文字", desc: "干净分隔线页眉", icon: "ri-text" },
+  { id: "banner", label: "微光横幅", desc: "圆角柔光横幅", icon: "ri-landscape-line" },
+  { id: "hidden", label: "彻底隐藏", desc: "仅保留右侧操作键", icon: "ri-eye-off-line" },
 ];
 
-const SECURITY_QUICK_ENTRIES: Array<{
-  label: string;
-  desc: string;
-  href: string;
-  icon: HairlineIconName;
-}> = [
-  { label: "内容加锁", desc: "管理隐私文章保护与授权验证规则", href: "/admin/access", icon: "shield" },
-  { label: "图床口令", desc: "配置外部图床上传凭证与接入密钥", href: "/admin/tokens", icon: "pin" },
-];
+const WEBHOOK_METHODS = ["POST", "GET", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
+const WEBHOOK_TEMPLATE_VARS = ["${event}", "${title}", "${message}", "${url}", "${username}"] as const;
+
+const EMBEDDED_ADMIN_SECTIONS = new Set<WorkbenchSectionId>(["dashboard", "ai", "security", "ops"]);
 
 function isValidSection(value: string | undefined, isAdmin: boolean): WorkbenchSectionId {
   if (!value) return "appearance";
   if (value === "quicknav") {
-    return isAdmin ? "ops" : "navigation";
+    return isAdmin ? "dashboard" : "navigation";
   }
   const found = WORKBENCH_SECTIONS.find((s) => s.id === value);
   if (!found) return "appearance";
   if (found.adminOnly && !isAdmin) return "appearance";
   return found.id;
+}
+
+function normalizePageHeaderMode(value: unknown): PageHeaderModeOption {
+  const raw = String(value ?? "clean");
+  if (raw === "banner" || raw === "hidden") return raw;
+  return "clean";
 }
 
 function readSessionJson(key: string): Record<string, unknown> {
@@ -273,10 +314,12 @@ function ToggleSwitch({
   checked,
   onChange,
   label,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   label: string;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -284,8 +327,9 @@ function ToggleSwitch({
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${
         checked ? "border-theme bg-theme" : "border-hairline bg-ink/[0.12]"
       }`}
     >
@@ -298,16 +342,34 @@ function ToggleSwitch({
   );
 }
 
+function EmbeddedPanelFallback({ label }: { label: string }) {
+  return (
+    <div
+      className="flex flex-col items-center justify-center gap-2.5 py-20 text-xs text-ink-muted"
+      role="status"
+      aria-label={label}
+    >
+      <i className="ri-loader-4-line animate-spin text-2xl text-theme" />
+      <span className="whitespace-nowrap">{label}</span>
+    </div>
+  );
+}
+
 export function WorkbenchModal({
   open,
   initialSection,
+  initialSubTab,
+  openNonce = 0,
   onClose,
 }: {
   open: boolean;
   initialSection?: string;
+  initialSubTab?: string;
+  openNonce?: number;
   onClose: () => void;
 }) {
-  const [, setLocation] = useLocation();
+  const { t } = useTranslation();
+  const [location] = useLocation();
   const siteConfig = useSiteConfig();
   const rawClientConfig = useContext(ClientConfigContext);
   const profile = useContext(ProfileContext);
@@ -317,9 +379,13 @@ export function WorkbenchModal({
   const [activeSection, setActiveSection] = useState<WorkbenchSectionId>(() =>
     isValidSection(initialSection, isAdmin)
   );
+  const [isMaximized, setIsMaximized] = useState<boolean>(false);
+  const [securitySubTab, setSecuritySubTab] = useState<SecuritySubTab>("access");
+  const [opsSubTab, setOpsSubTab] = useState<OpsSubTab>("health");
   const [editingScheme, setEditingScheme] = useState<MacThemeId>(colorMode);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [pendingAdminChanges, setPendingAdminChanges] = useState<Record<string, unknown>>({});
+  const [pendingServerChanges, setPendingServerChanges] = useState<Record<string, unknown>>({});
 
   // Section 1: Appearance
   const [themePreset, setThemePreset] = useState<string>(siteConfig.themePreset);
@@ -371,11 +437,17 @@ export function WorkbenchModal({
   const [fontSize, setFontSize] = useState<number>(siteConfig.themeFontSize || 16);
   const [readingProgress, setReadingProgress] = useState<boolean>(siteConfig.themeReadingProgress);
 
-  // Section 5: Site Config (Admin)
+  // Section 6: Site Config (Admin — full replacement for legacy /admin/settings)
   const [siteName, setSiteName] = useState<string>(siteConfig.name);
   const [siteDescription, setSiteDescription] = useState<string>(siteConfig.description);
   const [siteAvatar, setSiteAvatar] = useState<string>(siteConfig.avatar);
   const [sitePageSize, setSitePageSize] = useState<number>(siteConfig.pageSize || 5);
+  const [pageHeaderMode, setPageHeaderMode] = useState<PageHeaderModeOption>(() =>
+    normalizePageHeaderMode(siteConfig.pageHeaderMode)
+  );
+  const [pageHeaderBannerUrl, setPageHeaderBannerUrl] = useState<string>(
+    siteConfig.pageHeaderBannerUrl
+  );
   const [footerByText, setFooterByText] = useState<string>(
     String(rawClientConfig.get("footer.by_text") ?? "")
   );
@@ -387,27 +459,80 @@ export function WorkbenchModal({
     rawClientConfig.get("login.enabled") !== false &&
       rawClientConfig.get("login.enabled") !== "false"
   );
-
-  // Section 6: AI Assistant (Admin)
   const [aiSummaryEnabled, setAiSummaryEnabled] = useState<boolean>(siteConfig.aiSummaryEnabled);
+  const [cacheEnabled, setCacheEnabled] = useState<boolean>(
+    rawClientConfig.getBoolean("cache.enabled")
+  );
+  const [clearingCache, setClearingCache] = useState<boolean>(false);
 
-  // Section 7: Security & Access (Admin)
+  // Server-backed webhook fields (loaded lazily when admin opens Site tab)
+  const [serverConfigLoading, setServerConfigLoading] = useState<boolean>(false);
+  const [serverConfigLoaded, setServerConfigLoaded] = useState<boolean>(false);
+  const [webhookUrl, setWebhookUrl] = useState<string>("");
+  const [webhookMethod, setWebhookMethod] = useState<string>("POST");
+  const [webhookContentType, setWebhookContentType] = useState<string>("");
+  const [webhookHeaders, setWebhookHeaders] = useState<string>("");
+  const [webhookBodyTemplate, setWebhookBodyTemplate] = useState<string>("");
+  const [webhookTestMessage, setWebhookTestMessage] = useState<string>("");
+  const [testingWebhook, setTestingWebhook] = useState<boolean>(false);
+
+  // Favicon upload & WordPress migration
+  const [faviconKey, setFaviconKey] = useState<number>(() => Date.now());
+  const [uploadingFavicon, setUploadingFavicon] = useState<boolean>(false);
+  const [faviconSaved, setFaviconSaved] = useState<boolean>(false);
+  const [importingWp, setImportingWp] = useState<boolean>(false);
+  const [wpImportNotice, setWpImportNotice] = useState<string>("");
+
+  // Section 8: Security & Access (Admin)
   const [allowPublicUpload, setAllowPublicUpload] = useState<boolean>(
     siteConfig.storageAllowPublicUpload
   );
+  const [savingPublicUpload, setSavingPublicUpload] = useState<boolean>(false);
 
-  // Section 8: OpenList Mount (Admin)
+  // Section 9: OpenList Mount (Admin)
   const [openlistWorkerUrl, setOpenlistWorkerUrl] = useState<string>(siteConfig.openlistWorkerUrl);
   const [openlistShowInNav, setOpenlistShowInNav] = useState<boolean>(siteConfig.openlistShowInNav);
   const [openlistNavTitle, setOpenlistNavTitle] = useState<string>(siteConfig.openlistNavTitle);
 
-  // Sync draft state snapshot when modal opens
+  const faviconInputRef = useRef<HTMLInputElement | null>(null);
+  const wpInputRef = useRef<HTMLInputElement | null>(null);
+  const prevOpenRef = useRef<boolean>(false);
+  const prevLocationRef = useRef<string>(location);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const faviconTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (faviconTimerRef.current) clearTimeout(faviconTimerRef.current);
+    };
+  }, []);
+
+  // Sync section & subTab whenever opened or targeted by an open-workbench event
   useEffect(() => {
     if (!open) return;
     setActiveSection(isValidSection(initialSection, isAdmin));
+    if (initialSubTab === "tokens" || initialSubTab === "access") {
+      setSecuritySubTab(initialSubTab);
+    }
+    if (initialSubTab === "queue" || initialSubTab === "health") {
+      setOpsSubTab(initialSubTab);
+    }
+  }, [open, initialSection, initialSubTab, openNonce, isAdmin]);
+
+  // Sync draft state snapshot when modal transitions from closed -> open
+  useEffect(() => {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (!open || wasOpen) return;
+
     setEditingScheme(colorMode);
     setSaveState("idle");
     setPendingAdminChanges({});
+    setPendingServerChanges({});
+    setServerConfigLoaded(false);
+    setWpImportNotice("");
+    setFaviconSaved(false);
 
     setThemePreset(siteConfig.themePreset);
 
@@ -456,6 +581,8 @@ export function WorkbenchModal({
     setSiteDescription(siteConfig.description);
     setSiteAvatar(siteConfig.avatar);
     setSitePageSize(siteConfig.pageSize || 5);
+    setPageHeaderMode(normalizePageHeaderMode(siteConfig.pageHeaderMode));
+    setPageHeaderBannerUrl(siteConfig.pageHeaderBannerUrl);
     setFooterByText(String(rawClientConfig.get("footer.by_text") ?? ""));
     setFooterByUrl(String(rawClientConfig.get("footer.by_url") ?? ""));
     setRssEnabled(rawClientConfig.getBoolean("rss"));
@@ -463,13 +590,66 @@ export function WorkbenchModal({
       rawClientConfig.get("login.enabled") !== false &&
         rawClientConfig.get("login.enabled") !== "false"
     );
-
     setAiSummaryEnabled(siteConfig.aiSummaryEnabled);
+    setCacheEnabled(rawClientConfig.getBoolean("cache.enabled"));
+
     setAllowPublicUpload(siteConfig.storageAllowPublicUpload);
     setOpenlistWorkerUrl(siteConfig.openlistWorkerUrl);
     setOpenlistShowInNav(siteConfig.openlistShowInNav);
     setOpenlistNavTitle(siteConfig.openlistNavTitle);
-  }, [open, initialSection, isAdmin]);
+  }, [open, colorMode, siteConfig, rawClientConfig]);
+
+  // Lazily fetch server config when admin opens the Site tab (webhook + ai_summary.enabled)
+  useEffect(() => {
+    if (!open || !isAdmin || activeSection !== "site" || serverConfigLoaded) return;
+    let cancelled = false;
+    setServerConfigLoading(true);
+    client.config
+      .get("server")
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error || !data) {
+          console.warn("[workbench-modal] Failed to load server config:", error);
+          return;
+        }
+        setWebhookUrl(String(data["webhook_url"] ?? ""));
+        setWebhookMethod(String(data["webhook.method"] || "POST"));
+        setWebhookContentType(String(data["webhook.content_type"] ?? ""));
+        setWebhookHeaders(String(data["webhook.headers"] ?? ""));
+        setWebhookBodyTemplate(String(data["webhook.body_template"] ?? ""));
+        if (data["ai_summary.enabled"] !== undefined) {
+          setAiSummaryEnabled(
+            data["ai_summary.enabled"] === true || data["ai_summary.enabled"] === "true"
+          );
+        }
+        setServerConfigLoaded(true);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.warn("[workbench-modal] Error while loading server config:", err);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setServerConfigLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, isAdmin, activeSection, serverConfigLoaded]);
+
+  // Auto-close workbench when embedded links navigate to dedicated non-admin routes (e.g. /writing, /gallery, /music)
+  useEffect(() => {
+    if (!open) {
+      prevLocationRef.current = location;
+      return;
+    }
+    const prev = prevLocationRef.current;
+    prevLocationRef.current = location;
+    if (prev === location) return;
+    if (location.startsWith("/admin")) return;
+    if (location === "/" && prev.startsWith("/admin")) return;
+    onClose();
+  }, [location, open, onClose]);
 
   // Lock background scroll while modal is open
   useEffect(() => {
@@ -508,6 +688,15 @@ export function WorkbenchModal({
         setPendingAdminChanges((prev) => ({ ...prev, ...patch }));
         setSaveState("idle");
       }
+    },
+    [isAdmin]
+  );
+
+  const stageServerChange = useCallback(
+    (patch: Record<string, unknown>) => {
+      if (!isAdmin) return;
+      setPendingServerChanges((prev) => ({ ...prev, ...patch }));
+      setSaveState("idle");
     },
     [isAdmin]
   );
@@ -818,17 +1007,156 @@ export function WorkbenchModal({
   const handleSitePageSize = useCallback(
     (rawValue: string) => {
       const parsed = Number.parseInt(rawValue, 10);
-      const clamped = Number.isNaN(parsed) ? 5 : Math.min(50, Math.max(1, parsed));
+      const clamped = Number.isNaN(parsed) ? 5 : Math.min(100, Math.max(1, parsed));
       setSitePageSize(clamped);
       stageChange({ [SITE_CONFIG_KEYS.pageSize]: clamped });
     },
     [stageChange]
   );
 
+  const handleFaviconChange = useCallback(
+    async (e: ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setUploadingFavicon(true);
+      try {
+        const ok = await uploadFavicon(file, t, (msg) => emitToast(msg, "error"));
+        if (ok) {
+          setFaviconKey(Date.now());
+          setFaviconSaved(true);
+          if (faviconTimerRef.current) clearTimeout(faviconTimerRef.current);
+          faviconTimerRef.current = setTimeout(() => setFaviconSaved(false), 2400);
+        }
+      } catch (err) {
+        console.warn("[workbench-modal] Failed to upload favicon:", err);
+        emitToast("Favicon 上传失败，请重试", "error");
+      } finally {
+        setUploadingFavicon(false);
+        if (faviconInputRef.current) faviconInputRef.current.value = "";
+      }
+    },
+    [t]
+  );
+
+  const handleWordPressImport = useCallback(async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportingWp(true);
+    setWpImportNotice("");
+    try {
+      const { data, error } = await importWordPressFile(file);
+      if (data) {
+        const summary = `成功导入 ${data.imported} 篇文章`;
+        setWpImportNotice(summary);
+        emitToast(summary, "success");
+      } else if (error) {
+        const errMsg = `导入失败：${error.value}`;
+        setWpImportNotice(errMsg);
+        emitToast(errMsg, "error");
+      }
+    } catch (err) {
+      console.warn("[workbench-modal] WordPress XML import failed:", err);
+      const message = err instanceof Error ? err.message : "解析 XML 文件失败";
+      setWpImportNotice(`导入失败：${message}`);
+      emitToast(`导入失败：${message}`, "error");
+    } finally {
+      setImportingWp(false);
+      if (wpInputRef.current) wpInputRef.current.value = "";
+    }
+  }, []);
+
+  const handleClearEdgeCache = useCallback(async () => {
+    if (!isAdmin || clearingCache) return;
+    setClearingCache(true);
+    try {
+      const { error } = await client.config.clearCache();
+      if (error) {
+        emitToast(`清空缓存失败：${error.value}`, "error");
+      } else {
+        emitToast("边缘缓存已清空", "success");
+      }
+    } catch (err) {
+      console.warn("[workbench-modal] Failed to clear edge cache:", err);
+      emitToast("清空缓存失败，请检查网络", "error");
+    } finally {
+      setClearingCache(false);
+    }
+  }, [isAdmin, clearingCache]);
+
+  const handleTestWebhook = useCallback(async () => {
+    if (!isAdmin || testingWebhook) return;
+    if (!webhookUrl.trim()) {
+      emitToast("请先填写 Webhook URL", "error");
+      return;
+    }
+    setTestingWebhook(true);
+    try {
+      const { data, error } = await client.config.testWebhook({
+        webhook_url: webhookUrl.trim(),
+        "webhook.method": webhookMethod,
+        "webhook.content_type": webhookContentType.trim(),
+        "webhook.headers": webhookHeaders.trim(),
+        "webhook.body_template": webhookBodyTemplate,
+        test_message: webhookTestMessage.trim(),
+      });
+      if (error || !data?.success) {
+        const msg = error?.value || data?.error || "Webhook 测试推送失败";
+        const details = data?.details ? `（${data.details.slice(0, 120)}）` : "";
+        emitToast(`${msg}${details}`, "error");
+        return;
+      }
+      emitToast("Webhook 测试推送成功", "success");
+    } catch (err) {
+      console.warn("[workbench-modal] Webhook test request failed:", err);
+      emitToast("Webhook 测试推送异常", "error");
+    } finally {
+      setTestingWebhook(false);
+    }
+  }, [
+    isAdmin,
+    testingWebhook,
+    webhookUrl,
+    webhookMethod,
+    webhookContentType,
+    webhookHeaders,
+    webhookBodyTemplate,
+    webhookTestMessage,
+  ]);
+
+  const handleToggleAllowPublicUpload = useCallback(
+    async (next: boolean) => {
+      if (!isAdmin || savingPublicUpload) return;
+      setAllowPublicUpload(next);
+      writeLocalConfigPatch({ [SITE_CONFIG_KEYS.storageAllowPublicUpload]: next }, false);
+      setSavingPublicUpload(true);
+      try {
+        const { error } = await client.config.update("client", {
+          [SITE_CONFIG_KEYS.storageAllowPublicUpload]: next,
+        });
+        if (error) {
+          setAllowPublicUpload(!next);
+          writeLocalConfigPatch({ [SITE_CONFIG_KEYS.storageAllowPublicUpload]: !next }, false);
+          emitToast(`更新失败：${error.value}`, "error");
+        } else {
+          clearVisitorOverrideKeys([SITE_CONFIG_KEYS.storageAllowPublicUpload]);
+          emitToast(next ? "已允许访客上传图床" : "已关闭访客图床上传", "success");
+        }
+      } catch (err) {
+        console.warn("[workbench-modal] Failed to update allow_public_upload:", err);
+        setAllowPublicUpload(!next);
+        writeLocalConfigPatch({ [SITE_CONFIG_KEYS.storageAllowPublicUpload]: !next }, false);
+        emitToast("更新上传权限失败", "error");
+      } finally {
+        setSavingPublicUpload(false);
+      }
+    },
+    [isAdmin, savingPublicUpload]
+  );
+
   const handleSaveGlobal = useCallback(async () => {
     if (!isAdmin || saveState === "saving") return;
 
-    const payload: Record<string, unknown> = {
+    const clientPayload: Record<string, unknown> = {
       [SITE_CONFIG_KEYS.themeColorMode]: colorMode,
       [SITE_CONFIG_KEYS.themePreset]: themePreset,
       [SITE_CONFIG_KEYS.themeCustomPalettesEnabled]: customPalettesEnabled,
@@ -854,10 +1182,13 @@ export function WorkbenchModal({
       [SITE_CONFIG_KEYS.description]: siteDescription.trim(),
       [SITE_CONFIG_KEYS.avatar]: siteAvatar.trim(),
       [SITE_CONFIG_KEYS.pageSize]: sitePageSize,
+      [SITE_CONFIG_KEYS.pageHeaderMode]: pageHeaderMode,
+      [SITE_CONFIG_KEYS.pageHeaderBannerUrl]: pageHeaderBannerUrl.trim(),
       "footer.by_text": footerByText.trim(),
       "footer.by_url": footerByUrl.trim(),
       rss: rssEnabled,
       "login.enabled": loginEnabled,
+      "cache.enabled": cacheEnabled,
       [SITE_CONFIG_KEYS.aiSummaryEnabled]: aiSummaryEnabled,
       [SITE_CONFIG_KEYS.storageAllowPublicUpload]: allowPublicUpload,
       [SITE_CONFIG_KEYS.openlistWorkerUrl]: openlistWorkerUrl.trim(),
@@ -866,22 +1197,47 @@ export function WorkbenchModal({
       ...pendingAdminChanges,
     };
 
+    const shouldUpdateServer =
+      serverConfigLoaded || Object.keys(pendingServerChanges).length > 0;
+    const serverPayload: Record<string, unknown> = serverConfigLoaded
+      ? {
+          webhook_url: webhookUrl.trim(),
+          "webhook.method": webhookMethod,
+          "webhook.content_type": webhookContentType.trim(),
+          "webhook.headers": webhookHeaders.trim(),
+          "webhook.body_template": webhookBodyTemplate,
+          "ai_summary.enabled": String(aiSummaryEnabled),
+          ...pendingServerChanges,
+        }
+      : { ...pendingServerChanges };
+
     setSaveState("saving");
     try {
-      const { error } = await client.config.update("client", payload);
-      if (error) {
+      const clientRes = await client.config.update("client", clientPayload);
+      if (clientRes.error) {
         setSaveState("idle");
-        emitToast(`保存失败：${error.value}`, "error");
+        emitToast(`保存失败：${clientRes.error.value}`, "error");
         return;
       }
 
-      clearVisitorOverrideKeys(Object.keys(payload));
-      writeLocalConfigPatch(payload, false);
+      if (shouldUpdateServer && Object.keys(serverPayload).length > 0) {
+        const serverRes = await client.config.update("server", serverPayload);
+        if (serverRes.error) {
+          setSaveState("idle");
+          emitToast(`服务端配置保存失败：${serverRes.error.value}`, "error");
+          return;
+        }
+      }
+
+      clearVisitorOverrideKeys(Object.keys(clientPayload));
+      writeLocalConfigPatch(clientPayload, false);
       setPendingAdminChanges({});
+      setPendingServerChanges({});
       setSaveState("saved");
       emitToast("已同步保存至全站配置", "success");
 
-      window.setTimeout(() => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => {
         setSaveState((prev) => (prev === "saved" ? "idle" : prev));
       }, 2200);
     } catch (err) {
@@ -918,25 +1274,27 @@ export function WorkbenchModal({
     siteDescription,
     siteAvatar,
     sitePageSize,
+    pageHeaderMode,
+    pageHeaderBannerUrl,
     footerByText,
     footerByUrl,
     rssEnabled,
     loginEnabled,
+    cacheEnabled,
     aiSummaryEnabled,
     allowPublicUpload,
     openlistWorkerUrl,
     openlistShowInNav,
     openlistNavTitle,
     pendingAdminChanges,
+    serverConfigLoaded,
+    pendingServerChanges,
+    webhookUrl,
+    webhookMethod,
+    webhookContentType,
+    webhookHeaders,
+    webhookBodyTemplate,
   ]);
-
-  const handleNavigate = useCallback(
-    (href: string) => {
-      onClose();
-      setLocation(href);
-    },
-    [onClose, setLocation]
-  );
 
   const editingBaseTokens = useMemo(
     () => getMacThemeDefinition(editingScheme).tokens,
@@ -949,12 +1307,16 @@ export function WorkbenchModal({
     [editingScheme, editingPalette]
   );
 
-  const hasUnsavedAdminChanges = Object.keys(pendingAdminChanges).length > 0;
+  const hasUnsavedAdminChanges =
+    Object.keys(pendingAdminChanges).length > 0 || Object.keys(pendingServerChanges).length > 0;
+  const showHeaderSaveButton =
+    isAdmin && (!EMBEDDED_ADMIN_SECTIONS.has(activeSection) || hasUnsavedAdminChanges);
   const activeSidebarAccent = (
     partitionSkin.activeAccent ||
     partitionSkin.sidebarAccent ||
     ""
   ).toUpperCase();
+  const isValidOpenlistExternalUrl = /^https?:\/\//i.test(openlistWorkerUrl.trim());
 
   if (!open || typeof document === "undefined") {
     return null;
@@ -962,7 +1324,7 @@ export function WorkbenchModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/35 backdrop-blur-md p-3 sm:p-5"
+      className="fixed inset-0 z-[9500] flex items-center justify-center bg-black/35 backdrop-blur-md p-2 sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -970,38 +1332,60 @@ export function WorkbenchModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="macOS 工作台"
+      aria-label="macOS 统一工作台"
     >
-      <div className="w-[min(960px,94vw)] h-[min(84vh,720px)] flex flex-col md:flex-row rounded-2xl border border-hairline bg-surface/95 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.3)] overflow-hidden text-ink ani-show-fast">
-        {/* Left Column: macOS Sidebar (desktop) / Top Tab Strip (mobile) */}
-        <aside className="w-full md:w-[216px] shrink-0 border-b md:border-b-0 md:border-r border-hairline bg-sidebar/90 flex flex-col select-none">
+      {/* Keep nested @rin/ui dialogs above WorkbenchModal & snap embedded sticky headers */}
+      <style>{`
+        .rin-modal-overlay { z-index: 9995 !important; }
+        .rin-workbench-embedded .sticky.top-16 { top: 0 !important; }
+      `}</style>
+
+      <div
+        className={`${
+          isMaximized
+            ? "w-[98vw] h-[94vh]"
+            : "w-[96vw] h-[92dvh] md:w-[min(1160px,96vw)] md:h-[min(88vh,800px)]"
+        } flex flex-col md:flex-row rounded-2xl border border-hairline bg-surface/95 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.3)] overflow-hidden text-ink transition-[width,height] duration-200 ease-out ani-show-fast`}
+      >
+        {/* Left Column: macOS Sidebar (desktop) / Horizontally Scrollable Tab Strip (mobile) */}
+        <aside className="w-full md:w-[208px] shrink-0 border-b md:border-b-0 md:border-r border-hairline bg-sidebar/90 flex flex-col select-none">
           {/* Window Traffic Light Header */}
-          <div className="flex items-center justify-between px-4 py-3.5 border-b border-hairline/70">
-            <div className="flex items-center gap-2.5">
-              <div className="flex items-center gap-1.5">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-hairline/70">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="关闭工作台"
                   title="关闭"
-                  className="h-3 w-3 rounded-full bg-[#FF5F56] border border-black/10 hover:brightness-90 transition"
+                  className="h-3 w-3 rounded-full bg-[#FF5F56] border border-black/10 hover:brightness-90 transition shrink-0"
                 />
-                <span
-                  className="h-3 w-3 rounded-full bg-[#FFBD2E] border border-black/10"
-                  aria-hidden="true"
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isMaximized) setIsMaximized(false);
+                  }}
+                  aria-label="还原窗口"
+                  title="还原"
+                  className="h-3 w-3 rounded-full bg-[#FFBD2E] border border-black/10 hover:brightness-90 transition shrink-0"
                 />
-                <span
-                  className="h-3 w-3 rounded-full bg-[#27C93F] border border-black/10"
-                  aria-hidden="true"
+                <button
+                  type="button"
+                  onClick={() => setIsMaximized((prev) => !prev)}
+                  aria-label={isMaximized ? "还原窗口大小" : "最大化工作台"}
+                  title={isMaximized ? "还原窗口" : "最大化"}
+                  className="hidden md:inline-block h-3 w-3 rounded-full bg-[#27C93F] border border-black/10 hover:brightness-90 transition shrink-0"
                 />
               </div>
-              <span className="text-[13px] font-semibold tracking-tight text-ink">工作台</span>
+              <span className="text-[13px] font-semibold tracking-tight text-ink whitespace-nowrap">
+                工作台
+              </span>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="关闭窗口"
-              className="md:hidden flex h-7 w-7 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06]"
+              className="md:hidden flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06]"
             >
               <HairlineIcon name="close" size={16} strokeWidth={1.5} />
             </button>
@@ -1010,9 +1394,9 @@ export function WorkbenchModal({
           {/* Section Navigation (Grouped into 个人偏好 + 站点管理) */}
           <nav
             aria-label="工作台分类"
-            className="flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto px-2.5 py-2 md:py-2.5 md:flex-1"
+            className="flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto px-2.5 py-2 md:py-2.5 md:flex-1 scrollbar-none"
           >
-            <div className="hidden md:block px-2.5 pt-0.5 pb-1 text-[10px] font-semibold tracking-wider text-ink-muted/80">
+            <div className="hidden md:block px-2.5 pt-0.5 pb-1 text-[10px] font-semibold tracking-wider text-ink-muted/80 whitespace-nowrap">
               个人偏好
             </div>
             {personalSections.map((section) => {
@@ -1029,14 +1413,14 @@ export function WorkbenchModal({
                   }`}
                 >
                   <HairlineIcon name={section.icon} size={16} strokeWidth={1.45} />
-                  <span>{section.label}</span>
+                  <span className="whitespace-nowrap">{section.label}</span>
                 </button>
               );
             })}
 
             {isAdmin ? (
               <>
-                <div className="hidden md:block mt-2.5 pt-2.5 border-t border-hairline/70 px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-ink-muted/80">
+                <div className="hidden md:block mt-2.5 pt-2.5 border-t border-hairline/70 px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-ink-muted/80 whitespace-nowrap">
                   站点管理
                 </div>
                 <span
@@ -1057,7 +1441,7 @@ export function WorkbenchModal({
                       }`}
                     >
                       <HairlineIcon name={section.icon} size={16} strokeWidth={1.45} />
-                      <span>{section.label}</span>
+                      <span className="whitespace-nowrap">{section.label}</span>
                     </button>
                   );
                 })}
@@ -1068,7 +1452,9 @@ export function WorkbenchModal({
           {/* Bottom Orb Visibility Toggle & Version (Desktop) */}
           <div className="hidden md:flex flex-col gap-2.5 border-t border-hairline/70 px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-ink-muted">悬浮球显示</span>
+              <span className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                悬浮球显示
+              </span>
               <ToggleSwitch
                 checked={orbVisible}
                 onChange={handleToggleOrbVisible}
@@ -1076,8 +1462,8 @@ export function WorkbenchModal({
               />
             </div>
             <div className="flex items-center justify-between text-[11px] text-ink-muted/80">
-              <span>macOS Gallery</span>
-              <span className="font-mono">v2.1</span>
+              <span className="whitespace-nowrap">macOS Studio</span>
+              <span className="font-mono whitespace-nowrap">v2.2</span>
             </div>
           </div>
         </aside>
@@ -1085,7 +1471,7 @@ export function WorkbenchModal({
         {/* Right Column: Main Content Pane */}
         <div className="flex-1 min-w-0 flex flex-col bg-surface">
           {/* Top Bar */}
-          <header className="flex items-center justify-between gap-3 border-b border-hairline px-5 py-3.5 shrink-0">
+          <header className="flex items-center justify-between gap-3 border-b border-hairline px-4 sm:px-5 py-3 shrink-0">
             <div className="min-w-0">
               <h2 className="text-[15px] font-semibold tracking-tight text-ink truncate">
                 {currentSectionMeta.label}
@@ -1096,12 +1482,12 @@ export function WorkbenchModal({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {isAdmin ? (
+              {showHeaderSaveButton ? (
                 <button
                   type="button"
                   onClick={handleSaveGlobal}
                   disabled={saveState === "saving"}
-                  className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                     saveState === "saved"
                       ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                       : "bg-theme text-white hover:bg-theme-hover disabled:opacity-60"
@@ -1124,18 +1510,35 @@ export function WorkbenchModal({
                     </>
                   )}
                 </button>
-              ) : (
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-canvas/70 px-2.5 py-1 text-[11px] text-ink-muted">
+              ) : !isAdmin ? (
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-canvas/70 px-2.5 py-1 text-[11px] text-ink-muted whitespace-nowrap shrink-0">
                   <i className="ri-eye-line text-xs" />
                   <span>实时本地生效</span>
                 </span>
-              )}
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => setIsMaximized((prev) => !prev)}
+                aria-label={isMaximized ? "还原窗口大小" : "最大化工作台"}
+                title={isMaximized ? "还原窗口" : "最大化"}
+                className="hidden md:flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
+              >
+                <i
+                  className={
+                    isMaximized
+                      ? "ri-fullscreen-exit-line text-[15px]"
+                      : "ri-fullscreen-line text-[15px]"
+                  }
+                />
+              </button>
 
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="关闭工作台"
-                className="hidden md:flex h-7 w-7 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
+                title="关闭"
+                className="hidden md:flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
               >
                 <HairlineIcon name="close" size={16} strokeWidth={1.5} />
               </button>
@@ -1143,17 +1546,19 @@ export function WorkbenchModal({
           </header>
 
           {/* Scrollable Body */}
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-5">
             {/* SECTION 1: APPEARANCE (外观主题) */}
             {activeSection === "appearance" ? (
               <>
                 {/* 3 macOS Themes */}
                 <section className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted whitespace-nowrap">
                       macOS 三态主题
                     </h3>
-                    <span className="text-[11px] text-ink-muted">切换模式不覆盖自定义色板</span>
+                    <span className="text-[11px] text-ink-muted truncate">
+                      切换模式不覆盖自定义色板
+                    </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {MAC_THEMES.map((theme) => {
@@ -1170,7 +1575,7 @@ export function WorkbenchModal({
                           }`}
                         >
                           <div className="w-full flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+                            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink whitespace-nowrap">
                               <HairlineIcon
                                 name={
                                   theme.id === "light"
@@ -1186,9 +1591,11 @@ export function WorkbenchModal({
                               <span>{theme.name}</span>
                             </span>
                             {active ? (
-                              <i className="ri-checkbox-circle-fill text-theme text-sm" />
+                              <i className="ri-checkbox-circle-fill text-theme text-sm shrink-0" />
                             ) : (
-                              <span className="text-[10px] text-ink-muted">{theme.badge}</span>
+                              <span className="text-[10px] text-ink-muted whitespace-nowrap shrink-0">
+                                {theme.badge}
+                              </span>
                             )}
                           </div>
                           <p className="mt-1 text-[11px] leading-relaxed text-ink-muted line-clamp-2">
@@ -1199,7 +1606,7 @@ export function WorkbenchModal({
                               <span
                                 key={`${theme.id}-swatch-${i}`}
                                 style={{ backgroundColor: hex }}
-                                className="h-4 w-4 rounded-full border border-black/15 dark:border-white/15"
+                                className="h-4 w-4 rounded-full border border-black/15 dark:border-white/15 shrink-0"
                                 title={hex}
                               />
                             ))}
@@ -1213,7 +1620,7 @@ export function WorkbenchModal({
                 {/* Curated Gallery Palettes */}
                 <section className="space-y-3 rounded-xl border border-hairline bg-canvas/40 p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-[13px] font-semibold text-ink">画廊精选色盘</h3>
                       <p className="text-[11px] text-ink-muted mt-0.5">
                         内置语义协调多色系方案，或切回 macOS 原生默认色阶
@@ -1222,7 +1629,7 @@ export function WorkbenchModal({
                     <button
                       type="button"
                       onClick={handleSelectMacNativePalette}
-                      className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-xs font-medium transition-colors shrink-0 ${
+                      className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                         themePreset === "mac_default"
                           ? "border-theme bg-theme/[0.12] text-theme"
                           : "border-hairline bg-surface text-ink-muted hover:text-ink"
@@ -1254,7 +1661,9 @@ export function WorkbenchModal({
                             className="h-4 w-4 shrink-0 rounded-full border border-black/15 dark:border-white/20"
                             style={{ backgroundColor: dotColor }}
                           />
-                          <span className="truncate text-xs font-medium">{palette.name}</span>
+                          <span className="truncate text-xs font-medium whitespace-nowrap">
+                            {palette.name}
+                          </span>
                         </button>
                       );
                     })}
@@ -1264,15 +1673,15 @@ export function WorkbenchModal({
                 {/* Floating Orb Icon Customization */}
                 <section className="space-y-3 rounded-xl border border-hairline bg-canvas/40 p-4">
                   <div className="flex items-center justify-between gap-3">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-[13px] font-semibold text-ink">悬浮球图标定制</h3>
                       <p className="text-[11px] text-ink-muted mt-0.5">
                         自定义可拖动工作台悬浮球的显示图标
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 shrink-0">
                       <div className="flex md:hidden items-center gap-2">
-                        <span className="text-xs text-ink-muted">显示</span>
+                        <span className="text-xs text-ink-muted whitespace-nowrap">显示</span>
                         <ToggleSwitch
                           checked={orbVisible}
                           onChange={handleToggleOrbVisible}
@@ -1318,7 +1727,7 @@ export function WorkbenchModal({
                           key={opt.id}
                           type="button"
                           onClick={() => handleOrbIconMode(opt.id)}
-                          className={`flex items-center justify-center gap-1.5 rounded-[8px] border py-2 px-2 text-xs font-medium transition-colors ${
+                          className={`flex items-center justify-center gap-1.5 rounded-[8px] border py-2 px-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                             active
                               ? "border-theme bg-theme/[0.10] text-theme"
                               : "border-hairline bg-surface text-ink-muted hover:text-ink"
@@ -1354,7 +1763,7 @@ export function WorkbenchModal({
                 {/* Custom Color Overrides with WCAG Contrast Guard */}
                 <section className="space-y-3.5 rounded-xl border border-hairline bg-canvas/40 p-4">
                   <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-[13px] font-semibold text-ink">
                         自定义配色组合（含阅读区代码块安全保护）
                       </h3>
@@ -1371,7 +1780,7 @@ export function WorkbenchModal({
 
                   {/* Base Scheme Switcher + Contrast Status Pills */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="inline-flex rounded-[8px] border border-hairline bg-surface p-0.5">
+                    <div className="inline-flex rounded-[8px] border border-hairline bg-surface p-0.5 overflow-x-auto max-w-full">
                       {(
                         [
                           { id: "light", label: "素昼基底" },
@@ -1383,7 +1792,7 @@ export function WorkbenchModal({
                           key={tab.id}
                           type="button"
                           onClick={() => setEditingScheme(tab.id)}
-                          className={`rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors ${
+                          className={`rounded-[6px] px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                             editingScheme === tab.id
                               ? "bg-theme text-white"
                               : "text-ink-muted hover:text-ink"
@@ -1396,7 +1805,7 @@ export function WorkbenchModal({
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap shrink-0 ${
                           contrastReport.bodySafe
                             ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                             : "border-amber-500/35 bg-amber-500/[0.12] text-amber-700 dark:text-amber-300"
@@ -1412,7 +1821,7 @@ export function WorkbenchModal({
                         <span>正文 {contrastReport.bodyRatio}:1</span>
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap shrink-0 ${
                           contrastReport.codeSafe
                             ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                             : "border-amber-500/35 bg-amber-500/[0.12] text-amber-700 dark:text-amber-300"
@@ -1428,7 +1837,7 @@ export function WorkbenchModal({
                         <span>代码 {contrastReport.codeRatio}:1</span>
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap shrink-0 ${
                           contrastReport.accentSafe
                             ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                             : "border-amber-500/35 bg-amber-500/[0.12] text-amber-700 dark:text-amber-300"
@@ -1489,14 +1898,14 @@ export function WorkbenchModal({
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="text-[11px] text-ink-muted">
                       WCAG AA 推荐正文、代码块与强调色对比度均不低于 4.5:1
                     </span>
                     <button
                       type="button"
                       onClick={handleResetSchemePalette}
-                      className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors"
+                      className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap shrink-0 transition-colors"
                     >
                       <HairlineIcon name="reset" size={12} strokeWidth={1.5} />
                       <span>一键重置基底</span>
@@ -1512,7 +1921,7 @@ export function WorkbenchModal({
                 {/* Sidebar Skin */}
                 <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-[13px] font-semibold text-ink">侧边栏皮肤</h3>
                       <p className="text-[11px] text-ink-muted mt-0.5">
                         为左侧导航栏叠加独立背景图像、不透明度与毛玻璃模糊层
@@ -1522,7 +1931,7 @@ export function WorkbenchModal({
                       <button
                         type="button"
                         onClick={() => handleUpdatePartitionSkin({ sidebarBgUrl: "" })}
-                        className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors shrink-0"
+                        className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap shrink-0 transition-colors"
                       >
                         <HairlineIcon name="close" size={12} strokeWidth={1.5} />
                         <span>清除图片</span>
@@ -1611,7 +2020,7 @@ export function WorkbenchModal({
                 {/* Main Canvas Skin */}
                 <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-[13px] font-semibold text-ink">主画布皮肤</h3>
                       <p className="text-[11px] text-ink-muted mt-0.5">
                         为主阅读画布叠加轻透背景层，自动限制透明度以守护文字可读性
@@ -1621,7 +2030,7 @@ export function WorkbenchModal({
                       <button
                         type="button"
                         onClick={() => handleUpdatePartitionSkin({ mainBgUrl: "" })}
-                        className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors shrink-0"
+                        className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap shrink-0 transition-colors"
                       >
                         <HairlineIcon name="close" size={12} strokeWidth={1.5} />
                         <span>清除图片</span>
@@ -1708,7 +2117,7 @@ export function WorkbenchModal({
                 {/* Sidebar Accent Fine-Tuning */}
                 <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-[13px] font-semibold text-ink">侧栏强调微调</h3>
                       <p className="text-[11px] text-ink-muted mt-0.5">
                         独立控制左侧导航激活指示色，与正文主题色互不干扰
@@ -1717,7 +2126,7 @@ export function WorkbenchModal({
                     <button
                       type="button"
                       onClick={handleResetPartitionSkin}
-                      className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors shrink-0"
+                      className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap shrink-0 transition-colors"
                     >
                       <HairlineIcon name="reset" size={12} strokeWidth={1.5} />
                       <span>还原默认磨砂</span>
@@ -1739,7 +2148,7 @@ export function WorkbenchModal({
                               sidebarAccent: preset.hex,
                             })
                           }
-                          className={`flex items-center gap-2 rounded-[9px] border px-3 py-2 text-xs font-medium transition-colors ${
+                          className={`flex items-center gap-2 rounded-[9px] border px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
                             active
                               ? "border-theme bg-theme/[0.10] text-theme"
                               : "border-hairline bg-surface text-ink-muted hover:text-ink"
@@ -1768,7 +2177,7 @@ export function WorkbenchModal({
                 {/* Sidebar Master Switches */}
                 <section className="rounded-xl border border-hairline bg-canvas/40 divide-y divide-hairline">
                   <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[13px] font-semibold text-ink">启用左侧边栏</p>
                       <p className="text-[11px] text-ink-muted mt-0.5">
                         关闭后隐藏桌面端侧栏，自动启用悬浮音乐条，仍可通过悬浮球与首页星系中枢畅游全站
@@ -1781,7 +2190,7 @@ export function WorkbenchModal({
                     />
                   </div>
                   <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[13px] font-semibold text-ink">默认折叠为窄图标轨</p>
                       <p className="text-[11px] text-ink-muted mt-0.5">
                         以 64px 精简图标栏呈现，为宽幅画布留出最大视野
@@ -1823,7 +2232,9 @@ export function WorkbenchModal({
                             }`}
                           >
                             <HairlineIcon name={opt.icon} size={17} strokeWidth={1.45} />
-                            <span className="text-xs font-semibold">{opt.label}</span>
+                            <span className="text-xs font-semibold whitespace-nowrap">
+                              {opt.label}
+                            </span>
                           </button>
                         );
                       })}
@@ -1850,7 +2261,7 @@ export function WorkbenchModal({
                             key={opt.id}
                             type="button"
                             onClick={() => handleMusicDockPosition(opt.id)}
-                            className={`flex items-center justify-center gap-1.5 rounded-[8px] border py-2 text-xs font-medium transition-colors ${
+                            className={`flex items-center justify-center gap-1.5 rounded-[8px] border py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                               active
                                 ? "border-theme bg-theme/[0.10] text-theme"
                                 : "border-hairline bg-surface text-ink-muted hover:text-ink"
@@ -1863,7 +2274,7 @@ export function WorkbenchModal({
                       })}
                     </div>
                     <div className="flex items-center justify-between pt-0.5">
-                      <span className="text-xs text-ink-muted">默认展开播放条</span>
+                      <span className="text-xs text-ink-muted whitespace-nowrap">默认展开播放条</span>
                       <ToggleSwitch
                         checked={musicDefaultExpanded}
                         onChange={handleMusicDefaultExpanded}
@@ -1876,7 +2287,7 @@ export function WorkbenchModal({
                 {/* Per-Page Independent Toggle & Up/Down Order List */}
                 <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-[13px] font-semibold text-ink">页面栏目开关与排序</h3>
                       <p className="text-[11px] text-ink-muted mt-0.5">
                         调整顺序或开关后，左侧边栏立即实时同步
@@ -1885,7 +2296,7 @@ export function WorkbenchModal({
                     <button
                       type="button"
                       onClick={handleResetNavOrder}
-                      className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors"
+                      className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap shrink-0 transition-colors"
                     >
                       <HairlineIcon name="reset" size={12} strokeWidth={1.5} />
                       <span>重置顺序</span>
@@ -1925,7 +2336,7 @@ export function WorkbenchModal({
                             disabled={idx === 0}
                             title="上移"
                             aria-label={`上移 ${item.label}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-hairline text-ink-muted hover:text-ink hover:bg-canvas disabled:opacity-30 transition-colors"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-hairline text-ink-muted hover:text-ink hover:bg-canvas disabled:opacity-30 transition-colors"
                           >
                             <HairlineIcon name="chevronUp" size={13} strokeWidth={1.6} />
                           </button>
@@ -1935,7 +2346,7 @@ export function WorkbenchModal({
                             disabled={idx === navItems.length - 1}
                             title="下移"
                             aria-label={`下移 ${item.label}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-hairline text-ink-muted hover:text-ink hover:bg-canvas disabled:opacity-30 transition-colors"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-hairline text-ink-muted hover:text-ink hover:bg-canvas disabled:opacity-30 transition-colors"
                           >
                             <HairlineIcon name="chevronDown" size={13} strokeWidth={1.6} />
                           </button>
@@ -1974,7 +2385,7 @@ export function WorkbenchModal({
                           key={opt.id}
                           type="button"
                           onClick={() => handleAmbienceMode(opt.id)}
-                          className={`flex items-center justify-center gap-1.5 rounded-[8px] border py-2 text-xs font-medium transition-colors ${
+                          className={`flex items-center justify-center gap-1.5 rounded-[8px] border py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                             active
                               ? "border-theme bg-theme/[0.10] text-theme"
                               : "border-hairline bg-surface text-ink-muted hover:text-ink"
@@ -1988,7 +2399,9 @@ export function WorkbenchModal({
                   </div>
 
                   <div className="flex items-center justify-between gap-3 pt-1">
-                    <span className="text-xs font-medium text-ink-muted">粒子密度</span>
+                    <span className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                      粒子密度
+                    </span>
                     <div className="inline-flex rounded-[8px] border border-hairline bg-surface p-0.5">
                       {AMBIENCE_INTENSITY_OPTIONS.map((opt) => {
                         const active = ambienceIntensity === opt.id;
@@ -1997,7 +2410,7 @@ export function WorkbenchModal({
                             key={opt.id}
                             type="button"
                             onClick={() => handleAmbienceIntensity(opt.id)}
-                            className={`rounded-[6px] px-3 py-1 text-xs font-medium transition-colors ${
+                            className={`rounded-[6px] px-3 py-1 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                               active ? "bg-theme text-white" : "text-ink-muted hover:text-ink"
                             }`}
                           >
@@ -2027,8 +2440,12 @@ export function WorkbenchModal({
                                 : "border-hairline bg-surface text-ink-muted hover:text-ink"
                             }`}
                           >
-                            <span className="text-xs font-semibold">{opt.label}</span>
-                            <span className="text-[11px] opacity-80 mt-0.5">{opt.sample}</span>
+                            <span className="text-xs font-semibold whitespace-nowrap">
+                              {opt.label}
+                            </span>
+                            <span className="text-[11px] opacity-80 mt-0.5 whitespace-nowrap">
+                              {opt.sample}
+                            </span>
                           </button>
                         );
                       })}
@@ -2067,7 +2484,7 @@ export function WorkbenchModal({
 
                   {/* Reading Progress Bar Toggle */}
                   <div className="flex items-center justify-between gap-3 pt-2 border-t border-hairline/70">
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[13px] font-semibold text-ink">顶部阅读进度条</p>
                       <p className="text-[11px] text-ink-muted mt-0.5">
                         浏览长文手记时在视口顶端以极细线条指示阅读进度
@@ -2099,7 +2516,9 @@ export function WorkbenchModal({
                                 : "border-hairline bg-surface text-ink-muted hover:text-ink"
                             }`}
                           >
-                            <span className="text-xs font-semibold">{opt.label}</span>
+                            <span className="text-xs font-semibold whitespace-nowrap">
+                              {opt.label}
+                            </span>
                             <span className="text-[10px] opacity-75 mt-0.5 line-clamp-1">
                               {opt.description}
                             </span>
@@ -2125,7 +2544,9 @@ export function WorkbenchModal({
                                 : "border-hairline bg-surface text-ink-muted hover:text-ink"
                             }`}
                           >
-                            <span className="text-xs font-semibold">{opt.label}</span>
+                            <span className="text-xs font-semibold whitespace-nowrap">
+                              {opt.label}
+                            </span>
                             <span className="text-[10px] opacity-75 mt-0.5 line-clamp-1">
                               {opt.description}
                             </span>
@@ -2138,311 +2559,756 @@ export function WorkbenchModal({
               </>
             ) : null}
 
-            {/* SECTION 5: SITE CONFIG (站点配置 — ADMIN ONLY) */}
+            {/* SECTION 5: CONTENT DASHBOARD (内容总览 — REAL EMBEDDED ADMIN VIEW) */}
+            {activeSection === "dashboard" && isAdmin ? (
+              <div className="rin-workbench-embedded">
+                <Suspense fallback={<EmbeddedPanelFallback label="正在加载内容总览..." />}>
+                  <LazyAdminDashboardPage />
+                </Suspense>
+              </div>
+            ) : null}
+
+            {/* SECTION 6: SITE CONFIG (站点配置 — COMPLETE INLINE MANAGEMENT) */}
             {activeSection === "site" && isAdmin ? (
-              <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
-                <div className="flex items-center gap-3.5 pb-3 border-b border-hairline">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-surface overflow-hidden">
-                    {siteAvatar.trim() ? (
-                      <img
-                        src={siteAvatar.trim()}
-                        alt={siteName}
-                        className="h-full w-full object-cover"
+              <div className="space-y-4">
+                {/* Hidden file inputs for Favicon upload & WordPress WXR XML migration */}
+                <input
+                  ref={faviconInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/gif,image/svg+xml,image/x-icon,image/webp"
+                  onChange={handleFaviconChange}
+                  className="hidden"
+                />
+                <input
+                  ref={wpInputRef}
+                  type="file"
+                  accept=".xml,application/xml,text/xml"
+                  onChange={handleWordPressImport}
+                  className="hidden"
+                />
+
+                {/* Card 1: 基本信息与页眉形态 */}
+                <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-3 pb-3 border-b border-hairline">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-hairline bg-surface overflow-hidden">
+                        {siteAvatar.trim() ? (
+                          <img
+                            src={siteAvatar.trim()}
+                            alt={siteName}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <HairlineIcon
+                            name="user"
+                            size={18}
+                            strokeWidth={1.45}
+                            className="text-ink-muted"
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-[13px] font-semibold text-ink truncate">
+                          {siteName || "未命名站点"}
+                        </h3>
+                        <p className="text-[11px] text-ink-muted truncate mt-0.5">
+                          {siteDescription || "基本信息、站点身份与页面页眉展示形态"}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono text-ink-muted whitespace-nowrap shrink-0">
+                      基本信息
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label htmlFor="wb-site-name" className="block text-xs font-medium text-ink">
+                        站点名称
+                      </label>
+                      <input
+                        id="wb-site-name"
+                        type="text"
+                        value={siteName}
+                        onChange={(e) => {
+                          setSiteName(e.target.value);
+                          stageChange({ [SITE_CONFIG_KEYS.name]: e.target.value });
+                        }}
+                        placeholder="输入站点名称"
+                        className="rin-field"
                       />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="wb-site-page-size"
+                        className="block text-xs font-medium text-ink"
+                      >
+                        每页文章数量
+                      </label>
+                      <input
+                        id="wb-site-page-size"
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={sitePageSize}
+                        onChange={(e) => handleSitePageSize(e.target.value)}
+                        className="rin-field font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="wb-site-desc" className="block text-xs font-medium text-ink">
+                      站点简介
+                    </label>
+                    <textarea
+                      id="wb-site-desc"
+                      rows={2}
+                      value={siteDescription}
+                      onChange={(e) => {
+                        setSiteDescription(e.target.value);
+                        stageChange({ [SITE_CONFIG_KEYS.description]: e.target.value });
+                      }}
+                      placeholder="输入站点一句话简介"
+                      className="rin-field resize-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="wb-site-avatar" className="block text-xs font-medium text-ink">
+                      站长头像 URL
+                    </label>
+                    <input
+                      id="wb-site-avatar"
+                      type="url"
+                      value={siteAvatar}
+                      onChange={(e) => {
+                        setSiteAvatar(e.target.value);
+                        stageChange({ [SITE_CONFIG_KEYS.avatar]: e.target.value });
+                      }}
+                      placeholder="https://example.com/avatar.webp"
+                      className="rin-field"
+                    />
+                  </div>
+
+                  {/* Page Header Mode */}
+                  <div className="space-y-2.5 pt-2 border-t border-hairline/70">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-ink">子页面页眉形态</span>
+                      <span className="font-mono text-[10px] text-theme whitespace-nowrap">
+                        page.header_mode: {pageHeaderMode}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {PAGE_HEADER_MODE_OPTIONS.map((modeOpt) => {
+                        const selected = pageHeaderMode === modeOpt.id;
+                        return (
+                          <button
+                            key={modeOpt.id}
+                            type="button"
+                            onClick={() => {
+                              setPageHeaderMode(modeOpt.id);
+                              stageChange({ [SITE_CONFIG_KEYS.pageHeaderMode]: modeOpt.id });
+                            }}
+                            className={`flex items-center gap-2.5 rounded-[9px] border p-2.5 text-left transition-colors ${
+                              selected
+                                ? "border-theme bg-theme/[0.10] text-theme"
+                                : "border-hairline bg-surface text-ink-muted hover:text-ink"
+                            }`}
+                          >
+                            <span
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-sm ${
+                                selected ? "bg-theme text-white" : "bg-canvas text-ink-muted"
+                              }`}
+                            >
+                              <i className={modeOpt.icon} />
+                            </span>
+                            <div className="min-w-0">
+                              <span className="block text-xs font-semibold whitespace-nowrap">
+                                {modeOpt.label}
+                              </span>
+                              <span className="block text-[10px] opacity-75 truncate">
+                                {modeOpt.desc}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {pageHeaderMode === "banner" ? (
+                      <div className="space-y-1.5 pt-1">
+                        <label
+                          htmlFor="wb-page-header-banner"
+                          className="block text-[11px] font-medium text-ink-muted"
+                        >
+                          页眉横幅背景图 URL（留空则显示主题渐变微光）
+                        </label>
+                        <input
+                          id="wb-page-header-banner"
+                          type="url"
+                          value={pageHeaderBannerUrl}
+                          onChange={(e) => {
+                            setPageHeaderBannerUrl(e.target.value);
+                            stageChange({
+                              [SITE_CONFIG_KEYS.pageHeaderBannerUrl]: e.target.value,
+                            });
+                          }}
+                          placeholder="https://example.com/banner.webp"
+                          className="rin-field font-mono"
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                </section>
+
+                {/* Card 2: 页脚署名与核心功能开关 */}
+                <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-hairline">
+                    <h3 className="text-[13px] font-semibold text-ink">页脚署名与核心开关</h3>
+                    <span className="text-[10px] font-mono text-ink-muted whitespace-nowrap">
+                      Footer & Features
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="wb-footer-by-text"
+                        className="block text-xs font-medium text-ink"
+                      >
+                        页脚署名文字
+                      </label>
+                      <input
+                        id="wb-footer-by-text"
+                        type="text"
+                        value={footerByText}
+                        onChange={(e) => {
+                          setFooterByText(e.target.value);
+                          stageChange({ "footer.by_text": e.target.value });
+                        }}
+                        placeholder="例如 80hou"
+                        className="rin-field"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="wb-footer-by-url"
+                        className="block text-xs font-medium text-ink"
+                      >
+                        页脚署名链接
+                      </label>
+                      <input
+                        id="wb-footer-by-url"
+                        type="url"
+                        value={footerByUrl}
+                        onChange={(e) => {
+                          setFooterByUrl(e.target.value);
+                          stageChange({ "footer.by_url": e.target.value });
+                        }}
+                        placeholder="https://example.com"
+                        className="rin-field font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-hairline rounded-[10px] border border-hairline bg-surface">
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-ink">原生 RSS 订阅源</p>
+                        <p className="text-[11px] text-ink-muted">
+                          对外提供 /feed 与 /rss.xml 订阅入口
+                        </p>
+                      </div>
+                      <ToggleSwitch
+                        checked={rssEnabled}
+                        onChange={(next) => {
+                          setRssEnabled(next);
+                          stageChange({ rss: next });
+                        }}
+                        label="开启原生 RSS 订阅源"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-ink">开放访客登录</p>
+                        <p className="text-[11px] text-ink-muted">
+                          控制前台登录入口是否对普通访客开放
+                        </p>
+                      </div>
+                      <ToggleSwitch
+                        checked={loginEnabled}
+                        onChange={(next) => {
+                          setLoginEnabled(next);
+                          stageChange({ "login.enabled": next });
+                        }}
+                        label="开放访客登录"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-ink">发布时自动生成 AI 导读</p>
+                        <p className="text-[11px] text-ink-muted">
+                          文章发布或触发队列回填时自动调用大模型提炼导读摘要
+                        </p>
+                      </div>
+                      <ToggleSwitch
+                        checked={aiSummaryEnabled}
+                        onChange={(next) => {
+                          setAiSummaryEnabled(next);
+                          stageChange({ [SITE_CONFIG_KEYS.aiSummaryEnabled]: next });
+                          stageServerChange({ "ai_summary.enabled": String(next) });
+                        }}
+                        label="发布时自动生成 AI 导读"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-ink">边缘页面渲染缓存</p>
+                        <p className="text-[11px] text-ink-muted">
+                          开启后加速文章与首页响应，或随时手动清空节点缓存
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleClearEdgeCache}
+                          disabled={clearingCache}
+                          className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:text-rose-500 hover:border-rose-500/40 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
+                        >
+                          <i
+                            className={
+                              clearingCache
+                                ? "ri-loader-4-line animate-spin"
+                                : "ri-delete-bin-line"
+                            }
+                          />
+                          <span>{clearingCache ? "清理中..." : "清空缓存"}</span>
+                        </button>
+                        <ToggleSwitch
+                          checked={cacheEnabled}
+                          onChange={(next) => {
+                            setCacheEnabled(next);
+                            stageChange({ "cache.enabled": next });
+                          }}
+                          label="开启边缘页面渲染缓存"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Card 3: Favicon 上传与 WordPress 数据迁移 */}
+                <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {/* Favicon Upload */}
+                  <div className="rounded-xl border border-hairline bg-canvas/40 p-4 flex flex-col justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => faviconInputRef.current?.click()}
+                        title="点击上传更换站点图标"
+                        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-hairline bg-surface overflow-hidden group"
+                      >
+                        <img
+                          key={faviconKey}
+                          src={`/favicon?t=${faviconKey}`}
+                          alt="Favicon"
+                          className="h-7 w-7 object-contain"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                        />
+                        <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs">
+                          <i className="ri-upload-cloud-2-line" />
+                        </span>
+                      </button>
+                      <div className="min-w-0">
+                        <h3 className="text-[13px] font-semibold text-ink">站点图标 (Favicon)</h3>
+                        <p className="text-[11px] text-ink-muted mt-0.5">
+                          推荐 512x512 透明底 PNG 或 SVG，自动生成多规格适配
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end">
+                      <button
+                        type="button"
+                        disabled={uploadingFavicon}
+                        onClick={() => faviconInputRef.current?.click()}
+                        className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors disabled:opacity-60 ${
+                          faviconSaved ? "bg-emerald-600" : "bg-theme hover:bg-theme-hover"
+                        }`}
+                      >
+                        <i
+                          className={
+                            uploadingFavicon
+                              ? "ri-loader-4-line animate-spin"
+                              : faviconSaved
+                              ? "ri-check-line"
+                              : "ri-upload-cloud-2-line"
+                          }
+                        />
+                        <span>
+                          {uploadingFavicon ? "上传中..." : faviconSaved ? "已更新" : "上传图标"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* WordPress XML Import */}
+                  <div className="rounded-xl border border-hairline bg-canvas/40 p-4 flex flex-col justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-[13px] font-semibold text-ink">WordPress 数据迁移</h3>
+                      <p className="text-[11px] text-ink-muted mt-0.5">
+                        选择 WordPress WXR (.xml) 导出文件一键导入文章与标签
+                      </p>
+                      {wpImportNotice ? (
+                        <p className="text-[11px] text-theme font-medium mt-1.5 truncate">
+                          {wpImportNotice}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center justify-end">
+                      <button
+                        type="button"
+                        disabled={importingWp}
+                        onClick={() => wpInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 rounded-[8px] border border-hairline bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-theme/60 hover:text-theme whitespace-nowrap shrink-0 transition-colors disabled:opacity-60"
+                      >
+                        <i
+                          className={
+                            importingWp ? "ri-loader-4-line animate-spin" : "ri-file-upload-line"
+                          }
+                        />
+                        <span>{importingWp ? "正在导入..." : "导入 WordPress XML"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Card 4: Webhook 通知与实时测试 */}
+                <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-hairline">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h3 className="text-[13px] font-semibold text-ink whitespace-nowrap">
+                        Webhook 通知推送
+                      </h3>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-mono font-semibold whitespace-nowrap shrink-0 ${
+                          webhookUrl.trim()
+                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            : "bg-ink/[0.06] text-ink-muted"
+                        }`}
+                      >
+                        {webhookUrl.trim() ? "已配置" : "未启用"}
+                      </span>
+                    </div>
+                    {serverConfigLoading ? (
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted whitespace-nowrap">
+                        <i className="ri-loader-4-line animate-spin text-theme" />
+                        <span>读取服务端配置...</span>
+                      </span>
                     ) : (
-                      <HairlineIcon
-                        name="user"
-                        size={20}
-                        strokeWidth={1.45}
-                        className="text-ink-muted"
-                      />
+                      <span className="text-[11px] text-ink-muted">
+                        文章发布、友链申请与评论实时推送
+                      </span>
                     )}
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink truncate">
-                      {siteName || "未命名站点"}
-                    </p>
-                    <p className="text-xs text-ink-muted truncate mt-0.5">
-                      {siteDescription || "暂无站点简介"}
-                    </p>
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-9 space-y-1.5">
+                      <label
+                        htmlFor="wb-webhook-url"
+                        className="block text-xs font-medium text-ink"
+                      >
+                        Webhook URL
+                      </label>
+                      <input
+                        id="wb-webhook-url"
+                        type="url"
+                        value={webhookUrl}
+                        onChange={(e) => {
+                          setWebhookUrl(e.target.value);
+                          stageServerChange({ webhook_url: e.target.value });
+                        }}
+                        placeholder="https://example.com/webhook"
+                        className="rin-field font-mono"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-3 space-y-1.5">
+                      <label
+                        htmlFor="wb-webhook-method"
+                        className="block text-xs font-medium text-ink"
+                      >
+                        HTTP 方法
+                      </label>
+                      <select
+                        id="wb-webhook-method"
+                        value={webhookMethod}
+                        onChange={(e) => {
+                          setWebhookMethod(e.target.value);
+                          stageServerChange({ "webhook.method": e.target.value });
+                        }}
+                        className="rin-field font-mono font-semibold cursor-pointer"
+                      >
+                        {WEBHOOK_METHODS.map((method) => (
+                          <option key={method} value={method}>
+                            {method}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="wb-webhook-content-type"
+                        className="block text-xs font-medium text-ink"
+                      >
+                        Content-Type（可选）
+                      </label>
+                      <input
+                        id="wb-webhook-content-type"
+                        type="text"
+                        value={webhookContentType}
+                        onChange={(e) => {
+                          setWebhookContentType(e.target.value);
+                          stageServerChange({ "webhook.content_type": e.target.value });
+                        }}
+                        placeholder="application/json"
+                        className="rin-field font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="wb-webhook-headers"
+                        className="block text-xs font-medium text-ink"
+                      >
+                        自定义请求头 JSON（可选）
+                      </label>
+                      <input
+                        id="wb-webhook-headers"
+                        type="text"
+                        value={webhookHeaders}
+                        onChange={(e) => {
+                          setWebhookHeaders(e.target.value);
+                          stageServerChange({ "webhook.headers": e.target.value });
+                        }}
+                        placeholder='{"Authorization": "Bearer ..."}'
+                        className="rin-field font-mono"
+                      />
+                    </div>
+                  </div>
+
                   <div className="space-y-1.5">
-                    <label htmlFor="wb-site-name" className="block text-xs font-medium text-ink">
-                      站点名称
-                    </label>
-                    <input
-                      id="wb-site-name"
-                      type="text"
-                      value={siteName}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="wb-webhook-body"
+                        className="block text-xs font-medium text-ink"
+                      >
+                        Body 模板
+                      </label>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {WEBHOOK_TEMPLATE_VARS.map((variable) => (
+                          <button
+                            key={variable}
+                            type="button"
+                            onClick={() => {
+                              const next =
+                                webhookBodyTemplate + (webhookBodyTemplate ? " " : "") + variable;
+                              setWebhookBodyTemplate(next);
+                              stageServerChange({ "webhook.body_template": next });
+                            }}
+                            className="rounded-md bg-theme/10 hover:bg-theme/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-theme whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            {variable}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <textarea
+                      id="wb-webhook-body"
+                      rows={3}
+                      value={webhookBodyTemplate}
                       onChange={(e) => {
-                        setSiteName(e.target.value);
-                        stageChange({ [SITE_CONFIG_KEYS.name]: e.target.value });
+                        setWebhookBodyTemplate(e.target.value);
+                        stageServerChange({ "webhook.body_template": e.target.value });
                       }}
-                      placeholder="输入站点名称"
-                      className="rin-field"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="wb-site-page-size"
-                      className="block text-xs font-medium text-ink"
-                    >
-                      每页文章数量
-                    </label>
-                    <input
-                      id="wb-site-page-size"
-                      type="number"
-                      min={1}
-                      max={50}
-                      value={sitePageSize}
-                      onChange={(e) => handleSitePageSize(e.target.value)}
+                      placeholder='{"content": "${message}"}'
                       className="rin-field font-mono"
                     />
                   </div>
-                </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="wb-site-desc" className="block text-xs font-medium text-ink">
-                    站点简介
-                  </label>
-                  <textarea
-                    id="wb-site-desc"
-                    rows={2}
-                    value={siteDescription}
-                    onChange={(e) => {
-                      setSiteDescription(e.target.value);
-                      stageChange({ [SITE_CONFIG_KEYS.description]: e.target.value });
-                    }}
-                    placeholder="输入站点一句话简介"
-                    className="rin-field resize-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="wb-site-avatar" className="block text-xs font-medium text-ink">
-                    站长头像 URL
-                  </label>
-                  <input
-                    id="wb-site-avatar"
-                    type="url"
-                    value={siteAvatar}
-                    onChange={(e) => {
-                      setSiteAvatar(e.target.value);
-                      stageChange({ [SITE_CONFIG_KEYS.avatar]: e.target.value });
-                    }}
-                    placeholder="https://example.com/avatar.webp"
-                    className="rin-field"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-hairline/70">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="wb-footer-by-text"
-                      className="block text-xs font-medium text-ink"
-                    >
-                      页脚署名文字
-                    </label>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2 border-t border-hairline/70">
                     <input
-                      id="wb-footer-by-text"
                       type="text"
-                      value={footerByText}
-                      onChange={(e) => {
-                        setFooterByText(e.target.value);
-                        stageChange({ "footer.by_text": e.target.value });
-                      }}
-                      placeholder="例如 80hou"
-                      className="rin-field"
+                      value={webhookTestMessage}
+                      onChange={(e) => setWebhookTestMessage(e.target.value)}
+                      placeholder="输入可选测试消息，点击右侧实时验证推送..."
+                      className="rin-field flex-1"
                     />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="wb-footer-by-url"
-                      className="block text-xs font-medium text-ink"
+                    <button
+                      type="button"
+                      onClick={handleTestWebhook}
+                      disabled={testingWebhook || !webhookUrl.trim()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-theme/40 bg-theme/[0.10] px-3.5 py-2 text-xs font-semibold text-theme hover:bg-theme hover:text-white whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
                     >
-                      页脚署名链接
-                    </label>
-                    <input
-                      id="wb-footer-by-url"
-                      type="url"
-                      value={footerByUrl}
-                      onChange={(e) => {
-                        setFooterByUrl(e.target.value);
-                        stageChange({ "footer.by_url": e.target.value });
-                      }}
-                      placeholder="https://example.com"
-                      className="rin-field font-mono"
-                    />
+                      <i
+                        className={
+                          testingWebhook
+                            ? "ri-loader-4-line animate-spin"
+                            : "ri-send-plane-line"
+                        }
+                      />
+                      <span>{testingWebhook ? "发送中..." : "测试推送"}</span>
+                    </button>
                   </div>
-                </div>
+                </section>
 
-                <div className="divide-y divide-hairline rounded-[10px] border border-hairline bg-surface">
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                    <div>
-                      <p className="text-xs font-semibold text-ink">原生 RSS 订阅源</p>
-                      <p className="text-[11px] text-ink-muted">
-                        对外提供 /feed 与 /rss.xml 订阅入口
-                      </p>
-                    </div>
-                    <ToggleSwitch
-                      checked={rssEnabled}
-                      onChange={(next) => {
-                        setRssEnabled(next);
-                        stageChange({ rss: next });
-                      }}
-                      label="开启原生 RSS 订阅源"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                    <div>
-                      <p className="text-xs font-semibold text-ink">开放访客登录</p>
-                      <p className="text-[11px] text-ink-muted">
-                        控制前台登录入口是否对普通访客开放
-                      </p>
-                    </div>
-                    <ToggleSwitch
-                      checked={loginEnabled}
-                      onChange={(next) => {
-                        setLoginEnabled(next);
-                        stageChange({ "login.enabled": next });
-                      }}
-                      label="开放访客登录"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-hairline">
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate("/admin/settings")}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-theme transition-colors"
-                  >
-                    <HairlineIcon name="external" size={13} strokeWidth={1.5} />
-                    <span>打开完整高级设置</span>
-                  </button>
+                {/* Inline Save Action Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-4 py-3">
+                  <span className="text-xs text-ink-muted">
+                    保存后将同时同步客户端展示配置与服务端 Webhook / AI 开关至云端 D1
+                  </span>
                   <button
                     type="button"
                     onClick={handleSaveGlobal}
                     disabled={saveState === "saving"}
-                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-theme px-4 py-2 text-xs font-semibold text-white hover:bg-theme-hover disabled:opacity-60 transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-theme px-4 py-2 text-xs font-semibold text-white hover:bg-theme-hover whitespace-nowrap shrink-0 disabled:opacity-60 transition-colors"
                   >
                     <i
                       className={
-                        saveState === "saving" ? "ri-loader-4-line animate-spin" : "ri-save-3-line"
+                        saveState === "saving"
+                          ? "ri-loader-4-line animate-spin"
+                          : saveState === "saved"
+                          ? "ri-check-line"
+                          : "ri-save-3-line"
                       }
                     />
-                    <span>{saveState === "saving" ? "保存中..." : "保存站点配置"}</span>
-                  </button>
-                </div>
-              </section>
-            ) : null}
-
-            {/* SECTION 6: AI ASSISTANT (智能助手 — ADMIN ONLY) */}
-            {activeSection === "ai" && isAdmin ? (
-              <section className="space-y-3.5">
-                <div className="rounded-xl border border-hairline bg-canvas/40 p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-[13px] font-semibold text-ink">发布时自动生成文章导读</h3>
-                    <p className="text-[11px] text-ink-muted mt-0.5">
-                      新文章发布或触发离线队列回填时，自动调用大模型生成导读摘要
-                    </p>
-                  </div>
-                  <ToggleSwitch
-                    checked={aiSummaryEnabled}
-                    onChange={(next) => {
-                      setAiSummaryEnabled(next);
-                      stageChange({ [SITE_CONFIG_KEYS.aiSummaryEnabled]: next });
-                    }}
-                    label="发布时自动生成文章导读"
-                  />
-                </div>
-
-                <div className="rounded-xl border border-hairline bg-canvas/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-theme/[0.10] text-theme">
-                      <HairlineIcon name="ai" size={18} strokeWidth={1.45} />
+                    <span>
+                      {saveState === "saving"
+                        ? "保存中..."
+                        : saveState === "saved"
+                        ? "已保存站点配置"
+                        : "保存站点配置"}
                     </span>
-                    <div className="min-w-0">
-                      <h3 className="text-[13px] font-semibold text-ink">
-                        AI 服务商、模型与提示词工坊
-                      </h3>
-                      <p className="text-[11px] text-ink-muted mt-0.5">
-                        配置 OpenAI / Claude / Gemini 端点密钥、拉取模型列表并管理提示词预设
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate("/admin/ai")}
-                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-hairline bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-theme/50 hover:text-theme transition-colors shrink-0 self-start sm:self-auto"
-                  >
-                    <span>进入 AI 助手工坊</span>
-                    <HairlineIcon name="chevronRight" size={13} strokeWidth={1.6} />
                   </button>
                 </div>
-              </section>
+              </div>
             ) : null}
 
-            {/* SECTION 7: SECURITY & ACCESS (安全访问 — ADMIN ONLY) */}
+            {/* SECTION 7: AI ASSISTANT (智能助手 — REAL EMBEDDED ADMIN VIEW) */}
+            {activeSection === "ai" && isAdmin ? (
+              <div className="rin-workbench-embedded">
+                <Suspense fallback={<EmbeddedPanelFallback label="正在加载智能助手工作台..." />}>
+                  <LazyAdminAIPage />
+                </Suspense>
+              </div>
+            ) : null}
+
+            {/* SECTION 8: SECURITY & ACCESS (安全访问 — REAL SEGMENTED SUB-TABS) */}
             {activeSection === "security" && isAdmin ? (
-              <section className="space-y-3.5">
-                <div className="rounded-xl border border-hairline bg-canvas/40 p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-[13px] font-semibold text-ink">开放公共图床上传</h3>
-                    <p className="text-[11px] text-ink-muted mt-0.5">
-                      关闭时仅管理员或持有效图床口令的客户端允许写入 R2 存储桶
-                    </p>
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/50 px-3.5 py-2.5">
+                  <div
+                    role="tablist"
+                    aria-label="安全访问模块"
+                    className="inline-flex rounded-[9px] border border-hairline bg-surface p-0.5"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={securitySubTab === "access"}
+                      onClick={() => setSecuritySubTab("access")}
+                      className={`inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                        securitySubTab === "access"
+                          ? "bg-theme text-white shadow-sm"
+                          : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      <i className="ri-lock-2-line text-xs" />
+                      <span>内容加锁</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={securitySubTab === "tokens"}
+                      onClick={() => setSecuritySubTab("tokens")}
+                      className={`inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                        securitySubTab === "tokens"
+                          ? "bg-theme text-white shadow-sm"
+                          : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      <i className="ri-key-2-line text-xs" />
+                      <span>图床口令</span>
+                    </button>
                   </div>
-                  <ToggleSwitch
-                    checked={allowPublicUpload}
-                    onChange={(next) => {
-                      setAllowPublicUpload(next);
-                      stageChange({ [SITE_CONFIG_KEYS.storageAllowPublicUpload]: next });
-                    }}
-                    label="开放公共图床上传"
-                  />
+
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="text-xs font-medium text-ink whitespace-nowrap">
+                      允许访客上传图床
+                    </span>
+                    <ToggleSwitch
+                      checked={allowPublicUpload}
+                      disabled={savingPublicUpload}
+                      onChange={handleToggleAllowPublicUpload}
+                      label="允许访客上传图床"
+                    />
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {SECURITY_QUICK_ENTRIES.map((entry) => (
-                    <button
-                      key={entry.href}
-                      type="button"
-                      onClick={() => handleNavigate(entry.href)}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-4 py-3.5 text-left hover:border-theme/50 hover:bg-theme/[0.06] transition-colors group"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-theme/[0.10] text-theme">
-                          <HairlineIcon name={entry.icon} size={16} strokeWidth={1.5} />
-                        </span>
-                        <div className="min-w-0">
-                          <span className="block truncate text-[13px] font-semibold text-ink group-hover:text-theme transition-colors">
-                            {entry.label}
-                          </span>
-                          <span className="block truncate text-[11px] text-ink-muted mt-0.5">
-                            {entry.desc}
-                          </span>
-                        </div>
-                      </div>
-                      <HairlineIcon
-                        name="chevronRight"
-                        size={14}
-                        strokeWidth={1.6}
-                        className="text-ink-muted group-hover:text-theme shrink-0"
-                      />
-                    </button>
-                  ))}
+                <div className="rin-workbench-embedded">
+                  {securitySubTab === "access" ? (
+                    <Suspense fallback={<EmbeddedPanelFallback label="正在加载内容加锁控制台..." />}>
+                      <LazyAdminAccessPage />
+                    </Suspense>
+                  ) : (
+                    <Suspense fallback={<EmbeddedPanelFallback label="正在加载图床口令管理..." />}>
+                      <LazyAdminTokensPage />
+                    </Suspense>
+                  )}
                 </div>
-              </section>
+              </div>
             ) : null}
 
-            {/* SECTION 8: OPENLIST MOUNT (网盘挂载 — ADMIN ONLY) */}
+            {/* SECTION 9: OPENLIST MOUNT (网盘挂载 — INLINE WORKER CONFIG) */}
             {activeSection === "openlist" && isAdmin ? (
               <section className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h3 className="text-[13px] font-semibold text-ink">
+                      OpenList 边缘存储挂载
+                    </h3>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-mono font-semibold whitespace-nowrap shrink-0 ${
+                        openlistWorkerUrl.trim()
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          : "bg-ink/[0.06] text-ink-muted"
+                      }`}
+                    >
+                      {openlistWorkerUrl.trim() ? "已绑定 Worker" : "未挂载"}
+                    </span>
+                  </div>
+
+                  {isValidOpenlistExternalUrl ? (
+                    <a
+                      href={openlistWorkerUrl.trim()}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-[7px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-theme hover:border-theme/50 whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      <HairlineIcon name="external" size={12} strokeWidth={1.5} />
+                      <span>访问网盘</span>
+                    </a>
+                  ) : null}
+                </div>
+
                 <div className="space-y-1.5">
                   <label
                     htmlFor="wb-openlist-url"
@@ -2458,11 +3324,11 @@ export function WorkbenchModal({
                       setOpenlistWorkerUrl(e.target.value);
                       stageChange({ [SITE_CONFIG_KEYS.openlistWorkerUrl]: e.target.value });
                     }}
-                    placeholder="https://openlist.example.com"
+                    placeholder="https://your-openlist.workers.dev"
                     className="rin-field font-mono"
                   />
                   <p className="text-[11px] text-ink-muted">
-                    填写边缘代理或 OpenList 实例根地址，用于聚合目录索引与文件直链浏览
+                    填写在 Cloudflare Workers 上独立部署的 OpenList 路由完整访问地址
                   </p>
                 </div>
 
@@ -2487,7 +3353,7 @@ export function WorkbenchModal({
                 </div>
 
                 <div className="flex items-center justify-between gap-3 rounded-[10px] border border-hairline bg-surface px-3.5 py-2.5">
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs font-semibold text-ink">在导航栏展示网盘入口</p>
                     <p className="text-[11px] text-ink-muted">
                       开启后将在站点导航区显示 OpenList 挂载目录链接
@@ -2503,72 +3369,99 @@ export function WorkbenchModal({
                   />
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-hairline">
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate("/admin/openlist")}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-theme transition-colors"
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-hairline">
+                  <a
+                    href="https://doc.oplist.org/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-theme whitespace-nowrap transition-colors"
                   >
                     <HairlineIcon name="external" size={13} strokeWidth={1.5} />
-                    <span>打开网盘目录视图</span>
-                  </button>
+                    <span>OpenList 官方文档</span>
+                  </a>
                   <button
                     type="button"
                     onClick={handleSaveGlobal}
                     disabled={saveState === "saving"}
-                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-theme px-4 py-2 text-xs font-semibold text-white hover:bg-theme-hover disabled:opacity-60 transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-theme px-4 py-2 text-xs font-semibold text-white hover:bg-theme-hover whitespace-nowrap shrink-0 disabled:opacity-60 transition-colors"
                   >
                     <i
                       className={
-                        saveState === "saving" ? "ri-loader-4-line animate-spin" : "ri-save-3-line"
+                        saveState === "saving"
+                          ? "ri-loader-4-line animate-spin"
+                          : saveState === "saved"
+                          ? "ri-check-line"
+                          : "ri-save-3-line"
                       }
                     />
-                    <span>{saveState === "saving" ? "保存中..." : "保存网盘配置"}</span>
+                    <span>
+                      {saveState === "saving"
+                        ? "保存中..."
+                        : saveState === "saved"
+                        ? "已保存网盘配置"
+                        : "保存网盘配置"}
+                    </span>
                   </button>
                 </div>
               </section>
             ) : null}
 
-            {/* SECTION 9: SYSTEM OPS (系统运维 — ADMIN ONLY) */}
+            {/* SECTION 10: SYSTEM OPS (系统运维 — REAL SEGMENTED SUB-TABS) */}
             {activeSection === "ops" && isAdmin ? (
-              <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    管理与运维直达
-                  </h3>
-                  <span className="text-[11px] text-theme font-medium">管理员专属</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {OPS_QUICK_ENTRIES.map((action) => (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/50 px-3.5 py-2.5">
+                  <div
+                    role="tablist"
+                    aria-label="系统运维模块"
+                    className="inline-flex rounded-[9px] border border-hairline bg-surface p-0.5"
+                  >
                     <button
-                      key={action.href}
                       type="button"
-                      onClick={() => handleNavigate(action.href)}
-                      className="flex items-center justify-between gap-3 rounded-[10px] border border-hairline bg-canvas/40 px-3.5 py-3 text-left hover:border-theme/50 hover:bg-theme/[0.06] transition-colors group"
+                      role="tab"
+                      aria-selected={opsSubTab === "health"}
+                      onClick={() => setOpsSubTab("health")}
+                      className={`inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                        opsSubTab === "health"
+                          ? "bg-theme text-white shadow-sm"
+                          : "text-ink-muted hover:text-ink"
+                      }`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-theme/[0.10] text-theme">
-                          <HairlineIcon name={action.icon} size={15} strokeWidth={1.5} />
-                        </span>
-                        <div className="min-w-0">
-                          <span className="block truncate text-[13px] font-semibold text-ink group-hover:text-theme transition-colors">
-                            {action.label}
-                          </span>
-                          <span className="block truncate text-[11px] text-ink-muted">
-                            {action.desc}
-                          </span>
-                        </div>
-                      </div>
-                      <HairlineIcon
-                        name="chevronRight"
-                        size={14}
-                        strokeWidth={1.6}
-                        className="text-ink-muted group-hover:text-theme shrink-0"
-                      />
+                      <i className="ri-heart-pulse-line text-xs" />
+                      <span>健康与 SEO</span>
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={opsSubTab === "queue"}
+                      onClick={() => setOpsSubTab("queue")}
+                      className={`inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                        opsSubTab === "queue"
+                          ? "bg-theme text-white shadow-sm"
+                          : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      <i className="ri-stack-line text-xs" />
+                      <span>任务队列</span>
+                    </button>
+                  </div>
+
+                  <span className="text-[11px] text-ink-muted whitespace-nowrap">
+                    边缘运行诊断 · 离线回填 · 分布式队列
+                  </span>
                 </div>
-              </section>
+
+                <div className="rin-workbench-embedded">
+                  {opsSubTab === "health" ? (
+                    <Suspense fallback={<EmbeddedPanelFallback label="正在加载健康与 SEO 诊断..." />}>
+                      <LazyAdminOpsHubPage />
+                    </Suspense>
+                  ) : (
+                    <Suspense fallback={<EmbeddedPanelFallback label="正在加载异步任务队列..." />}>
+                      <LazyQueueStatusPage />
+                    </Suspense>
+                  )}
+                </div>
+              </div>
             ) : null}
           </div>
         </div>

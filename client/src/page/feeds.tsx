@@ -74,7 +74,7 @@ function EmptyFeedsState({ listState, canWrite }: { listState: FeedType; canWrit
             {canWrite && (
                 <Link
                     href="/writing"
-                    className="inline-flex items-center gap-2 rounded-full bg-theme px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:opacity-90 active:scale-95"
+                    className="inline-flex items-center gap-2 rounded-full bg-theme px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:opacity-90 active:scale-95 whitespace-nowrap shrink-0"
                 >
                     <i className="ri-quill-pen-line" />
                     <span>{t("writing")}</span>
@@ -228,19 +228,19 @@ export function AtelierPhotoCard({
                         isDragging ? "opacity-35" : ""
                     } ${isDragOver ? "bg-theme/[0.04] rounded-xl px-3" : ""}`}
                 >
-                    <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2 sm:gap-3">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
                             {feed.top === 1 ? (
-                                <span className="shrink-0 rounded border border-theme/25 bg-theme/10 px-1.5 py-0.5 text-[11px] font-medium text-theme">
+                                <span className="whitespace-nowrap shrink-0 rounded border border-theme/25 bg-theme/10 px-1.5 py-0.5 text-[11px] font-medium text-theme">
                                     {t("article.top.title")}
                                 </span>
                             ) : null}
                             {feed.draft === 1 ? (
-                                <span className="shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                                <span className="whitespace-nowrap shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
                                     {t("draft")}
                                 </span>
                             ) : null}
-                            <h2 className="text-[1.2rem] sm:text-[1.28rem] font-semibold tracking-tight text-ink group-hover:text-theme transition-colors leading-snug">
+                            <h2 className="min-w-0 break-words text-[1.2rem] sm:text-[1.28rem] font-semibold tracking-tight text-ink group-hover:text-theme transition-colors leading-snug">
                                 {feed.title}
                             </h2>
                         </div>
@@ -328,18 +328,18 @@ export function AtelierPhotoCard({
                         </p>
                     ) : null}
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             {safeHashtags.slice(0, 4).map((tag, i) => (
                                 <span
                                     key={tag.id ?? i}
-                                    className={getTagColorTheme(tag.name).meTagClass}
+                                    className={`${getTagColorTheme(tag.name).meTagClass} whitespace-nowrap shrink-0`}
                                 >
                                     #{tag.name}
                                 </span>
                             ))}
                         </div>
-                        <time className="text-[13.5px] text-ink-muted tabular-nums shrink-0">
+                        <time className="text-[13.5px] text-ink-muted tabular-nums whitespace-nowrap shrink-0">
                             {formattedDate}
                         </time>
                     </div>
@@ -360,23 +360,23 @@ export function AtelierPhotoCard({
                     onDragOver={onDragOver}
                     onDrop={onDrop}
                     onDragEnd={onDragEnd}
-                    className={`group relative flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-5 sm:gap-8 py-6 sm:py-7 transition-colors ${
+                    className={`group relative flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-8 py-6 sm:py-7 transition-colors ${
                         isDragging ? "opacity-35" : ""
                     } ${isDragOver ? "bg-theme/[0.04] rounded-xl px-3" : ""}`}
                 >
                     <div className="flex-1 min-w-0 flex flex-col">
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
                             {feed.top === 1 ? (
-                                <span className="shrink-0 rounded border border-theme/25 bg-theme/10 px-1.5 py-0.5 text-[11px] font-medium text-theme">
+                                <span className="whitespace-nowrap shrink-0 rounded border border-theme/25 bg-theme/10 px-1.5 py-0.5 text-[11px] font-medium text-theme">
                                     {t("article.top.title")}
                                 </span>
                             ) : null}
                             {feed.draft === 1 ? (
-                                <span className="shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                                <span className="whitespace-nowrap shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
                                     {t("draft")}
                                 </span>
                             ) : null}
-                            <h2 className="text-xl font-semibold tracking-tight text-ink group-hover:text-theme transition-colors leading-snug">
+                            <h2 className="min-w-0 break-words text-xl font-semibold tracking-tight text-ink group-hover:text-theme transition-colors leading-snug">
                                 {feed.title}
                             </h2>
                         </div>
@@ -387,12 +387,12 @@ export function AtelierPhotoCard({
                             </p>
                         ) : null}
 
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                 {safeHashtags.slice(0, 4).map((tag, i) => (
                                     <span
                                         key={tag.id ?? i}
-                                        className={getTagColorTheme(tag.name).meTagClass}
+                                        className={`${getTagColorTheme(tag.name).meTagClass} whitespace-nowrap shrink-0`}
                                     >
                                         #{tag.name}
                                     </span>
@@ -400,7 +400,7 @@ export function AtelierPhotoCard({
                             </div>
 
                             <div className="flex items-center gap-2.5 shrink-0">
-                                <time className="text-[13.5px] text-ink-muted tabular-nums">
+                                <time className="text-[13.5px] text-ink-muted tabular-nums whitespace-nowrap shrink-0">
                                     {formattedDate}
                                 </time>
 
@@ -486,7 +486,7 @@ export function AtelierPhotoCard({
                                 onMoveStep?.(`feed:${feed.id}`, "prev");
                             }}
                             title="向前移动一个槽位"
-                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-sm transition hover:text-theme cursor-pointer"
                         >
                             <i className="ri-arrow-left-s-line text-xs" />
                         </button>
@@ -495,7 +495,7 @@ export function AtelierPhotoCard({
                                 title="按住拖拽调整位置"
                                 draggable
                                 onDragStart={onDragStart}
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-xs transition hover:text-theme cursor-grab active:cursor-grabbing select-none"
+                                className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-sm transition hover:text-theme cursor-grab active:cursor-grabbing select-none"
                             >
                                 <i className="ri-drag-move-2-line text-xs" />
                             </div>
@@ -508,7 +508,7 @@ export function AtelierPhotoCard({
                                 onMoveStep?.(`feed:${feed.id}`, "next");
                             }}
                             title="向后移动一个槽位"
-                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-sm transition hover:text-theme cursor-pointer"
                         >
                             <i className="ri-arrow-right-s-line text-xs" />
                         </button>
@@ -520,7 +520,7 @@ export function AtelierPhotoCard({
                                 onOpenAccessModal?.(feed);
                             }}
                             title={feed.isLocked ? "此文章受密码保护，点击配置权限" : "设置文章权限与密码锁"}
-                            className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-sm backdrop-blur-xs transition cursor-pointer ${
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm transition cursor-pointer ${
                                 feed.isLocked
                                     ? "bg-amber-500 border-amber-500 text-white"
                                     : "bg-surface/90 border-hairline text-ink hover:text-theme"
@@ -536,7 +536,7 @@ export function AtelierPhotoCard({
                                 onToggleTop?.(feed.id, feed.top === 1 ? 0 : 1);
                             }}
                             title={feed.top === 1 ? "取消置顶" : "置顶"}
-                            className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-sm backdrop-blur-xs transition cursor-pointer ${
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm transition cursor-pointer ${
                                 feed.top === 1
                                     ? "bg-theme border-theme text-white"
                                     : "bg-surface/90 border-hairline text-ink hover:text-theme"
@@ -552,7 +552,7 @@ export function AtelierPhotoCard({
                                 onEditCover?.(feed);
                             }}
                             title="更换封面"
-                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-sm transition hover:text-theme cursor-pointer"
                         >
                             <i className="ri-image-edit-line text-xs" />
                         </button>
@@ -564,7 +564,7 @@ export function AtelierPhotoCard({
                                 setLocation(`/writing/${feed.id}`);
                             }}
                             title="全屏编辑文章"
-                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-xs transition hover:text-theme cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink border border-hairline shadow-sm backdrop-blur-sm transition hover:text-theme cursor-pointer"
                         >
                             <i className="ri-edit-line text-xs" />
                         </button>
@@ -705,7 +705,7 @@ function StickyNoteItem({
             <div
                 className={`group relative flex items-center justify-between gap-3 px-4 py-2.5 ${
                     isEditorial ? "my-3" : "mx-2 my-1.5"
-                } rounded-xl border border-dashed border-theme/30 bg-theme/[0.04] dark:bg-theme/[0.08] backdrop-blur-xs hover:border-theme/55 hover:bg-theme/[0.07] dark:hover:bg-theme/[0.12] transition-all duration-200 text-xs ${dragStyleClasses}`}
+                } rounded-xl border border-dashed border-theme/30 bg-theme/[0.04] dark:bg-theme/[0.08] backdrop-blur-sm hover:border-theme/55 hover:bg-theme/[0.07] dark:hover:bg-theme/[0.12] transition-all duration-200 text-xs ${dragStyleClasses}`}
                 {...dragHandlers}
             >
                 <Link href={meta.url} className="flex items-center gap-3 min-w-0 flex-1">
@@ -714,10 +714,10 @@ function StickyNoteItem({
                     </span>
                     <div className="flex flex-col min-w-0">
                         <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-[rgb(var(--rin-ink-rgb))] group-hover:text-theme transition-colors shrink-0">
+                            <span className="font-bold text-xs text-[rgb(var(--rin-ink-rgb))] group-hover:text-theme transition-colors whitespace-nowrap shrink-0">
                                 {meta.title}
                             </span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-theme/10 text-theme font-medium scale-90 origin-left">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-theme/10 text-theme font-medium scale-90 origin-left whitespace-nowrap shrink-0">
                                 {t("notes.badge", { defaultValue: "便签" })}
                             </span>
                         </div>
@@ -728,7 +728,7 @@ function StickyNoteItem({
                 </Link>
 
                 <div className="flex items-center gap-2 shrink-0">
-                    <Link href={meta.url} className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-theme hover:underline group-hover:translate-x-0.5 transition-transform">
+                    <Link href={meta.url} className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-theme hover:underline group-hover:translate-x-0.5 transition-transform whitespace-nowrap shrink-0">
                         <span>{t("notes.enter", { defaultValue: "进入" })}</span>
                         <i className="ri-arrow-right-s-line text-xs" />
                     </Link>
@@ -1023,7 +1023,7 @@ function StickyNoteItem({
                 siteConfig.feedCardVariant === "poster" ? "" : `${spec.tiltClass} hover:rotate-0`
             } hover:scale-[1.01] cursor-pointer select-none overflow-hidden border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] ${dragStyleClasses}`}
         >
-            <div className="absolute -top-1.5 left-5 w-7 h-2.5 bg-theme/20 dark:bg-theme/30 rounded-xs rotate-[-4deg] pointer-events-none" />
+            <div className="absolute -top-1.5 left-5 w-7 h-2.5 bg-theme/20 dark:bg-theme/30 rounded-sm rotate-[-4deg] pointer-events-none" />
             {renderAdminControls(type)}
 
             <div className="relative z-10">
@@ -1133,11 +1133,11 @@ function NextDeckFlipCard({
                     <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-theme/10 text-theme shrink-0">
                         <i className="ri-gallery-line" />
                     </span>
-                    <span className="font-semibold text-[rgb(var(--rin-ink-rgb))] shrink-0">图库相册</span>
+                    <span className="font-semibold text-[rgb(var(--rin-ink-rgb))] whitespace-nowrap shrink-0">图库相册</span>
                     <span className="truncate text-[rgb(var(--rin-ink-muted-rgb))]">{deckDesc}</span>
                 </Link>
                 <div className="flex items-center gap-2 shrink-0">
-                    <Link href={deckUrl} className="text-[11px] font-medium text-theme hover:underline">
+                    <Link href={deckUrl} className="text-[11px] font-medium text-theme hover:underline whitespace-nowrap shrink-0">
                         浏览 &rarr;
                     </Link>
                     {canManage ? (
@@ -1256,7 +1256,7 @@ function NextDeckFlipCard({
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={uploading}
-                                className="inline-flex items-center justify-center gap-1 rounded-xl bg-theme px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-theme-hover active:scale-95 disabled:opacity-50"
+                                className="inline-flex items-center justify-center gap-1 rounded-xl bg-theme px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-theme-hover active:scale-95 disabled:opacity-50 whitespace-nowrap shrink-0"
                             >
                                 <i className={uploading ? "ri-loader-4-line animate-spin" : "ri-upload-cloud-2-line"} />
                                 <span>{uploading ? "上传中" : "传图"}</span>
@@ -1265,7 +1265,7 @@ function NextDeckFlipCard({
 
                         <Link
                             href={deckUrl}
-                            className={`inline-flex items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                            className={`inline-flex items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition active:scale-95 whitespace-nowrap shrink-0 ${
                                 deckHasBg
                                     ? "bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm"
                                     : "bg-black/5 hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15 t-primary"
@@ -1513,7 +1513,9 @@ export function FeedsPage() {
             if (data && Array.isArray(data)) {
                 setTags(data);
             }
-        }).catch(() => {});
+        }).catch((err) => {
+            console.warn("[FeedsPage] Failed to load tags:", err);
+        });
     }, []);
 
     // 画廊首页全流（文章 + 便签）自由混排拖拽与持久化排序
@@ -2174,7 +2176,7 @@ export function FeedsPage() {
                                     current: currentVariantLabel,
                                     defaultValue: `切换文章版式（当前：${currentVariantLabel}）`,
                                 })}
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-3 py-1.5 text-xs font-medium text-[rgb(var(--rin-ink-rgb))] shadow-sm transition hover:border-theme/45 hover:text-theme cursor-pointer whitespace-nowrap"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-3 py-1.5 text-xs font-medium text-[rgb(var(--rin-ink-rgb))] shadow-sm transition hover:border-theme/45 hover:text-theme cursor-pointer whitespace-nowrap shrink-0"
                             >
                                 <i className="ri-layout-masonry-line text-xs text-theme" />
                                 <span>{currentVariantLabel}</span>
@@ -2189,7 +2191,7 @@ export function FeedsPage() {
                                         ? t("ai_summary.disable_hint", { defaultValue: "点击即刻关闭全站文章导读" })
                                         : t("ai_summary.enable_hint", { defaultValue: "点击即刻开启全站文章导读" })
                                 }
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition cursor-pointer whitespace-nowrap ${
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition cursor-pointer whitespace-nowrap shrink-0 ${
                                     siteConfig.aiSummaryEnabled
                                         ? "border-theme/30 bg-theme/10 text-theme font-semibold"
                                         : "border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-muted-rgb))] hover:border-theme/40 hover:text-theme"
@@ -2208,7 +2210,7 @@ export function FeedsPage() {
                                     type="button"
                                     onClick={() => setIsTagSettingsOpen(true)}
                                     title="管理画廊首页推荐标签展示与顺序 (Dense DataGrid)"
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-3 py-1.5 text-xs font-medium text-[rgb(var(--rin-ink-muted-rgb))] shadow-sm transition hover:border-theme/45 hover:text-theme cursor-pointer whitespace-nowrap"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-3 py-1.5 text-xs font-medium text-[rgb(var(--rin-ink-muted-rgb))] shadow-sm transition hover:border-theme/45 hover:text-theme cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                     <i className="ri-price-tag-3-line text-xs text-theme" />
                                     <span>标签管理</span>
@@ -2220,7 +2222,7 @@ export function FeedsPage() {
                                     type="button"
                                     onClick={resetStreamOrder}
                                     title={t("notes.reset_order_title", { defaultValue: "恢复文章与便签为默认排布次序" })}
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 shadow-sm transition select-none active:scale-95 cursor-pointer whitespace-nowrap"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 shadow-sm transition select-none active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                     <i className="ri-restart-line text-xs" />
                                     <span>{t("notes.reset_order", { defaultValue: "恢复默认排序" })}</span>
@@ -2228,10 +2230,10 @@ export function FeedsPage() {
                             ) : null}
 
                             {profile?.permission ? (
-                                <div className="inline-flex items-center gap-0.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-1 text-xs shadow-sm">
+                                <div className="inline-flex items-center gap-0.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-1 text-xs shadow-sm shrink-0 max-w-full">
                                     <Link
                                         href="/?type=normal"
-                                        className={`rounded-full px-3 py-1 transition whitespace-nowrap ${
+                                        className={`rounded-full px-3 py-1 transition whitespace-nowrap shrink-0 ${
                                             listState === "normal"
                                                 ? "bg-theme text-white shadow-sm font-bold"
                                                 : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme"
@@ -2241,7 +2243,7 @@ export function FeedsPage() {
                                     </Link>
                                     <Link
                                         href="/?type=draft"
-                                        className={`rounded-full px-3 py-1 transition whitespace-nowrap ${
+                                        className={`rounded-full px-3 py-1 transition whitespace-nowrap shrink-0 ${
                                             listState === "draft"
                                                 ? "bg-theme text-white shadow-sm font-bold"
                                                 : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme"
@@ -2251,7 +2253,7 @@ export function FeedsPage() {
                                     </Link>
                                     <Link
                                         href="/?type=unlisted"
-                                        className={`rounded-full px-3 py-1 transition whitespace-nowrap ${
+                                        className={`rounded-full px-3 py-1 transition whitespace-nowrap shrink-0 ${
                                             listState === "unlisted"
                                                 ? "bg-theme text-white shadow-sm font-bold"
                                                 : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme"
@@ -2280,7 +2282,7 @@ export function FeedsPage() {
                                 <Link
                                     key={tag.id}
                                     href={targetHref}
-                                    className={`me-tag ${tagTheme.meTagClass}`}
+                                    className={`me-tag ${tagTheme.meTagClass} whitespace-nowrap shrink-0`}
                                     title={isSingleArticle ? `独家文章，点击直达正文` : `浏览 ${tag.name} 标签聚合`}
                                 >
                                     {tagDisplayName}
@@ -2431,7 +2433,7 @@ export function FeedsPage() {
                                 const nextPage = Math.floor(currentFeedData.length / limit) + 1;
                                 fetchFeeds(listState, nextPage, true);
                             }}
-                            className="inline-flex items-center gap-2 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-6 py-2.5 text-xs font-bold text-[rgb(var(--rin-ink-rgb))] shadow-sm hover:border-theme hover:text-theme hover:scale-105 active:scale-95 transition-all select-none"
+                            className="inline-flex items-center gap-2 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-6 py-2.5 text-xs font-bold text-[rgb(var(--rin-ink-rgb))] shadow-sm hover:border-theme hover:text-theme hover:scale-105 active:scale-95 transition-all select-none whitespace-nowrap shrink-0"
                         >
                             <i className="ri-arrow-down-line text-theme text-sm" />
                             <span>浏览下一页画廊相片</span>
@@ -2491,19 +2493,19 @@ export function FeedsPage() {
                             <label className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
                                 封面图片地址 (URL)
                             </label>
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap sm:flex-nowrap gap-2">
                                 <input
                                     type="text"
                                     value={feedCoverUrl}
                                     onChange={(e) => setFeedCoverUrl(e.target.value)}
                                     placeholder="https://example.com/cover.jpg"
-                                    className="flex-1 rounded-xl border border-black/10 bg-transparent px-3 py-1.5 text-xs outline-none focus:border-theme dark:border-white/10"
+                                    className="flex-1 min-w-0 rounded-xl border border-black/10 bg-transparent px-3 py-1.5 text-xs outline-none focus:border-theme dark:border-white/10"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setIsR2CoverPickerOpen(true)}
                                     disabled={isUploadingFeedCover}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-theme/10 hover:bg-theme/20 text-theme text-xs font-semibold shrink-0 transition"
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-theme/10 hover:bg-theme/20 text-theme text-xs font-semibold whitespace-nowrap shrink-0 transition"
                                     title="从 Cloudflare R2 存储桶中点选已有相册图片"
                                 >
                                     <i className="ri-folder-image-line" />
@@ -2634,7 +2636,7 @@ export function FeedsPage() {
                         )}
 
                         {/* 在全流中的排列位置（支持跨文章自由位移与直接对调） */}
-                        <div className="p-3 rounded-xl border border-black/5 dark:border-white/5 bg-black/[0.015] dark:bg-white/[0.02] flex items-center justify-between gap-3">
+                        <div className="p-3 rounded-xl border border-black/5 dark:border-white/5 bg-black/[0.015] dark:bg-white/[0.02] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
                             <div className="min-w-0">
                                 <span className="font-bold text-xs t-primary block">在画廊相纸流中的槽位次序</span>
                                 <span className="text-[11px] text-neutral-400 block truncate">
@@ -2655,7 +2657,7 @@ export function FeedsPage() {
                                         const allKeys = interleavedItems.map(getItemKey);
                                         moveNoteStep(targetKey, "prev", allKeys);
                                     }}
-                                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme/40 text-neutral-600 dark:text-neutral-300 hover:text-theme text-xs font-medium transition cursor-pointer select-none active:scale-95"
+                                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme/40 text-neutral-600 dark:text-neutral-300 hover:text-theme text-xs font-medium transition cursor-pointer select-none active:scale-95 whitespace-nowrap shrink-0"
                                     title="向前移动一个槽位（可越过相邻文章）"
                                 >
                                     <i className="ri-arrow-left-s-line" />
@@ -2668,7 +2670,7 @@ export function FeedsPage() {
                                         const allKeys = interleavedItems.map(getItemKey);
                                         moveNoteStep(targetKey, "next", allKeys);
                                     }}
-                                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme/40 text-neutral-600 dark:text-neutral-300 hover:text-theme text-xs font-medium transition cursor-pointer select-none active:scale-95"
+                                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme/40 text-neutral-600 dark:text-neutral-300 hover:text-theme text-xs font-medium transition cursor-pointer select-none active:scale-95 whitespace-nowrap shrink-0"
                                     title="向后移动一个槽位（可越过相邻文章）"
                                 >
                                     <span>后移一位</span>
@@ -2763,7 +2765,7 @@ export function FeedsPage() {
                                 value={noteIcon}
                                 onChange={(e) => setNoteIcon(e.target.value.trim())}
                                 placeholder="输入 Remix Icon 类名（如 ri-compass-3-line）"
-                                className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02] px-3 py-1.5 text-xs t-primary outline-hidden focus:border-theme font-mono mt-1"
+                                className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02] px-3 py-1.5 text-xs t-primary outline-none focus:border-theme font-mono mt-1"
                             />
                         </div>
 
@@ -2777,7 +2779,7 @@ export function FeedsPage() {
                                 value={noteDesc}
                                 onChange={(e) => setNoteDesc(e.target.value)}
                                 placeholder="写下这篇便签的随想或引导语..."
-                                className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02] px-3 py-2 text-xs t-primary outline-hidden focus:border-theme resize-none"
+                                className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02] px-3 py-2 text-xs t-primary outline-none focus:border-theme resize-none"
                             />
                         </div>
 
@@ -2786,19 +2788,19 @@ export function FeedsPage() {
                             <label className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
                                 专属背景图片 (支持R2相册/本地上传/URL)
                             </label>
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap sm:flex-nowrap gap-2">
                                 <input
                                     type="text"
                                     value={noteBg}
                                     onChange={(e) => setNoteBg(e.target.value)}
                                     placeholder="https://... 或留空使用默认清新纸张"
-                                    className="flex-1 rounded-xl border border-black/10 bg-transparent px-3 py-1.5 text-xs outline-none focus:border-theme dark:border-white/10"
+                                    className="flex-1 min-w-0 rounded-xl border border-black/10 bg-transparent px-3 py-1.5 text-xs outline-none focus:border-theme dark:border-white/10"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setIsR2NoteBgPickerOpen(true)}
                                     disabled={isUploadingNoteBg}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-theme/10 hover:bg-theme/20 text-theme text-xs font-semibold shrink-0 transition"
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-theme/10 hover:bg-theme/20 text-theme text-xs font-semibold whitespace-nowrap shrink-0 transition"
                                     title="从 Cloudflare R2 存储桶中选取背景图片"
                                 >
                                     <i className="ri-folder-image-line" />
@@ -2876,7 +2878,7 @@ export function FeedsPage() {
                                 value={noteUrl}
                                 onChange={(e) => setNoteUrl(e.target.value)}
                                 placeholder="/about 或 https://..."
-                                className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02] px-3 py-1.5 text-xs t-primary outline-hidden focus:border-theme font-mono"
+                                className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02] px-3 py-1.5 text-xs t-primary outline-none focus:border-theme font-mono"
                             />
                         </div>
 
@@ -2942,9 +2944,9 @@ export function FeedsPage() {
                         {/* 顶部总开关与预设控制区 */}
                         <div className="p-3.5 rounded-xl border border-black/5 dark:border-white/5 bg-black/[0.015] dark:bg-white/[0.02] flex flex-col gap-3">
                             {/* 0. 首页标签显隐总开关 */}
-                            <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
-                                <div className="flex items-center gap-2">
-                                    <span className="font-bold text-xs t-primary">首页标签前台总开关</span>
+                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-black/5 dark:border-white/5">
+                                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                    <span className="font-bold text-xs t-primary whitespace-nowrap">首页标签前台总开关</span>
                                     <span className="text-[11px] text-neutral-400">关闭后访客端与前台 100% 完全隐藏</span>
                                 </div>
                                 <button
@@ -2956,7 +2958,7 @@ export function FeedsPage() {
                                             hiddenIds: nextEnabled ? [] : [...tagOrderList],
                                         });
                                     }}
-                                    className={`px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer select-none ${
+                                    className={`px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer select-none whitespace-nowrap shrink-0 ${
                                         homepageTagsConfig.enabled && homepageTagsConfig.limit !== 0
                                             ? "bg-theme text-white shadow-sm"
                                             : "bg-neutral-200 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300"
@@ -2991,7 +2993,7 @@ export function FeedsPage() {
                                                 key={String(opt.val)}
                                                 type="button"
                                                 onClick={() => handleSelectTagLimit(opt.val)}
-                                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition select-none cursor-pointer ${
+                                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition select-none cursor-pointer whitespace-nowrap shrink-0 ${
                                                     isSel
                                                         ? "bg-theme text-white shadow-sm font-bold"
                                                         : "bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-400 hover:bg-black/10"
@@ -3024,7 +3026,7 @@ export function FeedsPage() {
                                                 key={p.id}
                                                 type="button"
                                                 onClick={() => updateTagsConfig({ palette: p.id })}
-                                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition select-none flex items-center gap-1 ${
+                                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition select-none flex items-center gap-1 whitespace-nowrap shrink-0 ${
                                                     isSel
                                                         ? "bg-theme text-white shadow-sm font-bold"
                                                         : "bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-400 hover:bg-black/10"
@@ -3051,7 +3053,7 @@ export function FeedsPage() {
                                 <button
                                     type="button"
                                     onClick={handleSelectAllTags}
-                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme hover:text-theme text-xs font-semibold t-primary transition shadow-sm active:scale-95 cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme hover:text-theme text-xs font-semibold t-primary transition shadow-sm active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
                                     title="开启所有标签的首页展示"
                                 >
                                     全选 (全部启用)
@@ -3059,7 +3061,7 @@ export function FeedsPage() {
                                 <button
                                     type="button"
                                     onClick={handleInvertTagsVisibility}
-                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme hover:text-theme text-xs font-semibold t-primary transition shadow-sm active:scale-95 cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme hover:text-theme text-xs font-semibold t-primary transition shadow-sm active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
                                     title="反转所有标签的展示开关"
                                 >
                                     反选
@@ -3067,7 +3069,7 @@ export function FeedsPage() {
                                 <button
                                     type="button"
                                     onClick={handleDisableAllTags}
-                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:bg-black/5 text-xs text-neutral-400 hover:text-rose-500 transition shadow-sm active:scale-95 cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:bg-black/5 text-xs text-neutral-400 hover:text-rose-500 transition shadow-sm active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
                                     title="关闭全部标签展示"
                                 >
                                     全关
@@ -3080,10 +3082,10 @@ export function FeedsPage() {
                             <table className="w-full text-left text-xs border-collapse min-w-full sm:min-w-[480px]">
                                 <thead>
                                     <tr className="border-b border-black/5 bg-black/[0.02] dark:border-white/5 dark:bg-white/[0.02] select-none text-neutral-500 dark:text-neutral-400 font-mono text-[11px] sm:text-xs sticky top-0 bg-white dark:bg-neutral-900 z-10">
-                                        <th className="py-2 px-1 sm:px-3 w-12 sm:w-24 text-center">序号</th>
-                                        <th className="py-2 px-2 sm:px-3">标签预览与别名</th>
-                                        <th className="py-2 px-1 sm:px-3 w-14 sm:w-24 text-center">首页展示</th>
-                                        <th className="py-2 px-1 sm:px-3 w-14 sm:w-20 text-right pr-2 sm:pr-4">微调</th>
+                                        <th className="py-2 px-1 sm:px-3 w-12 sm:w-24 text-center whitespace-nowrap">序号</th>
+                                        <th className="py-2 px-2 sm:px-3 whitespace-nowrap">标签预览与别名</th>
+                                        <th className="py-2 px-1 sm:px-3 w-14 sm:w-24 text-center whitespace-nowrap">首页展示</th>
+                                        <th className="py-2 px-1 sm:px-3 w-14 sm:w-20 text-right pr-2 sm:pr-4 whitespace-nowrap">微调</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-black/5 dark:divide-white/5">
@@ -3195,7 +3197,7 @@ export function FeedsPage() {
                                                                     setEditingTagAliasId(t.id);
                                                                     setEditingTagAliasText(currentAlias || t.name);
                                                                 }}
-                                                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold text-xs border cursor-pointer hover:opacity-80 transition select-none ${getTagColorClass(idx)}`}
+                                                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold text-xs border cursor-pointer hover:opacity-80 transition select-none whitespace-nowrap shrink-0 ${getTagColorClass(idx)}`}
                                                                 title="点击就地修改展示别名"
                                                             >
                                                                 <i className="ri-price-tag-3-line text-xs" />
@@ -3232,7 +3234,7 @@ export function FeedsPage() {
                                                         title={!isHidden ? "已开启首页展示" : "已隐藏"}
                                                     >
                                                         <span className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition transform mt-0.5 ${
-                                                            !isHidden ? "translate-x-4.5" : "translate-x-1"
+                                                            !isHidden ? "translate-x-4" : "translate-x-1"
                                                         }`} />
                                                     </button>
                                                 </td>
@@ -3267,18 +3269,18 @@ export function FeedsPage() {
                             </table>
                         </div>
 
-                        <div className="flex items-center justify-between pt-2.5 pb-1 border-t border-black/5 dark:border-white/5 shrink-0 bg-white/95 dark:bg-neutral-900/95 sticky bottom-0 z-10">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 pb-1 border-t border-black/5 dark:border-white/5 shrink-0 bg-white/95 dark:bg-neutral-900/95 sticky bottom-0 z-10">
                             <button
                                 type="button"
                                 onClick={handleResetTagsConfig}
-                                className="text-xs text-neutral-400 hover:text-theme transition"
+                                className="text-xs text-neutral-400 hover:text-theme transition whitespace-nowrap shrink-0"
                             >
                                 恢复系统默认排序
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setIsTagSettingsOpen(false)}
-                                className="px-5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 transition cursor-pointer"
+                                className="px-5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0"
                             >
                                 完成
                             </button>

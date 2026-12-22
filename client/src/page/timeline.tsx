@@ -96,7 +96,10 @@ export function TimelinePage() {
     // 聚合全站文章与日常随想动态，完整还原岁月年历索引
     Promise.all([
       client.feed.timeline(),
-      client.moments.list({ limit: 60 }).catch(() => ({ data: [] })),
+      client.moments.list({ limit: 60 }).catch((err) => {
+        console.warn("[TimelinePage] Failed to load moments:", err);
+        return { data: [] };
+      }),
     ])
       .then(([feedRes, momentRes]) => {
         const combined: TimelineUnifiedItem[] = [];
@@ -243,7 +246,7 @@ export function TimelinePage() {
                 <div
                   role="group"
                   aria-label="纪年内容筛选"
-                  className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs"
+                  className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs shrink-0"
                 >
                   {[
                     { id: "all" as const, label: "全部" },
@@ -254,7 +257,7 @@ export function TimelinePage() {
                       key={option.id}
                       type="button"
                       onClick={() => setFilterType(option.id)}
-                      className={`rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer select-none ${
+                      className={`rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 ${
                         filterType === option.id
                           ? "bg-theme text-white font-medium"
                           : "text-ink-muted hover:text-ink"
@@ -270,7 +273,7 @@ export function TimelinePage() {
                   <button
                     type="button"
                     onClick={handleToggleExpandAll}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:border-theme/40 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:border-theme/40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <i
                       className={
@@ -308,15 +311,15 @@ export function TimelinePage() {
                       className="group w-full flex items-center gap-3 py-1 text-left cursor-pointer select-none"
                       title={isCollapsed ? "点击展开该月记录" : "点击收起该月记录"}
                     >
-                      <span className="font-mono text-sm sm:text-base font-semibold tracking-tight text-ink group-hover:text-theme transition-colors shrink-0 tabular-nums">
+                      <span className="font-mono text-sm sm:text-base font-semibold tracking-tight text-ink group-hover:text-theme transition-colors whitespace-nowrap shrink-0 tabular-nums">
                         {group.year} · {group.monthStr}月
                       </span>
 
-                      <span className="font-mono text-xs text-ink-muted shrink-0 tabular-nums">
+                      <span className="font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums">
                         {monthItems.length} 篇
                       </span>
 
-                      <span className="flex-1 h-px bg-hairline group-hover:bg-theme/30 transition-colors" />
+                      <span className="flex-1 min-w-[1rem] h-px bg-hairline group-hover:bg-theme/30 transition-colors" />
 
                       <i
                         className={`ri-arrow-down-s-line text-base text-ink-muted group-hover:text-theme transition-transform duration-200 shrink-0 ${
@@ -338,20 +341,20 @@ export function TimelinePage() {
                             <Link
                               key={item.id}
                               href={isFeed ? `/feed/${item.id}` : "/moments"}
-                              className="group flex items-center gap-3 rounded-xl border border-hairline bg-surface/75 px-3.5 py-2.5 sm:px-4 sm:py-3 transition-colors hover:border-theme/40 hover:bg-surface"
+                              className="group flex items-center gap-3 min-w-0 rounded-xl border border-hairline bg-surface/75 px-3.5 py-2.5 sm:px-4 sm:py-3 transition-colors hover:border-theme/40 hover:bg-surface"
                             >
                               <time
-                                className="font-mono text-xs text-ink-muted tabular-nums shrink-0 w-11"
+                                className="font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap shrink-0 w-11"
                                 title={fullDate}
                               >
                                 {shortDate}
                               </time>
 
-                              <span className="shrink-0 rounded border border-hairline bg-canvas/60 px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">
+                              <span className="whitespace-nowrap shrink-0 rounded border border-hairline bg-canvas/60 px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">
                                 {isFeed ? "手记" : "片刻"}
                               </span>
 
-                              <span className="text-sm font-medium text-ink group-hover:text-theme transition-colors truncate flex-1 min-w-0">
+                              <span className="text-sm font-medium text-ink group-hover:text-theme transition-colors min-w-0 flex-1 break-words line-clamp-2 sm:line-clamp-1">
                                 {item.title || (isFeed ? t("unlisted") : "生活随笔记录")}
                               </span>
 

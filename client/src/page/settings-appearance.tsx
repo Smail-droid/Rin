@@ -70,13 +70,13 @@ function VariantThumb({ variant }: { variant: FeedCardVariant }) {
     return (
       <div className="h-14 w-full rounded-xl bg-neutral-100 dark:bg-white/[0.04] p-2 grid grid-cols-3 gap-1.5 items-start">
         <div className="h-10 rounded-md bg-gradient-to-br from-theme/50 to-theme-secondary/45 relative overflow-hidden">
-          <div className="absolute inset-x-1 bottom-1 h-1.5 rounded-xs bg-black/40" />
+          <div className="absolute inset-x-1 bottom-1 h-1.5 rounded-sm bg-black/40" />
         </div>
         <div className="h-8 rounded-md bg-gradient-to-br from-theme-secondary/45 to-theme/35 relative overflow-hidden">
-          <div className="absolute inset-x-1 bottom-1 h-1.5 rounded-xs bg-black/40" />
+          <div className="absolute inset-x-1 bottom-1 h-1.5 rounded-sm bg-black/40" />
         </div>
         <div className="h-10 rounded-md bg-gradient-to-br from-theme/40 to-theme-secondary/50 relative overflow-hidden">
-          <div className="absolute inset-x-1 bottom-1 h-1.5 rounded-xs bg-black/40" />
+          <div className="absolute inset-x-1 bottom-1 h-1.5 rounded-sm bg-black/40" />
         </div>
       </div>
     );
@@ -98,15 +98,15 @@ function VariantThumb({ variant }: { variant: FeedCardVariant }) {
   return (
     <div className="h-14 w-full rounded-xl bg-neutral-100 dark:bg-white/[0.04] p-2 grid grid-cols-3 gap-1.5">
       <div className="rounded bg-white dark:bg-neutral-800 p-1 flex flex-col gap-1 -rotate-2 shadow-sm">
-        <div className="flex-1 rounded-xs bg-theme/30" />
+        <div className="flex-1 rounded-sm bg-theme/30" />
         <div className="h-1 w-2/3 rounded bg-neutral-300 dark:bg-neutral-600" />
       </div>
       <div className="rounded bg-white dark:bg-neutral-800 p-1 flex flex-col gap-1 rotate-2 shadow-sm">
-        <div className="flex-1 rounded-xs bg-theme-secondary/35" />
+        <div className="flex-1 rounded-sm bg-theme-secondary/35" />
         <div className="h-1 w-1/2 rounded bg-neutral-300 dark:bg-neutral-600" />
       </div>
       <div className="rounded bg-white dark:bg-neutral-800 p-1 flex flex-col gap-1 -rotate-1 shadow-sm">
-        <div className="flex-1 rounded-xs bg-theme/25" />
+        <div className="flex-1 rounded-sm bg-theme/25" />
         <div className="h-1 w-3/4 rounded bg-neutral-300 dark:bg-neutral-600" />
       </div>
     </div>

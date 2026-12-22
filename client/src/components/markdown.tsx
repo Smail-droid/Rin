@@ -130,6 +130,7 @@ function MarkdownImage({
   const { failed, imageRef, loaded, onError, onLoad } = useImageLoadState(cleanSrc);
   const roundedClass = rounded ? "rounded-xl" : "";
   const aspectRatio = width && height ? `${width} / ${height}` : undefined;
+  const showBlurhashPlaceholder = Boolean(blurhash) && !loaded;
 
   useEffect(() => {
     if (!blurhash || !canvasRef.current) {
@@ -144,10 +145,15 @@ function MarkdownImage({
 
   return (
     <span
-      className={`relative inline-block max-w-full overflow-hidden ${roundedClass}`}
-      style={{ zoom: scale, aspectRatio }}
+      className={`relative inline-block max-w-full my-3 ${
+        showBlurhashPlaceholder ? "overflow-hidden" : ""
+      } ${roundedClass}`.trim()}
+      style={{
+        zoom: scale,
+        aspectRatio: showBlurhashPlaceholder ? aspectRatio : undefined,
+      }}
     >
-      {blurhash && !loaded ? (
+      {showBlurhashPlaceholder ? (
         <canvas
           ref={canvasRef}
           aria-hidden="true"
@@ -174,9 +180,9 @@ function MarkdownImage({
         }}
         onLoad={onLoad}
         onError={onError}
-        className={`mx-auto max-w-full h-auto cursor-zoom-in transition-opacity ${roundedClass} ${className || ""} ${
-          failed ? "hidden" : blurhash && !loaded ? "opacity-0" : "opacity-100"
-        }`}
+        className={`!m-0 block w-auto max-w-full h-auto cursor-zoom-in transition-opacity ${roundedClass} ${className || ""} ${
+          failed ? "hidden" : showBlurhashPlaceholder ? "opacity-0" : "opacity-100"
+        }`.trim()}
       />
     </span>
   );
@@ -325,15 +331,15 @@ function MarkdownCodeBlock({
   return (
     <div className="relative group my-4 rounded-2xl border border-black/10 dark:border-white/10 overflow-hidden shadow-sm bg-[#fafafa] dark:bg-[#1e1e24] transition-all">
       {/* Mac Code Header Bar */}
-      <div className="flex items-center justify-between px-3.5 py-2 border-b border-black/5 dark:border-white/5 bg-black/[0.03] dark:bg-white/[0.03] select-none">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-black/5 dark:border-white/5 bg-black/[0.03] dark:bg-white/[0.03] select-none">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <span className="h-2.5 w-2.5 rounded-full bg-rose-400 inline-block shadow-sm" />
             <span className="h-2.5 w-2.5 rounded-full bg-amber-400 inline-block shadow-sm" />
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 inline-block shadow-sm" />
           </div>
           {rawLanguage && (
-            <span className="ml-2 font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-theme/10 text-theme border border-theme/20">
+            <span className="ml-2 font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-theme/10 text-theme border border-theme/20 whitespace-nowrap shrink-0">
               {rawLanguage}
             </span>
           )}
@@ -345,7 +351,7 @@ function MarkdownCodeBlock({
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
           }}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-neutral-500 hover:text-neutral-800 hover:bg-black/5 dark:hover:bg-white/10 dark:text-neutral-400 dark:hover:text-white transition"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-neutral-500 hover:text-neutral-800 hover:bg-black/5 dark:hover:bg-white/10 dark:text-neutral-400 dark:hover:text-white transition whitespace-nowrap shrink-0"
           title="一键复制完整代码"
         >
           {copied ? (
@@ -539,7 +545,7 @@ export function Markdown({ content }: { content: string }) {
             isMarkdownImageLinkAtEnd(previousContent)
           ) {
             return (
-              <span className="block w-full text-center my-4">
+              <span className="block w-full text-center">
                 <Image scale="0.75" rounded={true} />
               </span>
             );
@@ -708,7 +714,7 @@ export function Markdown({ content }: { content: string }) {
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
             >
               <span className="flex h-6 w-1.5 rounded-full bg-theme shrink-0 shadow-sm" />
-              <span className="break-words [overflow-wrap:anywhere] flex-1">{highlightLeadingNumber(children)}</span>
+              <span className="break-words [overflow-wrap:anywhere] flex-1 min-w-0">{highlightLeadingNumber(children)}</span>
             </h1>
           );
         },
@@ -721,7 +727,7 @@ export function Markdown({ content }: { content: string }) {
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
             >
               <span className="h-5 w-1 rounded-full bg-theme/85 shrink-0 shadow-sm" />
-              <span className="break-words [overflow-wrap:anywhere] flex-1">{highlightLeadingNumber(children)}</span>
+              <span className="break-words [overflow-wrap:anywhere] flex-1 min-w-0">{highlightLeadingNumber(children)}</span>
             </h2>
           );
         },
@@ -734,7 +740,7 @@ export function Markdown({ content }: { content: string }) {
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
             >
               <span className="text-theme text-xs select-none shrink-0">◆</span>
-              <span className="break-words [overflow-wrap:anywhere] flex-1">{highlightLeadingNumber(children)}</span>
+              <span className="break-words [overflow-wrap:anywhere] flex-1 min-w-0">{highlightLeadingNumber(children)}</span>
             </h3>
           );
         },
@@ -747,7 +753,7 @@ export function Markdown({ content }: { content: string }) {
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
             >
               <span className="text-theme/80 text-xs select-none shrink-0">▸</span>
-              <span className="break-words [overflow-wrap:anywhere] flex-1">{highlightLeadingNumber(children)}</span>
+              <span className="break-words [overflow-wrap:anywhere] flex-1 min-w-0">{highlightLeadingNumber(children)}</span>
             </h4>
           );
         },
@@ -760,7 +766,7 @@ export function Markdown({ content }: { content: string }) {
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-theme/70 shrink-0" />
-              <span className="break-words [overflow-wrap:anywhere] flex-1">{highlightLeadingNumber(children)}</span>
+              <span className="break-words [overflow-wrap:anywhere] flex-1 min-w-0">{highlightLeadingNumber(children)}</span>
             </h5>
           );
         },
@@ -773,7 +779,7 @@ export function Markdown({ content }: { content: string }) {
               style={{ ...props.style, scrollMarginTop: "var(--header-scroll-offset, 7rem)" }}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-theme/55 shrink-0" />
-              <span className="break-words [overflow-wrap:anywhere] flex-1">{highlightLeadingNumber(children)}</span>
+              <span className="break-words [overflow-wrap:anywhere] flex-1 min-w-0">{highlightLeadingNumber(children)}</span>
             </h6>
           );
         },

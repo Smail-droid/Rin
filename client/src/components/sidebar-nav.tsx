@@ -432,7 +432,7 @@ function SidebarMusicPlayer({
                   <button
                     type="button"
                     onClick={handleOpenMusicPage}
-                    className="mt-2 inline-flex items-center gap-1 rounded-md border border-hairline px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:text-theme hover:border-theme/40 transition-colors"
+                    className="mt-2 inline-flex items-center gap-1 rounded-md border border-hairline px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:text-theme hover:border-theme/40 whitespace-nowrap shrink-0 transition-colors"
                   >
                     <span>前往音廊发现曲目</span>
                   </button>
@@ -814,7 +814,7 @@ function SidebarContent({
               }`}
             >
               <HairlineIcon name={resolveHairlineIconName(item.id)} size={18} strokeWidth={1.45} />
-              {!isCompact ? <span className="truncate">{item.label}</span> : null}
+              {!isCompact ? <span className="truncate whitespace-nowrap">{item.label}</span> : null}
             </Link>
           );
         })}
@@ -847,10 +847,10 @@ function SidebarContent({
         >
           <span className="flex items-center gap-2 min-w-0">
             <HairlineIcon name="search" size={15} strokeWidth={1.45} />
-            {!isCompact ? <span className="truncate">搜索</span> : null}
+            {!isCompact ? <span className="truncate whitespace-nowrap">搜索</span> : null}
           </span>
           {!isCompact ? (
-            <kbd className="text-[10px] font-mono text-ink-muted/80">{isMacPlatform ? "Cmd K" : "Ctrl K"}</kbd>
+            <kbd className="text-[10px] font-mono text-ink-muted/80 whitespace-nowrap shrink-0">{isMacPlatform ? "Cmd K" : "Ctrl K"}</kbd>
           ) : null}
         </button>
 
@@ -885,14 +885,14 @@ function SidebarContent({
                   title={mode.label}
                   aria-label={mode.label}
                   aria-pressed={active}
-                  className={`flex h-7 items-center justify-center gap-1 rounded-[5px] text-[11px] transition-colors ${
+                  className={`flex h-7 items-center justify-center gap-1 rounded-[5px] px-1 text-[11px] whitespace-nowrap shrink-0 transition-colors ${
                     active
                       ? "bg-surface text-theme font-semibold shadow-sm"
                       : "text-ink-muted hover:text-ink"
                   }`}
                 >
                   <HairlineIcon name={mode.icon} size={13} strokeWidth={1.45} />
-                  <span>{mode.label}</span>
+                  <span className="whitespace-nowrap">{mode.label}</span>
                 </button>
               );
             })}
@@ -906,33 +906,74 @@ function SidebarContent({
               isCompact ? "justify-center" : "justify-between gap-1 px-1.5 py-1 hover:bg-ink/[0.04]"
             } transition-colors`}
           >
-            <Link
-              href={profile.permission ? "/admin/dashboard" : "/profile"}
-              onClick={() => onNavigate?.()}
-              title={profile.name || "个人中心"}
-              className={`flex items-center min-w-0 ${isCompact ? "justify-center h-8 w-8" : "gap-2 flex-1 text-left"}`}
-            >
-              {profile.avatar ? (
-                <ImageWithFallback
-                  src={profile.avatar}
-                  alt={profile.name}
-                  fallbackText={profile.name}
-                  className="h-6 w-6 rounded-full shrink-0 ring-1 ring-hairline"
-                />
-              ) : (
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-theme/[0.12] text-theme">
-                  <HairlineIcon name="user" size={13} strokeWidth={1.5} />
-                </span>
-              )}
-              {!isCompact ? (
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-medium text-ink">{profile.name || "已登录"}</span>
-                  {profile.permission ? (
-                    <span className="block text-[10px] text-theme leading-tight">站点管理</span>
-                  ) : null}
-                </span>
-              ) : null}
-            </Link>
+            {profile.permission ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigate?.();
+                  window.dispatchEvent(
+                    new CustomEvent("rin:open-workbench", { detail: { section: "dashboard" } })
+                  );
+                }}
+                title={isCompact ? "打开工作台" : `${profile.name || "站长"} · 打开工作台`}
+                aria-label="打开统一工作台"
+                className={`flex items-center min-w-0 whitespace-nowrap ${
+                  isCompact ? "justify-center h-8 w-8 shrink-0" : "gap-2 flex-1 text-left"
+                }`}
+              >
+                {profile.avatar ? (
+                  <ImageWithFallback
+                    src={profile.avatar}
+                    alt={profile.name}
+                    fallbackText={profile.name}
+                    className="h-6 w-6 rounded-full shrink-0 ring-1 ring-hairline"
+                  />
+                ) : (
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-theme/[0.12] text-theme">
+                    <HairlineIcon name="user" size={13} strokeWidth={1.5} />
+                  </span>
+                )}
+                {!isCompact ? (
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate whitespace-nowrap text-xs font-medium text-ink">
+                      {profile.name || "已登录"}
+                    </span>
+                    <span className="block truncate whitespace-nowrap text-[10px] text-theme leading-tight">
+                      站点管理
+                    </span>
+                  </span>
+                ) : null}
+              </button>
+            ) : (
+              <Link
+                href="/profile"
+                onClick={() => onNavigate?.()}
+                title={profile.name || "个人中心"}
+                className={`flex items-center min-w-0 whitespace-nowrap ${
+                  isCompact ? "justify-center h-8 w-8 shrink-0" : "gap-2 flex-1 text-left"
+                }`}
+              >
+                {profile.avatar ? (
+                  <ImageWithFallback
+                    src={profile.avatar}
+                    alt={profile.name}
+                    fallbackText={profile.name}
+                    className="h-6 w-6 rounded-full shrink-0 ring-1 ring-hairline"
+                  />
+                ) : (
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-theme/[0.12] text-theme">
+                    <HairlineIcon name="user" size={13} strokeWidth={1.5} />
+                  </span>
+                )}
+                {!isCompact ? (
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate whitespace-nowrap text-xs font-medium text-ink">
+                      {profile.name || "已登录"}
+                    </span>
+                  </span>
+                ) : null}
+              </Link>
+            )}
             {!isCompact ? (
               <button
                 type="button"
@@ -951,12 +992,12 @@ function SidebarContent({
             onClick={() => onNavigate?.()}
             title="登录"
             aria-label="登录"
-            className={`w-full flex items-center h-8 rounded-[7px] text-[13px] font-medium text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors ${
+            className={`w-full flex items-center h-8 rounded-[7px] text-[13px] font-medium text-ink-muted hover:text-ink hover:bg-ink/[0.06] whitespace-nowrap transition-colors ${
               isCompact ? "justify-center px-0" : "gap-2.5 px-2.5"
             }`}
           >
             <HairlineIcon name="user" size={16} strokeWidth={1.45} />
-            {!isCompact ? <span className="truncate">登录</span> : null}
+            {!isCompact ? <span className="truncate whitespace-nowrap">登录</span> : null}
           </Link>
         )}
       </div>

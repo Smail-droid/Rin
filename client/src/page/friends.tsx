@@ -1060,7 +1060,7 @@ export function FriendsPage() {
                                 type="button"
                                 onClick={handleBatchRefreshAll}
                                 disabled={isBatchRefreshing}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-muted-rgb))] hover:border-theme/45 hover:text-theme transition cursor-pointer disabled:opacity-50"
+                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface text-ink-muted hover:border-theme/45 hover:text-theme transition cursor-pointer disabled:opacity-50"
                                 title={isBatchRefreshing ? `刷新中 (${batchProgress?.current}/${batchProgress?.total})` : t("friends.refresh_data", { defaultValue: "刷新友链数据" })}
                                 aria-label={t("friends.refresh_data", { defaultValue: "刷新友链数据" })}
                             >
@@ -1070,9 +1070,9 @@ export function FriendsPage() {
                         <button
                             type="button"
                             onClick={() => setIsAddModalOpen(true)}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-theme px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover transition active:scale-95 cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-theme px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover transition active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
                         >
-                            <i className="ri-add-line text-sm" />
+                            <i className="ri-add-line text-sm shrink-0" />
                             <span>
                                 {profile?.permission
                                     ? t("friends.add_site", { defaultValue: "收录星标站点" })
@@ -1086,7 +1086,7 @@ export function FriendsPage() {
             {/* 单行控制工具栏：左侧分类筛选，右侧搜索 + 三态视图切换 */}
             <div
                 data-friends-toolbar="true"
-                className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-5 mb-6 border-b border-[rgb(var(--rin-hairline-rgb)/0.8)]"
+                className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-5 mb-6 border-b border-hairline/80"
             >
                 {/* 左侧：分类 Tab 胶囊与自定义管理 */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none min-w-0">
@@ -1097,10 +1097,10 @@ export function FriendsPage() {
                                 key={cat}
                                 type="button"
                                 onClick={() => setActiveCategory(cat)}
-                                className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                                className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                                     isActive
                                         ? "bg-theme text-white shadow-sm font-semibold"
-                                        : "border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:border-theme/40"
+                                        : "border border-hairline bg-surface text-ink-muted hover:text-theme hover:border-theme/40"
                                 }`}
                             >
                                 {cat}
@@ -1112,7 +1112,7 @@ export function FriendsPage() {
                         <button
                             type="button"
                             onClick={() => setIsManageCategoriesOpen(true)}
-                            className="px-2.5 py-1.5 rounded-full border border-dashed border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:border-theme/45 text-xs font-medium transition flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
+                            className="px-2.5 py-1.5 rounded-full border border-dashed border-hairline bg-surface text-ink-muted hover:text-theme hover:border-theme/45 text-xs font-medium transition inline-flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
                             title="自定义新增、重命名或重排全站星廊分类"
                         >
                             <span>+ 管理分类</span>
@@ -1120,22 +1120,22 @@ export function FriendsPage() {
                     ) : null}
                 </div>
 
-                {/* 右侧单行紧凑组：搜索 + 横版名片/画廊卡/书签行 */}
-                <div className="flex items-center gap-2.5 shrink-0 flex-nowrap">
-                    <div className="relative flex-1 sm:flex-initial w-40 sm:w-52 min-w-0">
-                        <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--rin-ink-muted-rgb))] text-xs pointer-events-none" />
+                {/* 右侧紧凑组：搜索 + 三态视图切换（横版名片 / 画廊卡 / 书签行） */}
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 shrink-0">
+                    <div className="relative flex-1 min-w-[150px] sm:flex-initial sm:w-52">
+                        <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
                         <input
                             type="text"
                             value={searchKeyword}
                             onChange={(e) => setSearchKeyword(e.target.value)}
                             placeholder="搜索友邻名称或网址..."
-                            className="w-full pl-8 pr-7 py-1.5 rounded-full text-xs bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] border border-[rgb(var(--rin-hairline-rgb))] focus:outline-none focus:border-theme/55 transition placeholder:text-[rgb(var(--rin-ink-muted-rgb))]"
+                            className="w-full pl-8 pr-7 py-1.5 rounded-full text-xs bg-surface text-ink border border-hairline focus:outline-none focus:border-theme/55 transition placeholder:text-ink-muted"
                         />
                         {searchKeyword ? (
                             <button
                                 type="button"
                                 onClick={() => setSearchKeyword("")}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))] cursor-pointer"
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer shrink-0"
                                 aria-label="清空搜索"
                             >
                                 <i className="ri-close-circle-line text-xs" />
@@ -1149,23 +1149,23 @@ export function FriendsPage() {
                         className="inline-flex items-center bg-ink/[0.05] p-0.5 rounded-lg border border-hairline/70 shrink-0"
                     >
                         {[
-                            { id: "card" as const, label: "横版名片", icon: "ri-layout-grid-line" },
-                            { id: "polaroid" as const, label: "画廊卡", icon: "ri-polaroid-line" },
-                            { id: "compact" as const, label: "书签行", icon: "ri-list-check-2" },
+                            { id: "card" as const, label: "横版名片", desc: "精致商务名片", icon: "ri-layout-grid-line" },
+                            { id: "polaroid" as const, label: "画廊卡", desc: "视觉展览琉璃卡", icon: "ri-polaroid-line" },
+                            { id: "compact" as const, label: "书签行", desc: "极简刊物名录", icon: "ri-list-check-2" },
                         ].map((modeOpt) => (
                             <button
                                 key={modeOpt.id}
                                 type="button"
                                 aria-pressed={viewStyle === modeOpt.id}
                                 onClick={() => handleViewStyleChange(modeOpt.id)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                                     viewStyle === modeOpt.id
                                         ? "bg-surface text-ink shadow-sm font-semibold"
                                         : "text-ink-muted hover:text-ink"
                                 }`}
-                                title={modeOpt.label}
+                                title={`${modeOpt.label} · ${modeOpt.desc}`}
                             >
-                                <i className={`${modeOpt.icon} text-xs hidden sm:inline`} />
+                                <i className={`${modeOpt.icon} text-xs hidden sm:inline shrink-0`} />
                                 <span>{modeOpt.label}</span>
                             </button>
                         ))}
@@ -1176,18 +1176,18 @@ export function FriendsPage() {
             {/* 管理员待审批提示条 */}
             {profile?.permission && pendingFriends.length > 0 ? (
                 <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 text-xs font-medium">
-                        <i className="ri-time-line text-base" />
+                    <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 text-xs font-medium min-w-0">
+                        <i className="ri-time-line text-base shrink-0" />
                         <span>有 {pendingFriends.length} 条待审核的友链申请等待处理</span>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                         {pendingFriends.map((p) => (
-                            <div key={p.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[rgb(var(--rin-surface-rgb))] border border-amber-500/30 text-xs">
+                            <div key={p.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface border border-amber-500/30 text-xs whitespace-nowrap shrink-0">
                                 <span className="font-medium truncate max-w-[120px]">{p.name}</span>
                                 <button
                                     type="button"
                                     onClick={() => handleApprove(p.id)}
-                                    className="inline-flex items-center justify-center text-emerald-600 hover:text-emerald-700 font-bold ml-1 cursor-pointer"
+                                    className="inline-flex items-center justify-center text-emerald-600 hover:text-emerald-700 font-bold ml-1 cursor-pointer shrink-0"
                                     title="通过审核"
                                     aria-label={`通过 ${p.name} 的友链申请`}
                                 >
@@ -1196,7 +1196,7 @@ export function FriendsPage() {
                                 <button
                                     type="button"
                                     onClick={() => handleReject(p.id)}
-                                    className="inline-flex items-center justify-center text-rose-500 hover:text-rose-600 font-bold ml-1 cursor-pointer"
+                                    className="inline-flex items-center justify-center text-rose-500 hover:text-rose-600 font-bold ml-1 cursor-pointer shrink-0"
                                     title="拒绝申请"
                                     aria-label={`拒绝 ${p.name} 的友链申请`}
                                 >
@@ -1208,7 +1208,7 @@ export function FriendsPage() {
                 </div>
             ) : null}
 
-            {/* 核心内容区：按视图风格流体排布 */}
+            {/* 核心内容区：按三态视图风格流体排布 */}
             {status === "loading" && allFriends.length === 0 ? (
                 <div className="py-20 flex justify-center">
                     <Waiting />
@@ -1216,10 +1216,13 @@ export function FriendsPage() {
             ) : filteredFriends.length === 0 ? (
                 <div className="py-24 text-center">
                     <i className="ri-inbox-line text-4xl text-neutral-300 dark:text-neutral-600" />
-                    <p className="mt-3 text-sm text-[rgb(var(--rin-ink-muted-rgb))]">暂无匹配的友链或星标站点</p>
+                    <p className="mt-3 text-sm text-ink-muted">暂无匹配的友链或星标站点</p>
                 </div>
             ) : viewStyle === "compact" ? (
-                <div className="flex flex-col gap-2">
+                <div
+                    data-friend-view="compact"
+                    className="max-w-5xl mx-auto rounded-xl border border-hairline bg-surface divide-y divide-hairline overflow-hidden"
+                >
                     {filteredFriends.map((friend, idx) => (
                         <CompactFriendRow
                             key={friend.id}
@@ -1238,7 +1241,10 @@ export function FriendsPage() {
                     ))}
                 </div>
             ) : viewStyle === "polaroid" ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-start">
+                <div
+                    data-friend-view="polaroid"
+                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start"
+                >
                     {filteredFriends.map((friend, idx) => (
                         <PolaroidFriendCard
                             key={friend.id}
@@ -1257,7 +1263,10 @@ export function FriendsPage() {
                     ))}
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 items-start">
+                <div
+                    data-friend-view="card"
+                    className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-start"
+                >
                     {filteredFriends.map((friend, idx) => (
                         <FriendCard
                             key={friend.id}
@@ -1307,20 +1316,20 @@ export function FriendsPage() {
                     {/* 1. 站点链接与快速嗅探 */}
                     <div>
                         <label className="block text-neutral-500 mb-1">站点链接 (必填)</label>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                             <input
                                 type="url"
                                 required
                                 value={formUrl}
                                 onChange={(e) => setFormUrl(e.target.value)}
                                 placeholder="https://example.com"
-                                className="flex-1 px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.03] border border-black/10 dark:border-white/10 focus:outline-none focus:border-theme/40 text-xs"
+                                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.03] border border-black/10 dark:border-white/10 focus:outline-none focus:border-theme/40 text-xs"
                             />
                             <button
                                 type="button"
                                 onClick={handleSniffUrl}
                                 disabled={isSniffing || !formUrl}
-                                className="px-3 py-2 rounded-xl bg-theme/10 hover:bg-theme/20 text-theme font-medium whitespace-nowrap transition cursor-pointer disabled:opacity-50"
+                                className="px-3 py-2 rounded-xl bg-theme/10 hover:bg-theme/20 text-theme font-medium whitespace-nowrap shrink-0 transition cursor-pointer disabled:opacity-50"
                             >
                                 {isSniffing ? "嗅探中..." : "自动嗅探"}
                             </button>
@@ -1328,7 +1337,7 @@ export function FriendsPage() {
                     </div>
 
                     {/* 2. 站点名称与分类 */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label className="block text-neutral-500 mb-1">站点名称 (必填)</label>
                             <input
@@ -1356,28 +1365,28 @@ export function FriendsPage() {
 
                     {/* 3. 来源空间 (NodeSeek 坛友识别) */}
                     <div>
-                        <div className="flex items-center justify-between mb-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                             <label className="text-neutral-500">NodeSeek 空间或数字 UID (选填)</label>
                             {extractBtnFeedback && (
-                                <span className="inline-flex items-center gap-0.5 text-[11px] text-emerald-600 font-bold animate-fade-in">
+                                <span className="inline-flex items-center gap-0.5 text-[11px] text-emerald-600 font-bold animate-fade-in whitespace-nowrap shrink-0">
                                     <i className="ri-check-line text-xs" />
                                     <span>{extractBtnFeedback}</span>
                                 </span>
                             )}
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                             <input
                                 type="text"
                                 value={sourceAvatarUrl}
                                 onChange={(e) => handleSourceAvatarInputChange(e.target.value)}
                                 placeholder="输入数字 UID (如 38057) 或空间主页"
-                                className="flex-1 px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.03] border border-black/10 dark:border-white/10 focus:outline-none focus:border-theme/40 text-xs font-mono"
+                                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.03] border border-black/10 dark:border-white/10 focus:outline-none focus:border-theme/40 text-xs font-mono"
                             />
                             <button
                                 type="button"
                                 onClick={() => handleExtractSourceAvatar()}
                                 disabled={isExtractingAvatar || !sourceAvatarUrl}
-                                className="px-3 py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 font-medium whitespace-nowrap transition cursor-pointer disabled:opacity-50"
+                                className="px-3 py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 font-medium whitespace-nowrap shrink-0 transition cursor-pointer disabled:opacity-50"
                             >
                                 {isExtractingAvatar ? "识别中..." : "提取资产"}
                             </button>
@@ -1386,15 +1395,15 @@ export function FriendsPage() {
 
                     {/* 4. 站点简介与 AI 精炼 */}
                     <div>
-                        <div className="flex items-center justify-between mb-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                             <label className="text-neutral-500">站点简介（支持完整展示）</label>
                             <button
                                 type="button"
                                 onClick={handleRefineDesc}
                                 disabled={isRefiningDesc}
-                                className="text-[11px] text-theme hover:underline flex items-center gap-0.5 cursor-pointer"
+                                className="text-[11px] text-theme hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0"
                             >
-                                <i className="ri-magic-line text-xs" />
+                                <i className="ri-magic-line text-xs shrink-0" />
                                 <span>{isRefiningDesc ? "提炼中..." : "AI 智能精炼"}</span>
                             </button>
                         </div>
@@ -1404,21 +1413,21 @@ export function FriendsPage() {
                             value={formDesc}
                             onChange={(e) => setFormDesc(e.target.value)}
                             placeholder="站点简介（支持完整展示）"
-                            className="w-full px-3 py-2 rounded-xl bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] border border-[rgb(var(--rin-hairline-rgb))] focus:outline-none focus:border-theme/45 text-xs resize-none"
+                            className="w-full px-3 py-2 rounded-xl bg-surface text-ink border border-hairline focus:outline-none focus:border-theme/45 text-xs resize-none"
                         />
                     </div>
 
                     {/* 5. 头像 URL 与头像展示模式 */}
                     <div>
                         <label className="block text-neutral-500 mb-1">头像图标 URL (必填)</label>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                             <input
                                 type="url"
                                 required
                                 value={formAvatar}
                                 onChange={(e) => setFormAvatar(e.target.value)}
                                 placeholder="https://example.com/avatar.png"
-                                className="flex-1 px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.03] border border-black/10 dark:border-white/10 focus:outline-none focus:border-theme/40 text-xs"
+                                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.03] border border-black/10 dark:border-white/10 focus:outline-none focus:border-theme/40 text-xs"
                             />
                             {formAvatar && (
                                 <ImageWithFallback
@@ -1429,9 +1438,9 @@ export function FriendsPage() {
                             )}
                         </div>
                         {nsAvatarUrl && siteFaviconUrl && (
-                            <div className="flex items-center gap-3 mt-2 text-[11px] text-neutral-500">
-                                <span>展示模式:</span>
-                                <label className="inline-flex items-center gap-1 cursor-pointer">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2 text-[11px] text-neutral-500">
+                                <span className="whitespace-nowrap shrink-0">展示模式:</span>
+                                <label className="inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0">
                                     <input
                                         type="radio"
                                         name="avatar_mode"
@@ -1440,7 +1449,7 @@ export function FriendsPage() {
                                     />
                                     <span>子母双图融合</span>
                                 </label>
-                                <label className="inline-flex items-center gap-1 cursor-pointer">
+                                <label className="inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0">
                                     <input
                                         type="radio"
                                         name="avatar_mode"
@@ -1449,7 +1458,7 @@ export function FriendsPage() {
                                     />
                                     <span>仅站点Logo</span>
                                 </label>
-                                <label className="inline-flex items-center gap-1 cursor-pointer">
+                                <label className="inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0">
                                     <input
                                         type="radio"
                                         name="avatar_mode"
@@ -1466,14 +1475,14 @@ export function FriendsPage() {
                         <button
                             type="button"
                             onClick={() => setIsAddModalOpen(false)}
-                            className="px-4 py-2 rounded-xl bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-400 hover:bg-black/10 transition cursor-pointer"
+                            className="px-4 py-2 rounded-xl bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-400 hover:bg-black/10 transition cursor-pointer whitespace-nowrap shrink-0"
                         >
                             取消
                         </button>
                         <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="px-5 py-2 rounded-xl bg-theme text-white font-medium hover:opacity-90 transition shadow-sm cursor-pointer disabled:opacity-50"
+                            className="px-5 py-2 rounded-xl bg-theme text-white font-medium hover:opacity-90 transition shadow-sm cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                         >
                             {isSubmitting ? "正在提交..." : profile?.permission ? "立即收录" : "提交申请"}
                         </button>
@@ -1761,20 +1770,32 @@ function useFriendNsRefresh(
     };
 }
 
-function NodeSeekMetaInline({ uid, nsData }: { uid: string | null; nsData?: NodeSeekUserData }) {
+function NodeSeekMetaInline({
+    uid,
+    nsData,
+    centered = false,
+}: {
+    uid: string | null;
+    nsData?: NodeSeekUserData;
+    centered?: boolean;
+}) {
     if (!uid && !nsData) return null;
     const hasLeadingUid = Boolean(uid);
     const hasRank = nsData?.rank !== undefined;
     const hasCoin = nsData?.coin !== undefined;
     const hasDays = nsData?.days !== undefined;
     return (
-        <div className="flex items-center gap-1.5 min-w-0 truncate text-[11px] font-mono text-[rgb(var(--rin-ink-muted-rgb))]">
+        <div
+            className={`flex items-center flex-wrap gap-x-1.5 gap-y-0.5 min-w-0 text-[11px] font-mono text-ink-muted ${
+                centered ? "justify-center" : ""
+            }`}
+        >
             {uid ? (
                 <a
                     href={`https://www.nodeseek.com/space/${uid}#/general`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center text-theme/90 hover:text-theme font-semibold transition shrink-0"
+                    className="inline-flex items-center text-theme/90 hover:text-theme font-semibold transition whitespace-nowrap shrink-0"
                     title="直达 NodeSeek 个人空间"
                 >
                     NS #{uid}
@@ -1783,8 +1804,8 @@ function NodeSeekMetaInline({ uid, nsData }: { uid: string | null; nsData?: Node
             {hasRank ? (
                 <>
                     {hasLeadingUid ? <span aria-hidden="true">·</span> : null}
-                    <span className="inline-flex items-center gap-0.5 text-[rgb(var(--rin-ink-rgb))] shrink-0">
-                        <DiamondRankSvg className="w-2.5 h-2.5 text-amber-500" />
+                    <span className="inline-flex items-center gap-0.5 text-ink whitespace-nowrap shrink-0">
+                        <DiamondRankSvg className="w-2.5 h-2.5 text-amber-500 shrink-0" />
                         <span>Lv.{nsData?.rank}</span>
                     </span>
                 </>
@@ -1792,8 +1813,8 @@ function NodeSeekMetaInline({ uid, nsData }: { uid: string | null; nsData?: Node
             {hasCoin ? (
                 <>
                     {(hasLeadingUid || hasRank) ? <span aria-hidden="true">·</span> : null}
-                    <span className="inline-flex items-center gap-0.5 shrink-0" title="鸡腿资产">
-                        <i className="ri-copper-coin-line text-amber-500 text-xs" />
+                    <span className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0" title="鸡腿资产">
+                        <i className="ri-copper-coin-line text-amber-500 text-xs shrink-0" />
                         <span>{nsData?.coin}</span>
                     </span>
                 </>
@@ -1801,8 +1822,8 @@ function NodeSeekMetaInline({ uid, nsData }: { uid: string | null; nsData?: Node
             {hasDays ? (
                 <>
                     {(hasLeadingUid || hasRank || hasCoin) ? <span aria-hidden="true">·</span> : null}
-                    <span className="inline-flex items-center gap-0.5 shrink-0" title="加入天数">
-                        <i className="ri-time-line text-sky-500 text-xs" />
+                    <span className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0" title="加入天数">
+                        <i className="ri-time-line text-sky-500 text-xs shrink-0" />
                         <span>{nsData?.days} 天</span>
                     </span>
                 </>
@@ -1811,9 +1832,141 @@ function NodeSeekMetaInline({ uid, nsData }: { uid: string | null; nsData?: Node
     );
 }
 
-// 风格 1: 横版精致名片卡 (Horizontal Namecard)
+// 右上角克制序号徽章 + 管理员点击原地改序输入框（不占用任何独立底部行）
+function FriendOrderBadge({
+    friend,
+    index,
+    displayName,
+    canEdit,
+    onReorder,
+    variant = "inline",
+}: {
+    friend: FriendItem;
+    index: number;
+    displayName: string;
+    canEdit: boolean;
+    onReorder?: (friendId: number, newSortOrder: number) => void;
+    variant?: "inline" | "glass";
+}) {
+    const [isEditing, setIsEditing] = useState(false);
+    const [draft, setDraft] = useState(() => String(friend.sort_order ?? 0));
+    const inputRef = useRef<HTMLInputElement | null>(null);
+    const committedRef = useRef(false);
+
+    const displayOrder = friend.sort_order != null && friend.sort_order !== 0 ? friend.sort_order : index + 1;
+
+    useEffect(() => {
+        if (!isEditing) {
+            setDraft(String(friend.sort_order ?? 0));
+        }
+    }, [friend.sort_order, isEditing]);
+
+    useEffect(() => {
+        if (isEditing && inputRef.current) {
+            inputRef.current.focus();
+            inputRef.current.select();
+        }
+    }, [isEditing]);
+
+    const commitOrder = (overrideValue?: string) => {
+        if (committedRef.current) return;
+        committedRef.current = true;
+        const val = parseInt((overrideValue ?? draft).trim(), 10);
+        setIsEditing(false);
+        if (!isNaN(val) && val !== (friend.sort_order ?? 0) && onReorder) {
+            onReorder(friend.id, val);
+        }
+    };
+
+    const cancelEdit = () => {
+        committedRef.current = true;
+        setDraft(String(friend.sort_order ?? 0));
+        setIsEditing(false);
+    };
+
+    if (!canEdit || !onReorder) {
+        return (
+            <span
+                data-friend-order-badge="true"
+                className={
+                    variant === "glass"
+                        ? "inline-flex items-center px-2 h-6 rounded-full bg-surface/80 backdrop-blur-md border border-hairline/75 text-[11px] font-mono text-ink-muted/85 whitespace-nowrap shrink-0 tabular-nums shadow-sm"
+                        : "text-[11px] font-mono text-ink-muted/75 whitespace-nowrap shrink-0 tabular-nums"
+                }
+            >
+                #{displayOrder}
+            </span>
+        );
+    }
+
+    if (isEditing) {
+        return (
+            <span
+                data-friend-order-badge="true"
+                onClick={(e) => e.stopPropagation()}
+                className={
+                    variant === "glass"
+                        ? "inline-flex items-center gap-0.5 pl-2 pr-1 h-6 rounded-full bg-surface border border-theme/55 text-[11px] font-mono text-ink-muted whitespace-nowrap shrink-0"
+                        : "inline-flex items-center gap-0.5 text-[11px] font-mono text-ink-muted whitespace-nowrap shrink-0"
+                }
+            >
+                <span aria-hidden="true">#</span>
+                <input
+                    ref={inputRef}
+                    type="number"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.key === "Enter") {
+                            e.preventDefault();
+                            commitOrder(e.currentTarget.value);
+                        } else if (e.key === "Escape") {
+                            e.preventDefault();
+                            cancelEdit();
+                        }
+                    }}
+                    onBlur={(e) => commitOrder(e.currentTarget.value)}
+                    className={
+                        variant === "glass"
+                            ? "w-11 h-5 text-center rounded bg-canvas border border-hairline focus:border-theme outline-none font-mono text-[11px] font-semibold text-ink tabular-nums"
+                            : "w-11 h-6 text-center rounded-md bg-canvas border border-theme/55 focus:border-theme outline-none font-mono text-[11px] font-semibold text-ink tabular-nums"
+                    }
+                    title="输入排序序号敲回车即时排序 (数字越小越靠前，0 为默认)"
+                    aria-label={`${displayName} 排序序号`}
+                />
+            </span>
+        );
+    }
+
+    return (
+        <button
+            type="button"
+            data-friend-order-badge="true"
+            onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                committedRef.current = false;
+                setDraft(String(friend.sort_order ?? 0));
+                setIsEditing(true);
+            }}
+            className={
+                variant === "glass"
+                    ? "inline-flex items-center px-2 h-6 rounded-full bg-surface/85 backdrop-blur-md border border-hairline/75 text-[11px] font-mono text-ink-muted hover:text-theme hover:border-theme/50 transition whitespace-nowrap shrink-0 cursor-pointer tabular-nums shadow-sm"
+                    : "inline-flex items-center px-1.5 h-5 rounded-md text-[11px] font-mono text-ink-muted/75 hover:text-theme hover:bg-theme/10 border border-transparent hover:border-theme/30 transition whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+            }
+            title="点击修改排序序号 (数字越小越靠前，0 为默认)"
+            aria-label={`调整 ${displayName} 排序序号，当前 #${displayOrder}`}
+        >
+            #{displayOrder}
+        </button>
+    );
+}
+
+// 模式 1: 横版名片 — 精致商务名片（默认）
 function FriendCard({
     friend,
+    index,
     categories,
     onEdit,
     onDelete,
@@ -1834,119 +1987,130 @@ function FriendCard({
     const cleanHost = friend.url.replace(/^https?:\/\//, "").replace(/\/+$/, "");
     const displayDesc = cleanDesc || "个人技术生活随想";
     const canExpandDesc = displayDesc.length > 68;
+    const hasNsData = Boolean(uid || nsData);
+    const isPending = friend.accepted === 0;
 
     return (
-        <article className="group relative p-3.5 rounded-2xl bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] shadow-sm hover:border-theme/40 hover:shadow-md transition-all duration-200 flex flex-col font-sans">
-            {/* 顶角悬浮管理微胶囊 */}
-            {profile?.permission ? (
-                <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity bg-[rgb(var(--rin-elevated-rgb))] p-0.5 rounded-xl border border-[rgb(var(--rin-hairline-rgb))] shadow-sm"
-                >
-                    {uid ? (
-                        <button
-                            type="button"
-                            onClick={handleQuickRefreshNs}
-                            disabled={isRefreshingNs}
-                            className="h-6 w-6 rounded-lg flex items-center justify-center text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 transition cursor-pointer"
-                            title={refreshNsDone ? "更正成功！" : "更正/同步坛友资产"}
-                            aria-label="更正或同步坛友资产"
-                        >
-                            <i className={`ri-refresh-line text-xs ${isRefreshingNs ? "animate-spin" : ""}`} />
-                        </button>
-                    ) : null}
-                    <button
-                        type="button"
-                        onClick={onEdit}
-                        className="h-6 w-6 rounded-lg flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
-                        title="编辑友链"
-                        aria-label={`编辑友链 ${displayName}`}
-                    >
-                        <i className="ri-edit-line text-xs" />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onDelete}
-                        className="h-6 w-6 rounded-lg flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
-                        title="删除友链"
-                        aria-label={`删除友链 ${displayName}`}
-                    >
-                        <i className="ri-delete-bin-line text-xs" />
-                    </button>
-                </div>
-            ) : null}
-
-            {/* 横版名片主体：左侧 48x48 图标 + 右侧信息 */}
+        <article className="group relative bg-surface border border-hairline rounded-xl p-4 hover:border-theme/45 transition-all duration-200 flex flex-col font-sans">
+            {/* 横版商务名片主体：左侧 48x48 图标 + 右侧信息 */}
             <div className="flex items-start gap-3.5 min-w-0">
-                {/* 左侧：48x48 圆角图标 + 柔和弥散主题光晕 + 可选子母双图角标 */}
+                {/* 左侧：48x48 清晰圆角图标 + 可选 NodeSeek 双图角标 */}
                 <div className="relative shrink-0 mt-0.5">
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -inset-1 rounded-2xl bg-gradient-to-br from-theme/20 via-theme-secondary/15 to-transparent blur-md opacity-70 group-hover:opacity-100 transition-opacity"
-                    />
                     <ImageWithFallback
                         src={sanitizeAvatarUrl(friend.avatar)}
                         alt={friend.name}
                         fallbackText={displayName}
-                        className="relative w-12 h-12 rounded-2xl object-cover border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm group-hover:scale-[1.03] transition-transform"
+                        className="w-12 h-12 rounded-xl object-cover border border-hairline bg-canvas group-hover:scale-[1.03] transition-transform"
                     />
                     {parsed.nsAvatar && parsed.siteAvatar && parsed.avatarMode === "dual" ? (
                         <ImageWithFallback
                             src={sanitizeAvatarUrl(parsed.nsAvatar)}
                             alt="NodeSeek"
                             fallbackText="N"
-                            className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full object-cover border-2 border-[rgb(var(--rin-surface-rgb))] shadow-sm"
+                            className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full object-cover border-2 border-surface shadow-sm"
                             title="NodeSeek 坛友认证"
                         />
                     ) : null}
                 </div>
 
-                {/* 右侧：顶行站名+分类徽章 -> 域链接 -> 完整简介 */}
-                <div className="min-w-0 flex-1 space-y-1.5">
+                {/* 右侧：顶行站名 + 右上角 #N 与管理员轻控件 -> 分类/域名副行 -> 完整简介 */}
+                <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2 min-w-0">
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <a
-                                href={primaryUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="font-semibold text-sm text-[rgb(var(--rin-ink-rgb))] hover:text-theme transition truncate"
-                                title={displayName}
-                            >
-                                {displayName}
-                            </a>
-                            {profile?.permission && categories && onMoveCategory ? (
-                                <select
-                                    value={category}
-                                    onChange={(e) => onMoveCategory(friend, e.target.value)}
-                                    className="text-[11px] px-2 py-0.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-muted-rgb))] outline-none cursor-pointer hover:border-theme/45 hover:text-theme shrink-0"
-                                    title="点击直接切换此友链分类"
-                                >
-                                    {categories.map((c) => (
-                                        <option key={c} value={c}>{c}</option>
-                                    ))}
-                                </select>
-                            ) : (
-                                <span className="text-[11px] px-2 py-0.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb))] text-[rgb(var(--rin-ink-muted-rgb))] shrink-0 whitespace-nowrap">
-                                    {category}
-                                </span>
-                            )}
+                        <a
+                            href={primaryUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-semibold text-sm text-ink hover:text-theme transition truncate min-w-0 flex-1"
+                            title={displayName}
+                        >
+                            {displayName}
+                        </a>
+
+                        {/* 右上角：管理员悬浮图标操作 + 序号徽章/原地改序（零额外行） */}
+                        <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="relative flex items-center gap-1 shrink-0"
+                        >
+                            {profile?.permission ? (
+                                <div className="flex items-center gap-0.5 sm:absolute sm:right-full sm:mr-1 sm:top-1/2 sm:-translate-y-1/2 sm:z-20 sm:bg-surface sm:border sm:border-hairline sm:rounded-lg sm:px-0.5 sm:py-0.5 sm:shadow-sm sm:opacity-0 sm:pointer-events-none sm:group-hover:opacity-100 sm:group-hover:pointer-events-auto sm:focus-within:opacity-100 sm:focus-within:pointer-events-auto transition-opacity">
+                                    {uid ? (
+                                        <button
+                                            type="button"
+                                            onClick={handleQuickRefreshNs}
+                                            disabled={isRefreshingNs}
+                                            className="h-6 w-6 rounded-md inline-flex items-center justify-center text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 transition cursor-pointer shrink-0"
+                                            title={refreshNsDone ? "更正成功！" : "更正/同步坛友资产"}
+                                            aria-label="更正或同步坛友资产"
+                                        >
+                                            <i className={`ri-refresh-line text-xs ${isRefreshingNs ? "animate-spin" : ""}`} />
+                                        </button>
+                                    ) : null}
+                                    <button
+                                        type="button"
+                                        onClick={onEdit}
+                                        className="h-6 w-6 rounded-md inline-flex items-center justify-center text-ink-muted hover:text-theme hover:bg-theme/10 transition cursor-pointer shrink-0"
+                                        title="编辑友链"
+                                        aria-label={`编辑友链 ${displayName}`}
+                                    >
+                                        <i className="ri-edit-line text-xs" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={onDelete}
+                                        className="h-6 w-6 rounded-md inline-flex items-center justify-center text-ink-muted hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
+                                        title="删除友链"
+                                        aria-label={`删除友链 ${displayName}`}
+                                    >
+                                        <i className="ri-delete-bin-line text-xs" />
+                                    </button>
+                                </div>
+                            ) : null}
+
+                            <FriendOrderBadge
+                                friend={friend}
+                                index={index}
+                                displayName={displayName}
+                                canEdit={Boolean(profile?.permission && onReorder)}
+                                onReorder={onReorder}
+                            />
                         </div>
                     </div>
 
-                    <a
-                        href={safeHttpUrl(friend.url)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-0.5 max-w-full text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme transition font-mono"
-                    >
-                        <span className="truncate">{cleanHost}</span>
-                        <i className="ri-arrow-right-up-line text-[11px] shrink-0" aria-hidden="true" />
-                    </a>
+                    {/* 副行：克制分类标签 + 等宽主机域名 */}
+                    <div className="mt-1 flex items-center flex-wrap gap-x-2 gap-y-1 min-w-0">
+                        {profile?.permission && categories && onMoveCategory ? (
+                            <select
+                                value={category}
+                                onChange={(e) => onMoveCategory(friend, e.target.value)}
+                                className="text-[11px] px-2 py-0.5 rounded-md border border-hairline bg-canvas text-ink-muted outline-none cursor-pointer hover:border-theme/45 hover:text-theme whitespace-nowrap shrink-0"
+                                title="点击直接切换此友链分类"
+                            >
+                                {categories.map((c) => (
+                                    <option key={c} value={c}>{c}</option>
+                                ))}
+                            </select>
+                        ) : (
+                            <span className="text-[11px] px-2 py-0.5 rounded-md border border-hairline bg-canvas text-ink-muted whitespace-nowrap shrink-0">
+                                {category}
+                            </span>
+                        )}
 
-                    <div className="pt-0.5">
+                        <a
+                            href={safeHttpUrl(friend.url)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-0.5 min-w-0 max-w-full text-[11px] text-ink-muted/80 hover:text-theme transition font-mono"
+                        >
+                            <span className="truncate">{cleanHost}</span>
+                            <i className="ri-arrow-right-up-line text-[11px] shrink-0" aria-hidden="true" />
+                        </a>
+                    </div>
+
+                    {/* 完整可读简介：三行截断 + 平滑展开 */}
+                    <div className="mt-2">
                         <p
                             onClick={() => canExpandDesc && setIsDescExpanded((prev) => !prev)}
-                            className={`text-xs text-[rgb(var(--rin-ink-muted-rgb))] leading-relaxed ${
+                            className={`text-xs text-ink-muted leading-relaxed ${
                                 isDescExpanded ? "" : "line-clamp-3"
                             } ${canExpandDesc ? "cursor-pointer" : ""}`}
                         >
@@ -1956,7 +2120,7 @@ function FriendCard({
                             <button
                                 type="button"
                                 onClick={() => setIsDescExpanded((prev) => !prev)}
-                                className="mt-0.5 text-[11px] text-theme/85 hover:text-theme hover:underline cursor-pointer"
+                                className="mt-0.5 text-[11px] text-theme/85 hover:text-theme hover:underline cursor-pointer whitespace-nowrap shrink-0"
                             >
                                 {isDescExpanded ? "收起简介" : "展开全部"}
                             </button>
@@ -1965,197 +2129,47 @@ function FriendCard({
                 </div>
             </div>
 
-            {/* 底部发丝分隔线：单行紧凑 NodeSeek 元信息 + 待审/管理员排序 */}
-            {(uid || nsData || friend.accepted === 0 || (profile?.permission && onReorder)) ? (
-                <div className="mt-2.5 pt-2 border-t border-[rgb(var(--rin-hairline-rgb)/0.65)] flex items-center justify-between gap-2">
+            {/* 可选底部紧凑信息行：仅在存在 NodeSeek 指标或待审核状态时渲染 */}
+            {(hasNsData || isPending) ? (
+                <div
+                    data-friend-card-footer="true"
+                    className="mt-3 pt-2.5 border-t border-hairline/70 flex items-center justify-between gap-2 flex-wrap"
+                >
                     <NodeSeekMetaInline uid={uid} nsData={nsData} />
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                        {friend.accepted === 0 ? (
-                            <div className="flex items-center gap-1">
-                                <span className="px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 font-bold text-[10px]">
-                                    待审核
-                                </span>
-                                {profile?.permission ? (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={onApprove}
-                                            className="px-1.5 py-0.5 rounded-md bg-emerald-500 text-white font-bold text-[10px] hover:bg-emerald-600 transition cursor-pointer"
-                                        >
-                                            通过
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={onReject}
-                                            className="px-1.5 py-0.5 rounded-md bg-rose-500 text-white font-bold text-[10px] hover:bg-rose-600 transition cursor-pointer"
-                                        >
-                                            拒绝
-                                        </button>
-                                    </>
-                                ) : null}
-                            </div>
-                        ) : null}
-                        {profile?.permission && onReorder ? (
-                            <div className="flex items-center gap-0.5 font-mono text-[11px] text-[rgb(var(--rin-ink-muted-rgb))]">
-                                <span>#</span>
-                                <input
-                                    type="number"
-                                    defaultValue={friend.sort_order ?? 0}
-                                    key={`${friend.id}_${friend.sort_order}`}
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                            const val = parseInt(e.currentTarget.value, 10);
-                                            if (!isNaN(val)) onReorder(friend.id, val);
-                                        }
-                                    }}
-                                    onBlur={(e) => {
-                                        const val = parseInt(e.currentTarget.value, 10);
-                                        if (!isNaN(val) && val !== (friend.sort_order ?? 0)) onReorder(friend.id, val);
-                                    }}
-                                    className="w-9 text-center rounded bg-[rgb(var(--rin-canvas-rgb))] border border-[rgb(var(--rin-hairline-rgb))] hover:border-theme focus:border-theme outline-none text-[10px] font-mono font-bold py-0.5"
-                                    title="输入排序序号敲回车即时排序 (数字越小越靠前，0 为默认)"
-                                    aria-label={`${displayName} 排序序号`}
-                                />
-                            </div>
-                        ) : null}
-                    </div>
+                    {isPending ? (
+                        <div className="flex items-center gap-1 shrink-0 ml-auto">
+                            <span className="px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 font-bold text-[10px] whitespace-nowrap shrink-0">
+                                待审核
+                            </span>
+                            {profile?.permission ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={onApprove}
+                                        className="px-1.5 py-0.5 rounded-md bg-emerald-500 text-white font-bold text-[10px] hover:bg-emerald-600 transition cursor-pointer whitespace-nowrap shrink-0"
+                                    >
+                                        通过
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={onReject}
+                                        className="px-1.5 py-0.5 rounded-md bg-rose-500 text-white font-bold text-[10px] hover:bg-rose-600 transition cursor-pointer whitespace-nowrap shrink-0"
+                                    >
+                                        拒绝
+                                    </button>
+                                </>
+                            ) : null}
+                        </div>
+                    ) : null}
                 </div>
             ) : null}
         </article>
     );
 }
 
-// 风格 2: 高密单行书签行 (Compact List)
+// 模式 3: 书签行 — 极简刊物名录（单栏可扫读）
 function CompactFriendRow({
-    friend,
-    categories,
-    onEdit,
-    onDelete,
-    onApprove,
-    onReject,
-    onUpdate,
-    onError,
-    onMoveCategory,
-    onReorder,
-}: FriendCardProps) {
-    const profile = useContext(ProfileContext);
-    const parsed = parseFriendCategory(friend.desc, friend.url, friend.name, friend.avatar);
-    const { category, cleanDesc, spaceUrl } = parsed;
-    const { uid, isRefreshingNs, refreshNsDone, handleQuickRefreshNs } = useFriendNsRefresh(friend, parsed, onUpdate, onError);
-    const primaryUrl = safeHttpUrl(spaceUrl) || safeHttpUrl(friend.url);
-
-    return (
-        <div className="group flex items-center justify-between p-3 rounded-2xl bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] hover:border-theme/40 transition gap-3 text-xs font-sans">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-                <ImageWithFallback
-                    src={sanitizeAvatarUrl(friend.avatar)}
-                    alt={friend.name}
-                    fallbackText={friend.name}
-                    className="w-7 h-7 rounded-lg object-cover shrink-0 border border-[rgb(var(--rin-hairline-rgb))]"
-                />
-                {profile?.permission && categories && onMoveCategory ? (
-                    <select
-                        value={category}
-                        onChange={(e) => onMoveCategory(friend, e.target.value)}
-                        className="px-2 py-0.5 rounded-full bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] outline-none cursor-pointer hover:border-theme shrink-0"
-                        title="点击直接切换此友链分类"
-                    >
-                        {categories.map((c) => (
-                            <option key={c} value={c}>{c}</option>
-                        ))}
-                    </select>
-                ) : (
-                    <span className="px-2 py-0.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb))] text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] shrink-0">
-                        {category}
-                    </span>
-                )}
-                {profile?.permission && onReorder ? (
-                    <input
-                        type="number"
-                        defaultValue={friend.sort_order ?? 0}
-                        key={`${friend.id}_${friend.sort_order}`}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                                const val = parseInt(e.currentTarget.value, 10);
-                                if (!isNaN(val)) onReorder(friend.id, val);
-                            }
-                        }}
-                        onBlur={(e) => {
-                            const val = parseInt(e.currentTarget.value, 10);
-                            if (!isNaN(val) && val !== (friend.sort_order ?? 0)) onReorder(friend.id, val);
-                        }}
-                        className="w-9 text-center rounded bg-[rgb(var(--rin-canvas-rgb))] border border-[rgb(var(--rin-hairline-rgb))] hover:border-theme outline-none text-[10px] font-mono font-bold py-0.5 shrink-0"
-                        title="输入排序序号后敲回车立即换序 (数字越小越靠前，0 为默认)"
-                    />
-                ) : null}
-                <a
-                    href={primaryUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold t-primary hover:text-theme transition truncate shrink-0 max-w-[160px]"
-                >
-                    {friend.name}
-                </a>
-                <span className="text-[rgb(var(--rin-ink-muted-rgb))] truncate hidden sm:inline">
-                    {cleanDesc || "个人技术生活随想"}
-                </span>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-                {profile?.permission && uid && friend.accepted !== 0 ? (
-                    <button
-                        type="button"
-                        onClick={handleQuickRefreshNs}
-                        disabled={isRefreshingNs}
-                        className="text-[10px] text-purple-600 dark:text-purple-400 hover:underline px-1 py-0.5 rounded cursor-pointer"
-                        title="更正坛友资产"
-                    >
-                        {isRefreshingNs ? "更正中" : refreshNsDone ? (
-                            <span className="inline-flex items-center gap-0.5">
-                                <i className="ri-check-line text-xs" />
-                                <span>已更正</span>
-                            </span>
-                        ) : "更正"}
-                    </button>
-                ) : null}
-                <a
-                    href={safeHttpUrl(friend.url)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme p-1"
-                    title="访问站点"
-                    aria-label={`访问 ${friend.name}`}
-                >
-                    <i className="ri-external-link-line" />
-                </a>
-                {profile?.permission ? (
-                    <>
-                        {friend.accepted === 0 ? (
-                            <div className="flex items-center gap-1">
-                                <button type="button" onClick={onApprove} className="text-emerald-600 font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 cursor-pointer">
-                                    通过
-                                </button>
-                                <button type="button" onClick={onReject} className="text-amber-600 font-bold px-1.5 py-0.5 rounded bg-amber-500/10 cursor-pointer">
-                                    拒绝
-                                </button>
-                            </div>
-                        ) : null}
-                        <button type="button" onClick={onEdit} className="text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme p-1 cursor-pointer" title="编辑" aria-label={`编辑友链 ${friend.name}`}>
-                            <i className="ri-edit-line" />
-                        </button>
-                        <button type="button" onClick={onDelete} className="text-[rgb(var(--rin-ink-muted-rgb))] hover:text-rose-500 p-1 cursor-pointer" title="删除" aria-label={`删除友链 ${friend.name}`}>
-                            <i className="ri-delete-bin-line" />
-                        </button>
-                    </>
-                ) : null}
-            </div>
-        </div>
-    );
-}
-
-// 风格 3: 柔和渐变画廊纵卡 (Gallery Vertical Card)
-function PolaroidFriendCard({
     friend,
     index,
     categories,
@@ -2172,6 +2186,157 @@ function PolaroidFriendCard({
     const parsed = parseFriendCategory(friend.desc, friend.url, friend.name, friend.avatar);
     const { category, cleanDesc, spaceUrl } = parsed;
     const { uid, displayName, isRefreshingNs, refreshNsDone, handleQuickRefreshNs } = useFriendNsRefresh(friend, parsed, onUpdate, onError);
+    const primaryUrl = safeHttpUrl(spaceUrl) || safeHttpUrl(friend.url);
+    const cleanHost = friend.url.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+
+    return (
+        <div className="group px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-4 hover:bg-canvas/55 transition-colors text-xs font-sans">
+            {/* 左侧：30x30 图标 + 加粗站名 + 轻量等宽域名 + 单行截断简介 */}
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+                <ImageWithFallback
+                    src={sanitizeAvatarUrl(friend.avatar)}
+                    alt={friend.name}
+                    fallbackText={displayName}
+                    className="w-[30px] h-[30px] rounded-lg object-cover shrink-0 border border-hairline bg-canvas"
+                />
+                <a
+                    href={primaryUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-[13px] text-ink hover:text-theme transition whitespace-nowrap shrink-0 max-w-[160px] sm:max-w-[200px] truncate"
+                    title={displayName}
+                >
+                    {displayName}
+                </a>
+                <span className="hidden md:inline text-[11px] font-mono text-ink-muted/75 whitespace-nowrap shrink-0 max-w-[180px] truncate">
+                    {cleanHost}
+                </span>
+                <span className="hidden sm:inline min-w-0 truncate text-xs text-ink-muted">
+                    {cleanDesc || "个人技术生活随想"}
+                </span>
+            </div>
+
+            {/* 右侧：克制分类文字 + #N（管理员原地可编） + 外链跳转 + 管理图标 */}
+            <div className="flex items-center gap-2 shrink-0 ml-auto">
+                {profile?.permission && categories && onMoveCategory ? (
+                    <select
+                        value={category}
+                        onChange={(e) => onMoveCategory(friend, e.target.value)}
+                        className="px-2 py-0.5 rounded-md bg-canvas border border-hairline text-[11px] text-ink-muted outline-none cursor-pointer hover:border-theme/45 hover:text-theme whitespace-nowrap shrink-0"
+                        title="点击直接切换此友链分类"
+                    >
+                        {categories.map((c) => (
+                            <option key={c} value={c}>{c}</option>
+                        ))}
+                    </select>
+                ) : (
+                    <span className="text-[11px] text-ink-muted/85 whitespace-nowrap shrink-0">
+                        {category}
+                    </span>
+                )}
+
+                {friend.accepted === 0 ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 font-bold text-[10px] whitespace-nowrap shrink-0">
+                            待审核
+                        </span>
+                        {profile?.permission ? (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={onApprove}
+                                    className="text-emerald-600 font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 cursor-pointer whitespace-nowrap shrink-0"
+                                >
+                                    通过
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={onReject}
+                                    className="text-amber-600 font-bold px-1.5 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500/20 cursor-pointer whitespace-nowrap shrink-0"
+                                >
+                                    拒绝
+                                </button>
+                            </>
+                        ) : null}
+                    </div>
+                ) : null}
+
+                <FriendOrderBadge
+                    friend={friend}
+                    index={index}
+                    displayName={displayName}
+                    canEdit={Boolean(profile?.permission && onReorder)}
+                    onReorder={onReorder}
+                />
+
+                <a
+                    href={safeHttpUrl(friend.url)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center h-6 w-6 rounded-md text-ink-muted hover:text-theme hover:bg-theme/10 transition shrink-0"
+                    title="访问站点"
+                    aria-label={`访问 ${displayName}`}
+                >
+                    <i className="ri-external-link-line text-xs" />
+                </a>
+
+                {profile?.permission ? (
+                    <div className="flex items-center gap-0.5 shrink-0">
+                        {uid && friend.accepted !== 0 ? (
+                            <button
+                                type="button"
+                                onClick={handleQuickRefreshNs}
+                                disabled={isRefreshingNs}
+                                className="h-6 w-6 rounded-md inline-flex items-center justify-center text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 transition cursor-pointer shrink-0"
+                                title={refreshNsDone ? "更正成功！" : "更正/同步坛友资产"}
+                                aria-label="更正或同步坛友资产"
+                            >
+                                <i className={`ri-refresh-line text-xs ${isRefreshingNs ? "animate-spin" : ""}`} />
+                            </button>
+                        ) : null}
+                        <button
+                            type="button"
+                            onClick={onEdit}
+                            className="h-6 w-6 rounded-md inline-flex items-center justify-center text-ink-muted hover:text-theme hover:bg-theme/10 transition cursor-pointer shrink-0"
+                            title="编辑友链"
+                            aria-label={`编辑友链 ${displayName}`}
+                        >
+                            <i className="ri-edit-line text-xs" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={onDelete}
+                            className="h-6 w-6 rounded-md inline-flex items-center justify-center text-ink-muted hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
+                            title="删除友链"
+                            aria-label={`删除友链 ${displayName}`}
+                        >
+                            <i className="ri-delete-bin-line text-xs" />
+                        </button>
+                    </div>
+                ) : null}
+            </div>
+        </div>
+    );
+}
+
+// 模式 2: 画廊卡 — 视觉展览琉璃卡
+function PolaroidFriendCard({
+    friend,
+    index,
+    categories,
+    onEdit,
+    onDelete,
+    onApprove,
+    onReject,
+    onUpdate,
+    onError,
+    onMoveCategory,
+    onReorder,
+}: FriendCardProps) {
+    const profile = useContext(ProfileContext);
+    const parsed = parseFriendCategory(friend.desc, friend.url, friend.name, friend.avatar);
+    const { category, cleanDesc, spaceUrl, nsData } = parsed;
+    const { uid, displayName, isRefreshingNs, refreshNsDone, handleQuickRefreshNs } = useFriendNsRefresh(friend, parsed, onUpdate, onError);
     const [isDescExpanded, setIsDescExpanded] = useState(false);
 
     const primaryUrl = safeHttpUrl(spaceUrl) || safeHttpUrl(friend.url);
@@ -2179,95 +2344,123 @@ function PolaroidFriendCard({
     const cleanHost = friend.url.replace(/^https?:\/\//, "").replace(/\/+$/, "");
     const displayDesc = cleanDesc || "个人技术生活随想";
     const canExpandDesc = displayDesc.length > 68;
-    const tilt = index % 2 === 0 ? "hover:rotate-[0.6deg]" : "hover:-rotate-[0.6deg]";
+    const hasNsData = Boolean(uid || nsData);
+    const isPending = friend.accepted === 0;
 
     return (
-        <article className={`group relative pt-3.5 pb-3.5 px-3.5 sm:px-4 bg-[rgb(var(--rin-surface-rgb))] border border-[rgb(var(--rin-hairline-rgb))] shadow-sm hover:shadow-lg hover:border-theme/40 transition-all duration-300 rounded-2xl font-sans flex flex-col ${tilt}`}>
-            {/* 顶角悬浮管理微胶囊 */}
-            {profile?.permission ? (
+        <article className="group relative bg-surface border border-hairline rounded-xl overflow-hidden hover:border-theme/45 hover:shadow-md transition-all duration-300 flex flex-col font-sans">
+            {/* 顶部模糊头像浸染画布：右上角磨砂琉璃 #N 徽章 + 管理员轻控件 */}
+            <div
+                data-friend-gallery-banner="true"
+                className="h-20 relative overflow-hidden bg-gradient-to-br from-theme/15 via-theme-secondary/10 to-canvas border-b border-hairline/60 select-none"
+            >
+                {safeAvatar ? (
+                    <img
+                        src={safeAvatar}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                        }}
+                        className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-150 blur-2xl opacity-35 dark:opacity-25 saturate-150"
+                    />
+                ) : null}
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-surface/70 via-surface/15 to-transparent"
+                />
+
+                {/* 右上角磨砂琉璃区：悬浮管理操作 + #N 原地排序徽章 */}
                 <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity bg-[rgb(var(--rin-elevated-rgb))] p-0.5 rounded-lg border border-[rgb(var(--rin-hairline-rgb))] shadow-sm"
+                    className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1"
                 >
-                    {uid ? (
-                        <button
-                            type="button"
-                            onClick={handleQuickRefreshNs}
-                            disabled={isRefreshingNs}
-                            className="h-5 w-5 rounded flex items-center justify-center text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 transition cursor-pointer"
-                            title={refreshNsDone ? "更正成功！" : "更正/同步坛友资产"}
-                            aria-label="更正或同步坛友资产"
-                        >
-                            <i className={`ri-refresh-line text-xs ${isRefreshingNs ? "animate-spin" : ""}`} />
-                        </button>
+                    {profile?.permission ? (
+                        <div className="flex items-center gap-0.5 h-6 px-1 rounded-full bg-surface/85 backdrop-blur-md border border-hairline/75 shadow-sm sm:opacity-0 sm:pointer-events-none sm:group-hover:opacity-100 sm:group-hover:pointer-events-auto sm:focus-within:opacity-100 sm:focus-within:pointer-events-auto transition-opacity">
+                            {uid ? (
+                                <button
+                                    type="button"
+                                    onClick={handleQuickRefreshNs}
+                                    disabled={isRefreshingNs}
+                                    className="h-5 w-5 rounded-full inline-flex items-center justify-center text-purple-600 dark:text-purple-400 hover:bg-purple-500/15 transition cursor-pointer shrink-0"
+                                    title={refreshNsDone ? "更正成功！" : "更正/同步坛友资产"}
+                                    aria-label="更正或同步坛友资产"
+                                >
+                                    <i className={`ri-refresh-line text-[11px] ${isRefreshingNs ? "animate-spin" : ""}`} />
+                                </button>
+                            ) : null}
+                            <button
+                                type="button"
+                                onClick={onEdit}
+                                className="h-5 w-5 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-theme hover:bg-theme/10 transition cursor-pointer shrink-0"
+                                title="编辑友链"
+                                aria-label={`编辑友链 ${displayName}`}
+                            >
+                                <i className="ri-edit-line text-[11px]" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={onDelete}
+                                className="h-5 w-5 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
+                                title="删除友链"
+                                aria-label={`删除友链 ${displayName}`}
+                            >
+                                <i className="ri-delete-bin-line text-[11px]" />
+                            </button>
+                        </div>
                     ) : null}
-                    <button
-                        type="button"
-                        onClick={onEdit}
-                        className="h-5 w-5 rounded flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:text-theme hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
-                        title="编辑友链"
-                        aria-label={`编辑友链 ${displayName}`}
-                    >
-                        <i className="ri-edit-line text-xs" />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onDelete}
-                        className="h-5 w-5 rounded flex items-center justify-center text-[rgb(var(--rin-ink-muted-rgb))] hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
-                        title="删除友链"
-                        aria-label={`删除友链 ${displayName}`}
-                    >
-                        <i className="ri-delete-bin-line text-xs" />
-                    </button>
+
+                    <FriendOrderBadge
+                        friend={friend}
+                        index={index}
+                        displayName={displayName}
+                        canEdit={Boolean(profile?.permission && onReorder)}
+                        onReorder={onReorder}
+                        variant="glass"
+                    />
                 </div>
-            ) : null}
+            </div>
 
-            <div>
-                {/* 柔彩弥散网格渐变画廊头：居中磨砂徽章托举 56x56 图标 + 右下角域名水印 */}
-                <div
-                    data-friend-gallery-banner="true"
-                    className="h-28 sm:h-32 w-full rounded-xl bg-gradient-to-br from-theme/15 via-theme-secondary/10 to-transparent overflow-hidden mb-3 border border-[rgb(var(--rin-hairline-rgb)/0.7)] relative flex items-center justify-center select-none group/polaroid"
-                >
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -top-6 -left-6 h-24 w-24 rounded-full bg-theme/15 blur-2xl"
+            {/* 居中跨缝 56x56 头像（表面色描边环） */}
+            <div className="relative z-10 -mt-7 flex justify-center px-4">
+                <div className="relative inline-flex p-1 rounded-2xl bg-surface border border-hairline/80 shadow-sm transition-transform duration-300 group-hover:scale-[1.04]">
+                    <ImageWithFallback
+                        src={safeAvatar}
+                        alt={friend.name}
+                        fallbackText={displayName}
+                        className="w-14 h-14 rounded-xl object-cover bg-canvas"
                     />
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -bottom-6 -right-6 h-24 w-24 rounded-full bg-theme-secondary/20 blur-2xl"
-                    />
-
-                    {/* 居中磨砂玻璃徽章：托举 56x56 圆角图标 */}
-                    <div className="relative z-10 p-1.5 rounded-2xl bg-white/75 dark:bg-neutral-900/65 backdrop-blur-md border border-white/60 dark:border-white/10 shadow-sm transition-transform duration-300 group-hover/polaroid:scale-105">
+                    {parsed.nsAvatar && parsed.siteAvatar && parsed.avatarMode === "dual" ? (
                         <ImageWithFallback
-                            src={safeAvatar}
-                            alt={friend.name}
-                            fallbackText={displayName}
-                            className="w-14 h-14 rounded-xl object-cover"
+                            src={sanitizeAvatarUrl(parsed.nsAvatar)}
+                            alt="NodeSeek"
+                            fallbackText="N"
+                            className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full object-cover border-2 border-surface shadow-sm"
+                            title="NodeSeek 坛友认证"
                         />
-                    </div>
-
-                    {/* 右下角低饱和域名水印 */}
-                    <span className="pointer-events-none absolute bottom-2 right-2.5 z-10 font-mono text-[10px] opacity-55 text-[rgb(var(--rin-ink-muted-rgb))] truncate max-w-[75%]">
-                        {cleanHost}
-                    </span>
+                    ) : null}
                 </div>
+            </div>
 
-                <div className="flex items-center justify-between mb-1.5 gap-1.5">
-                    <a
-                        href={primaryUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-sm t-primary hover:text-theme transition truncate block flex-1"
-                        title={displayName}
-                    >
-                        {displayName}
-                    </a>
+            {/* 居中展览正文：站名 + 分类微胶囊 + 简介 + 可选 NS 指标 + 底部发丝域名线 */}
+            <div className="px-4 pt-2.5 pb-3.5 flex flex-col items-center text-center flex-1 min-w-0">
+                <a
+                    href={primaryUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-sm text-ink hover:text-theme transition truncate max-w-full block"
+                    title={displayName}
+                >
+                    {displayName}
+                </a>
+
+                <div className="mt-1.5 flex items-center justify-center gap-1.5 flex-wrap">
                     {profile?.permission && categories && onMoveCategory ? (
                         <select
                             value={category}
                             onChange={(e) => onMoveCategory(friend, e.target.value)}
-                            className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] font-medium px-2 py-0.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shrink-0 hover:border-theme/45 outline-none cursor-pointer"
+                            className="text-[11px] text-ink-muted font-medium px-2.5 py-0.5 rounded-full border border-hairline bg-canvas hover:border-theme/45 hover:text-theme outline-none cursor-pointer whitespace-nowrap shrink-0"
                             title="点击直接切换此友链分类"
                         >
                             {categories.map((c) => (
@@ -2275,65 +2468,42 @@ function PolaroidFriendCard({
                             ))}
                         </select>
                     ) : (
-                        <span className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] font-medium px-2 py-0.5 rounded-full border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-canvas-rgb))] shrink-0">
+                        <span className="text-[11px] text-ink-muted font-medium px-2.5 py-0.5 rounded-full border border-hairline bg-canvas whitespace-nowrap shrink-0">
                             {category}
                         </span>
                     )}
                 </div>
 
-                {(friend.accepted === 0 || (profile?.permission && onReorder)) ? (
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                        {friend.accepted === 0 ? (
-                            <div className="flex items-center gap-1">
-                                <span className="text-[10px] text-amber-600 font-bold px-1.5 py-0.5 rounded bg-amber-500/10 shrink-0">
-                                    待审核
-                                </span>
-                                {profile?.permission ? (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={onApprove}
-                                            className="text-emerald-600 font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-[10px] cursor-pointer"
-                                        >
-                                            通过
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={onReject}
-                                            className="text-rose-600 font-bold px-1.5 py-0.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-[10px] cursor-pointer"
-                                        >
-                                            拒绝
-                                        </button>
-                                    </>
-                                ) : null}
-                            </div>
-                        ) : <span />}
-                        {profile?.permission && onReorder ? (
-                            <input
-                                type="number"
-                                defaultValue={friend.sort_order ?? 0}
-                                key={`${friend.id}_${friend.sort_order}`}
-                                onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                        const val = parseInt(e.currentTarget.value, 10);
-                                        if (!isNaN(val)) onReorder(friend.id, val);
-                                    }
-                                }}
-                                onBlur={(e) => {
-                                    const val = parseInt(e.currentTarget.value, 10);
-                                    if (!isNaN(val) && val !== (friend.sort_order ?? 0)) onReorder(friend.id, val);
-                                }}
-                                className="w-9 text-center rounded bg-[rgb(var(--rin-canvas-rgb))] border border-[rgb(var(--rin-hairline-rgb))] hover:border-theme outline-none text-[10px] font-mono font-bold py-0.5 shrink-0"
-                                title="输入排序序号后敲回车立即换序 (数字越小越靠前，0 为默认)"
-                            />
+                {isPending ? (
+                    <div className="mt-2 flex items-center justify-center gap-1 flex-wrap">
+                        <span className="text-[10px] text-amber-600 font-bold px-1.5 py-0.5 rounded bg-amber-500/10 whitespace-nowrap shrink-0">
+                            待审核
+                        </span>
+                        {profile?.permission ? (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={onApprove}
+                                    className="text-emerald-600 font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-[10px] cursor-pointer whitespace-nowrap shrink-0"
+                                >
+                                    通过
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={onReject}
+                                    className="text-rose-600 font-bold px-1.5 py-0.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-[10px] cursor-pointer whitespace-nowrap shrink-0"
+                                >
+                                    拒绝
+                                </button>
+                            </>
                         ) : null}
                     </div>
                 ) : null}
 
-                <div className="my-1">
+                <div className="mt-2.5 w-full">
                     <p
                         onClick={() => canExpandDesc && setIsDescExpanded((prev) => !prev)}
-                        className={`text-xs text-[rgb(var(--rin-ink-muted-rgb))] leading-relaxed ${
+                        className={`text-xs text-ink-muted leading-relaxed ${
                             isDescExpanded ? "" : "line-clamp-3"
                         } ${canExpandDesc ? "cursor-pointer" : ""}`}
                     >
@@ -2343,19 +2513,38 @@ function PolaroidFriendCard({
                         <button
                             type="button"
                             onClick={() => setIsDescExpanded((prev) => !prev)}
-                            className="mt-0.5 text-[11px] text-theme/85 hover:text-theme hover:underline cursor-pointer"
+                            className="mt-0.5 text-[11px] text-theme/85 hover:text-theme hover:underline cursor-pointer whitespace-nowrap shrink-0"
                         >
                             {isDescExpanded ? "收起简介" : "展开全部"}
                         </button>
                     ) : null}
                 </div>
 
-                {/* NodeSeek 坛友单行元信息 */}
-                {(uid || parsed.nsData) ? (
-                    <div className="mt-2.5 pt-2 border-t border-[rgb(var(--rin-hairline-rgb)/0.65)]">
-                        <NodeSeekMetaInline uid={uid} nsData={parsed.nsData} />
+                {/* 仅存在 NodeSeek 数据时渲染紧凑指标 */}
+                {hasNsData ? (
+                    <div
+                        data-friend-card-footer="true"
+                        className="mt-2.5 w-full flex justify-center"
+                    >
+                        <NodeSeekMetaInline uid={uid} nsData={nsData} centered />
                     </div>
                 ) : null}
+
+                {/* 轻声克制的底部域名发丝分隔线 */}
+                <div
+                    data-friend-gallery-domain="true"
+                    className="mt-3 pt-2.5 w-full border-t border-hairline/65 flex items-center justify-center"
+                >
+                    <a
+                        href={safeHttpUrl(friend.url)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 max-w-full text-[11px] font-mono text-ink-muted/75 hover:text-theme transition"
+                    >
+                        <span className="truncate">{cleanHost}</span>
+                        <i className="ri-arrow-right-up-line text-[11px] shrink-0" aria-hidden="true" />
+                    </a>
+                </div>
             </div>
         </article>
     );
@@ -2488,7 +2677,7 @@ function EditFriendModal({
                 </button>
             </div>
             <form onSubmit={handleSave} className="space-y-4 text-xs font-sans">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label className="block text-neutral-500 mb-1">站点名称</label>
                         <input
@@ -2548,9 +2737,9 @@ function EditFriendModal({
 
                 {/* NodeSeek 勋章资产调节面板 */}
                 <div className="p-3 rounded-2xl border border-purple-500/20 bg-purple-500/5 dark:bg-purple-950/20 space-y-2">
-                    <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs text-purple-700 dark:text-purple-300 flex items-center gap-1">
-                            <i className="ri-medal-line text-sm" />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-xs text-purple-700 dark:text-purple-300 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                            <i className="ri-medal-line text-sm shrink-0" />
                             <span>NodeSeek 坛友勋章资产 (实时联动)</span>
                         </span>
                         <button
@@ -2604,16 +2793,16 @@ function EditFriendModal({
                                     window.addEventListener("focus", onFocusBack);
                                 }
                             }}
-                            className="text-[11px] text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-0.5 cursor-pointer font-medium"
+                            className="text-[11px] text-purple-600 dark:text-purple-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer font-medium whitespace-nowrap shrink-0"
                         >
-                            <i className="ri-refresh-line text-xs" />
+                            <i className="ri-refresh-line text-xs shrink-0" />
                             <span>自动读取/同步</span>
                         </button>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2">
                         <div>
-                            <label className="block text-[11px] text-neutral-500 mb-0.5">等级 (Lv)</label>
+                            <label className="block text-[11px] text-neutral-500 mb-0.5 whitespace-nowrap">等级 (Lv)</label>
                             <input
                                 type="number"
                                 value={nsRank}
@@ -2623,8 +2812,8 @@ function EditFriendModal({
                             />
                         </div>
                         <div>
-                            <label className="flex items-center gap-1 text-[11px] text-neutral-500 mb-0.5">
-                                <i className="ri-copper-coin-line text-amber-500 text-xs" />
+                            <label className="flex items-center gap-1 text-[11px] text-neutral-500 mb-0.5 whitespace-nowrap">
+                                <i className="ri-copper-coin-line text-amber-500 text-xs shrink-0" />
                                 <span>鸡腿数</span>
                             </label>
                             <input
@@ -2636,8 +2825,8 @@ function EditFriendModal({
                             />
                         </div>
                         <div>
-                            <label className="flex items-center gap-1 text-[11px] text-neutral-500 mb-0.5">
-                                <i className="ri-time-line text-sky-500 text-xs" />
+                            <label className="flex items-center gap-1 text-[11px] text-neutral-500 mb-0.5 whitespace-nowrap">
+                                <i className="ri-time-line text-sky-500 text-xs shrink-0" />
                                 <span>加入天数</span>
                             </label>
                             <input
@@ -2652,15 +2841,15 @@ function EditFriendModal({
                 </div>
 
                 <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                         <label className="text-neutral-500">站点简介（支持完整展示）</label>
                         <button
                             type="button"
                             onClick={handleRefineDesc}
                             disabled={isRefiningDesc}
-                            className="text-[11px] text-theme hover:underline flex items-center gap-0.5 cursor-pointer disabled:opacity-50"
+                            className="text-[11px] text-theme hover:underline inline-flex items-center gap-0.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                         >
-                            <i className="ri-magic-line text-xs" />
+                            <i className="ri-magic-line text-xs shrink-0" />
                             <span>{isRefiningDesc ? "提炼中..." : "AI 智能精炼"}</span>
                         </button>
                     </div>
@@ -2670,11 +2859,11 @@ function EditFriendModal({
                         value={desc}
                         onChange={(e) => setDesc(e.target.value)}
                         placeholder="站点简介（支持完整展示）"
-                        className="w-full px-3 py-2 rounded-xl bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] border border-[rgb(var(--rin-hairline-rgb))] text-xs resize-none focus:outline-none focus:border-theme/45"
+                        className="w-full px-3 py-2 rounded-xl bg-surface text-ink border border-hairline text-xs resize-none focus:outline-none focus:border-theme/45"
                     />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label className="block text-neutral-500 mb-1">审核状态</label>
                         <select
@@ -2702,14 +2891,14 @@ function EditFriendModal({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="px-4 py-2 rounded-xl bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-400"
+                        className="px-4 py-2 rounded-xl bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-400 cursor-pointer whitespace-nowrap shrink-0"
                     >
                         取消
                     </button>
                     <button
                         type="submit"
                         disabled={isSaving}
-                        className="px-5 py-2 rounded-xl bg-theme text-white font-medium hover:opacity-90 disabled:opacity-50"
+                        className="px-5 py-2 rounded-xl bg-theme text-white font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                     >
                         {isSaving ? "正在保存..." : "保存修改"}
                     </button>
@@ -2847,20 +3036,20 @@ function ManageCategoriesModal({
             </div>
 
             {/* 新增分类输入 */}
-            <div className="flex items-center gap-2 pt-1 border-t border-black/5 dark:border-white/5">
+            <div className="flex items-center gap-2 pt-1 border-t border-black/5 dark:border-white/5 min-w-0">
                 <input
                     type="text"
                     value={newCatName}
                     onChange={(e) => setNewCatName(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAdd())}
                     placeholder="输入新分类名称 (如：设计灵感、二次元)..."
-                    className="flex-1 px-3 py-1.5 rounded-xl border border-black/10 dark:border-white/10 text-xs outline-none focus:border-theme bg-transparent"
+                    className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-black/10 dark:border-white/10 text-xs outline-none focus:border-theme bg-transparent"
                 />
                 <button
                     type="button"
                     onClick={handleAdd}
                     disabled={!newCatName.trim()}
-                    className="px-3 py-1.5 rounded-xl bg-theme/10 hover:bg-theme/20 text-theme text-xs font-bold disabled:opacity-40 transition shrink-0 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-theme/10 hover:bg-theme/20 text-theme text-xs font-bold disabled:opacity-40 transition whitespace-nowrap shrink-0 cursor-pointer"
                 >
                     + 新增
                 </button>
@@ -2868,14 +3057,14 @@ function ManageCategoriesModal({
 
             {/* 底部操作 */}
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-black/5 dark:border-white/5 text-xs">
-                <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-xl text-neutral-400 hover:bg-black/5 cursor-pointer">
+                <button type="button" onClick={onClose} className="px-3.5 py-1.5 rounded-xl text-neutral-400 hover:bg-black/5 cursor-pointer whitespace-nowrap shrink-0">
                     取消
                 </button>
                 <button
                     type="button"
                     onClick={handleConfirmSave}
                     disabled={isSaving}
-                    className="px-4 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                     {isSaving ? "保存中..." : "保存生效"}
                 </button>

@@ -99,7 +99,9 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
         const shuffled = [...data].sort(() => 0.5 - Math.random());
         setRecommendedTags(shuffled.slice(0, 8));
       }
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn("[FeedPage] Failed to load recommended tags:", err);
+    });
   }, []);
 
   const openQuickEdit = () => {
@@ -159,7 +161,8 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
     try {
       const val = localStorage.getItem("rin_poster_danmaku_enabled");
       return val !== "false";
-    } catch {
+    } catch (err) {
+      console.warn("[FeedPage] Failed to read danmaku preference:", err);
       return true;
     }
   });
@@ -429,15 +432,15 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
             <div className="xl:w-64" />
             <main className="wauto">
               {/* Minimal Editorial Breadcrumb */}
-              <div className="mb-3 mx-0 sm:mx-2 flex items-center justify-between text-xs text-ink-muted">
+              <div className="mb-3 mx-0 sm:mx-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
                 <Link
                   href="/articles"
-                  className="inline-flex items-center gap-1.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors"
+                  className="inline-flex items-center gap-1.5 py-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors whitespace-nowrap shrink-0"
                 >
                   <i className="ri-arrow-left-line text-sm" />
                   <span>{t("back_to_articles", { defaultValue: "返回文章列表" })}</span>
                 </Link>
-                <span className="font-mono text-[11px] tracking-wider uppercase opacity-70">
+                <span className="font-mono text-[11px] tracking-wider uppercase opacity-70 whitespace-nowrap shrink-0">
                   ARTICLE #{feed.id}
                 </span>
               </div>
@@ -530,7 +533,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                           onClick={toggleDanmaku}
                           aria-pressed={isDanmakuEnabled}
                           title={isDanmakuEnabled ? "点击关闭海报弹幕" : "点击开启海报弹幕"}
-                          className={`h-7 px-2 sm:px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 backdrop-blur-md shadow-md transition-all select-none active:scale-95 ${
+                          className={`h-7 px-2 sm:px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 backdrop-blur-md shadow-md transition-all select-none active:scale-95 whitespace-nowrap shrink-0 ${
                             isDanmakuEnabled
                               ? "bg-theme/90 text-white hover:bg-theme"
                               : "bg-black/60 text-neutral-300 hover:bg-black/80 hover:text-white"
@@ -543,7 +546,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
 
                       {/* 左下角小展签 */}
                       <div className="absolute bottom-3 left-3 sm:left-4 z-20 flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-bold text-white shadow-sm font-mono">
+                        <span className="px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-bold text-white shadow-sm font-mono whitespace-nowrap shrink-0">
                           EXHIBIT #{String(feed.id).padStart(4, "0")}
                         </span>
                       </div>
@@ -558,18 +561,18 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                     {/* 独立操作工具栏 (复制直链、分享、置顶、编辑、删除)，在小屏上自然独立成行，绝不压缩标题 */}
                     <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-black/5 dark:border-white/5">
                       {/* 左侧元信息条 (字数、时间、阅读量) */}
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-neutral-400">
-                        <span className="inline-flex items-center gap-1 font-mono font-bold text-theme">
+                      <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1.5 text-xs text-neutral-400 min-w-0">
+                        <span className="inline-flex items-center gap-1 font-mono font-bold text-theme whitespace-nowrap shrink-0">
                           #{String(feed.id).padStart(4, "0")}
                         </span>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1">
+                        <span className="shrink-0">·</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                           <i className="ri-time-line text-theme" />
                           <span>约 {readingMinutes} 分钟</span>
                         </span>
-                        <span>·</span>
+                        <span className="shrink-0">·</span>
                         <span
-                          className="inline-flex items-center gap-1"
+                          className="inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                           title={new Date(feed.createdAt).toLocaleString()}
                         >
                           <i className="ri-calendar-line text-theme" />
@@ -578,9 +581,9 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
 
                         {feed.createdAt !== feed.updatedAt && (
                           <>
-                            <span>·</span>
+                            <span className="shrink-0">·</span>
                             <span
-                              className="inline-flex items-center gap-1"
+                              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                               title={new Date(feed.updatedAt).toLocaleString()}
                             >
                               <i className="ri-refresh-line" />
@@ -590,7 +593,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                         )}
 
                         {counterEnabled && (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 font-mono text-[11px]">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 font-mono text-[11px] whitespace-nowrap shrink-0">
                             <span>{t("count.pv")} {feed.pv}</span>
                             <span>·</span>
                             <span>{t("count.uv")} {feed.uv}</span>
@@ -599,7 +602,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                       </div>
 
                       {/* 右侧独立操作按钮群 */}
-                      <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-auto">
                         {/* 一键复制链接 */}
                         <button
                           type="button"
@@ -635,7 +638,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                                   handleCopyMarkdown(feed.title || "画廊随想");
                                   setIsShareMenuOpen(false);
                                 }}
-                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-xs text-left text-neutral-700 dark:text-neutral-200 transition"
+                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-xs text-left text-neutral-700 dark:text-neutral-200 transition whitespace-nowrap"
                               >
                                 <i className="ri-markdown-line text-theme" />
                                 <span>{copiedMarkdown ? "已复制 Markdown!" : "复制 Markdown 引用"}</span>
@@ -645,7 +648,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={() => setIsShareMenuOpen(false)}
-                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-xs text-left text-neutral-700 dark:text-neutral-200 transition"
+                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-xs text-left text-neutral-700 dark:text-neutral-200 transition whitespace-nowrap"
                               >
                                 <i className="ri-weibo-line text-rose-500" />
                                 <span>分享到新浪微博</span>
@@ -655,7 +658,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={() => setIsShareMenuOpen(false)}
-                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-xs text-left text-neutral-700 dark:text-neutral-200 transition"
+                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-xs text-left text-neutral-700 dark:text-neutral-200 transition whitespace-nowrap"
                               >
                                 <i className="ri-twitter-x-line" />
                                 <span>分享到 X (Twitter)</span>
@@ -665,7 +668,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={() => setIsShareMenuOpen(false)}
-                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-xs text-left text-neutral-700 dark:text-neutral-200 transition"
+                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 text-xs text-left text-neutral-700 dark:text-neutral-200 transition whitespace-nowrap"
                               >
                                 <i className="ri-telegram-line text-sky-500" />
                                 <span>分享到 Telegram</span>
@@ -721,7 +724,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                     {/* 文章页顶部：纯净哑光标签栏 */}
                     {hashtags.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-hairline/70 ani-show">
-                        <span className="text-xs text-ink-muted flex items-center gap-1 shrink-0 font-medium">
+                        <span className="text-xs text-ink-muted flex items-center gap-1 whitespace-nowrap shrink-0 font-medium">
                           <i className="ri-price-tag-3-line text-theme text-xs" />
                           <span>标签：</span>
                         </span>
@@ -735,17 +738,17 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
 
                 {(hasAISummary || showAISummaryState) && (
                   <div className="my-5 p-4 sm:p-5 rounded-2xl border border-theme/20 dark:border-white/10 bg-theme/[0.03] dark:bg-white/[0.02] shadow-sm transition-all duration-300">
-                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-lg bg-theme/10 text-theme text-xs shadow-sm">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-lg bg-theme/10 text-theme text-xs shadow-sm shrink-0">
                           <i className="ri-sparkling-2-line" />
                         </span>
-                        <span className="text-xs font-bold tracking-wide uppercase text-theme">
+                        <span className="text-xs font-bold tracking-wide uppercase text-theme whitespace-nowrap">
                           {t('ai_summary.title')}
                         </span>
                       </div>
                       {showAISummaryState ? (
-                        <span className="rounded-md bg-theme/10 px-2 py-0.5 text-[11px] font-medium text-theme">
+                        <span className="rounded-md bg-theme/10 px-2 py-0.5 text-[11px] font-medium text-theme whitespace-nowrap shrink-0">
                           {t(`ai_summary.status.${feed.ai_summary_status}`)}
                         </span>
                       ) : null}
@@ -790,7 +793,8 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                             const data = await res.json().catch(() => ({}));
                             setUnlockError(data?.error || "密码错误，请核对后重试");
                           }
-                        } catch {
+                        } catch (err) {
+                          console.warn("[FeedPage] Unlock request failed:", err);
                           setUnlockError("网络验证异常，请重试");
                         } finally {
                           setIsUnlocking(false);
@@ -864,15 +868,15 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
 
                 {/* 原创版权与底部分享条 */}
                 <div className="mt-8 p-4 rounded-2xl border border-black/5 dark:border-white/5 bg-black/[0.015] dark:bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="font-bold t-primary">本文链接：{typeof window !== "undefined" ? window.location.href : ""}</span>
+                  <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                    <span className="font-bold t-primary break-all">本文链接：{typeof window !== "undefined" ? window.location.href : ""}</span>
                     <span className="text-neutral-400 text-[11px]">本作品采用 CC BY-NC-SA 4.0 国际许可协议进行许可，转载请保留出处。</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={handleCopyLink}
-                      className="px-3 py-1.5 rounded-xl bg-theme text-white font-bold hover:bg-theme-hover active:scale-95 transition flex items-center gap-1 shadow-sm"
+                      className="px-3 py-1.5 rounded-xl bg-theme text-white font-bold hover:bg-theme-hover active:scale-95 transition flex items-center gap-1 shadow-sm whitespace-nowrap shrink-0"
                     >
                       <i className="ri-file-copy-line" />
                       <span>{copiedLink ? "已复制!" : "复制分享链接"}</span>
@@ -899,12 +903,12 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                 {/* 灵感标签漫游推荐卡片 (仅 PC 端右侧宽屏呈现) */}
                 {recommendedTags.length > 0 && (
                   <div className="p-4 rounded-2xl border border-hairline bg-surface/90 backdrop-blur-md space-y-3 ani-show">
-                    <div className="flex items-center justify-between pb-1.5 border-b border-hairline/70">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-hairline/70">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-ink whitespace-nowrap shrink-0">
                         <i className="ri-price-tag-3-line text-theme text-sm" />
                         <span>话题索引</span>
                       </div>
-                      <Link href="/hashtags" className="inline-flex items-center gap-0.5 text-[11px] text-ink-muted hover:text-theme transition-colors">
+                      <Link href="/hashtags" className="inline-flex items-center gap-0.5 text-[11px] text-ink-muted hover:text-theme transition-colors whitespace-nowrap shrink-0">
                         <span>全部</span>
                         <i className="ri-arrow-right-s-line text-xs" />
                       </Link>
@@ -1003,20 +1007,20 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
               />
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-black/5 dark:border-white/5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/5 dark:border-white/5 text-xs">
               <Link
                 href={`/writing/${feed?.id}`}
-                className="inline-flex items-center gap-1 text-ink-muted hover:text-theme transition-colors"
+                className="inline-flex items-center gap-1 text-ink-muted hover:text-theme transition-colors whitespace-nowrap shrink-0"
               >
                 <span>前往完整撰写工坊</span>
                 <i className="ri-arrow-right-line text-xs" />
               </Link>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsQuickEditOpen(false)}
                   disabled={isSavingEdit}
-                  className="px-4 py-1.5 rounded-xl text-neutral-500 hover:bg-black/5 font-semibold"
+                  className="px-4 py-1.5 rounded-xl text-neutral-500 hover:bg-black/5 font-semibold whitespace-nowrap shrink-0"
                 >
                   取消
                 </button>
@@ -1024,7 +1028,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                   type="button"
                   onClick={handleSaveQuickEdit}
                   disabled={isSavingEdit || !editTitle.trim()}
-                  className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition flex items-center gap-1"
+                  className="px-5 py-1.5 rounded-xl bg-theme text-white font-bold shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
                   {isSavingEdit && <i className="ri-loader-4-line animate-spin" />}
                   <span>{isSavingEdit ? "保存中..." : "保存并在前台生效"}</span>

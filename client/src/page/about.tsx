@@ -181,7 +181,8 @@ function parseAboutProfileConfig(
       skills,
       socials,
     };
-  } catch {
+  } catch (err) {
+    console.warn("[AboutPage] Failed to parse aboutProfileConfig:", err);
     return defaults;
   }
 }
@@ -470,7 +471,7 @@ export function AboutPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="about-editor-title"
-            className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/45 backdrop-blur-xs ani-overlay-in"
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/45 backdrop-blur-sm ani-overlay-in"
             onClick={(e) => {
               if (e.target === e.currentTarget && !saving) {
                 setEditorOpen(false);
@@ -493,7 +494,7 @@ export function AboutPage() {
                   <Link
                     href={essayWriteHref}
                     onClick={() => setEditorOpen(false)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-theme hover:border-theme/40 transition-colors"
+                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-theme hover:border-theme/40 transition-colors whitespace-nowrap shrink-0"
                   >
                     <i className="ri-quill-pen-line text-xs" aria-hidden="true" />
                     <span>{aboutFeed ? "编辑延伸长文" : "撰写 about 长文"}</span>
@@ -626,7 +627,7 @@ export function AboutPage() {
                       onClick={() =>
                         setDraftSocials((prev) => [...prev, { label: "", url: "" }])
                       }
-                      className="inline-flex items-center gap-1 text-xs font-medium text-theme hover:text-theme-hover transition-colors"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-theme hover:text-theme-hover transition-colors whitespace-nowrap shrink-0"
                     >
                       <i className="ri-add-line text-xs" aria-hidden="true" />
                       <span>添加链接</span>
@@ -635,7 +636,7 @@ export function AboutPage() {
 
                   <div className="space-y-2">
                     {draftSocials.map((item, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
+                      <div key={idx} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                         <input
                           type="text"
                           value={item.label}
@@ -647,7 +648,7 @@ export function AboutPage() {
                             )
                           }
                           placeholder="名称（如 GitHub）"
-                          className="rin-field text-xs w-32 sm:w-40 shrink-0"
+                          className="rin-field text-xs w-28 sm:w-40 shrink-0"
                         />
                         <input
                           type="text"
@@ -678,19 +679,19 @@ export function AboutPage() {
                 </div>
 
                 {/* Modal Footer */}
-                <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-hairline">
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-hairline">
                   <button
                     type="button"
                     onClick={() => setEditorOpen(false)}
                     disabled={saving}
-                    className="rounded-lg border border-hairline bg-surface px-3.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink transition-colors"
+                    className="rounded-lg border border-hairline bg-surface px-3.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink transition-colors whitespace-nowrap shrink-0"
                   >
                     取消
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-theme hover:bg-theme-hover px-4 py-1.5 text-xs font-medium text-white transition-colors disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-theme hover:bg-theme-hover px-4 py-1.5 text-xs font-medium text-white transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
                   >
                     {saving ? (
                       <>
@@ -722,22 +723,22 @@ export function AboutPage() {
       <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-10 text-ink`}>
         <div className="max-w-4xl mx-auto">
           {/* Editorial Top Hairline Masthead */}
-          <div className="flex items-center justify-between gap-3 pb-4 mb-8 border-b border-hairline">
-            <div className="flex items-center gap-2.5">
-              <span className="text-[11px] uppercase tracking-[0.22em] font-medium text-ink-muted">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-8 border-b border-hairline">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-[11px] uppercase tracking-[0.22em] font-medium text-ink-muted whitespace-nowrap shrink-0">
                 ABOUT
               </span>
-              <span aria-hidden="true" className="text-hairline">
+              <span aria-hidden="true" className="text-hairline shrink-0">
                 /
               </span>
-              <span className="text-xs text-ink-muted">空间自白</span>
+              <span className="text-xs text-ink-muted whitespace-nowrap shrink-0">空间自白</span>
             </div>
 
             {isAdmin ? (
               <button
                 type="button"
                 onClick={openEditor}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface hover:border-theme/40 hover:text-theme px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface hover:border-theme/40 hover:text-theme px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors whitespace-nowrap shrink-0"
               >
                 <i className="ri-edit-line text-xs" aria-hidden="true" />
                 <span>编辑关于页</span>
@@ -753,7 +754,8 @@ export function AboutPage() {
                   src={siteConfig.avatar}
                   alt={aboutProfile.displayName}
                   fallbackText={aboutProfile.displayName}
-                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-hairline bg-surface shadow-sm"
+                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-hairline bg-surface shadow-sm shrink-0"
+                  imageClassName="object-cover object-top"
                 />
               </div>
 
@@ -766,17 +768,17 @@ export function AboutPage() {
                   {aboutProfile.status || aboutProfile.location ? (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
                       {aboutProfile.status ? (
-                        <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                           <span
-                            className="h-2 w-2 rounded-full bg-emerald-500/90"
+                            className="h-2 w-2 rounded-full bg-emerald-500/90 shrink-0"
                             aria-hidden="true"
                           />
                           <span>{aboutProfile.status}</span>
                         </span>
                       ) : null}
                       {aboutProfile.location ? (
-                        <span className="inline-flex items-center gap-1">
-                          <i className="ri-map-pin-2-line text-xs" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                          <i className="ri-map-pin-2-line text-xs shrink-0" aria-hidden="true" />
                           <span>{aboutProfile.location}</span>
                         </span>
                       ) : null}
@@ -803,7 +805,7 @@ export function AboutPage() {
                       if (!resolved) return null;
                       const iconClass = inferSocialIcon(item);
                       const sharedClass =
-                        "inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface/80 hover:border-theme/45 hover:text-theme px-3 py-1.5 text-xs font-medium text-ink transition-colors";
+                        "inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface/80 hover:border-theme/45 hover:text-theme px-3 py-1.5 text-xs font-medium text-ink transition-colors whitespace-nowrap shrink-0";
 
                       if (resolved.href.startsWith("/") && !resolved.external) {
                         return (
@@ -859,17 +861,17 @@ export function AboutPage() {
                   href={metric.href}
                   className={`group block py-5 sm:py-6 px-3 sm:px-5 transition-colors hover:bg-surface/65 ${borderClasses}`}
                 >
-                  <p className="text-[10px] uppercase tracking-[0.2em] font-medium text-ink-muted">
+                  <p className="text-[10px] uppercase tracking-[0.2em] font-medium text-ink-muted whitespace-nowrap">
                     {metric.eyebrow}
                   </p>
-                  <div className="mt-2 flex items-baseline justify-between gap-2">
-                    <span className="text-2xl sm:text-[1.75rem] font-semibold tracking-tight tabular-nums text-ink group-hover:text-theme transition-colors">
+                  <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                    <span className="text-2xl sm:text-[1.75rem] font-semibold tracking-tight tabular-nums text-ink group-hover:text-theme transition-colors whitespace-nowrap shrink-0">
                       {metric.value}
                     </span>
-                    <span className="text-xs text-ink-muted inline-flex items-center gap-0.5">
+                    <span className="text-xs text-ink-muted inline-flex items-center gap-0.5 whitespace-nowrap shrink-0">
                       <span>{metric.label}</span>
                       <i
-                        className="ri-arrow-right-up-line text-[11px] opacity-0 group-hover:opacity-100 transition-opacity text-theme"
+                        className="ri-arrow-right-up-line text-[11px] opacity-0 group-hover:opacity-100 transition-opacity text-theme shrink-0"
                         aria-hidden="true"
                       />
                     </span>
@@ -920,8 +922,8 @@ export function AboutPage() {
           {/* 4. Extended Essay Slot (alias = "about") */}
           {aboutFeed ? (
             <section className="py-9">
-              <div className="flex items-center justify-between gap-3 mb-6">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+                <div className="min-w-0 flex-1">
                   <p className="text-[10px] uppercase tracking-[0.22em] font-medium text-ink-muted">
                     EXTENDED ESSAY
                   </p>
@@ -935,7 +937,7 @@ export function AboutPage() {
                 {isAdmin ? (
                   <Link
                     href={`/writing/${aboutFeed.id}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-theme hover:border-theme/40 transition-colors shrink-0"
+                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-theme hover:border-theme/40 transition-colors whitespace-nowrap shrink-0"
                   >
                     <i className="ri-quill-pen-line text-xs" aria-hidden="true" />
                     <span>编辑长文</span>
@@ -943,7 +945,7 @@ export function AboutPage() {
                 ) : null}
               </div>
 
-              <article className="prose prose-neutral dark:prose-invert max-w-none leading-8 text-ink">
+              <article className="prose prose-neutral dark:prose-invert prose-img:!m-0 max-w-none leading-8 text-ink">
                 <Suspense
                   fallback={
                     <div className="py-6 text-xs text-ink-muted">正在加载延伸自述...</div>
@@ -956,15 +958,15 @@ export function AboutPage() {
           ) : isAdmin ? (
             <section className="py-7">
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
-                <div className="flex items-center gap-2">
-                  <i className="ri-file-text-line text-sm" aria-hidden="true" />
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <i className="ri-file-text-line text-sm shrink-0" aria-hidden="true" />
                   <span>
                     可在创作台发布别名为 <code className="px-1.5 py-0.5 rounded bg-code-bg text-code-ink font-mono text-[11px]">about</code> 的文章，作为此页的延伸自述长文。
                   </span>
                 </div>
                 <Link
                   href="/writing"
-                  className="inline-flex items-center gap-1 font-medium text-theme hover:text-theme-hover transition-colors"
+                  className="inline-flex items-center gap-1 font-medium text-theme hover:text-theme-hover transition-colors whitespace-nowrap shrink-0"
                 >
                   <span>前往撰写</span>
                   <i className="ri-arrow-right-up-line text-xs" aria-hidden="true" />

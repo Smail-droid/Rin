@@ -255,25 +255,25 @@ export function MomentItem({
       }`}
     >
       {/* 1. 顶部元信息行：作者、时间、图片/留言数与展开箭头 */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
           <ImageWithFallback
             src={authorAvatar}
             alt={moment.user.username}
             className="h-6 w-6 rounded-full object-cover border border-hairline shrink-0"
           />
-          <span className="text-xs font-semibold text-ink truncate">
+          <span className="text-xs font-semibold text-ink whitespace-nowrap truncate max-w-[140px] sm:max-w-none">
             {moment.user.username}
           </span>
-          <span className="text-hairline select-none">·</span>
+          <span className="text-hairline select-none shrink-0">·</span>
           <time
-            className="font-mono text-[11px] text-ink-muted shrink-0 tabular-nums"
+            className="font-mono text-[11px] text-ink-muted whitespace-nowrap shrink-0 tabular-nums"
             title={fullDateTooltip}
           >
             {timeago(moment.createdAt)}
           </time>
           <span
-            className="hidden sm:inline font-mono text-[11px] text-ink-muted/75 shrink-0 tabular-nums"
+            className="hidden sm:inline font-mono text-[11px] text-ink-muted/75 whitespace-nowrap shrink-0 tabular-nums"
             title={fullDateTooltip}
           >
             {shortDate}
@@ -283,7 +283,7 @@ export function MomentItem({
         <div className="flex items-center gap-2.5 shrink-0 text-ink-muted">
           {imageUrls.length > 0 ? (
             <span
-              className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted"
+              className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted whitespace-nowrap shrink-0"
               title={`包含 ${imageUrls.length} 张图片`}
             >
               <i className="ri-image-line text-xs" />
@@ -292,7 +292,7 @@ export function MomentItem({
           ) : null}
 
           <span
-            className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted"
+            className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted whitespace-nowrap shrink-0"
             title={`${commentCount} 条留言`}
           >
             <i className="ri-chat-3-line text-xs" />
@@ -307,7 +307,7 @@ export function MomentItem({
               e.stopPropagation();
               setExpanded((prev) => !prev);
             }}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:text-theme hover:bg-canvas transition-colors cursor-pointer"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted hover:text-theme hover:bg-canvas transition-colors cursor-pointer"
           >
             <i
               className={`ri-arrow-down-s-line text-base transition-transform duration-200 ${
@@ -320,8 +320,8 @@ export function MomentItem({
 
       {/* 2. 折叠态：精炼双行纯文本摘要 + 最多 3 张行内缩略图 */}
       {!expanded ? (
-        <div className="mt-2.5 flex items-start justify-between gap-3">
-          <p className="text-sm text-ink/90 leading-relaxed line-clamp-2 flex-1 min-w-0">
+        <div className="mt-2.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3">
+          <p className="text-sm text-ink/90 leading-relaxed line-clamp-2 flex-1 min-w-0 break-words">
             {plainExcerpt || (imageUrls.length > 0 ? `分享了 ${imageUrls.length} 张图片` : "空动态")}
           </p>
 
@@ -336,7 +336,7 @@ export function MomentItem({
                 />
               ))}
               {imageUrls.length > 3 ? (
-                <span className="inline-flex h-10 w-8 items-center justify-center rounded-md border border-hairline bg-canvas font-mono text-[11px] text-ink-muted">
+                <span className="inline-flex h-10 w-8 items-center justify-center rounded-md border border-hairline bg-canvas font-mono text-[11px] text-ink-muted whitespace-nowrap shrink-0">
                   +{imageUrls.length - 3}
                 </span>
               ) : null}
@@ -354,7 +354,7 @@ export function MomentItem({
             <button
               type="button"
               onClick={() => setShowComments((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 showComments
                   ? "border-theme/40 bg-theme/10 text-theme"
                   : "border-hairline bg-canvas/60 text-ink-muted hover:text-ink hover:border-theme/35"
@@ -370,14 +370,14 @@ export function MomentItem({
               </span>
             </button>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {canManage ? (
                 <>
                   <button
                     type="button"
                     aria-label={t("edit")}
                     onClick={() => onEdit(moment)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas/60 px-2.5 py-1 text-xs text-ink-muted hover:text-theme hover:border-theme/35 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas/60 px-2.5 py-1 text-xs text-ink-muted hover:text-theme hover:border-theme/35 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     title="编辑此动态"
                   >
                     <i className="ri-edit-2-line text-xs" />
@@ -387,7 +387,7 @@ export function MomentItem({
                     type="button"
                     aria-label={t("delete.title")}
                     onClick={() => onDelete(moment.id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas/60 px-2.5 py-1 text-xs text-ink-muted hover:text-rose-500 hover:border-rose-400/40 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas/60 px-2.5 py-1 text-xs text-ink-muted hover:text-rose-500 hover:border-rose-400/40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     title="删除此动态"
                   >
                     <i className="ri-delete-bin-line text-xs" />
@@ -399,7 +399,7 @@ export function MomentItem({
               <button
                 type="button"
                 onClick={() => setExpanded(false)}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-ink-muted hover:text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <i className="ri-arrow-up-s-line text-sm" />
                 <span>收起</span>

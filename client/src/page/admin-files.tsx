@@ -691,18 +691,18 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 {/* Row 1: Title + Stats + Search + Sort + Upload/Admin Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                        <h1 className="flex items-center gap-1.5 text-sm sm:text-base font-bold tracking-tight text-ink shrink-0">
+                        <h1 className="flex items-center gap-1.5 text-sm sm:text-base font-bold tracking-tight text-ink whitespace-nowrap shrink-0">
                             <i className="ri-folder-image-line text-theme" />
                             <span>{readOnly ? "影集" : "图库相册"}</span>
                         </h1>
-                        <span className="text-[11px] font-mono text-ink-muted tabular-nums shrink-0">
+                        <span className="text-[11px] font-mono text-ink-muted tabular-nums whitespace-nowrap shrink-0">
                             {totalCount} 项 · {formatFileSize(totalSize)}
                         </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 max-w-full">
                         {/* Search input */}
-                        <div className="relative w-36 sm:w-48">
+                        <div className="relative w-36 sm:w-48 shrink-0">
                             <i className="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
                             <input
                                 type="text"
@@ -732,7 +732,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 }
                             }}
                             aria-label="排序方式"
-                            className="h-7 rounded-lg border border-hairline bg-surface px-2 text-xs text-ink focus:outline-none focus:border-theme cursor-pointer"
+                            className="h-7 rounded-lg border border-hairline bg-surface px-2 text-xs text-ink focus:outline-none focus:border-theme cursor-pointer shrink-0"
                         >
                             <option value="newest">{t("admin_files.sort_newest", "最新上传")}</option>
                             <option value="oldest">{t("admin_files.sort_oldest", "最早上传")}</option>
@@ -747,7 +747,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 onChange={(e) => setUploadTargetDir(e.target.value)}
                                 title="上传目标相册"
                                 aria-label="上传目标相册"
-                                className="h-7 max-w-[120px] rounded-lg border border-hairline bg-surface px-2 text-xs text-ink focus:outline-none focus:border-theme cursor-pointer"
+                                className="h-7 max-w-[120px] rounded-lg border border-hairline bg-surface px-2 text-xs text-ink focus:outline-none focus:border-theme cursor-pointer shrink-0"
                             >
                                 <option value="_root_">默认图床</option>
                                 {directories.map((d) => (
@@ -766,7 +766,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     setNewDirName("");
                                     setIsCreateDirModalOpen(true);
                                 }}
-                                className="inline-flex h-7 items-center gap-1 rounded-lg border border-hairline bg-surface px-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer"
+                                className="inline-flex h-7 items-center gap-1 rounded-lg border border-hairline bg-surface px-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer whitespace-nowrap shrink-0"
                                 title="新建相册目录"
                             >
                                 <i className="ri-folder-add-line text-theme text-xs" />
@@ -779,7 +779,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             <button
                                 type="button"
                                 onClick={() => setIsApiModalOpen(true)}
-                                className="inline-flex h-7 items-center gap-1 rounded-lg border border-hairline bg-surface px-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer"
+                                className="inline-flex h-7 items-center gap-1 rounded-lg border border-hairline bg-surface px-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer whitespace-nowrap shrink-0"
                                 title="查看 Typora / PicGo 快捷直传与随机图片 API 接口说明"
                             >
                                 <i className="ri-key-2-line text-theme text-xs" />
@@ -793,7 +793,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={isUploading}
-                                className="inline-flex h-7 items-center gap-1 rounded-lg bg-theme px-2.5 text-xs font-semibold text-white hover:bg-theme-hover active:scale-95 transition disabled:opacity-50 cursor-pointer"
+                                className="inline-flex h-7 items-center gap-1 rounded-lg bg-theme px-2.5 text-xs font-semibold text-white hover:bg-theme-hover active:scale-95 transition disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                             >
                                 <i className={`text-xs ${isUploading ? "ri-loader-4-line animate-spin" : "ri-upload-cloud-line"}`} />
                                 <span>{activeUploadLabel}</span>
@@ -807,7 +807,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             disabled={refreshing}
                             title={t("admin_files.refresh", "刷新")}
                             aria-label={t("admin_files.refresh", "刷新")}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-hairline bg-surface text-ink hover:border-theme/50 hover:text-theme transition disabled:opacity-50 cursor-pointer"
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-ink hover:border-theme/50 hover:text-theme transition disabled:opacity-50 cursor-pointer"
                         >
                             <i className={`ri-refresh-line text-xs ${refreshing ? "animate-spin" : ""}`} />
                         </button>
@@ -817,8 +817,8 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 {/* Row 2: Merged Album Directories + Media Type Filter + Inline Admin Batch Controls */}
                 <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 pt-0.5 text-xs select-none">
                     {/* Album Directories (相册目录) */}
-                    <div className="flex items-center gap-1 overflow-x-auto scrollbar-none min-w-0">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted shrink-0 pr-1">
+                    <div className="flex items-center gap-1 overflow-x-auto scrollbar-none min-w-0 max-w-full">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted whitespace-nowrap shrink-0 pr-1">
                             <i className="ri-folder-3-line text-theme" />
                             <span>相册</span>
                         </span>
@@ -829,7 +829,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 setSelectedDir("all");
                                 setUploadTargetDir("");
                             }}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition whitespace-nowrap cursor-pointer ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition whitespace-nowrap shrink-0 cursor-pointer ${
                                 selectedDir === "all"
                                     ? "bg-theme text-white"
                                     : "border border-hairline bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
@@ -847,7 +847,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 setSelectedDir("_root_");
                                 setUploadTargetDir("_root_");
                             }}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition whitespace-nowrap cursor-pointer ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition whitespace-nowrap shrink-0 cursor-pointer ${
                                 selectedDir === "_root_"
                                     ? "bg-theme text-white"
                                     : "border border-hairline bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
@@ -876,7 +876,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             setSelectedDir(dir);
                                             setUploadTargetDir(dir);
                                         }}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap cursor-pointer"
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
                                     >
                                         <span>{dir}</span>
                                         <span className={`font-mono text-[10px] tabular-nums ${active ? "text-white/80" : "text-ink-muted"}`}>
@@ -890,7 +890,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             onClick={(e) => handleDeleteDirectory(dir, e)}
                                             title={`删除相册「${dir}」`}
                                             aria-label={`删除相册「${dir}」`}
-                                            className={`px-1 py-0.5 rounded-r-md opacity-0 group-hover/album:opacity-100 focus:opacity-100 transition cursor-pointer ${
+                                            className={`px-1 py-0.5 rounded-r-md shrink-0 opacity-0 group-hover/album:opacity-100 focus:opacity-100 transition cursor-pointer ${
                                                 active ? "hover:bg-white/20 text-white" : "hover:bg-rose-500/15 text-rose-500"
                                             }`}
                                         >
@@ -915,7 +915,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                         key={tab.key}
                                         type="button"
                                         onClick={() => setTypeFilter(tab.key)}
-                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition whitespace-nowrap cursor-pointer ${
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition whitespace-nowrap shrink-0 cursor-pointer ${
                                             active
                                                 ? "bg-theme/15 text-theme border border-theme/40 font-semibold"
                                                 : "text-ink-muted hover:text-ink hover:bg-surface border border-transparent"
@@ -953,7 +953,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                         <button
                                             type="button"
                                             onClick={() => openMoveModal(Array.from(selectedKeys))}
-                                            className="inline-flex items-center gap-1 rounded-md bg-theme/10 px-2 py-0.5 text-[11px] font-semibold text-theme transition hover:bg-theme/20 whitespace-nowrap cursor-pointer"
+                                            className="inline-flex items-center gap-1 rounded-md bg-theme/10 px-2 py-0.5 text-[11px] font-semibold text-theme transition hover:bg-theme/20 whitespace-nowrap shrink-0 cursor-pointer"
                                         >
                                             <i className="ri-folder-transfer-line text-[11px]" />
                                             <span>移动</span>
@@ -961,7 +961,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                         <button
                                             type="button"
                                             onClick={handleDeleteBatch}
-                                            className="inline-flex items-center gap-1 rounded-md bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 transition hover:bg-rose-500/20 whitespace-nowrap cursor-pointer"
+                                            className="inline-flex items-center gap-1 rounded-md bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 transition hover:bg-rose-500/20 whitespace-nowrap shrink-0 cursor-pointer"
                                         >
                                             <i className="ri-delete-bin-line text-[11px]" />
                                             <span>删除</span>
@@ -999,7 +999,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 setTypeFilter("all");
                                 setSelectedDir("all");
                             }}
-                            className="mt-3 rounded-lg border border-hairline bg-surface px-3 py-1 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer"
+                            className="mt-3 rounded-lg border border-hairline bg-surface px-3 py-1 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer whitespace-nowrap shrink-0"
                         >
                             查看全部文件
                         </button>
@@ -1143,15 +1143,15 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                         </p>
                                         <div className="mt-0.5 flex items-center justify-between gap-1 text-[10px] text-ink-muted tabular-nums">
                                             <div className="flex items-center gap-1 min-w-0">
-                                                <span>{formatDate(file.uploaded)}</span>
+                                                <span className="whitespace-nowrap shrink-0">{formatDate(file.uploaded)}</span>
                                                 {file.directory ? (
-                                                    <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-theme/10 text-theme font-medium text-[10px] leading-none truncate max-w-[76px]" title={`所属相册: ${file.directory}`}>
-                                                        <i className="ri-folder-line text-[9px]" />
+                                                    <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-theme/10 text-theme font-medium text-[10px] leading-none truncate max-w-[76px] whitespace-nowrap" title={`所属相册: ${file.directory}`}>
+                                                        <i className="ri-folder-line text-[9px] shrink-0" />
                                                         <span className="truncate">{file.directory}</span>
                                                     </span>
                                                 ) : null}
                                             </div>
-                                            <span className="shrink-0 font-mono">{formatFileSize(file.size)}</span>
+                                            <span className="whitespace-nowrap shrink-0 font-mono">{formatFileSize(file.size)}</span>
                                         </div>
                                     </div>
 
@@ -1264,7 +1264,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         type="button"
                         onClick={handleLoadMore}
                         disabled={loadingMore}
-                        className="inline-flex items-center gap-2 rounded-full border border-hairline bg-surface px-5 py-2 text-xs font-medium text-ink shadow-sm transition hover:border-theme/50 hover:text-theme disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-full border border-hairline bg-surface px-5 py-2 text-xs font-medium text-ink shadow-sm transition hover:border-theme/50 hover:text-theme disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                     >
                         {loadingMore ? <i className="ri-loader-4-line animate-spin" /> : null}
                         <span>{t("admin_files.load_more", "加载更多")}</span>
@@ -1318,14 +1318,14 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             <button
                                 type="button"
                                 onClick={() => setIsCreateDirModalOpen(false)}
-                                className="px-3.5 py-1.5 rounded-xl border border-hairline bg-surface text-xs font-medium text-ink hover:border-theme/40 transition cursor-pointer"
+                                className="px-3.5 py-1.5 rounded-xl border border-hairline bg-surface text-xs font-medium text-ink hover:border-theme/40 transition cursor-pointer whitespace-nowrap shrink-0"
                             >
                                 取消
                             </button>
                             <button
                                 type="submit"
                                 disabled={!newDirName.trim()}
-                                className="px-4 py-1.5 rounded-xl bg-theme text-white text-xs font-semibold shadow-sm hover:bg-theme-hover transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                                className="px-4 py-1.5 rounded-xl bg-theme text-white text-xs font-semibold shadow-sm hover:bg-theme-hover transition active:scale-95 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                             >
                                 确认创建
                             </button>
@@ -1444,7 +1444,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 type="button"
                                 onClick={() => setIsMoveModalOpen(false)}
                                 disabled={isMoving}
-                                className="px-3.5 py-1.5 rounded-xl border border-hairline bg-surface text-xs font-medium text-ink hover:border-theme/40 transition cursor-pointer disabled:opacity-50"
+                                className="px-3.5 py-1.5 rounded-xl border border-hairline bg-surface text-xs font-medium text-ink hover:border-theme/40 transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                             >
                                 取消
                             </button>
@@ -1459,7 +1459,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     void handleExecuteMove(finalTarget);
                                 }}
                                 disabled={isMoving || (moveTargetDir === "__custom__" && !customMoveDirName.trim())}
-                                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-theme text-white text-xs font-semibold shadow-sm hover:bg-theme-hover transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-theme text-white text-xs font-semibold shadow-sm hover:bg-theme-hover transition active:scale-95 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                             >
                                 {isMoving ? <i className="ri-loader-4-line animate-spin" /> : null}
                                 <span>{isMoving ? "正在移动..." : "确认移动"}</span>
@@ -1492,9 +1492,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     <div className="flex-1 overflow-y-auto space-y-3.5 py-3 text-xs leading-relaxed text-ink-muted">
                         {/* 1. Typora / 本地编辑器一键配置 */}
                         <div className="p-3.5 rounded-xl bg-canvas/70 border border-hairline space-y-2">
-                            <div className="flex items-center justify-between">
-                                <span className="font-semibold text-xs text-ink flex items-center gap-1.5">
-                                    <i className="ri-quill-pen-line text-theme" />
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-semibold text-xs text-ink flex items-center gap-1.5 min-w-0">
+                                    <i className="ri-quill-pen-line text-theme shrink-0" />
                                     <span>Typora / 本地 Markdown 编辑器一键上传命令</span>
                                 </span>
                                 <button
@@ -1507,7 +1507,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             copied ? "success" : "error",
                                         );
                                     }}
-                                    className="px-2 py-0.5 rounded-md bg-theme/15 text-theme text-[11px] font-semibold hover:bg-theme/25 transition cursor-pointer"
+                                    className="px-2 py-0.5 rounded-md bg-theme/15 text-theme text-[11px] font-semibold hover:bg-theme/25 transition cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                     复制命令
                                 </button>
@@ -1536,9 +1536,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
                         {/* 3. 全局与指定目录随机图片 API */}
                         <div className="p-3.5 rounded-xl bg-canvas/70 border border-hairline space-y-2">
-                            <div className="flex items-center justify-between">
-                                <span className="font-semibold text-xs text-ink flex items-center gap-1.5">
-                                    <i className="ri-shuffle-line text-theme" />
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-semibold text-xs text-ink flex items-center gap-1.5 min-w-0">
+                                    <i className="ri-shuffle-line text-theme shrink-0" />
                                     <span>随机图片 API 接口 (支持指定专属壁纸/封面目录)</span>
                                 </span>
                                 <button
@@ -1551,7 +1551,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             copied ? "success" : "error",
                                         );
                                     }}
-                                    className="px-2 py-0.5 rounded-md bg-theme/15 text-theme text-[11px] font-semibold hover:bg-theme/25 transition cursor-pointer"
+                                    className="px-2 py-0.5 rounded-md bg-theme/15 text-theme text-[11px] font-semibold hover:bg-theme/25 transition cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                     复制壁纸接口
                                 </button>

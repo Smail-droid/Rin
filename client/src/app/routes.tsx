@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
-import { lazy, Suspense, useContext } from "react";
+import { lazy, Suspense, useContext, useEffect, useRef } from "react";
 import type { DefaultParams, PathPattern } from "wouter";
-import { Redirect, Route, Switch } from "wouter";
-import { AdminLayout } from "../components/admin-layout";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 import Footer from "../components/footer";
 import { Padding } from "../components/padding";
 import { SidebarShell } from "../components/sidebar-nav";
 import { GlobalReadingProgress } from "../components/global-reading-progress";
 import { Tips, TipsPage } from "../components/tips";
 import { TOCHeader } from "../components/toc-header";
+import type { WorkbenchSectionId } from "../components/workbench";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import useTableOfContents from "../hooks/useTableOfContents";
 import { ErrorPage } from "../page/error";
@@ -31,18 +31,10 @@ const LoginPage = lazy(() => import("../page/login").then((m) => ({ default: m.L
 const ProfilePage = lazy(() => import("../page/profile").then((m) => ({ default: m.ProfilePage })));
 const CallbackPage = lazy(() => import("../page/callback").then((m) => ({ default: m.CallbackPage })));
 
-// Admin routes lazy loading (monaco editor, charts & management utilities decoupled)
-const Settings = lazy(() => import("../page/settings").then((m) => ({ default: m.Settings })));
-const AdminOpsHubPage = lazy(() => import("../page/admin-ops").then((m) => ({ default: m.AdminOpsHubPage })));
-const AdminAIPage = lazy(() => import("../page/admin-ai").then((m) => ({ default: m.AdminAIPage })));
-const QueueStatusPage = lazy(() => import("../page/queue-status").then((m) => ({ default: m.QueueStatusPage })));
+// Dedicated full-screen / media pages (admin settings consolidated into unified Floating Workbench)
 const WritingPage = lazy(() => import("../page/writing").then((m) => ({ default: m.WritingPage })));
 const AdminFilesPage = lazy(() => import("../page/admin-files").then((m) => ({ default: m.AdminFilesPage })));
-const AdminDashboardPage = lazy(() => import("../page/admin-dashboard").then((m) => ({ default: m.AdminDashboardPage })));
-const AdminOpenListPage = lazy(() => import("../page/admin-openlist").then((m) => ({ default: m.AdminOpenListPage })));
 const AdminMusicPage = lazy(() => import("../page/admin-music").then((m) => ({ default: m.AdminMusicPage })));
-const AdminTokensPage = lazy(() => import("../page/admin-tokens").then((m) => ({ default: m.AdminTokensPage })));
-const AdminAccessPage = lazy(() => import("../page/admin-access").then((m) => ({ default: m.AdminAccessPage })));
 
 const RESERVED_ALIAS_SEGMENTS = new Set([
   "api",
@@ -102,6 +94,50 @@ function HomeSwitchPage() {
   return siteConfig.homepageMode === "articles" ? <FeedsPage /> : <HomeHubPage />;
 }
 
+function WorkbenchRedirectRoute({
+  section,
+  subTab,
+}: {
+  section: WorkbenchSectionId;
+  subTab?: string;
+}) {
+  const profile = useContext(ProfileContext);
+  const { t } = useTranslation();
+  const [, setLocation] = useLocation();
+  const dispatchedRef = useRef(false);
+
+  useEffect(() => {
+    if (!profile?.permission || dispatchedRef.current) return;
+    dispatchedRef.current = true;
+    setLocation("/", { replace: true });
+    window.setTimeout(() => {
+      window.dispatchEvent(
+        new CustomEvent("rin:open-workbench", {
+          detail: subTab ? { section, subTab } : { section },
+        })
+      );
+    }, 50);
+  }, [profile?.permission, section, subTab, setLocation]);
+
+  if (profile === undefined) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 ani-show">
+        <i className="ri-loader-4-line animate-spin text-3xl text-theme mb-3" />
+      </div>
+    );
+  }
+
+  if (!profile?.permission) {
+    return <ErrorPage error={t("error.permission_denied")} />;
+  }
+
+  return (
+    <div className="flex flex-col items-center justify-center py-24 ani-show">
+      <i className="ri-loader-4-line animate-spin text-3xl text-theme mb-3" />
+    </div>
+  );
+}
+
 export function AppRoutes() {
   const { t } = useTranslation();
   const profile = useContext(ProfileContext);
@@ -145,69 +181,74 @@ export function AppRoutes() {
         {(params) => <SearchPage keyword={params.keyword || ""} />}
       </AppRoute>
 
-      <AdminRoute path="/admin" requirePermission title="画廊概览" description="系统核心资产统计 · 边缘运行健康指标 · 常用业务快捷中枢">
-        <AdminDashboardPage />
-      </AdminRoute>
+      {/* Unified Floating macOS Workbench routes — eliminates dual backend UX */}
+      <Route path="/admin">
+        {() => <WorkbenchRedirectRoute section="dashboard" />}
+      </Route>
 
-      <AdminRoute path="/admin/dashboard" requirePermission title="概览" description="系统核心资产统计 · 边缘运行健康指标 · 常用业务快捷中枢">
-        <AdminDashboardPage />
-      </AdminRoute>
+      <Route path="/admin/dashboard">
+        {() => <WorkbenchRedirectRoute section="dashboard" />}
+      </Route>
 
-      <AdminRoute path="/admin/openlist" requirePermission title="资源" description="OpenList 边缘存储目录索引挂载 · 支持网盘聚合与前台按需展示">
-        <AdminOpenListPage />
-      </AdminRoute>
+      <Route path="/admin/settings">
+        {() => <WorkbenchRedirectRoute section="site" />}
+      </Route>
 
-      <AdminRoute path="/admin/music" requirePermission title="音廊电台" description="全站沉浸式音乐电台与 R2 云端资产中枢">
-        <AdminMusicPage />
-      </AdminRoute>
+      <Route path="/admin/ai">
+        {() => <WorkbenchRedirectRoute section="ai" />}
+      </Route>
 
-      <AdminRoute path="/admin/access" requirePermission title="内容加锁" description="文章隐私与特定内容保护 · 一键加锁与授权验证">
-        <AdminAccessPage />
-      </AdminRoute>
+      <Route path="/admin/access">
+        {() => <WorkbenchRedirectRoute section="security" subTab="access" />}
+      </Route>
 
-      <AdminRoute path="/admin/tokens" requirePermission title="图床口令" description="开放图床 API 上传口令与外部客户端接入凭证">
-        <AdminTokensPage />
-      </AdminRoute>
+      <Route path="/admin/tokens">
+        {() => <WorkbenchRedirectRoute section="security" subTab="tokens" />}
+      </Route>
 
-      <AdminRoute path="/admin/settings" requirePermission title="站点设置" description={t("admin.settings_description")}>
-        <Settings />
-      </AdminRoute>
+      <Route path="/admin/openlist">
+        {() => <WorkbenchRedirectRoute section="openlist" />}
+      </Route>
 
-      <AdminRoute path="/admin/tags" requirePermission title="标签整理" description="管理与重命名全站标签体系">
-        <HashtagsPage embeddedInAdmin />
-      </AdminRoute>
+      <Route path="/admin/ops">
+        {() => <WorkbenchRedirectRoute section="ops" subTab="health" />}
+      </Route>
 
-      <AdminRoute path="/admin/ops" requirePermission title="运维" description="系统健康巡检 · 离线增量数据回填 · SEO全网收录中枢">
-        <AdminOpsHubPage />
-      </AdminRoute>
+      <Route path="/admin/health">
+        {() => <WorkbenchRedirectRoute section="ops" subTab="health" />}
+      </Route>
 
-      <AdminRoute path="/admin/health" requirePermission title="诊断" description={t("admin.health_description")}>
-        <AdminOpsHubPage />
-      </AdminRoute>
+      <Route path="/admin/seo">
+        {() => <WorkbenchRedirectRoute section="ops" subTab="health" />}
+      </Route>
 
-      <AdminRoute path="/admin/seo" requirePermission title="SEO" description="各大搜索引擎收录指南 · 自动化Sitemap与Robots检测 · Cloudflare IndexNow主动推送">
-        <AdminOpsHubPage />
-      </AdminRoute>
+      <Route path="/admin/compat-tasks">
+        {() => <WorkbenchRedirectRoute section="ops" subTab="health" />}
+      </Route>
 
-      <AdminRoute path="/admin/compat-tasks" requirePermission title="回填" description={t("admin.compat_tasks_description")}>
-        <AdminOpsHubPage />
-      </AdminRoute>
+      <Route path="/admin/queue-status">
+        {() => <WorkbenchRedirectRoute section="ops" subTab="queue" />}
+      </Route>
 
-      <AdminRoute path="/admin/ai" requirePermission title="AI" description="配置大模型提供商与核心系统指令提示词">
-        <AdminAIPage />
-      </AdminRoute>
+      <Route path="/admin/files">
+        {() => <Redirect to="/gallery" />}
+      </Route>
 
-      <AdminRoute path="/admin/queue-status" requirePermission title="队列" description="Cloudflare 边缘分布式队列总线 · 实时探针指标 · 异步任务调度与错误自愈治理">
-        <QueueStatusPage />
-      </AdminRoute>
+      <Route path="/admin/music">
+        {() => <Redirect to="/music" />}
+      </Route>
 
-      <AdminRoute path="/admin/writing" requirePermission title="撰写" description={t("admin.writing_description")}>
-        <Redirect to="/writing" />
-      </AdminRoute>
+      <Route path="/admin/tags">
+        {() => <Redirect to="/hashtags" />}
+      </Route>
 
-      <AdminRoute path="/admin/writing/:id" requirePermission title="撰写" description={t("admin.writing_description")}>
+      <Route path="/admin/writing">
+        {() => <Redirect to="/writing" />}
+      </Route>
+
+      <Route path="/admin/writing/:id">
         {({ id }) => <Redirect to={`/writing/${id}`} />}
-      </AdminRoute>
+      </Route>
 
       <Route path="/writing">
         {() => {
@@ -252,10 +293,6 @@ export function AppRoutes() {
           );
         }}
       </Route>
-
-      <AdminRoute path="/admin/files" requirePermission title="图床画廊" description={t("admin_files.description")}>
-        <AdminFilesPage readOnly={false} />
-      </AdminRoute>
 
       <AppRoute path="/gallery">
         <GalleryPageWithAuth />
@@ -384,54 +421,6 @@ function AppRoute({
               {!hideFooter ? <Footer /> : null}
             </SidebarShell>
           </>
-        );
-      }}
-    </Route>
-  );
-}
-
-function AdminRoute({
-  path,
-  children,
-  requirePermission,
-  title,
-  description,
-}: {
-  path: PathPattern;
-  children: ReactNode | ((params: DefaultParams) => ReactNode);
-  requirePermission?: boolean;
-  title: string;
-  description: string;
-}) {
-  const profile = useContext(ProfileContext);
-  const { t } = useTranslation();
-  return (
-    <Route path={path}>
-      {(params) => {
-        if (requirePermission && profile === undefined) {
-          return (
-            <AdminLayout title={title} description={description}>
-              <div className="flex flex-col items-center justify-center py-24 ani-show">
-                <i className="ri-loader-4-line animate-spin text-3xl text-theme mb-3" />
-                <p className="text-sm text-ink-muted">
-                  {t("loading") || "Loading..."}
-                </p>
-              </div>
-            </AdminLayout>
-          );
-        }
-
-        if (requirePermission && !profile?.permission) {
-          return <ErrorPage error={t("error.permission_denied")} />;
-        }
-
-        const resolvedContent = typeof children === "function" ? children(params) : children;
-        return (
-          <AdminLayout title={title} description={description}>
-            <Suspense fallback={<RouteLoadingFallback />}>
-              {resolvedContent}
-            </Suspense>
-          </AdminLayout>
         );
       }}
     </Route>

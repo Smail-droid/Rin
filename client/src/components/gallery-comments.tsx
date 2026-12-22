@@ -173,7 +173,7 @@ export function UnifiedCommentComposer({
       }`}
     >
       {!compact ? (
-        <div className="absolute -top-2.5 left-12 w-14 h-4 bg-theme/20 dark:bg-theme/30 backdrop-blur-xs rounded-xs rotate-[-3deg] pointer-events-none" />
+        <div className="absolute -top-2.5 left-12 w-14 h-4 bg-theme/20 dark:bg-theme/30 backdrop-blur-sm rounded-sm rotate-[-3deg] pointer-events-none" />
       ) : null}
 
       <form onSubmit={handleSubmit} className={`flex flex-col ${compact ? "gap-3" : "gap-4"}`}>

@@ -101,7 +101,7 @@ export function ImageUploadInput({
                 alt={t("upload.image.preview_alt")}
                 className="h-full w-full object-contain rounded-xl"
               />
-              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-[11px] font-semibold gap-1 backdrop-blur-xs">
+              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-[11px] font-semibold gap-1 backdrop-blur-sm">
                 <i className="ri-upload-2-line" />
                 <span>更换图片</span>
               </div>
@@ -115,7 +115,7 @@ export function ImageUploadInput({
           )}
 
           {uploading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-xs text-white text-xs font-semibold gap-1.5">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm text-white text-xs font-semibold gap-1.5">
               <ReactLoading type="spin" color="#ffffff" height={16} width={16} />
               <span>上传中...</span>
             </div>

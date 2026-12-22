@@ -347,10 +347,19 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
                 fireEvent.click(getByRole("button", { name: /画廊卡/ }));
             });
 
+            const galleryGrid = container.querySelector("[data-friend-view='polaroid']");
+            expect(galleryGrid).not.toBeNull();
+            expect(galleryGrid?.className).toContain("xl:grid-cols-4");
+
             const banner = container.querySelector("[data-friend-gallery-banner='true']");
             expect(banner).not.toBeNull();
             expect(banner?.className).toContain("from-theme/15");
-            expect(banner?.textContent).toContain("blog.yeqing.example.com");
+            // Top-right frosted order badge lives inside the gallery banner (zero dedicated bottom row)
+            expect(banner?.querySelector("[data-friend-order-badge='true']")?.textContent).toBe("#1");
+
+            const domainLine = container.querySelector("[data-friend-gallery-domain='true']");
+            expect(domainLine).not.toBeNull();
+            expect(domainLine?.textContent).toContain("blog.yeqing.example.com");
 
             // Admin quick category move triggers non-blocking success toast
             const catSelect = getByTitle("点击直接切换此友链分类") as HTMLSelectElement;
@@ -359,6 +368,97 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
             });
 
             expect(receivedToasts.some((item) => item.tone === "success")).toBe(true);
+        } finally {
+            unsubscribe();
+        }
+    });
+
+    it("renders top-right #N order badge without dedicated bottom row and supports inline admin reorder across all 3 views", async () => {
+        const plainFriend = {
+            id: 2,
+            uid: 1,
+            name: "清风独立志",
+            url: "https://wind.example.org",
+            avatar: "https://example.org/icon.png",
+            desc: formatFriendDesc("友邻博客", "极简纸墨风格的个人写作花园。"),
+            accepted: 1,
+            health: "ok",
+            sort_order: 0,
+            createdAt: "2026-01-02T00:00:00Z",
+            updatedAt: "2026-01-02T00:00:00Z",
+        };
+
+        const updateSpy = spyOn(client.friend, "update").mockResolvedValue({ data: { success: true }, error: null } as any);
+        activeSpies.push(
+            spyOn(client.friend, "list").mockResolvedValue({
+                data: { friend_list: [plainFriend] },
+                error: null,
+            } as any),
+            updateSpy,
+        );
+
+        const receivedToasts: Array<{ message: string; tone: string }> = [];
+        const unsubscribe = subscribeToast((payload) => {
+            receivedToasts.push({ message: payload.message, tone: payload.tone });
+        });
+
+        try {
+            // 1. Visitor sees crisp non-editable #1 in top-right and zero bottom footer row
+            const visitorView = renderFriendsPage(false);
+            await waitFor(() => {
+                expect(visitorView.getByText("清风独立志").isConnected).toBe(true);
+            });
+            expect(visitorView.container.querySelector("[data-friend-view='card']")?.className).toContain("xl:grid-cols-3");
+            const visitorBadge = visitorView.container.querySelector("[data-friend-order-badge='true']");
+            expect(visitorBadge?.tagName).toBe("SPAN");
+            expect(visitorBadge?.textContent).toBe("#1");
+            expect(visitorView.container.querySelector("[data-friend-card-footer='true']")).toBeNull();
+            visitorView.unmount();
+
+            // 2. Admin also has ZERO dedicated bottom row on a non-NS friend, and clicks top-right #1 to reorder inline
+            const { container, getByRole, getByLabelText } = renderFriendsPage(true);
+            await waitFor(() => {
+                expect(container.querySelector("[data-friend-order-badge='true']")).not.toBeNull();
+            });
+            expect(container.querySelector("[data-friend-card-footer='true']")).toBeNull();
+
+            const orderBtn = container.querySelector("button[data-friend-order-badge='true']") as HTMLButtonElement;
+            expect(orderBtn).not.toBeNull();
+            expect(orderBtn.textContent).toBe("#1");
+
+            // Escape cancels without calling update
+            await act(async () => {
+                fireEvent.click(orderBtn);
+            });
+            const orderInputEsc = getByLabelText("清风独立志 排序序号") as HTMLInputElement;
+            await act(async () => {
+                fireEvent.change(orderInputEsc, { target: { value: "9" } });
+                fireEvent.keyDown(orderInputEsc, { key: "Escape" });
+            });
+            expect(updateSpy).not.toHaveBeenCalled();
+
+            // Enter commits new order inline
+            await act(async () => {
+                fireEvent.click(container.querySelector("button[data-friend-order-badge='true']") as HTMLButtonElement);
+            });
+            const orderInput = getByLabelText("清风独立志 排序序号") as HTMLInputElement;
+            await act(async () => {
+                fireEvent.change(orderInput, { target: { value: "3" } });
+                fireEvent.keyDown(orderInput, { key: "Enter" });
+            });
+            expect(updateSpy).toHaveBeenCalledWith(2, { sort_order: 3 });
+            expect(receivedToasts.some((item) => item.message.includes("排序已更新"))).toBe(true);
+
+            // 3. Switch to Compact directory ("书签行") and verify distinct scannable directory + inline reorder
+            await act(async () => {
+                fireEvent.click(getByRole("button", { name: /书签行/ }));
+            });
+            const compactDir = container.querySelector("[data-friend-view='compact']");
+            expect(compactDir).not.toBeNull();
+            expect(compactDir?.className).toContain("divide-y");
+            expect(compactDir?.className).toContain("max-w-5xl");
+            expect(compactDir?.textContent).toContain("wind.example.org");
+            expect(compactDir?.querySelector("button[data-friend-order-badge='true']")?.textContent).toBe("#1");
         } finally {
             unsubscribe();
         }

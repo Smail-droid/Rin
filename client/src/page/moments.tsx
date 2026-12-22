@@ -244,7 +244,7 @@ export function MomentsPage() {
                   <button
                     type="button"
                     onClick={() => setExpandAllState(isAllExpanded ? false : true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:border-theme/40 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:border-theme/40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <i
                       className={
@@ -267,7 +267,7 @@ export function MomentsPage() {
                         openCreatePublisher();
                       }
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition-colors active:scale-95 cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition-colors active:scale-95 cursor-pointer whitespace-nowrap shrink-0 ${
                       isPublisherOpen
                         ? "bg-ink-muted hover:bg-ink"
                         : "bg-theme hover:bg-theme-hover"
@@ -292,12 +292,12 @@ export function MomentsPage() {
                 ref={publisherRef}
                 className="mb-6 rounded-2xl border border-hairline bg-surface p-4 sm:p-5 ani-show-fast"
               >
-                <div className="flex items-center justify-between pb-3 border-b border-hairline/75 mb-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-theme/10 text-theme text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline/75 mb-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-theme/10 text-theme text-sm shrink-0">
                       <i className="ri-quill-pen-line" />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-sm font-semibold text-ink">
                         {editingMoment ? "编辑动态" : "发布新动态"}
                       </h3>
@@ -314,7 +314,7 @@ export function MomentsPage() {
                       setEditingMoment(null);
                       setContent("");
                     }}
-                    className="text-ink-muted hover:text-ink text-xs px-2.5 py-1 rounded-lg hover:bg-canvas transition-colors cursor-pointer"
+                    className="text-ink-muted hover:text-ink text-xs px-2.5 py-1 rounded-lg hover:bg-canvas transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     取消
                   </button>
@@ -322,7 +322,7 @@ export function MomentsPage() {
 
                 {/* 话题状态快捷插入 */}
                 <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                  <span className="text-[11px] font-medium text-ink-muted shrink-0 mr-1">
+                  <span className="text-[11px] font-medium text-ink-muted whitespace-nowrap shrink-0 mr-1">
                     话题标记:
                   </span>
                   {momentStatuses.map((st: MomentStatus) => {
@@ -332,7 +332,7 @@ export function MomentsPage() {
                         key={st.id}
                         type="button"
                         onClick={() => handleApplyStatus(st)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs transition-colors select-none shrink-0 font-medium cursor-pointer ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs transition-colors select-none whitespace-nowrap shrink-0 font-medium cursor-pointer ${
                           isSelected
                             ? "border-theme bg-theme text-white"
                             : "border-hairline bg-canvas/60 text-ink-muted hover:text-ink hover:border-theme/40"
@@ -432,12 +432,12 @@ export function MomentsPage() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between pt-3 mt-1">
-                  <span className="text-[11px] font-mono text-ink-muted">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 mt-1">
+                  <span className="text-[11px] font-mono text-ink-muted whitespace-nowrap shrink-0">
                     {content.length} 字
                   </span>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -445,7 +445,7 @@ export function MomentsPage() {
                         setEditingMoment(null);
                         setContent("");
                       }}
-                      className="rounded-lg px-3.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:bg-canvas transition-colors cursor-pointer"
+                      className="rounded-lg px-3.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:bg-canvas transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       {t("cancel")}
                     </button>
@@ -453,7 +453,7 @@ export function MomentsPage() {
                       type="button"
                       onClick={handleSubmit}
                       disabled={loading || !content.trim()}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-theme px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-theme-hover active:scale-95 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-theme px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-theme-hover active:scale-95 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <i className="ri-send-plane-fill" />
                       <span>
@@ -493,7 +493,7 @@ export function MomentsPage() {
                   <button
                     type="button"
                     onClick={loadMore}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-4 py-2 text-xs font-medium text-ink hover:border-theme/45 hover:text-theme transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-4 py-2 text-xs font-medium text-ink hover:border-theme/45 hover:text-theme transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <i className="ri-arrow-down-line text-sm" />
                     <span>{t("load_more")}</span>

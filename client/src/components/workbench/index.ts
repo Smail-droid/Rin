@@ -1,17 +1,26 @@
 import { Fragment, createElement, useCallback, useEffect, useState } from "react";
-import { WorkbenchModal } from "./workbench-modal";
+import { WorkbenchModal, type WorkbenchSectionId } from "./workbench-modal";
 import { WorkbenchOrb } from "./workbench-orb";
 
 export { WorkbenchModal } from "./workbench-modal";
 export { WorkbenchOrb } from "./workbench-orb";
 export type { WorkbenchSectionId } from "./workbench-modal";
 
+export interface WorkbenchOpenEventDetail {
+  section?: WorkbenchSectionId | string;
+  subTab?: string;
+}
+
 export function WorkbenchHost() {
   const [open, setOpen] = useState(false);
   const [initialSection, setInitialSection] = useState<string | undefined>(undefined);
+  const [initialSubTab, setInitialSubTab] = useState<string | undefined>(undefined);
+  const [openNonce, setOpenNonce] = useState(0);
 
-  const handleOpen = useCallback((section?: string) => {
+  const handleOpen = useCallback((section?: WorkbenchSectionId | string, subTab?: string) => {
     setInitialSection(section);
+    setInitialSubTab(subTab);
+    setOpenNonce((n) => n + 1);
     setOpen(true);
   }, []);
 
@@ -21,8 +30,8 @@ export function WorkbenchHost() {
 
   useEffect(() => {
     const onOpenWorkbench = (e: Event) => {
-      const section = (e as CustomEvent<{ section?: string }>).detail?.section;
-      handleOpen(section);
+      const detail = (e as CustomEvent<WorkbenchOpenEventDetail>).detail;
+      handleOpen(detail?.section, detail?.subTab);
     };
     window.addEventListener("rin:open-workbench", onOpenWorkbench);
     return () => window.removeEventListener("rin:open-workbench", onOpenWorkbench);
@@ -32,6 +41,10 @@ export function WorkbenchHost() {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Let nested @rin/ui confirmation/alert modals consume Escape first
+        if (typeof document !== "undefined" && document.querySelector(".rin-modal-overlay")) {
+          return;
+        }
         e.preventDefault();
         handleClose();
       }
@@ -44,6 +57,12 @@ export function WorkbenchHost() {
     Fragment,
     null,
     createElement(WorkbenchOrb, { onOpen: handleOpen }),
-    createElement(WorkbenchModal, { open, initialSection, onClose: handleClose })
+    createElement(WorkbenchModal, {
+      open,
+      initialSection,
+      initialSubTab,
+      openNonce,
+      onClose: handleClose,
+    })
   );
 }

@@ -44,7 +44,7 @@ export function PageHeader({
     return (
       <div
         data-page-header-mode="hidden"
-        className={`w-full flex items-center justify-end gap-2.5 mb-5 ${className}`.trim()}
+        className={`w-full flex flex-wrap items-center justify-end gap-2.5 mb-5 ${className}`.trim()}
       >
         {actions}
       </div>
@@ -68,7 +68,7 @@ export function PageHeader({
   );
 
   const metaBlock = (
-    <div className="min-w-0 space-y-1">
+    <div className="min-w-0 flex-1 space-y-1">
       {eyebrow ? (
         <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-ink-muted">
           {eyebrow}
@@ -97,7 +97,7 @@ export function PageHeader({
             className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
           />
         ) : null}
-        <div className="relative z-10 flex items-center gap-4 min-w-0">
+        <div className="relative z-10 flex items-center gap-4 min-w-0 flex-1">
           {avatar ? (
             <ImageWithFallback
               src={avatar}
@@ -109,7 +109,7 @@ export function PageHeader({
           {metaBlock}
         </div>
         {actions ? (
-          <div className="relative z-10 flex items-center gap-2 flex-wrap shrink-0 self-start sm:self-center">
+          <div className="relative z-10 flex flex-wrap items-center gap-2 shrink-0 max-w-full self-start sm:self-center">
             {actions}
           </div>
         ) : null}
@@ -124,7 +124,7 @@ export function PageHeader({
     >
       {metaBlock}
       {actions ? (
-        <div className="flex items-center gap-2 flex-wrap shrink-0 self-start sm:self-end">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full self-start sm:self-end">
           {actions}
         </div>
       ) : null}

@@ -919,15 +919,15 @@ export function AdminMusicPage() {
 
       {/* Editorial Listening Room Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-muted">
+        <div className="space-y-1 min-w-0">
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-muted whitespace-nowrap">
             LISTENING ROOM
           </p>
           <div className="flex items-baseline gap-3 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-ink whitespace-nowrap shrink-0">
               音廊
             </h1>
-            <span className="font-mono text-xs text-ink-muted">
+            <span className="font-mono text-xs text-ink-muted whitespace-nowrap">
               {albumCount} 张专辑 · {player.playlist.length} 首曲目
               {isAdmin && r2Stats
                 ? ` · ${(r2Stats.musicBytes / (1024 * 1024)).toFixed(1)} MB`
@@ -942,7 +942,7 @@ export function AdminMusicPage() {
             type="button"
             onClick={handleShufflePlay}
             disabled={player.playlist.length === 0 && (!isAdmin || r2Files.length === 0)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-40 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-40 transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <i className="ri-shuffle-line text-sm" aria-hidden="true" />
             <span>随机播放</span>
@@ -953,7 +953,7 @@ export function AdminMusicPage() {
               <button
                 type="button"
                 onClick={() => uploadQueue.audioFilesInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 <i className="ri-upload-cloud-2-line text-sm" aria-hidden="true" />
                 <span>上传音频</span>
@@ -962,7 +962,7 @@ export function AdminMusicPage() {
               <button
                 type="button"
                 onClick={() => uploadQueue.audioFolderInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-2.5 py-2 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-2.5 py-2 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer whitespace-nowrap shrink-0"
                 title="批量导入本地音频目录"
               >
                 <i className="ri-folder-upload-line text-sm" aria-hidden="true" />
@@ -972,7 +972,7 @@ export function AdminMusicPage() {
               <button
                 type="button"
                 onClick={() => setCustomTrackExpanded((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 ${
                   customTrackExpanded
                     ? "border-theme/60 bg-theme/10 text-theme"
                     : "border-hairline bg-surface text-ink hover:border-theme/50 hover:text-theme"
@@ -987,7 +987,7 @@ export function AdminMusicPage() {
                   type="button"
                   onClick={handleSyncOpenList}
                   disabled={openListSyncStatus === "syncing"}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer whitespace-nowrap shrink-0"
                   title="同步外部存储曲库"
                 >
                   <i
@@ -1002,7 +1002,7 @@ export function AdminMusicPage() {
               <button
                 type="button"
                 onClick={() => setSettingsExpanded((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 ${
                   settingsExpanded
                     ? "border-theme/60 bg-theme/10 text-theme"
                     : "border-hairline bg-surface text-ink-muted hover:border-theme/50 hover:text-ink"
@@ -1016,7 +1016,7 @@ export function AdminMusicPage() {
                 type="button"
                 onClick={handleSave}
                 disabled={saveStatus === "saving"}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   saveStatus === "saved"
                     ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                     : saveStatus === "error"
@@ -1088,7 +1088,7 @@ export function AdminMusicPage() {
             <button
               type="button"
               onClick={handleAddCustomTrack}
-              className={`sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-white transition cursor-pointer ${
+              className={`sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0 ${
                 customStatus === "done"
                   ? "bg-emerald-600"
                   : "bg-theme hover:bg-theme-hover"
@@ -1226,7 +1226,7 @@ export function AdminMusicPage() {
                 hasUserSelectedTabRef.current = true;
                 setActiveTab(tab.id);
               }}
-              className={`relative inline-flex shrink-0 items-center gap-1.5 px-2.5 sm:px-1 pb-3 pt-1 text-xs sm:text-sm font-medium transition cursor-pointer ${
+              className={`relative inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 sm:px-1 pb-3 pt-1 text-xs sm:text-sm font-medium transition cursor-pointer ${
                 isActive ? "text-ink font-semibold" : "text-ink-muted hover:text-ink"
               }`}
             >
