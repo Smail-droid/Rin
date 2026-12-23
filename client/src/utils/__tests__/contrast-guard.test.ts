@@ -48,9 +48,9 @@ describe("Task 2: Three-mode contrast, unified CSS tokens, and dark-mode safety 
 
     // Dark mode surface and ink must follow the dark MAC_THEMES contrast foundation, not preset overrides
     const darkBase = getMacThemeDefinition("dark").tokens;
-    expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("33 36 44");
-    expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("242 242 247");
-    expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("159 164 176");
+    expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("43 48 61");
+    expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("240 242 247");
+    expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("179 186 201");
     expect(getContrastRatio(darkBase.ink, darkBase.surface)).toBeGreaterThanOrEqual(7);
 
     // Explicit custom palette override MUST take precedence when enabled

@@ -39,21 +39,21 @@
 }
 
 [data-color-mode="dark"] {
-  --theme-rgb: 64 156 255;
-  --theme-hover-rgb: 91 170 255;
-  --theme-active-rgb: 106 178 255;
-  --rin-canvas-rgb: 22 24 29;
-  --rin-surface-rgb: 33 36 44;
-  --rin-surface-muted-rgb: 42 45 56;
-  --rin-surface-hover-rgb: 56 60 74;
-  --rin-surface-active-rgb: 74 79 96;
-  --rin-ink-rgb: 242 242 247;
-  --rin-ink-muted-rgb: 159 164 176;
+  --theme-rgb: 92 172 255;
+  --theme-hover-rgb: 122 191 255;
+  --theme-active-rgb: 147 205 255;
+  --rin-canvas-rgb: 34 38 49;
+  --rin-surface-rgb: 43 48 61;
+  --rin-surface-muted-rgb: 37 42 54;
+  --rin-surface-hover-rgb: 52 58 73;
+  --rin-surface-active-rgb: 68 75 94;
+  --rin-ink-rgb: 240 242 247;
+  --rin-ink-muted-rgb: 179 186 201;
   --rin-text-rgb: var(--rin-ink-rgb);
   --rin-text-muted-rgb: var(--rin-ink-muted-rgb);
   --rin-border-rgb: 255 255 255;
-  --rin-overlay-color: rgb(0 0 0 / 0.68);
-  --rin-shadow-overlay: 0 28px 90px rgb(0 0 0 / 0.5), 0 4px 24px rgb(0 0 0 / 0.3);
+  --rin-overlay-color: rgb(15 18 26 / 0.56);
+  --rin-shadow-overlay: 0 28px 90px rgb(0 0 0 / 0.42), 0 4px 24px rgb(0 0 0 / 0.25);
 }
 
 .bg-w {

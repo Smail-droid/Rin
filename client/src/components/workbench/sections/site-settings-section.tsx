@@ -8,7 +8,6 @@ import {
   WEBHOOK_METHODS,
   WEBHOOK_TEMPLATE_VARS,
   type PageHeaderModeOption,
-  type SaveState,
 } from "../workbench-shared";
 
 export const SITE_BASIC_GROUPS: FormGroupSchema[] = [
@@ -179,6 +178,11 @@ export interface SiteSettingsSectionProps {
   loginEnabled: boolean;
   aiSummaryEnabled: boolean;
   cacheEnabled: boolean;
+  commentEnabled: boolean;
+  counterEnabled: boolean;
+  friendApplyEnabled: boolean;
+  friendAutoAccept: boolean;
+  friendCrontab: boolean;
   clearingCache: boolean;
   serverConfigLoading: boolean;
   serverConfigLoaded: boolean;
@@ -194,7 +198,6 @@ export interface SiteSettingsSectionProps {
   faviconSaved: boolean;
   importingWp: boolean;
   wpImportNotice: string;
-  saveState: SaveState;
   errors: Record<string, string>;
   faviconInputRef: RefObject<HTMLInputElement>;
   wpInputRef: RefObject<HTMLInputElement>;
@@ -204,13 +207,17 @@ export interface SiteSettingsSectionProps {
   onToggleLogin: (next: boolean) => void;
   onToggleAiSummary: (next: boolean) => void;
   onToggleCache: (next: boolean) => void;
+  onToggleComment: (next: boolean) => void;
+  onToggleCounter: (next: boolean) => void;
+  onToggleFriendApply: (next: boolean) => void;
+  onToggleFriendAutoAccept: (next: boolean) => void;
+  onToggleFriendCrontab: (next: boolean) => void;
   onClearEdgeCache: () => void;
   onChangeWebhookTestMessage: (msg: string) => void;
   onInsertWebhookVar: (variable: string) => void;
   onTestWebhook: () => void;
   onFaviconFileChange: (e: ChangeEvent<HTMLInputElement>) => void;
   onWordPressFileChange: (e: ChangeEvent<HTMLInputElement>) => void;
-  onSaveGlobal: () => void;
 }
 
 export function SiteSettingsSection({
@@ -226,6 +233,11 @@ export function SiteSettingsSection({
   loginEnabled,
   aiSummaryEnabled,
   cacheEnabled,
+  commentEnabled,
+  counterEnabled,
+  friendApplyEnabled,
+  friendAutoAccept,
+  friendCrontab,
   clearingCache,
   serverConfigLoading,
   serverConfigLoaded,
@@ -241,7 +253,6 @@ export function SiteSettingsSection({
   faviconSaved,
   importingWp,
   wpImportNotice,
-  saveState,
   errors,
   faviconInputRef,
   wpInputRef,
@@ -251,13 +262,17 @@ export function SiteSettingsSection({
   onToggleLogin,
   onToggleAiSummary,
   onToggleCache,
+  onToggleComment,
+  onToggleCounter,
+  onToggleFriendApply,
+  onToggleFriendAutoAccept,
+  onToggleFriendCrontab,
   onClearEdgeCache,
   onChangeWebhookTestMessage,
   onInsertWebhookVar,
   onTestWebhook,
   onFaviconFileChange,
   onWordPressFileChange,
-  onSaveGlobal,
 }: SiteSettingsSectionProps) {
   const [headerDisclosureOpen, setHeaderDisclosureOpen] = useState<boolean>(false);
   const [wpDisclosureOpen, setWpDisclosureOpen] = useState<boolean>(false);
@@ -447,6 +462,76 @@ export function SiteSettingsSection({
                     <span>{clearingCache ? "清理中..." : "清空缓存"}</span>
                   </button>
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-ink">开启文章评论</p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    允许访客在文章手记与画廊页面发表互动留言
+                  </p>
+                </div>
+                <ToggleSwitch
+                  checked={commentEnabled}
+                  onChange={onToggleComment}
+                  label="开启文章评论"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-ink">文章阅读统计</p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    记录并展示每篇文章的独立访客与累计阅读次数
+                  </p>
+                </div>
+                <ToggleSwitch
+                  checked={counterEnabled}
+                  onChange={onToggleCounter}
+                  label="文章阅读统计"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-ink">开放友链申请</p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    允许友邻在星邻页面自助提交友链收录申请
+                  </p>
+                </div>
+                <ToggleSwitch
+                  checked={friendApplyEnabled}
+                  onChange={onToggleFriendApply}
+                  label="开放友链申请"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-ink">友链申请自动通过</p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    开启后访客提交友链申请将自动审核上线
+                  </p>
+                </div>
+                <ToggleSwitch
+                  checked={friendAutoAccept}
+                  onChange={onToggleFriendAutoAccept}
+                  label="友链申请自动通过"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3 sm:col-span-2">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-ink">友链定期巡检</p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    由边缘定时任务自动检测友邻站点可达性与头像状态
+                  </p>
+                </div>
+                <ToggleSwitch
+                  checked={friendCrontab}
+                  onChange={onToggleFriendCrontab}
+                  label="友链定期巡检"
+                />
               </div>
             </div>
           ) : null
@@ -737,34 +822,11 @@ export function SiteSettingsSection({
         </div>
       </details>
 
-      {/* Inline Save Hint */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-4 py-3">
-        <span className="text-xs text-ink-muted">
-          保存前将自动校验链接格式、分页范围（1-100）与 JSON 请求头，通过后同步写入云端 D1
+      {/* Unified Save Validation Hint (saved via Workbench bottom bar) */}
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-4 py-2.5 text-xs text-ink-muted">
+        <span>
+          保存前将自动校验链接格式、分页范围（1-100）与 JSON 请求头，点击底部「保存到全站」统一同步至云端 D1
         </span>
-        <button
-          type="button"
-          onClick={onSaveGlobal}
-          disabled={saveState === "saving"}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-theme px-4 py-2 text-xs font-semibold text-white hover:bg-theme-hover whitespace-nowrap shrink-0 disabled:opacity-60 transition-colors"
-        >
-          <i
-            className={
-              saveState === "saving"
-                ? "ri-loader-4-line animate-spin"
-                : saveState === "saved"
-                ? "ri-check-line"
-                : "ri-save-3-line"
-            }
-          />
-          <span>
-            {saveState === "saving"
-              ? "保存中..."
-              : saveState === "saved"
-              ? "已保存站点配置"
-              : "保存站点配置"}
-          </span>
-        </button>
       </div>
     </div>
   );

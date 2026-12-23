@@ -291,7 +291,7 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
         const { container, getByText, getByRole, queryByText } = renderFriendsPage(false);
 
         await waitFor(() => {
-            expect(getByText("STARRED GARDEN · 1").isConnected).toBe(true);
+            expect(getByText("STARLIGHT NEIGHBORS · 1").isConnected).toBe(true);
         });
 
         const main = container.querySelector("main");
@@ -300,7 +300,7 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
 
         const header = container.querySelector("header[data-page-header-mode]");
         expect(header).not.toBeNull();
-        expect(getByRole("heading", { level: 1, name: /星标友链|friends\.starry_title/ }).isConnected).toBe(true);
+        expect(getByRole("heading", { level: 1, name: /星邻|friends\.starlight_title/ }).isConnected).toBe(true);
         expect(queryByText(/返回画廊|back_to_gallery/)).toBeNull();
 
         // Single-row toolbar with 3-way view toggle labels
@@ -349,7 +349,7 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
 
             const galleryGrid = container.querySelector("[data-friend-view='polaroid']");
             expect(galleryGrid).not.toBeNull();
-            expect(galleryGrid?.className).toContain("xl:grid-cols-4");
+            expect(galleryGrid?.className).toContain("xl:columns-4");
 
             const banner = container.querySelector("[data-friend-gallery-banner='true']");
             expect(banner).not.toBeNull();
@@ -408,7 +408,7 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
             await waitFor(() => {
                 expect(visitorView.getByText("清风独立志").isConnected).toBe(true);
             });
-            expect(visitorView.container.querySelector("[data-friend-view='card']")?.className).toContain("xl:grid-cols-3");
+            expect(visitorView.container.querySelector("[data-friend-view='card']")?.className).toContain("xl:columns-3");
             const visitorBadge = visitorView.container.querySelector("[data-friend-order-badge='true']");
             expect(visitorBadge?.tagName).toBe("SPAN");
             expect(visitorBadge?.textContent).toBe("#1");

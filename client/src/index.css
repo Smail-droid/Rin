@@ -62,20 +62,20 @@
 }
 
 [data-color-mode="dark"] {
-  --theme-rgb: 64 156 255;
-  --theme-hover-rgb: 91 170 255;
-  --theme-active-rgb: 106 178 255;
-  --theme-secondary-rgb: 100 210 255;
-  --rin-canvas-rgb: 22 24 29;
-  --rin-surface-rgb: 33 36 44;
-  --rin-surface-muted-rgb: 42 45 56;
-  --rin-elevated-rgb: 42 46 56;
-  --rin-sidebar-rgb: 27 30 37;
-  --rin-ink-rgb: 242 242 247;
-  --rin-ink-muted-rgb: 159 164 176;
-  --rin-hairline-rgb: 50 55 68;
-  --rin-code-bg-rgb: 28 32 40;
-  --rin-code-ink-rgb: 226 232 240;
+  --theme-rgb: 92 172 255;
+  --theme-hover-rgb: 122 191 255;
+  --theme-active-rgb: 147 205 255;
+  --theme-secondary-rgb: 121 216 255;
+  --rin-canvas-rgb: 34 38 49;
+  --rin-surface-rgb: 43 48 61;
+  --rin-surface-muted-rgb: 37 42 54;
+  --rin-elevated-rgb: 52 58 73;
+  --rin-sidebar-rgb: 38 43 55;
+  --rin-ink-rgb: 240 242 247;
+  --rin-ink-muted-rgb: 179 186 201;
+  --rin-hairline-rgb: 62 69 86;
+  --rin-code-bg-rgb: 37 42 54;
+  --rin-code-ink-rgb: 228 234 245;
   --rin-text-rgb: var(--rin-ink-rgb);
   --rin-text-muted-rgb: var(--rin-ink-muted-rgb);
 }

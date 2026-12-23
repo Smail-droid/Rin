@@ -1,7 +1,20 @@
 import "../../test/setup";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { Router } from "wouter";
+
+if (typeof globalThis.location === "undefined" && typeof window !== "undefined") {
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    writable: true,
+    value: window.location,
+  });
+}
+
+mock.module("react-modal", () => ({
+  default: ({ isOpen, children }: { isOpen?: boolean; children: React.ReactNode }) =>
+    isOpen ? <div role="dialog">{children}</div> : null,
+}));
 
 mock.module("react-i18next", () => ({
   useTranslation: () => ({
@@ -99,5 +112,14 @@ describe("AdminDashboardPage overview compactness and no cross-page URL jumps", 
     for (const row of Array.from(subRows)) {
       expect(row.className).toContain("whitespace-nowrap");
     }
+
+    // Search toggle & pagination integrated into the single top toolbar row
+    const toolbar = container.querySelector("[data-dashboard-toolbar='true']");
+    expect(toolbar).not.toBeNull();
+    expect(toolbar?.textContent).toContain("1 / 1");
+    const searchToggle = container.querySelector("button[aria-label='展开搜索']");
+    expect(searchToggle).not.toBeNull();
+    fireEvent.click(searchToggle!);
+    expect(container.querySelector("input[aria-label='搜索文章标题或ID']")).not.toBeNull();
   });
 });

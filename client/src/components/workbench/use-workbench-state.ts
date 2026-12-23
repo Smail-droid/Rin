@@ -122,6 +122,11 @@ interface DraftSnapshot {
   loginEnabled: boolean;
   aiSummaryEnabled: boolean;
   cacheEnabled: boolean;
+  commentEnabled: boolean;
+  counterEnabled: boolean;
+  friendApplyEnabled: boolean;
+  friendAutoAccept: boolean;
+  friendCrontab: boolean;
   webhookUrl: string;
   webhookMethod: string;
   webhookContentType: string;
@@ -279,6 +284,20 @@ export function useWorkbenchState({
   const [cacheEnabled, setCacheEnabled] = useState<boolean>(
     rawClientConfig.getBoolean("cache.enabled")
   );
+  const [commentEnabled, setCommentEnabled] = useState<boolean>(
+    rawClientConfig.get("comment.enabled") !== false &&
+      rawClientConfig.get("comment.enabled") !== "false"
+  );
+  const [counterEnabled, setCounterEnabled] = useState<boolean>(
+    rawClientConfig.get("counter.enabled") !== false &&
+      rawClientConfig.get("counter.enabled") !== "false"
+  );
+  const [friendApplyEnabled, setFriendApplyEnabled] = useState<boolean>(
+    rawClientConfig.get("friend_apply_enable") !== false &&
+      rawClientConfig.get("friend_apply_enable") !== "false"
+  );
+  const [friendAutoAccept, setFriendAutoAccept] = useState<boolean>(false);
+  const [friendCrontab, setFriendCrontab] = useState<boolean>(true);
   const [clearingCache, setClearingCache] = useState<boolean>(false);
 
   // Server-backed webhook fields
@@ -382,6 +401,15 @@ export function useWorkbenchState({
       rawClientConfig.get("login.enabled") !== false &&
       rawClientConfig.get("login.enabled") !== "false";
     const initialCache = rawClientConfig.getBoolean("cache.enabled");
+    const initialComment =
+      rawClientConfig.get("comment.enabled") !== false &&
+      rawClientConfig.get("comment.enabled") !== "false";
+    const initialCounter =
+      rawClientConfig.get("counter.enabled") !== false &&
+      rawClientConfig.get("counter.enabled") !== "false";
+    const initialFriendApply =
+      rawClientConfig.get("friend_apply_enable") !== false &&
+      rawClientConfig.get("friend_apply_enable") !== "false";
 
     setEditingScheme(colorMode);
     setSaveState("idle");
@@ -430,6 +458,9 @@ export function useWorkbenchState({
     setLoginEnabled(initialLogin);
     setAiSummaryEnabled(siteConfig.aiSummaryEnabled);
     setCacheEnabled(initialCache);
+    setCommentEnabled(initialComment);
+    setCounterEnabled(initialCounter);
+    setFriendApplyEnabled(initialFriendApply);
 
     setAllowPublicUpload(siteConfig.storageAllowPublicUpload);
     setOpenlistWorkerUrl(siteConfig.openlistWorkerUrl);
@@ -473,6 +504,11 @@ export function useWorkbenchState({
       loginEnabled: initialLogin,
       aiSummaryEnabled: siteConfig.aiSummaryEnabled,
       cacheEnabled: initialCache,
+      commentEnabled: initialComment,
+      counterEnabled: initialCounter,
+      friendApplyEnabled: initialFriendApply,
+      friendAutoAccept: false,
+      friendCrontab: true,
       webhookUrl: "",
       webhookMethod: "POST",
       webhookContentType: "",
@@ -513,6 +549,22 @@ export function useWorkbenchState({
         setAiSummaryEnabled(loadedAiSummary);
       }
 
+      let loadedAutoAccept = false;
+      if (serverData["friend_apply_auto_accept"] !== undefined) {
+        loadedAutoAccept =
+          serverData["friend_apply_auto_accept"] === true ||
+          serverData["friend_apply_auto_accept"] === "true";
+      }
+      setFriendAutoAccept(loadedAutoAccept);
+
+      let loadedCrontab = true;
+      if (serverData["friend_crontab"] !== undefined) {
+        loadedCrontab =
+          serverData["friend_crontab"] !== false &&
+          serverData["friend_crontab"] !== "false";
+      }
+      setFriendCrontab(loadedCrontab);
+
       if (snapshotRef.current) {
         snapshotRef.current = {
           ...snapshotRef.current,
@@ -523,6 +575,8 @@ export function useWorkbenchState({
           webhookBodyTemplate: loadedBodyTemplate,
           aiSummaryEnabled:
             loadedAiSummary !== undefined ? loadedAiSummary : snapshotRef.current.aiSummaryEnabled,
+          friendAutoAccept: loadedAutoAccept,
+          friendCrontab: loadedCrontab,
         };
       }
       setServerConfigLoaded(true);
@@ -1123,6 +1177,46 @@ export function useWorkbenchState({
     [stageChange]
   );
 
+  const handleToggleComment = useCallback(
+    (next: boolean) => {
+      setCommentEnabled(next);
+      stageChange({ "comment.enabled": next });
+    },
+    [stageChange]
+  );
+
+  const handleToggleCounter = useCallback(
+    (next: boolean) => {
+      setCounterEnabled(next);
+      stageChange({ "counter.enabled": next });
+    },
+    [stageChange]
+  );
+
+  const handleToggleFriendApply = useCallback(
+    (next: boolean) => {
+      setFriendApplyEnabled(next);
+      stageChange({ friend_apply_enable: next });
+    },
+    [stageChange]
+  );
+
+  const handleToggleFriendAutoAccept = useCallback(
+    (next: boolean) => {
+      setFriendAutoAccept(next);
+      stageServerChange({ friend_apply_auto_accept: next });
+    },
+    [stageServerChange]
+  );
+
+  const handleToggleFriendCrontab = useCallback(
+    (next: boolean) => {
+      setFriendCrontab(next);
+      stageServerChange({ friend_crontab: next });
+    },
+    [stageServerChange]
+  );
+
   const handleInsertWebhookVar = useCallback(
     (variable: string) => {
       const next = webhookBodyTemplate + (webhookBodyTemplate ? " " : "") + variable;
@@ -1354,6 +1448,11 @@ export function useWorkbenchState({
     setLoginEnabled(snap.loginEnabled);
     setAiSummaryEnabled(snap.aiSummaryEnabled);
     setCacheEnabled(snap.cacheEnabled);
+    setCommentEnabled(snap.commentEnabled);
+    setCounterEnabled(snap.counterEnabled);
+    setFriendApplyEnabled(snap.friendApplyEnabled);
+    setFriendAutoAccept(snap.friendAutoAccept);
+    setFriendCrontab(snap.friendCrontab);
     setWebhookUrl(snap.webhookUrl);
     setWebhookMethod(snap.webhookMethod);
     setWebhookContentType(snap.webhookContentType);
@@ -1476,6 +1575,9 @@ export function useWorkbenchState({
       rss: rssEnabled,
       "login.enabled": loginEnabled,
       "cache.enabled": cacheEnabled,
+      "comment.enabled": commentEnabled,
+      "counter.enabled": counterEnabled,
+      friend_apply_enable: friendApplyEnabled,
       [SITE_CONFIG_KEYS.aiSummaryEnabled]: aiSummaryEnabled,
       [SITE_CONFIG_KEYS.storageAllowPublicUpload]: allowPublicUpload,
       [SITE_CONFIG_KEYS.openlistWorkerUrl]: openlistWorkerUrl.trim(),
@@ -1495,6 +1597,8 @@ export function useWorkbenchState({
           "webhook.headers": webhookHeaders.trim(),
           "webhook.body_template": webhookBodyTemplate,
           "ai_summary.enabled": String(aiSummaryEnabled),
+          friend_apply_auto_accept: friendAutoAccept,
+          friend_crontab: friendCrontab,
           ...pendingServerChanges,
         }
       : { ...pendingServerChanges };
@@ -1561,6 +1665,11 @@ export function useWorkbenchState({
         loginEnabled,
         aiSummaryEnabled,
         cacheEnabled,
+        commentEnabled,
+        counterEnabled,
+        friendApplyEnabled,
+        friendAutoAccept,
+        friendCrontab,
         webhookUrl,
         webhookMethod,
         webhookContentType,
@@ -1621,6 +1730,11 @@ export function useWorkbenchState({
     rssEnabled,
     loginEnabled,
     cacheEnabled,
+    commentEnabled,
+    counterEnabled,
+    friendApplyEnabled,
+    friendAutoAccept,
+    friendCrontab,
     aiSummaryEnabled,
     allowPublicUpload,
     openlistWorkerUrl,
@@ -1729,6 +1843,11 @@ export function useWorkbenchState({
     loginEnabled,
     aiSummaryEnabled,
     cacheEnabled,
+    commentEnabled,
+    counterEnabled,
+    friendApplyEnabled,
+    friendAutoAccept,
+    friendCrontab,
     clearingCache,
     serverConfigLoading,
     serverConfigLoaded,
@@ -1744,7 +1863,6 @@ export function useWorkbenchState({
     faviconSaved,
     importingWp,
     wpImportNotice,
-    saveState,
     errors: siteFieldErrors,
     faviconInputRef,
     wpInputRef,
@@ -1754,13 +1872,17 @@ export function useWorkbenchState({
     onToggleLogin: handleToggleLogin,
     onToggleAiSummary: handleToggleAiSummary,
     onToggleCache: handleToggleCache,
+    onToggleComment: handleToggleComment,
+    onToggleCounter: handleToggleCounter,
+    onToggleFriendApply: handleToggleFriendApply,
+    onToggleFriendAutoAccept: handleToggleFriendAutoAccept,
+    onToggleFriendCrontab: handleToggleFriendCrontab,
     onClearEdgeCache: handleClearEdgeCache,
     onChangeWebhookTestMessage: setWebhookTestMessage,
     onInsertWebhookVar: handleInsertWebhookVar,
     onTestWebhook: handleTestWebhook,
     onFaviconFileChange: handleFaviconChange,
     onWordPressFileChange: handleWordPressImport,
-    onSaveGlobal: handleSaveGlobal,
   };
 
   const securityProps: AdminSecuritySectionProps = {
@@ -1775,11 +1897,9 @@ export function useWorkbenchState({
     openlistWorkerUrl,
     openlistNavTitle,
     openlistShowInNav,
-    saveState,
     onChangeWorkerUrl: handleOpenlistWorkerUrl,
     onChangeNavTitle: handleOpenlistNavTitle,
     onToggleShowInNav: handleOpenlistShowInNav,
-    onSaveGlobal: handleSaveGlobal,
   };
 
   const opsProps: AdminOpsSectionProps = {

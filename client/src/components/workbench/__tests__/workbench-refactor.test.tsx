@@ -220,4 +220,61 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
     expect(avatarInput).not.toBeNull();
     expect(avatarInput?.type).toBe("text");
   });
+
+  it("uses blog-native sidebar labels, unifies save buttons in Workbench, and restores all legacy backend feature toggles", async () => {
+    activeSpies.push(
+      spyOn(client.config, "getAll").mockResolvedValue({
+        data: {
+          clientConfig: {
+            "site.name": "画廊随想",
+            "footer.by_text": "80hou",
+            "comment.enabled": true,
+            "counter.enabled": true,
+            friend_apply_enable: true,
+          },
+          serverConfig: {
+            webhook_url: "",
+            friend_apply_auto_accept: false,
+            friend_crontab: true,
+          },
+        },
+      } as unknown as Awaited<ReturnType<typeof client.config.getAll>>)
+    );
+
+    const { WorkbenchModal } = await import("../workbench-modal");
+    const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+    const { getByText, getByRole, queryByText, queryByRole } = render(
+      <Router ssrPath="/">
+        <ProfileContext.Provider value={{ id: 1, name: "admin", avatar: "", permission: true }}>
+          <ClientConfigContext.Provider value={config}>
+            <WorkbenchModal open onClose={mock()} initialSection="appearance" />
+          </ClientConfigContext.Provider>
+        </ProfileContext.Provider>
+      </Router>
+    );
+
+    // 1. Forum-unrelated 4-zone labels are gone; blog sidebar wording used instead
+    expect(getByText("侧边栏分类配色预设")).toBeDefined();
+    expect(queryByText("左侧导航四分区配色预设")).toBeNull();
+    expect(queryByText(/浏览区|消息区|版块区|站务区/)).toBeNull();
+
+    // 2. 站点配置 unifies Save under sticky footer (no duplicate 保存站点配置 button) and exposes legacy toggles
+    fireEvent.click(getByRole("button", { name: /站点配置/ }));
+    await waitFor(() => {
+      expect(getByText("页脚署名与核心开关")).toBeDefined();
+    });
+    expect(queryByRole("button", { name: /保存站点配置/ })).toBeNull();
+    expect(getByText("开启文章评论")).toBeDefined();
+    expect(getByText("文章阅读统计")).toBeDefined();
+    expect(getByText("开放友链申请")).toBeDefined();
+    expect(getByText("友链定期巡检")).toBeDefined();
+
+    // 3. 网盘挂载 unifies Save under sticky footer (no duplicate 保存网盘配置 button)
+    fireEvent.click(getByRole("button", { name: /网盘挂载/ }));
+    await waitFor(() => {
+      expect(getByText("OpenList 边缘存储挂载")).toBeDefined();
+    });
+    expect(queryByRole("button", { name: /保存网盘配置/ })).toBeNull();
+    expect(document.querySelector("footer")).not.toBeNull();
+  });
 });

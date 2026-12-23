@@ -94,13 +94,13 @@ export function PaletteTuningSection({
 
   return (
     <div className="space-y-4">
-      {/* Card A: Four-Zone Navigation Color Fine-Tuning */}
+      {/* Card A: Sidebar Navigation Color Fine-Tuning */}
       <section className="space-y-3.5 rounded-xl border border-hairline bg-canvas/40 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2.5">
           <div className="min-w-0">
-            <h3 className="text-[13px] font-semibold text-ink">四分区逐项颜色微调</h3>
+            <h3 className="text-[13px] font-semibold text-ink">侧栏图标与高亮微调</h3>
             <p className="mt-0.5 text-xs text-ink-muted">
-              独立精调侧边栏四大分区的文字图标与激活底色，修改任意一项即自动启用自定义配色
+              独立精调侧边栏各类目图标色与选中高亮底色，修改任意一项即自动启用自定义配色
             </p>
           </div>
           <button

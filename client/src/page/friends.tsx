@@ -204,6 +204,25 @@ function normalizeNsDetail(d: any): NodeSeekUserData {
     };
 }
 
+function DrumstickIcon({ className = "w-3.5 h-3.5 text-amber-500 shrink-0" }: { className?: string }) {
+    return (
+        <svg
+            data-icon="drumstick"
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={className}
+        >
+            <path d="M15.4 15.63a7.875 6.125 45 1 1 2.23-2.23l-2.23 2.23Z" />
+            <path d="M10.9 14.1 6.5 18.5a2 2 0 1 1-2.83-2.83l.53-.53a2 2 0 1 1 2.83-2.83L9.9 9.5" />
+        </svg>
+    );
+}
+
 // 统一友链空间数据解析（利用客户端浏览器网络直连与无头穿透自动抓取）
 export async function fetchClientSideNsDetail(uid: string): Promise<NodeSeekUserData | null> {
     if (!uid) return null;
@@ -769,15 +788,14 @@ export function FriendsPage() {
     return (
         <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-14 ani-show`}>
             <Helmet>
-                <title>{`${t("friends.starry_title", { defaultValue: "星标友链" })} - ${siteConfig.name}`}</title>
+                <title>{`${t("friends.starlight_title", { defaultValue: "星邻" })} - ${siteConfig.name}`}</title>
             </Helmet>
             <AlertUI />
             <ConfirmUI />
 
             <PageHeader
-                eyebrow={`STARRED GARDEN · ${approvedFriends.length}`}
-                title={t("friends.starry_title", { defaultValue: "星标友链" })}
-                subtitle={t("friends.desc", { defaultValue: "山海有朋，见字如晤。与志趣相投的旅人一同漫步星空。" })}
+                eyebrow={`STARLIGHT NEIGHBORS · ${approvedFriends.length}`}
+                title={t("friends.starlight_title", { defaultValue: "星邻" })}
                 mode={siteConfig.pageHeaderMode}
                 titleFont={siteConfig.themeTitleFont as any}
                 titleEffect={siteConfig.themeTitleEffect}
@@ -817,31 +835,39 @@ export function FriendsPage() {
                 data-friends-toolbar="true"
                 className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-5 mb-6 border-b border-hairline/80"
             >
-                {/* 左侧：分类 Tab 胶囊与自定义管理 */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none min-w-0">
-                    {["全部", ...categories].map((cat) => {
-                        const isActive = activeCategory === cat;
-                        return (
-                            <button
-                                key={cat}
-                                type="button"
-                                onClick={() => setActiveCategory(cat)}
-                                className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
-                                    isActive
-                                        ? "bg-theme text-white shadow-sm font-semibold"
-                                        : "border border-hairline bg-surface text-ink-muted hover:text-theme hover:border-theme/40"
-                                }`}
-                            >
-                                {cat}
-                            </button>
-                        );
-                    })}
+                {/* 左侧：macOS 联动分段分类开关与管理 */}
+                <div className="flex items-center gap-2 min-w-0 max-w-full">
+                    <div
+                        data-friends-category-segmented="true"
+                        role="group"
+                        aria-label="友邻分类筛选"
+                        className="inline-flex items-center bg-ink/[0.05] p-0.5 rounded-lg border border-hairline/70 overflow-x-auto scrollbar-none max-w-full"
+                    >
+                        {["全部", ...categories].map((cat) => {
+                            const isActive = activeCategory === cat;
+                            return (
+                                <button
+                                    key={cat}
+                                    type="button"
+                                    aria-pressed={isActive}
+                                    onClick={() => setActiveCategory(cat)}
+                                    className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                        isActive
+                                            ? "bg-surface text-ink shadow-sm font-semibold"
+                                            : "text-ink-muted hover:text-ink"
+                                    }`}
+                                >
+                                    {cat}
+                                </button>
+                            );
+                        })}
+                    </div>
 
                     {profile?.permission ? (
                         <button
                             type="button"
                             onClick={() => setIsManageCategoriesOpen(true)}
-                            className="px-2.5 py-1.5 rounded-full border border-dashed border-hairline bg-surface text-ink-muted hover:text-theme hover:border-theme/45 text-xs font-medium transition inline-flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
+                            className="px-2.5 py-1 rounded-lg border border-dashed border-hairline bg-surface text-ink-muted hover:text-theme hover:border-theme/45 text-xs font-medium transition inline-flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
                             title="自定义新增、重命名或重排全站星廊分类"
                         >
                             <span>+ 管理分类</span>
@@ -972,45 +998,47 @@ export function FriendsPage() {
             ) : viewStyle === "polaroid" ? (
                 <div
                     data-friend-view="polaroid"
-                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start"
+                    className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-3.5"
                 >
                     {filteredFriends.map((friend, idx) => (
-                        <PolaroidFriendCard
-                            key={friend.id}
-                            friend={friend}
-                            index={idx}
-                            categories={categories}
-                            onEdit={() => setEditingFriend(friend)}
-                            onDelete={() => handleDelete(friend.id, friend.name)}
-                            onApprove={() => handleApprove(friend.id)}
-                            onReject={() => handleReject(friend.id)}
-                            onUpdate={reloadFriends}
-                            onError={showAlert}
-                            onMoveCategory={handleQuickMoveCategory}
-                            onReorder={handleQuickReorder}
-                        />
+                        <div key={friend.id} className="break-inside-avoid mb-3.5">
+                            <PolaroidFriendCard
+                                friend={friend}
+                                index={idx}
+                                categories={categories}
+                                onEdit={() => setEditingFriend(friend)}
+                                onDelete={() => handleDelete(friend.id, friend.name)}
+                                onApprove={() => handleApprove(friend.id)}
+                                onReject={() => handleReject(friend.id)}
+                                onUpdate={reloadFriends}
+                                onError={showAlert}
+                                onMoveCategory={handleQuickMoveCategory}
+                                onReorder={handleQuickReorder}
+                            />
+                        </div>
                     ))}
                 </div>
             ) : (
                 <div
                     data-friend-view="card"
-                    className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-start"
+                    className="columns-1 md:columns-2 xl:columns-3 gap-3.5"
                 >
                     {filteredFriends.map((friend, idx) => (
-                        <FriendCard
-                            key={friend.id}
-                            friend={friend}
-                            index={idx}
-                            categories={categories}
-                            onEdit={() => setEditingFriend(friend)}
-                            onDelete={() => handleDelete(friend.id, friend.name)}
-                            onApprove={() => handleApprove(friend.id)}
-                            onReject={() => handleReject(friend.id)}
-                            onUpdate={reloadFriends}
-                            onError={showAlert}
-                            onMoveCategory={handleQuickMoveCategory}
-                            onReorder={handleQuickReorder}
-                        />
+                        <div key={friend.id} className="break-inside-avoid mb-3.5">
+                            <FriendCard
+                                friend={friend}
+                                index={idx}
+                                categories={categories}
+                                onEdit={() => setEditingFriend(friend)}
+                                onDelete={() => handleDelete(friend.id, friend.name)}
+                                onApprove={() => handleApprove(friend.id)}
+                                onReject={() => handleReject(friend.id)}
+                                onUpdate={reloadFriends}
+                                onError={showAlert}
+                                onMoveCategory={handleQuickMoveCategory}
+                                onReorder={handleQuickReorder}
+                            />
+                        </div>
                     ))}
                 </div>
             )}
@@ -1542,8 +1570,8 @@ function NodeSeekMetaInline({
             {hasCoin ? (
                 <>
                     {(hasLeadingUid || hasRank) ? <span aria-hidden="true">·</span> : null}
-                    <span className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0" title="鸡腿资产">
-                        <i className="ri-copper-coin-line text-amber-500 text-xs shrink-0" />
+                    <span className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0" title="鸡腿数量">
+                        <DrumstickIcon className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                         <span>{nsData?.coin}</span>
                     </span>
                 </>
@@ -2542,7 +2570,7 @@ function EditFriendModal({
                         </div>
                         <div>
                             <label className="flex items-center gap-1 text-[13px] text-ink-muted mb-0.5 whitespace-nowrap">
-                                <i className="ri-copper-coin-line text-amber-500 text-xs shrink-0" />
+                                <DrumstickIcon className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                                 <span>鸡腿数</span>
                             </label>
                             <input

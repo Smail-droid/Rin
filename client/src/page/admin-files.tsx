@@ -688,16 +688,24 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
             {/* Compact 2-Row Hairline Control Header (<= 115px total height) */}
             <header className="border-b border-hairline pb-2.5 space-y-2">
-                {/* Row 1: Title + Stats + Search + Sort + Upload/Admin Actions */}
+                {/* Row 1: Eyebrow + Title + Stats + Search + Sort + Upload/Admin Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                        <h1 className="flex items-center gap-1.5 text-sm sm:text-base font-bold tracking-tight text-ink whitespace-nowrap shrink-0">
-                            <i className="ri-folder-image-line text-theme" />
-                            <span>{readOnly ? "影集" : "图库相册"}</span>
-                        </h1>
-                        <span className="text-xs font-mono text-ink-muted tabular-nums whitespace-nowrap shrink-0">
-                            {totalCount} 项 · {formatFileSize(totalSize)}
+                    <div className="flex flex-col min-w-0">
+                        <span
+                            data-gallery-eyebrow="true"
+                            className="text-xs font-mono uppercase tracking-[0.2em] text-ink-muted leading-none"
+                        >
+                            ALBUMS · VISUAL ARCHIVE
                         </span>
+                        <div className="flex items-baseline gap-2 mt-0.5">
+                            <h1 className="flex items-center gap-1.5 text-base sm:text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0">
+                                <i className="ri-folder-image-line text-theme" />
+                                <span>影集</span>
+                            </h1>
+                            <span className="text-xs font-mono text-ink-muted tabular-nums whitespace-nowrap shrink-0">
+                                {totalCount} 项 · {formatFileSize(totalSize)}
+                            </span>
+                        </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 max-w-full">

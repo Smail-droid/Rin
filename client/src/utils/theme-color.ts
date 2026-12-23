@@ -799,21 +799,21 @@ export const MAC_THEMES: MacThemeDefinition[] = [
   {
     id: "dark",
     name: "夜阑",
-    badge: "深灰玻璃",
-    description: "分层深灰磨砂质感，拒绝死黑高对比压迫",
-    swatches: ["#16181D", "#252830", "#409CFF", "#F2F2F7"],
+    badge: "柔和深灰",
+    description: "轻盈月雾灰蓝调，层次通透不压抑",
+    swatches: ["#222631", "#2B303D", "#5CACFF", "#F0F2F7"],
     tokens: {
-      canvas: "#16181D",
-      surface: "#21242C",
-      elevated: "#2A2E38",
-      sidebar: "#1B1E25",
-      ink: "#F2F2F7",
-      inkMuted: "#9FA4B0",
-      hairline: "#323744",
-      accent: "#409CFF",
-      accentSecondary: "#64D2FF",
-      codeBg: "#1C2028",
-      codeInk: "#E2E8F0",
+      canvas: "#222631",
+      surface: "#2B303D",
+      elevated: "#343A49",
+      sidebar: "#262B37",
+      ink: "#F0F2F7",
+      inkMuted: "#B3BAC9",
+      hairline: "#3E4556",
+      accent: "#5CACFF",
+      accentSecondary: "#79D8FF",
+      codeBg: "#252A36",
+      codeInk: "#E4EAF5",
     },
   },
 ];
@@ -930,9 +930,9 @@ export function applyThemeColor(
     effectiveHex = macBase.accent;
     effectiveSecondary = macBase.accentSecondary;
   } else {
-    // 非 mac_* 预设仅叠加强调色与轻微画布底色，其余表面/墨色/边框严格锚定 macBase
+    // 非 mac_* 预设仅叠加强调色（浅色模式保留轻柔画布底色，夜阑暗黑统一锚定柔和深灰底盘）
     canvasHex = isDark
-      ? matchedPalette?.tintDark || macBase.canvas
+      ? macBase.canvas
       : matchedPalette?.tintLight || macBase.canvas;
 
     if (isDark) {
@@ -1293,10 +1293,10 @@ export const NAVIGATION_ZONE_META: Array<{
   fgLabel: string;
   bgLabel: string;
 }> = [
-  { id: "browse", label: "浏览区", fgLabel: "浏览区 · 文字图标", bgLabel: "浏览区 · 激活底色" },
-  { id: "social", label: "消息区", fgLabel: "消息区 · 文字图标", bgLabel: "消息区 · 激活底色" },
-  { id: "media", label: "版块区", fgLabel: "版块区 · 角标文字", bgLabel: "版块区 · 激活底色" },
-  { id: "meta", label: "站务区", fgLabel: "站务区 · 文字图标", bgLabel: "站务区 · 激活底色" },
+  { id: "browse", label: "核心漫游", fgLabel: "星廊与手记 · 图标色", bgLabel: "星廊与手记 · 激活底色" },
+  { id: "social", label: "友邻动态", fgLabel: "片刻与星邻 · 图标色", bgLabel: "片刻与星邻 · 激活底色" },
+  { id: "media", label: "图音索引", fgLabel: "影集与音廊 · 图标色", bgLabel: "影集与音廊 · 激活底色" },
+  { id: "meta", label: "个人档案", fgLabel: "关于与自述 · 图标色", bgLabel: "关于与自述 · 激活底色" },
 ];
 
 export const NAVIGATION_COLOR_PRESETS: NavigationColorPreset[] = [
@@ -1340,7 +1340,7 @@ export const NAVIGATION_COLOR_PRESETS: NavigationColorPreset[] = [
   {
     id: "minimal_mono",
     name: "极简同色系",
-    description: "四区统一访达蓝主色调，极净低干扰聚焦阅读",
+    description: "博客侧栏统一访达蓝主色调，极净低干扰聚焦阅读",
     swatches: ["#0066D6", "#2563EB", "#4B5563", "#6B7280"],
     tokens: {
       browse: { fg: "#0066D6", activeBg: "#0052AD" },

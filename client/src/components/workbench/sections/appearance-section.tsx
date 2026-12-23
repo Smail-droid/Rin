@@ -147,13 +147,13 @@ export function AppearanceSection({
         </div>
       </section>
 
-      {/* 2. Navigation 4-Partition Color Presets */}
+      {/* 2. Blog Sidebar Color Presets */}
       <section className="space-y-3.5 rounded-xl border border-hairline bg-canvas/40 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-[13px] font-semibold text-ink">左侧导航四分区配色预设</h3>
+            <h3 className="text-[13px] font-semibold text-ink">侧边栏分类配色预设</h3>
             <p className="mt-0.5 text-xs text-ink-muted">
-              为浏览区、消息区、版块区与站务区一键切换语义协调的高辨识配色方案
+              为博客侧栏「核心漫游 · 友邻动态 · 图音索引 · 个人档案」一键切换高辨识协调配色
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -163,7 +163,7 @@ export function AppearanceSection({
             <ToggleSwitch
               checked={navColorCustomEnabled}
               onChange={onToggleNavColorCustom}
-              label="启用左侧导航四分区自定义配色"
+              label="启用侧边栏分类自定义配色"
             />
           </div>
         </div>

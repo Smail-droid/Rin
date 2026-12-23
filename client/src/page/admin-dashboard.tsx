@@ -97,6 +97,7 @@ export function AdminDashboardPage() {
   const [allFeeds, setAllFeeds] = useState<DashboardFeedItem[]>([]);
   const [loadingFeeds, setLoadingFeeds] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchExpanded, setSearchExpanded] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft" | "top" | "locked">("all");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [permissionsMap, setPermissionsMap] = useState<Record<string, FeedPermissionSummary>>({});
@@ -690,137 +691,146 @@ export function AdminDashboardPage() {
       </div>
 
       {/* ====================================================================
-          第 2 层：文章内容巡检超级表格 (双行清爽工具栏 · 语义令牌 · 高可读字阶)
+          第 2 层：文章内容巡检超级表格 (单行集约工具栏 · 语义令牌 · 高可读字阶)
           ==================================================================== */}
-      <div className="p-4 sm:p-5 rounded-2xl border border-hairline bg-surface shadow-sm space-y-3.5">
-        {/* 响应式双行工具栏：第 1 行状态筛选与主操作，第 2 行检索与紧凑分页 */}
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="文章状态筛选">
-              {[
-                { key: "all" as const, label: `全部 (${allFeeds.length})`, icon: null },
-                { key: "published" as const, label: `已公开 (${stats.feedsPublished})`, icon: null },
-                { key: "draft" as const, label: `草稿箱 (${stats.feedsDraft})`, icon: null },
-                { key: "top" as const, label: "已置顶", icon: "ri-pushpin-2-line" },
-                { key: "locked" as const, label: `已加锁 (${Object.keys(permissionsMap).length})`, icon: "ri-lock-line" },
-              ].map((tab) => {
-                const isActive = statusFilter === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => {
-                      setStatusFilter(tab.key);
-                      setCurrentPage(1);
-                    }}
-                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition ${
-                      isActive
-                        ? "bg-theme text-white shadow-sm"
-                        : "bg-canvas border border-hairline text-ink-muted hover:text-ink hover:border-theme/40"
-                    }`}
-                  >
-                    {tab.icon ? <i className={`${tab.icon} text-xs`} /> : null}
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {selectedIds.size > 0 ? (
+      <div className="p-4 sm:p-5 rounded-2xl border border-hairline bg-surface shadow-sm space-y-3">
+        {/* 单行集成工具栏：状态筛选 + 放大镜搜索 + 分页 + 主操作 */}
+        <div
+          data-dashboard-toolbar="true"
+          className="flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="文章状态筛选">
+            {[
+              { key: "all" as const, label: `全部 (${allFeeds.length})`, icon: null },
+              { key: "published" as const, label: `已公开 (${stats.feedsPublished})`, icon: null },
+              { key: "draft" as const, label: `草稿箱 (${stats.feedsDraft})`, icon: null },
+              { key: "top" as const, label: "已置顶", icon: "ri-pushpin-2-line" },
+              { key: "locked" as const, label: `已加锁 (${Object.keys(permissionsMap).length})`, icon: "ri-lock-line" },
+            ].map((tab) => {
+              const isActive = statusFilter === tab.key;
+              return (
                 <button
+                  key={tab.key}
                   type="button"
-                  onClick={handleBatchDelete}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500 text-white text-xs font-bold shadow-sm hover:bg-rose-600 whitespace-nowrap shrink-0 transition"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => {
+                    setStatusFilter(tab.key);
+                    setCurrentPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                    isActive
+                      ? "bg-theme text-white shadow-sm"
+                      : "bg-canvas border border-hairline text-ink-muted hover:text-ink hover:border-theme/40"
+                  }`}
                 >
-                  <i className="ri-delete-bin-line text-xs" />
-                  <span>批量删除 ({selectedIds.size})</span>
+                  {tab.icon ? <i className={`${tab.icon} text-xs`} /> : null}
+                  <span>{tab.label}</span>
                 </button>
-              ) : null}
-
-              <button
-                type="button"
-                onClick={loadDashboardData}
-                aria-label="刷新数据"
-                title="刷新数据"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-hairline bg-canvas text-ink-muted hover:text-theme hover:border-theme/40 shrink-0 transition"
-              >
-                <i className="ri-refresh-line text-sm" />
-              </button>
-
-              <Link
-                href="/writing"
-                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 whitespace-nowrap shrink-0 transition"
-              >
-                <i className="ri-add-line text-sm" />
-                <span>撰写新文章</span>
-              </Link>
-            </div>
+              );
+            })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-hairline/70">
-            <div className="relative w-full sm:w-72 md:w-80">
-              <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                aria-label="搜索文章标题或ID"
-                placeholder="搜索文章标题或ID..."
-                className="w-full rounded-xl border border-hairline bg-canvas pl-8 pr-8 py-1.5 text-[13px] text-ink placeholder:text-ink-muted outline-none focus:border-theme transition"
-              />
-              {searchQuery ? (
+          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+            {searchExpanded || searchQuery ? (
+              <div className="relative w-40 sm:w-48 shrink-0">
+                <i className="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  aria-label="搜索文章标题或ID"
+                  placeholder="搜索标题或ID..."
+                  className="w-full h-8 rounded-xl border border-hairline bg-canvas pl-7 pr-7 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-theme transition"
+                />
                 <button
                   type="button"
                   onClick={() => {
                     setSearchQuery("");
+                    setSearchExpanded(false);
                     setCurrentPage(1);
                   }}
-                  aria-label="清空搜索"
-                  title="清空搜索"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink transition"
+                  aria-label="收起或清空搜索"
+                  title="收起搜索"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
                 >
                   <i className="ri-close-line text-xs" />
                 </button>
-              ) : null}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSearchExpanded(true)}
+                aria-label="展开搜索"
+                title="搜索文章"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-hairline bg-canvas text-ink-muted hover:text-theme hover:border-theme/40 shrink-0 transition cursor-pointer"
+              >
+                <i className="ri-search-line text-sm" />
+              </button>
+            )}
+
+            {/* 紧凑内联分页微控制器 */}
+            <div className="flex items-center gap-1 font-mono text-xs select-none shrink-0">
+              <span className="hidden sm:inline text-xs text-ink-muted whitespace-nowrap mr-0.5">
+                {filteredFeeds.length} 篇
+              </span>
+              <button
+                type="button"
+                disabled={safeCurrentPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, Math.min(totalPages, p) - 1))}
+                aria-label="上一页"
+                title="上一页"
+                className="h-8 w-7 rounded-lg border border-hairline bg-canvas flex items-center justify-center text-ink-muted hover:text-theme hover:border-theme/40 disabled:opacity-35 transition cursor-pointer"
+              >
+                <i className="ri-arrow-left-s-line text-sm" />
+              </button>
+              <span className="px-2 py-1 rounded-lg border border-hairline bg-canvas text-ink font-semibold whitespace-nowrap">
+                {safeCurrentPage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safeCurrentPage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                aria-label="下一页"
+                title="下一页"
+                className="h-8 w-7 rounded-lg border border-hairline bg-canvas flex items-center justify-center text-ink-muted hover:text-theme hover:border-theme/40 disabled:opacity-35 transition cursor-pointer"
+              >
+                <i className="ri-arrow-right-s-line text-sm" />
+              </button>
             </div>
 
-            {/* 顶栏紧凑分页微控制器 */}
-            <div className="flex items-center gap-2 ml-auto select-none">
-              <span className="text-xs text-ink-muted font-mono whitespace-nowrap">
-                共 {filteredFeeds.length} 篇
-              </span>
-              <div className="flex items-center gap-1 font-mono text-xs">
-                <button
-                  type="button"
-                  disabled={safeCurrentPage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, Math.min(totalPages, p) - 1))}
-                  aria-label="上一页"
-                  title="上一页"
-                  className="h-8 w-8 rounded-lg border border-hairline bg-canvas flex items-center justify-center text-ink-muted hover:text-theme hover:border-theme/40 disabled:opacity-35 transition"
-                >
-                  <i className="ri-arrow-left-s-line text-sm" />
-                </button>
-                <span className="px-2.5 py-1 rounded-lg border border-hairline bg-canvas text-ink font-semibold whitespace-nowrap">
-                  {safeCurrentPage} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={safeCurrentPage >= totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  aria-label="下一页"
-                  title="下一页"
-                  className="h-8 w-8 rounded-lg border border-hairline bg-canvas flex items-center justify-center text-ink-muted hover:text-theme hover:border-theme/40 disabled:opacity-35 transition"
-                >
-                  <i className="ri-arrow-right-s-line text-sm" />
-                </button>
-              </div>
-            </div>
+            {selectedIds.size > 0 ? (
+              <button
+                type="button"
+                onClick={handleBatchDelete}
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-rose-500 text-white text-xs font-bold shadow-sm hover:bg-rose-600 whitespace-nowrap shrink-0 transition cursor-pointer"
+              >
+                <i className="ri-delete-bin-line text-xs" />
+                <span>删除 ({selectedIds.size})</span>
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={loadDashboardData}
+              aria-label="刷新数据"
+              title="刷新数据"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-hairline bg-canvas text-ink-muted hover:text-theme hover:border-theme/40 shrink-0 transition cursor-pointer"
+            >
+              <i className="ri-refresh-line text-sm" />
+            </button>
+
+            <Link
+              href="/writing"
+              className="inline-flex items-center gap-1 h-8 px-3 rounded-xl bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover active:scale-95 whitespace-nowrap shrink-0 transition"
+            >
+              <i className="ri-add-line text-sm" />
+              <span>撰写新文章</span>
+            </Link>
           </div>
         </div>
 

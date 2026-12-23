@@ -4,7 +4,6 @@ import {
   EmbeddedPanelFallback,
   ToggleSwitch,
   type OpsSubTab,
-  type SaveState,
   type SecuritySubTab,
 } from "../workbench-shared";
 
@@ -133,22 +132,18 @@ export interface AdminOpenListSectionProps {
   openlistWorkerUrl: string;
   openlistNavTitle: string;
   openlistShowInNav: boolean;
-  saveState: SaveState;
   onChangeWorkerUrl: (url: string) => void;
   onChangeNavTitle: (title: string) => void;
   onToggleShowInNav: (next: boolean) => void;
-  onSaveGlobal: () => void;
 }
 
 export function AdminOpenListSection({
   openlistWorkerUrl,
   openlistNavTitle,
   openlistShowInNav,
-  saveState,
   onChangeWorkerUrl,
   onChangeNavTitle,
   onToggleShowInNav,
-  onSaveGlobal,
 }: AdminOpenListSectionProps) {
   const isValidExternalUrl = /^https?:\/\//i.test(openlistWorkerUrl.trim());
 
@@ -226,39 +221,17 @@ export function AdminOpenListSection({
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-2.5 text-xs text-ink-muted">
         <a
           href="https://doc.oplist.org/"
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-ink-muted hover:text-theme transition-colors"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-ink-muted hover:text-theme transition-colors"
         >
           <HairlineIcon name="external" size={13} strokeWidth={1.5} />
           <span>OpenList 官方文档</span>
         </a>
-        <button
-          type="button"
-          onClick={onSaveGlobal}
-          disabled={saveState === "saving"}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-theme px-4 py-2 text-xs font-semibold text-white hover:bg-theme-hover whitespace-nowrap shrink-0 disabled:opacity-60 transition-colors"
-        >
-          <i
-            className={
-              saveState === "saving"
-                ? "ri-loader-4-line animate-spin"
-                : saveState === "saved"
-                ? "ri-check-line"
-                : "ri-save-3-line"
-            }
-          />
-          <span>
-            {saveState === "saving"
-              ? "保存中..."
-              : saveState === "saved"
-              ? "已保存网盘配置"
-              : "保存网盘配置"}
-          </span>
-        </button>
+        <span>更改将在点击底部「保存到全站」时统一同步云端</span>
       </div>
     </section>
   );

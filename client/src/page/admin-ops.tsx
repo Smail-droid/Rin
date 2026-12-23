@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet";
 import { useTranslation } from "react-i18next";
-import { Link } from "wouter";
 import { client } from "../app/runtime";
 import { useAlert } from "../components/dialog";
 import { useSiteConfig } from "../hooks/useSiteConfig";
@@ -10,11 +9,9 @@ import { enrichMarkdownImageMetadata } from "../utils/image-upload";
 import { emitToast } from "../utils/toast";
 import type { ConfigHealthResponse } from "../api/client";
 
-function getFixLink(id: string): string {
-  if (id.includes("login")) return "/admin/settings?tab=general";
-  if (id.includes("webhook") || id.includes("storage") || id.includes("s3")) return "/admin/settings?tab=services";
-  if (id.includes("ai")) return "/admin/ai";
-  return "/admin/settings?tab=general";
+function getFixTarget(id: string): { section: "site" | "ai"; label: string } {
+  if (id.includes("ai")) return { section: "ai", label: "前往配置" };
+  return { section: "site", label: "前往配置" };
 }
 
 export function AdminOpsHubPage() {
@@ -269,15 +266,23 @@ export function AdminOpsHubPage() {
                     </td>
                     <td className="py-2.5 px-3 text-right pr-4 whitespace-nowrap">
                       {item.status !== "success" ? (
-                        <Link
-                          href={getFixLink(item.id)}
-                          className="px-2.5 py-1 rounded-lg bg-theme/10 hover:bg-theme/20 text-theme font-bold text-xs transition inline-flex items-center gap-0.5"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const target = getFixTarget(item.id);
+                            window.dispatchEvent(
+                              new CustomEvent("rin:open-workbench", {
+                                detail: { section: target.section },
+                              }),
+                            );
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-theme/10 hover:bg-theme/20 text-theme font-bold text-xs transition inline-flex items-center gap-0.5 cursor-pointer"
                         >
                           <span>前往</span>
                           <i className="ri-arrow-right-s-line text-xs" />
-                        </Link>
+                        </button>
                       ) : (
-                        <span className="text-xs font-mono text-neutral-400">已闭环</span>
+                        <span className="text-xs font-mono text-ink-muted">已闭环</span>
                       )}
                     </td>
                   </tr>

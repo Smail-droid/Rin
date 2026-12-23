@@ -135,28 +135,28 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
 
     const header = container.querySelector("header[data-page-header-mode]");
     expect(header).not.toBeNull();
-    expect(getByRole("heading", { level: 1 }).textContent?.length).toBeGreaterThan(0);
-    // Subtitle may show translated or key form depending on mock resolution order
+    expect(getByRole("heading", { level: 1 }).textContent).toBe("索引");
+    // Removed verbose subtitle & back button
+    expect(queryByText(/按话题聚合全站随想/)).toBeNull();
     expect(queryByText(/返回画廊|back_to_gallery/)).toBeNull();
 
-    // Unified toolbar
+    // Unified single-row header toolbar containing search, sort, and 2 styles
     const toolbar = container.querySelector("[data-hashtags-toolbar='true']");
     expect(toolbar).not.toBeNull();
+    expect(header?.contains(toolbar!)).toBe(true);
 
     const searchInput = getByPlaceholderText("搜索标签或 ID...");
     expect(toolbar?.contains(searchInput)).toBe(true);
     expect(getByRole("button", { name: /最新/ }).isConnected).toBe(true);
     expect(getByRole("button", { name: /热门/ }).isConnected).toBe(true);
 
-    // 4 elevated tag cloud styles rendered & switchable (default: 水晶书签 / washi)
+    // Only 2 styles retained: 水晶书签 (default) and 哑光色块
     const washiBtn = getByRole("button", { name: "水晶书签" });
     const matteBtn = getByRole("button", { name: "哑光色块" });
-    const hairlineBtn = getByRole("button", { name: "素雅描边" });
-    const minimalBtn = getByRole("button", { name: "极简排印" });
+    expect(queryByRole("button", { name: "素雅描边" })).toBeNull();
+    expect(queryByRole("button", { name: "极简排印" })).toBeNull();
     expect(washiBtn.getAttribute("aria-pressed")).toBe("true");
     expect(matteBtn.getAttribute("aria-pressed")).toBe("false");
-    expect(hairlineBtn.getAttribute("aria-pressed")).toBe("false");
-    expect(minimalBtn.getAttribute("aria-pressed")).toBe("false");
 
     // Visitor cannot see admin-only controls
     expect(queryByRole("button", { name: /表格/ })).toBeNull();
@@ -179,6 +179,10 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     expect(defaultDesignLink?.className).toMatch(/tag-cloud-drift-/);
     expect(getByText("Cloudflare").isConnected).toBe(true);
 
+    // Single-screen compact cloud wrapper
+    const singleScreenCloud = container.querySelector("[data-single-screen-cloud='true']");
+    expect(singleScreenCloud).not.toBeNull();
+
     // Switching to 哑光色块 applies me-tag matte styling & persists to localStorage while still drifting
     await act(async () => {
       fireEvent.click(matteBtn);
@@ -189,28 +193,6 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     expect(matteDesignLink?.getAttribute("data-tag-style")).toBe("matte");
     expect(matteDesignLink?.className).toContain("me-tag");
     expect(matteDesignLink?.className).toMatch(/tag-cloud-drift-/);
-
-    // Switching to 素雅描边 applies editorial hairline + left accent bar while drifting
-    await act(async () => {
-      fireEvent.click(hairlineBtn);
-    });
-    expect(hairlineBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(localStorage.getItem("rin_tag_cloud_style")).toBe("hairline");
-    const hairlineDesignLink = getByText("DesignSystem").closest("a");
-    expect(hairlineDesignLink?.getAttribute("data-tag-style")).toBe("hairline");
-    expect(hairlineDesignLink?.className).toContain("border-l-[2.5px]");
-    expect(hairlineDesignLink?.className).toMatch(/tag-cloud-drift-/);
-
-    // Switching to 极简排印 applies typographic cloud with superscript count while drifting
-    await act(async () => {
-      fireEvent.click(minimalBtn);
-    });
-    expect(minimalBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(localStorage.getItem("rin_tag_cloud_style")).toBe("minimal");
-    const minimalDesignLink = getByText("DesignSystem").closest("a");
-    expect(minimalDesignLink?.getAttribute("data-tag-style")).toBe("minimal");
-    expect(minimalDesignLink?.querySelector("sup")?.textContent).toBe("4");
-    expect(minimalDesignLink?.className).toMatch(/tag-cloud-drift-/);
   }, 15000);
 
   it(

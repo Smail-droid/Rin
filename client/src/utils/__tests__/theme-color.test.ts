@@ -127,12 +127,12 @@ describe("theme-color utils", () => {
 
       document.documentElement.setAttribute("data-color-mode", "dark");
       applyThemePalette(ink);
-      // 暗黑模式下极暗纸墨主色自动提亮为清透靛蓝，表面与墨色锚定暗黑 macBase 底盘
+      // 夜阑模式下极暗纸墨主色自动提亮为清透靛蓝，表面与墨色锚定柔和深灰 macBase 底盘
       expect(document.documentElement.style.getPropertyValue("--theme-rgb")).toBe("99 102 241");
-      expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("20 21 24");
-      expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("33 36 44");
-      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("242 242 247");
-      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("159 164 176");
+      expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("34 38 49");
+      expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("43 48 61");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("240 242 247");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("179 186 201");
       document.documentElement.setAttribute("data-color-mode", "light");
     });
 
@@ -181,13 +181,13 @@ describe("theme-color utils", () => {
       applyThemePalette(sakuraPaper);
 
       expect(document.documentElement.style.getPropertyValue("--theme-rgb")).toBe("228 143 163");
-      expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("20 18 21");
-      expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("33 36 44");
-      expect(document.documentElement.style.getPropertyValue("--rin-elevated-rgb")).toBe("42 46 56");
-      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("242 242 247");
-      expect(document.documentElement.style.getPropertyValue("--rin-text-rgb")).toBe("242 242 247");
-      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("159 164 176");
-      expect(document.documentElement.style.getPropertyValue("--rin-hairline-rgb")).toBe("50 55 68");
+      expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("34 38 49");
+      expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("43 48 61");
+      expect(document.documentElement.style.getPropertyValue("--rin-elevated-rgb")).toBe("52 58 73");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("240 242 247");
+      expect(document.documentElement.style.getPropertyValue("--rin-text-rgb")).toBe("240 242 247");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("179 186 201");
+      expect(document.documentElement.style.getPropertyValue("--rin-hairline-rgb")).toBe("62 69 86");
 
       expect(MULTI_COLOR_PALETTES.length).toBe(THEME_PRESETS.length);
       expect(MULTI_COLOR_PALETTES.length).toBe(20);
@@ -220,6 +220,9 @@ describe("theme-color utils", () => {
 
     it("guarantees WCAG AA >= 4.5:1 across all 3 MAC_THEMES for body, code, and accent-on-surface", () => {
       expect(MAC_THEMES.length).toBe(3);
+      const darkTheme = MAC_THEMES.find((t) => t.id === "dark")!;
+      expect(darkTheme.tokens.canvas).toBe("#222631");
+      expect(darkTheme.tokens.surface).toBe("#2B303D");
       for (const theme of MAC_THEMES) {
         const report = evaluatePaletteContrast(theme.id);
         expect(report.bodyRatio).toBeGreaterThanOrEqual(7);

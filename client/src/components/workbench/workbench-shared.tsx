@@ -39,7 +39,7 @@ export const WORKBENCH_SECTIONS: WorkbenchSectionMeta[] = [
   {
     id: "appearance",
     label: "外观主题",
-    subtitle: "素昼 / 暮色 / 夜阑三态基调、四分区导航配色、画廊色盘与对比度保护",
+    subtitle: "素昼 / 暮色 / 夜澜三态基调、侧边栏配色、画廊色盘与对比度保护",
     icon: "palette",
     group: "personal",
   },
