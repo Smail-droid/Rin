@@ -88,7 +88,7 @@ bun run build        # 生产编译打包 (重型库保持按需异步分包，�
 | **测试驱动与特性实现** | `tdd` + `implement` / `implement-spec` | 仅在公共 Seams 写外部行为测试，多子代理按 Frontier 并发推进 |
 | **双轴审查与工程环境进化** | `code-review` + `review` → `retro` + `writing-for-agents` | 规范轴 + 规格轴并发独立审 diff；复盘将高频错误转化为自动化门禁与精炼文档 |
 
-> **重要纠偏**：`.jeikcode/skills/ui` 中早期硬编码色号（如 `#ff4d79` 等）仅作历史参考，不再作为强制样式标准；所有现代视觉实现以本矩阵技能、`docs/AESTHETIC_CHARTER.md` 与站点实时配置为准。
+> **重要纠偏**：所有现代视觉实现以本矩阵技能、`docs/AESTHETIC_CHARTER.md` 与站点实时配置为准，不再沿用早期硬编码色号。
 
 ---
 

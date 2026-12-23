@@ -41,10 +41,9 @@ dist-ssr
 
 # Bun
 .bun/*
-.jeikcode/codegraph/
 
-# Local User Private Memory & Rules (Strictly uncommitted)
+# Local AI Tooling & Private Memory (Strictly uncommitted)
+.jeikcode/
 .jeikcode.user.md
-.jeikcode/user-wrap.md
 *.user.md
 .scratch/
