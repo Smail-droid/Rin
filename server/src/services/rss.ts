@@ -201,7 +201,9 @@ async function generateFeed(env: Env, db: DB, frontendUrl: string, c?: AppContex
         if (response) {
             feedConfig.favicon = getStoragePublicUrl(env, faviconKey, publicBaseUrl);
         }
-    } catch (error) { }
+    } catch (error) {
+        console.warn("[rss] Failed to inspect favicon in storage:", error instanceof Error ? error.message : String(error));
+    }
 
     const feed = new Feed(feedConfig);
 

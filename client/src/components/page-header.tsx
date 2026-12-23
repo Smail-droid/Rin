@@ -70,7 +70,7 @@ export function PageHeader({
   const metaBlock = (
     <div className="min-w-0 flex-1 space-y-1">
       {eyebrow ? (
-        <p className="text-[11px] uppercase tracking-[0.2em] font-medium text-ink-muted">
+        <p className="text-xs uppercase tracking-[0.2em] font-medium text-ink-muted">
           {eyebrow}
         </p>
       ) : null}

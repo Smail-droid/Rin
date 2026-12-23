@@ -44,14 +44,14 @@ export function CoverEditModal({
             type="button"
             onClick={onClose}
             aria-label="关闭专辑封面编辑弹窗"
-            className="text-neutral-400 hover:text-neutral-600 p-1 rounded-lg"
+            className="text-ink-muted hover:text-ink p-1 rounded-lg"
           >
             <i className="ri-close-line text-lg" />
           </button>
         </div>
 
         <div className="space-y-1.5 text-xs">
-          <label className="text-[11px] font-bold text-neutral-500">封面图片直链 URL</label>
+          <label className="text-[13px] font-bold text-ink-muted">封面图片直链 URL</label>
           <div className="flex items-center gap-2">
             <input
               type="url"

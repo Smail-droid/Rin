@@ -301,7 +301,7 @@ export function MomentsPage() {
                       <h3 className="text-sm font-semibold text-ink">
                         {editingMoment ? "编辑动态" : "发布新动态"}
                       </h3>
-                      <p className="text-[11px] text-ink-muted">
+                      <p className="text-xs text-ink-muted">
                         支持 Markdown 语法、代码片段与外链图片
                       </p>
                     </div>
@@ -322,7 +322,7 @@ export function MomentsPage() {
 
                 {/* 话题状态快捷插入 */}
                 <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                  <span className="text-[11px] font-medium text-ink-muted whitespace-nowrap shrink-0 mr-1">
+                  <span className="text-xs font-medium text-ink-muted whitespace-nowrap shrink-0 mr-1">
                     话题标记:
                   </span>
                   {momentStatuses.map((st: MomentStatus) => {
@@ -433,7 +433,7 @@ export function MomentsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-3 mt-1">
-                  <span className="text-[11px] font-mono text-ink-muted whitespace-nowrap shrink-0">
+                  <span className="text-xs font-mono text-ink-muted whitespace-nowrap shrink-0">
                     {content.length} 字
                   </span>
 

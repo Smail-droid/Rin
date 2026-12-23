@@ -80,7 +80,7 @@ export function ThemeToggle({ className = "", plain = false }: { className?: str
             className={
               colorMode === "dark"
                 ? "ri-contrast-line text-neutral-300 hover:text-theme text-base"
-                : "ri-contrast-line text-neutral-600 hover:text-theme text-base"
+                : "ri-contrast-line text-ink-muted hover:text-theme text-base"
             }
           />
         ) : storedMode === "dark" ? (
@@ -217,7 +217,7 @@ export function SearchButton({ className = "", onClose, plain = false }: { class
               <button
                 type="button"
                 onClick={() => setValue("")}
-                className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 ml-1 p-0.5"
+                className="text-ink-muted hover:text-ink ml-1 p-0.5"
               >
                 <i className="ri-close-line text-xs" />
               </button>
@@ -228,7 +228,7 @@ export function SearchButton({ className = "", onClose, plain = false }: { class
                 setIsOpened(false);
                 onClose?.();
               }}
-              className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 ml-1.5 p-0.5"
+              className="text-ink-muted hover:text-ink ml-1.5 p-0.5"
               title={t("close") || "Close"}
             >
               <i className="ri-close-circle-line text-sm" />
@@ -245,7 +245,7 @@ export function SearchButton({ className = "", onClose, plain = false }: { class
                 </div>
               ) : results.length > 0 ? (
                 <div className="flex flex-col gap-1">
-                  <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                  <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
                     {t("article.search.title") || "Results"}
                   </div>
                   {results.map((item) => (
@@ -328,7 +328,7 @@ export function LanguageSwitch({ className, plain = false, popoverUp = false }: 
           }
         >
           <i className="ri-translate-2 text-sm text-theme" />
-          <span className="font-mono text-[11px] uppercase tracking-wider">{isZh ? "中" : "EN"}</span>
+          <span className="font-mono text-xs uppercase tracking-wider">{isZh ? "中" : "EN"}</span>
         </button>
       </div>
     );
@@ -350,7 +350,7 @@ export function LanguageSwitch({ className, plain = false, popoverUp = false }: 
             }
           >
             <i className="ri-translate-2 text-sm text-theme" />
-            <span className="font-mono text-[11px] uppercase">
+            <span className="font-mono text-xs uppercase">
               {currentLng.startsWith("zh-TW") ? "繁" : currentLng.startsWith("zh") ? "中" : currentLng.startsWith("ja") ? "日" : "EN"}
             </span>
           </button>
@@ -360,7 +360,7 @@ export function LanguageSwitch({ className, plain = false, popoverUp = false }: 
         closeOnDocumentClick
       >
         <div className={`${HEADER_POPUP_PANEL_CLASS} min-w-36 p-1.5`}>
-          <p className="px-2.5 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+          <p className="px-2.5 pt-1.5 pb-1 text-xs font-bold uppercase tracking-wider text-neutral-400">
             语言切换 (Languages)
           </p>
           {languages.map(({ code, name }) => (
@@ -466,7 +466,7 @@ export function UserAvatar({
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold t-primary">{profile.name || t("profile.title")}</p>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                  <span className={`inline-flex items-center px-1.5 py-0.2 rounded text-xs font-bold ${
                     profile.permission ? "bg-theme/10 text-theme border border-theme/20" : "text-neutral-500 dark:text-neutral-400"
                   }`}>
                     {profile.permission ? "画廊博主" : t("profile.title")}

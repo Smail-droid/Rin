@@ -60,7 +60,7 @@ export function BottomPlayerDock({
             <button
               type="button"
               onClick={() => setShowLyricsPopover(false)}
-              className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+              className="text-ink-muted hover:text-ink"
             >
               <i className="ri-close-line text-sm" />
             </button>
@@ -88,7 +88,7 @@ export function BottomPlayerDock({
             <button
               type="button"
               onClick={() => setShowQueuePopover(false)}
-              className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+              className="text-ink-muted hover:text-ink"
             >
               <i className="ri-close-line text-base" />
             </button>
@@ -106,12 +106,12 @@ export function BottomPlayerDock({
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-[10px] text-neutral-400 w-4 text-center">
+                    <span className="font-mono text-xs text-neutral-400 w-4 text-center">
                       {isCur && isPlaying ? "▶" : i + 1}
                     </span>
                     <div className="truncate">
                       <div className="truncate text-xs font-semibold">{t.name}</div>
-                      <div className="truncate text-[10px] text-neutral-400">{t.artist}</div>
+                      <div className="truncate text-xs text-neutral-400">{t.artist}</div>
                     </div>
                   </div>
                 </div>
@@ -142,7 +142,7 @@ export function BottomPlayerDock({
                   <VinylDiscArt isPlaying={isPlaying} className="h-full w-full scale-110" />
                 )}
                 {isPlaying && (
-                  <div className="absolute inset-0 bg-black/40 backdrop-blur-2xs flex items-center justify-center gap-0.5">
+                  <div className="absolute inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center gap-0.5">
                     <span className="w-0.5 h-3 bg-theme rounded-full animate-bounce [animation-delay:0ms]" />
                     <span className="w-0.5 h-4 bg-theme rounded-full animate-bounce [animation-delay:150ms]" />
                     <span className="w-0.5 h-2.5 bg-theme rounded-full animate-bounce [animation-delay:300ms]" />
@@ -156,12 +156,12 @@ export function BottomPlayerDock({
                     {track?.name || "随心画廊电台"}
                   </span>
                   {track?.url?.includes(".flac") || track?.url?.includes(".wav") ? (
-                    <span className="shrink-0 px-1 py-0.2 rounded text-[9px] font-mono font-black bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                    <span className="shrink-0 px-1 py-0.2 rounded text-xs font-mono font-black bg-amber-500/10 text-amber-500 border border-amber-500/20">
                       FLAC
                     </span>
                   ) : null}
                 </div>
-                <p className="text-[11px] text-neutral-400 truncate mt-0.5" title={track?.artist}>
+                <p className="text-xs text-neutral-400 truncate mt-0.5" title={track?.artist}>
                   {track?.artist || "随心漫游"}
                 </p>
               </div>
@@ -224,7 +224,7 @@ export function BottomPlayerDock({
                 </button>
               </div>
 
-              <div className="w-full flex items-center gap-2.5 text-[11px] font-mono text-neutral-400">
+              <div className="w-full flex items-center gap-2.5 text-xs font-mono text-neutral-400">
                 <span className="w-10 text-right shrink-0">{formatTime(displayTime)}</span>
                 <div className="relative flex-1 flex items-center group cursor-pointer">
                   <div className="h-1 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
@@ -259,7 +259,7 @@ export function BottomPlayerDock({
 
             {/* 右侧：音量调节、歌词浮窗与队列抽屉 */}
             <div className="flex items-center justify-end gap-3 w-1/4">
-              <div className="hidden sm:flex items-center gap-1.5 text-neutral-500">
+              <div className="hidden sm:flex items-center gap-1.5 text-ink-muted">
                 <button
                   type="button"
                   onClick={toggleMute}
@@ -320,7 +320,7 @@ export function BottomPlayerDock({
                   <VinylDiscArt isPlaying={isPlaying} className="h-full w-full scale-110" />
                 )}
                 {isPlaying && (
-                  <div className="absolute inset-0 bg-black/40 backdrop-blur-2xs flex items-center justify-center gap-0.5">
+                  <div className="absolute inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center gap-0.5">
                     <span className="w-0.5 h-3 bg-theme rounded-full animate-bounce [animation-delay:0ms]" />
                     <span className="w-0.5 h-4 bg-theme rounded-full animate-bounce [animation-delay:150ms]" />
                     <span className="w-0.5 h-2.5 bg-theme rounded-full animate-bounce [animation-delay:300ms]" />
@@ -334,12 +334,12 @@ export function BottomPlayerDock({
                     {track?.name || "随心画廊电台"}
                   </span>
                   {track?.url?.includes(".flac") || track?.url?.includes(".wav") ? (
-                    <span className="shrink-0 px-1 py-0.2 rounded text-[9px] font-mono font-black bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                    <span className="shrink-0 px-1 py-0.2 rounded text-xs font-mono font-black bg-amber-500/10 text-amber-500 border border-amber-500/20">
                       FLAC
                     </span>
                   ) : null}
                 </div>
-                <p className="text-[11px] text-neutral-400 truncate mt-0.5" title={track?.artist}>
+                <p className="text-xs text-neutral-400 truncate mt-0.5" title={track?.artist}>
                   {track?.artist || "随心漫游"}
                 </p>
               </div>
@@ -401,7 +401,7 @@ export function BottomPlayerDock({
                 </button>
               </div>
 
-              <div className="w-full flex items-center gap-2.5 text-[11px] font-mono text-neutral-400">
+              <div className="w-full flex items-center gap-2.5 text-xs font-mono text-neutral-400">
                 <span className="w-10 text-right shrink-0">{formatTime(displayTime)}</span>
                 <div className="relative flex-1 flex items-center group cursor-pointer">
                   <div className="h-1 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
@@ -435,7 +435,7 @@ export function BottomPlayerDock({
             </div>
 
             <div className="flex items-center justify-end gap-3 w-1/4">
-              <div className="hidden sm:flex items-center gap-1.5 text-neutral-500">
+              <div className="hidden sm:flex items-center gap-1.5 text-ink-muted">
                 <button
                   type="button"
                   onClick={toggleMute}

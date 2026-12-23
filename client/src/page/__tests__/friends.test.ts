@@ -463,4 +463,39 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
             unsubscribe();
         }
     });
+
+    it("parseFriendCategory strips HTML metadata comments, multi-line/unclosed comments, and [category] prefixes cleanly", () => {
+        const withBio = parseFriendCategory(
+            '<!--space:https://www.nodeseek.com/space/39375|probe:https://tz.example.com|nodes:5|ns:%7B%22rank%22%3A6%7D|avatarMode:dual--> [技术] 热爱云原生与摄影',
+            "https://tech.example.com",
+            "TechBlog",
+            ""
+        );
+        expect(withBio.cleanDesc).toBe("热爱云原生与摄影");
+        expect(withBio.cleanDesc).not.toContain("<!--");
+        expect(withBio.cleanDesc).not.toContain("-->");
+        expect(withBio.cleanDesc).not.toContain("{");
+
+        const pureMeta = parseFriendCategory(
+            '<!--space:https://www.nodeseek.com/space/39375|ns:%7B%22rank%22%3A6%7D-->',
+            "https://pure.example.com",
+            "PureMeta",
+            ""
+        );
+        expect(pureMeta.cleanDesc).toBe("");
+        expect(pureMeta.cleanDesc).not.toContain("<!--");
+        expect(pureMeta.cleanDesc).not.toContain("-->");
+        expect(pureMeta.cleanDesc).not.toContain("{");
+
+        const multiLineAndUnclosed = parseFriendCategory(
+            '<!--space:https://www.nodeseek.com/space/1\n|ns:{"rank":3}--> [友邻博客] 干净简介 <!--unclosed:{"x":1}',
+            "https://broken.example.com",
+            "BrokenMeta",
+            ""
+        );
+        expect(multiLineAndUnclosed.cleanDesc).toBe("干净简介");
+        expect(multiLineAndUnclosed.cleanDesc).not.toContain("<!--");
+        expect(multiLineAndUnclosed.cleanDesc).not.toContain("-->");
+        expect(multiLineAndUnclosed.cleanDesc).not.toContain("{");
+    });
 });

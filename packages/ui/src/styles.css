@@ -1,14 +1,16 @@
 :root {
-  --theme-rgb: 252 70 107;
-  --theme-hover-rgb: 217 60 92;
-  --theme-active-rgb: 191 53 81;
-  --rin-canvas-rgb: 255 255 255;
+  --theme-rgb: 0 102 214;
+  --theme-hover-rgb: 0 88 184;
+  --theme-active-rgb: 0 74 156;
+  --rin-canvas-rgb: 245 246 248;
   --rin-surface-rgb: 255 255 255;
   --rin-surface-muted-rgb: 241 245 249;
   --rin-surface-hover-rgb: 226 232 240;
   --rin-surface-active-rgb: 203 213 225;
-  --rin-text-rgb: 23 23 23;
-  --rin-text-muted-rgb: 82 82 91;
+  --rin-ink-rgb: 29 29 31;
+  --rin-ink-muted-rgb: 94 94 99;
+  --rin-text-rgb: var(--rin-ink-rgb);
+  --rin-text-muted-rgb: var(--rin-ink-muted-rgb);
   --rin-border-rgb: 24 24 27;
   --rin-overlay-color: rgb(9 9 11 / 0.56);
   --rin-radius-control: 0.75rem;
@@ -27,21 +29,28 @@
   --rin-surface-muted-rgb: 232 222 201;
   --rin-surface-hover-rgb: 223 211 188;
   --rin-surface-active-rgb: 212 198 172;
-  --rin-text-rgb: 58 48 37;
-  --rin-text-muted-rgb: 110 94 77;
+  --rin-ink-rgb: 58 48 37;
+  --rin-ink-muted-rgb: 98 83 67;
+  --rin-text-rgb: var(--rin-ink-rgb);
+  --rin-text-muted-rgb: var(--rin-ink-muted-rgb);
   --rin-border-rgb: 110 94 77;
   --rin-overlay-color: rgb(42 33 23 / 0.56);
   --rin-shadow-overlay: 0 24px 80px rgb(42 33 23 / 0.24), 0 4px 20px rgb(42 33 23 / 0.14);
 }
 
 [data-color-mode="dark"] {
-  --rin-canvas-rgb: 21 22 28;
-  --rin-surface-rgb: 30 32 40;
+  --theme-rgb: 64 156 255;
+  --theme-hover-rgb: 91 170 255;
+  --theme-active-rgb: 106 178 255;
+  --rin-canvas-rgb: 22 24 29;
+  --rin-surface-rgb: 33 36 44;
   --rin-surface-muted-rgb: 42 45 56;
   --rin-surface-hover-rgb: 56 60 74;
   --rin-surface-active-rgb: 74 79 96;
-  --rin-text-rgb: 248 250 252;
-  --rin-text-muted-rgb: 180 188 200;
+  --rin-ink-rgb: 242 242 247;
+  --rin-ink-muted-rgb: 159 164 176;
+  --rin-text-rgb: var(--rin-ink-rgb);
+  --rin-text-muted-rgb: var(--rin-ink-muted-rgb);
   --rin-border-rgb: 255 255 255;
   --rin-overlay-color: rgb(0 0 0 / 0.68);
   --rin-shadow-overlay: 0 28px 90px rgb(0 0 0 / 0.5), 0 4px 24px rgb(0 0 0 / 0.3);

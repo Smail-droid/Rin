@@ -143,11 +143,11 @@ export function AdminOpsHubPage() {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-xs t-primary">SEO 引擎与全网收录广播</span>
-              <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <span className="text-xs font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                 Sitemap 自动更新
               </span>
             </div>
-            <p className="text-[11px] text-neutral-400 mt-0.5 line-clamp-1">
+            <p className="text-xs text-neutral-400 mt-0.5 line-clamp-1">
               自动暴露 /sitemap.xml 与 /robots.txt，支持 Cloudflare Crawler Hints (IndexNow) 边缘主动推送
             </p>
           </div>
@@ -158,7 +158,7 @@ export function AdminOpsHubPage() {
           <button
             type="button"
             onClick={() => copyToClipboard(sitemapUrl, "Sitemap 地址")}
-            className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 text-[11px] font-semibold t-primary hover:border-theme transition flex items-center gap-1"
+            className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 text-xs font-semibold t-primary hover:border-theme transition flex items-center gap-1"
           >
             <i className="ri-file-copy-line text-theme" />
             <span>复制 Sitemap</span>
@@ -167,7 +167,7 @@ export function AdminOpsHubPage() {
             href="https://search.google.com/search-console"
             target="_blank"
             rel="noreferrer"
-            className="px-2 py-1 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 font-bold text-[11px] transition flex items-center gap-1"
+            className="px-2 py-1 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 font-bold text-xs transition flex items-center gap-1"
             title="前往 Google 站长提交 Sitemap"
           >
             <i className="ri-google-fill" />
@@ -177,7 +177,7 @@ export function AdminOpsHubPage() {
             href="https://www.bing.com/webmasters"
             target="_blank"
             rel="noreferrer"
-            className="px-2 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold text-[11px] transition flex items-center gap-1"
+            className="px-2 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold text-xs transition flex items-center gap-1"
             title="前往 Bing 必应站长提交 Sitemap"
           >
             <i className="ri-microsoft-fill" />
@@ -187,7 +187,7 @@ export function AdminOpsHubPage() {
             href="https://ziyuan.baidu.com/"
             target="_blank"
             rel="noreferrer"
-            className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-[11px] transition flex items-center gap-1"
+            className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-xs transition flex items-center gap-1"
             title="前往百度搜索资源平台提交"
           >
             <i className="ri-baidu-fill" />
@@ -332,7 +332,7 @@ export function AdminOpsHubPage() {
                   <td className="py-2.5 px-3">
                     <div className="flex flex-col">
                       <span className="font-bold t-primary">AI 智能导读回填</span>
-                      <span className="text-[11px] text-neutral-400 font-mono">CF Queue AI</span>
+                      <span className="text-xs text-neutral-400 font-mono">CF Queue AI</span>
                     </div>
                   </td>
                   <td className="py-2.5 px-3">
@@ -379,7 +379,7 @@ export function AdminOpsHubPage() {
                   <td className="py-2.5 px-3">
                     <div className="flex flex-col">
                       <span className="font-bold t-primary">图片 Blurhash 计算</span>
-                      <span className="text-[11px] text-neutral-400 font-mono">AST Pre-render</span>
+                      <span className="text-xs text-neutral-400 font-mono">AST Pre-render</span>
                     </div>
                   </td>
                   <td className="py-2.5 px-3">

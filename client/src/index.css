@@ -23,10 +23,11 @@
   --theme-secondary-rgb: 90 200 250;
   --rin-canvas-rgb: 245 246 248;
   --rin-surface-rgb: 255 255 255;
+  --rin-surface-muted-rgb: 241 245 249;
   --rin-elevated-rgb: 255 255 255;
   --rin-sidebar-rgb: 238 240 244;
   --rin-ink-rgb: 29 29 31;
-  --rin-ink-muted-rgb: 110 110 115;
+  --rin-ink-muted-rgb: 94 94 99;
   --rin-hairline-rgb: 226 229 234;
   --rin-code-bg-rgb: 241 245 249;
   --rin-code-ink-rgb: 30 41 59;
@@ -48,10 +49,11 @@
   --theme-secondary-rgb: 217 138 78;
   --rin-canvas-rgb: 239 230 214;
   --rin-surface-rgb: 250 244 232;
+  --rin-surface-muted-rgb: 232 222 201;
   --rin-elevated-rgb: 255 253 248;
   --rin-sidebar-rgb: 231 220 201;
   --rin-ink-rgb: 58 48 37;
-  --rin-ink-muted-rgb: 110 94 77;
+  --rin-ink-muted-rgb: 98 83 67;
   --rin-hairline-rgb: 216 201 178;
   --rin-code-bg-rgb: 232 222 201;
   --rin-code-ink-rgb: 45 38 31;
@@ -66,6 +68,7 @@
   --theme-secondary-rgb: 100 210 255;
   --rin-canvas-rgb: 22 24 29;
   --rin-surface-rgb: 33 36 44;
+  --rin-surface-muted-rgb: 42 45 56;
   --rin-elevated-rgb: 42 46 56;
   --rin-sidebar-rgb: 27 30 37;
   --rin-ink-rgb: 242 242 247;
@@ -187,6 +190,10 @@ body.no-wallpaper::before {
   filter: brightness(1.12);
 }
 
+[data-color-mode="dusk"] .me-tag:hover {
+  filter: brightness(0.94);
+}
+
 .me-tag--blue { --me-tag-bg: #9abdd6; --me-tag-fg: #1b4d72; }
 .me-tag--rose { --me-tag-bg: #d69ab8; --me-tag-fg: #741b47; }
 .me-tag--terracotta { --me-tag-bg: #d6b39a; --me-tag-fg: #703e1a; }
@@ -200,6 +207,13 @@ body.no-wallpaper::before {
 [data-color-mode="dark"] .me-tag--sage { --me-tag-bg: rgba(91, 181, 117, 0.22); --me-tag-fg: #b7d9bf; }
 [data-color-mode="dark"] .me-tag--lilac { --me-tag-bg: rgba(163, 116, 207, 0.22); --me-tag-fg: #d0bce2; }
 [data-color-mode="dark"] .me-tag--ochre { --me-tag-bg: rgba(196, 155, 67, 0.22); --me-tag-fg: #ddcca4; }
+
+[data-color-mode="dusk"] .me-tag--blue { --me-tag-bg: #d6dce0; --me-tag-fg: #243d4d; }
+[data-color-mode="dusk"] .me-tag--rose { --me-tag-bg: #e6d3d2; --me-tag-fg: #5b2832; }
+[data-color-mode="dusk"] .me-tag--terracotta { --me-tag-bg: #e7d5c4; --me-tag-fg: #5a3319; }
+[data-color-mode="dusk"] .me-tag--sage { --me-tag-bg: #d7dfd1; --me-tag-fg: #29442d; }
+[data-color-mode="dusk"] .me-tag--lilac { --me-tag-bg: #dfd5e2; --me-tag-fg: #452c52; }
+[data-color-mode="dusk"] .me-tag--ochre { --me-tag-bg: #e6dbc0; --me-tag-fg: #4e3e16; }
 
 /* ============================================================
    滚动条美化：macOS 极简克制半透明滑块
@@ -238,6 +252,13 @@ body.no-wallpaper::before {
 [data-color-mode="dark"] .brand-avatar,
 [data-color-mode="dark"] [data-avatar="true"] {
   border-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+[data-color-mode="dusk"] .avatar-tactile,
+[data-color-mode="dusk"] .brand-avatar,
+[data-color-mode="dusk"] [data-avatar="true"] {
+  border-color: #fffdf8 !important;
+  box-shadow: 0 4px 14px rgba(58, 48, 37, 0.14) !important;
 }
 
 textarea:focus {
@@ -343,6 +364,36 @@ ul {
 
 .markdown-alert-caution {
   @apply !border-red-300 bg-red-100 !text-red-400 dark:!bg-red-900 dark:!text-red-300 dark:!border-red-900;
+}
+
+[data-color-mode="dusk"] .markdown-alert-note {
+  background-color: #e3e6e8 !important;
+  border-color: #b7c3cd !important;
+  color: #273e52 !important;
+}
+
+[data-color-mode="dusk"] .markdown-alert-warning {
+  background-color: #efe3cb !important;
+  border-color: #cfb789 !important;
+  color: #5a3e14 !important;
+}
+
+[data-color-mode="dusk"] .markdown-alert-tip {
+  background-color: #e2e8db !important;
+  border-color: #b5c4a8 !important;
+  color: #29462d !important;
+}
+
+[data-color-mode="dusk"] .markdown-alert-important {
+  background-color: #e8dfe7 !important;
+  border-color: #c6b3c6 !important;
+  color: #4a2e56 !important;
+}
+
+[data-color-mode="dusk"] .markdown-alert-caution {
+  background-color: #eeddd7 !important;
+  border-color: #cfaaa0 !important;
+  color: #632824 !important;
 }
 
 .markdown-alert-title {
@@ -571,7 +622,7 @@ select.bg-w {
 
 /* 现代前台抽屉统一表单控件原语 */
 .rin-field {
-  @apply w-full rounded-lg border px-3 py-2 text-xs outline-none transition-colors focus:border-theme focus:ring-2 focus:ring-theme/15;
+  @apply w-full rounded-lg border px-3 py-2 text-[13px] leading-snug outline-none transition-colors focus:border-theme focus:ring-2 focus:ring-theme/15;
   border-color: rgb(var(--rin-hairline-rgb));
   background-color: rgb(var(--rin-surface-rgb));
   color: rgb(var(--rin-ink-rgb));

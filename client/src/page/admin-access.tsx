@@ -219,11 +219,11 @@ export function AdminAccessPage() {
           <div>
             <div className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <span className="text-[11px] font-mono text-neutral-400">公开访问文章</span>
+              <span className="text-xs font-mono text-neutral-400">公开访问文章</span>
             </div>
             <span className="text-xl font-bold font-mono text-emerald-500 mt-0.5 block">{publicCount}</span>
           </div>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-bold">
+          <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-bold">
             PUBLIC
           </span>
         </div>
@@ -232,21 +232,21 @@ export function AdminAccessPage() {
           <div>
             <div className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
-              <span className="text-[11px] font-mono text-neutral-400">已加密保护文章</span>
+              <span className="text-xs font-mono text-neutral-400">已加密保护文章</span>
             </div>
             <span className="text-xl font-bold font-mono text-amber-500 mt-0.5 block">{lockedCount}</span>
           </div>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-mono font-bold">
+          <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-mono font-bold">
             LOCKED
           </span>
         </div>
 
         <div className="p-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-mono text-neutral-400 block">云端 D1 鉴权状态</span>
+            <span className="text-xs font-mono text-neutral-400 block">云端 D1 鉴权状态</span>
             <span className="text-sm font-bold font-mono text-emerald-500 mt-1 block">真强鉴权守护中</span>
           </div>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-theme/10 text-theme font-mono font-bold">
+          <span className="text-xs px-2 py-0.5 rounded-full bg-theme/10 text-theme font-mono font-bold">
             D1 ACTIVE
           </span>
         </div>
@@ -258,7 +258,7 @@ export function AdminAccessPage() {
           <div className="flex flex-wrap items-center gap-2">
             <i className="ri-shield-keyhole-line text-theme" />
             <h3 className="font-bold text-xs t-primary">文章可见性与权限控制台</h3>
-            <div className="flex items-center gap-1 rounded-xl bg-black/5 dark:bg-white/5 p-0.5 text-[11px]">
+            <div className="flex items-center gap-1 rounded-xl bg-black/5 dark:bg-white/5 p-0.5 text-xs">
               {[
                 { id: "all" as const, label: `全部 (${articles.length})` },
                 { id: "locked" as const, label: `已加锁 (${lockedCount})` },
@@ -271,7 +271,7 @@ export function AdminAccessPage() {
                   className={`px-2.5 py-0.5 rounded-lg font-semibold transition cursor-pointer ${
                     statusFilter === tab.id
                       ? "bg-[rgb(var(--rin-surface-rgb))] text-theme shadow-sm"
-                      : "text-neutral-500 hover:text-[rgb(var(--rin-ink-rgb))]"
+                      : "text-ink-muted hover:text-ink"
                   }`}
                 >
                   {tab.label}
@@ -341,12 +341,12 @@ export function AdminAccessPage() {
                     </td>
                     <td className="py-2.5 px-3">
                       {art.isLocked ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                           <i className={art.lockMode === "token" ? "ri-key-2-line" : "ri-lock-2-line"} />
                           <span>{art.lockMode === "token" ? "口令通行证" : "独立密码锁"}</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                           <i className="ri-global-line" />
                           <span>公开访问</span>
                         </span>
@@ -358,7 +358,7 @@ export function AdminAccessPage() {
                     <td className="py-2.5 px-3 text-right pr-4">
                       <div className="inline-flex items-center gap-1.5">
                         {savedArticleId === art.id && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
                             ✓ 已保存
                           </span>
                         )}
@@ -367,14 +367,14 @@ export function AdminAccessPage() {
                             <button
                               type="button"
                               onClick={() => openLockModal(art)}
-                              className="px-2 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme hover:text-theme text-[11px] font-semibold transition cursor-pointer"
+                              className="px-2 py-1 rounded-lg border border-black/10 dark:border-white/10 hover:border-theme hover:text-theme text-xs font-semibold transition cursor-pointer"
                             >
                               修改密码
                             </button>
                             <button
                               type="button"
                               onClick={() => handleUnlock(art)}
-                              className="px-2 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold transition cursor-pointer"
+                              className="px-2 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold transition cursor-pointer"
                               title="解除访问锁定，恢复公开阅读"
                             >
                               解除锁定
@@ -384,7 +384,7 @@ export function AdminAccessPage() {
                           <button
                             type="button"
                             onClick={() => openLockModal(art)}
-                            className="px-2.5 py-1 rounded-lg bg-theme/10 hover:bg-theme/20 text-theme text-[11px] font-bold transition cursor-pointer flex items-center gap-1 ml-auto"
+                            className="px-2.5 py-1 rounded-lg bg-theme/10 hover:bg-theme/20 text-theme text-xs font-bold transition cursor-pointer flex items-center gap-1 ml-auto"
                             title="为该文章设置查看密码"
                           >
                             <i className="ri-lock-2-line" />
@@ -414,7 +414,7 @@ export function AdminAccessPage() {
               <i className="ri-shield-keyhole-line text-theme" />
               <span>文章访问锁定 · #{currentArticle.id}</span>
             </h4>
-            <button onClick={() => setModalOpen(false)} className="text-neutral-400 hover:text-neutral-600 cursor-pointer">
+            <button onClick={() => setModalOpen(false)} className="text-ink-muted hover:text-ink cursor-pointer">
               <i className="ri-close-line text-lg" />
             </button>
           </div>
@@ -438,7 +438,7 @@ export function AdminAccessPage() {
                 <span className={`font-bold text-xs ${selectedLockMode === m.id ? "text-theme" : "t-primary"}`}>
                   {m.label}
                 </span>
-                <span className="text-[10px] text-neutral-400 mt-1">{m.desc}</span>
+                <span className="text-xs text-neutral-400 mt-1">{m.desc}</span>
               </button>
             ))}
           </div>
@@ -446,7 +446,7 @@ export function AdminAccessPage() {
           {selectedLockMode !== "public" && (
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-neutral-500 mb-1">
+                <label className="block text-[13px] font-bold text-ink-muted mb-1">
                   {selectedLockMode === "password" ? "设置查看密码" : "设置通行证口令"}
                 </label>
                 <input
@@ -461,7 +461,7 @@ export function AdminAccessPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-neutral-500 mb-1">未解锁提示说明 (选填)</label>
+                <label className="block text-[13px] font-bold text-ink-muted mb-1">未解锁提示说明 (选填)</label>
                 <input
                   type="text"
                   value={tipInput}
@@ -477,7 +477,7 @@ export function AdminAccessPage() {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-4 py-1.5 rounded-xl text-neutral-500 hover:bg-black/5 font-semibold cursor-pointer"
+              className="px-4 py-1.5 rounded-xl text-ink-muted hover:bg-black/5 font-semibold cursor-pointer"
             >
               取消
             </button>

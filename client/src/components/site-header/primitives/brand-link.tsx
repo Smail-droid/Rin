@@ -42,7 +42,7 @@ export function BrandLink({
       ) : null}
       <div className={`${showAvatar ? (compact ? "mx-2" : "mx-3") : ""} flex min-w-0 flex-col items-start justify-center`}>
         <p className={`max-w-full truncate ${compact ? "text-sm font-bold t-primary" : "text-lg font-bold dark:text-white"} ${titleClassName}`}>{cleanName}</p>
-        {showDescription ? <p className={`max-w-full truncate text-xs text-neutral-500 ${descriptionClassName}`}>{siteConfig.description}</p> : null}
+        {showDescription ? <p className={`max-w-full truncate text-xs text-ink-muted ${descriptionClassName}`}>{siteConfig.description}</p> : null}
       </div>
     </Link>
   );

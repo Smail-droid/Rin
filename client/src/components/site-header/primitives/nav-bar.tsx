@@ -187,9 +187,9 @@ function NavItem({
           className={`font-bold text-theme transition-all duration-300 ${
             mobile
               ? selected
-                ? "text-[10px] opacity-100 scale-105"
+                ? "text-xs opacity-100 scale-105"
                 : "hidden"
-              : `text-[11px] ${
+              : `text-xs ${
                   selected
                     ? "opacity-100 nav-hop-left scale-110"
                     : "opacity-0 -translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:nav-hop-left"
@@ -212,9 +212,9 @@ function NavItem({
           className={`font-bold text-theme transition-all duration-300 ${
             mobile
               ? selected
-                ? "text-[10px] opacity-100 scale-105"
+                ? "text-xs opacity-100 scale-105"
                 : "hidden"
-              : `text-[11px] ${
+              : `text-xs ${
                   selected
                     ? "opacity-100 nav-hop-right scale-110"
                     : "opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 group-hover:nav-hop-right"

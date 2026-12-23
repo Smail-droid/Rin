@@ -195,7 +195,7 @@ export function GalleryView({
                       console.warn("[GalleryView] Failed to persist gridColumns preference:", err);
                     }
                   }}
-                  className={`rounded-lg px-2 py-1 font-mono text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                  className={`rounded-lg px-2 py-1 font-mono text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                     gridColumns === col
                       ? "bg-elevated text-theme shadow-sm"
                       : "text-ink-muted hover:text-ink"
@@ -221,7 +221,7 @@ export function GalleryView({
               >
                 <i className="ri-arrow-left-s-line" aria-hidden="true" />
               </button>
-              <span className="px-1 font-mono text-[11px] text-ink-muted tabular-nums whitespace-nowrap">
+              <span className="px-1 font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap">
                 <span className="font-semibold text-ink">{safePage}</span>/{totalPages}
               </span>
               <button
@@ -403,7 +403,7 @@ export function GalleryView({
                       </button>
 
                       <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider backdrop-blur-md select-none ${
+                        className={`rounded px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider backdrop-blur-md select-none ${
                           file.quality === "FLAC" || file.quality === "WAV" || file.quality === "Hi-Res"
                             ? "bg-amber-500 text-white"
                             : file.quality === "320K"
@@ -466,7 +466,7 @@ export function GalleryView({
                           <i className="ri-edit-line text-xs" aria-hidden="true" />
                         </button>
                       </div>
-                      <div className="mt-0.5 flex items-center justify-between text-[10px] text-ink-muted">
+                      <div className="mt-0.5 flex items-center justify-between text-xs text-ink-muted">
                         <span className="truncate">{cleanDisplayTitle(file.artist || "未知歌手")}</span>
                         <span className="font-mono shrink-0">{(file.size / (1024 * 1024)).toFixed(1)} MB</span>
                       </div>
@@ -481,7 +481,7 @@ export function GalleryView({
         <div className="overflow-x-auto rounded-2xl border border-hairline bg-surface max-h-[60vh] overflow-y-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-hairline bg-canvas/60 text-ink-muted font-mono text-[11px]">
+              <tr className="border-b border-hairline bg-canvas/60 text-ink-muted font-mono text-xs">
                 <th className="py-2.5 px-2.5 w-8 text-center">
                   <input
                     type="checkbox"
@@ -547,14 +547,14 @@ export function GalleryView({
                             <button
                               type="button"
                               onClick={() => onSaveRenameR2(file.key)}
-                              className="rounded-md bg-theme px-2 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
+                              className="rounded-md bg-theme px-2 py-0.5 text-xs font-semibold text-white cursor-pointer"
                             >
                               保存
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingR2Key(null)}
-                              className="text-[10px] text-ink-muted hover:text-ink cursor-pointer"
+                              className="text-xs text-ink-muted hover:text-ink cursor-pointer"
                             >
                               取消
                             </button>
@@ -563,7 +563,7 @@ export function GalleryView({
                           <div className="flex items-center gap-1.5 truncate group/title">
                             <span className="max-w-sm truncate font-semibold text-ink">{cleanDisplayTitle(file.displayName)}</span>
                             {file.artist ? (
-                              <span className="truncate text-[11px] text-ink-muted">- {cleanDisplayTitle(file.artist)}</span>
+                              <span className="truncate text-xs text-ink-muted">- {cleanDisplayTitle(file.artist)}</span>
                             ) : null}
                             <button
                               type="button"
@@ -581,7 +581,7 @@ export function GalleryView({
                       </div>
                     </td>
                     <td className="py-2 px-2 font-mono text-ink-muted">{(file.size / (1024 * 1024)).toFixed(2)} MB</td>
-                    <td className="py-2 px-2 font-mono text-[11px] text-ink-muted">
+                    <td className="py-2 px-2 font-mono text-xs text-ink-muted">
                       {file.uploaded ? new Date(file.uploaded).toLocaleDateString() : "-"}
                     </td>
                     <td className="py-2 px-2 text-right pr-4">

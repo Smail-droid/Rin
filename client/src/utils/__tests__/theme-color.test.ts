@@ -122,12 +122,17 @@ describe("theme-color utils", () => {
       applyThemePalette(ink);
       expect(document.documentElement.style.getPropertyValue("--theme-rgb")).toBe("39 39 42");
       expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("255 255 255");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("29 29 31");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("94 94 99");
 
       document.documentElement.setAttribute("data-color-mode", "dark");
       applyThemePalette(ink);
-      // 暗黑模式下极暗纸墨主色自动提亮为清透靛蓝，避免融入深色背景或浅底白字
+      // 暗黑模式下极暗纸墨主色自动提亮为清透靛蓝，表面与墨色锚定暗黑 macBase 底盘
       expect(document.documentElement.style.getPropertyValue("--theme-rgb")).toBe("99 102 241");
       expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("20 21 24");
+      expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("33 36 44");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("242 242 247");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("159 164 176");
       document.documentElement.setAttribute("data-color-mode", "light");
     });
 
@@ -166,20 +171,23 @@ describe("theme-color utils", () => {
       expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("253 251 252");
       expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("255 255 255");
       expect(document.documentElement.style.getPropertyValue("--rin-elevated-rgb")).toBe("255 255 255");
-      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("45 38 40");
-      expect(document.documentElement.style.getPropertyValue("--rin-text-rgb")).toBe("45 38 40");
-      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("107 95 99");
-      expect(document.documentElement.style.getPropertyValue("--rin-hairline-rgb")).toBe("232 213 219");
+      expect(document.documentElement.style.getPropertyValue("--rin-sidebar-rgb")).toBe("238 240 244");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("29 29 31");
+      expect(document.documentElement.style.getPropertyValue("--rin-text-rgb")).toBe("29 29 31");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("94 94 99");
+      expect(document.documentElement.style.getPropertyValue("--rin-hairline-rgb")).toBe("226 229 234");
 
       document.documentElement.setAttribute("data-color-mode", "dark");
       applyThemePalette(sakuraPaper);
 
       expect(document.documentElement.style.getPropertyValue("--theme-rgb")).toBe("228 143 163");
       expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("20 18 21");
-      expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("28 25 29");
-      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("244 239 241");
-      expect(document.documentElement.style.getPropertyValue("--rin-text-rgb")).toBe("244 239 241");
-      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("161 152 156");
+      expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("33 36 44");
+      expect(document.documentElement.style.getPropertyValue("--rin-elevated-rgb")).toBe("42 46 56");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("242 242 247");
+      expect(document.documentElement.style.getPropertyValue("--rin-text-rgb")).toBe("242 242 247");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("159 164 176");
+      expect(document.documentElement.style.getPropertyValue("--rin-hairline-rgb")).toBe("50 55 68");
 
       expect(MULTI_COLOR_PALETTES.length).toBe(THEME_PRESETS.length);
       expect(MULTI_COLOR_PALETTES.length).toBe(20);
@@ -214,8 +222,11 @@ describe("theme-color utils", () => {
       expect(MAC_THEMES.length).toBe(3);
       for (const theme of MAC_THEMES) {
         const report = evaluatePaletteContrast(theme.id);
-        expect(report.bodyRatio).toBeGreaterThanOrEqual(4.5);
+        expect(report.bodyRatio).toBeGreaterThanOrEqual(7);
         expect(report.bodySafe).toBe(true);
+        expect(getContrastRatio(theme.tokens.ink, theme.tokens.sidebar)).toBeGreaterThanOrEqual(7);
+        expect(getContrastRatio(theme.tokens.inkMuted, theme.tokens.surface)).toBeGreaterThanOrEqual(4.5);
+        expect(getContrastRatio(theme.tokens.inkMuted, theme.tokens.sidebar)).toBeGreaterThanOrEqual(4.5);
         expect(report.codeRatio).toBeGreaterThanOrEqual(4.5);
         expect(report.codeSafe).toBe(true);
         expect(report.accentRatio).toBeGreaterThanOrEqual(4.5);
@@ -263,7 +274,8 @@ describe("theme-color utils", () => {
       applyThemeColor(undefined);
       expect(document.documentElement.style.getPropertyValue("--theme-rgb")).toBe("169 75 99");
       expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("253 251 252");
-      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("45 38 40");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("29 29 31");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-muted-rgb")).toBe("94 94 99");
     });
 
     it("supports warm_wheat and all core theme palettes cleanly", () => {

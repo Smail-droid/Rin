@@ -54,7 +54,7 @@ export function AudioUploadCenter({
           </div>
 
           {/* 分区切换选项卡 */}
-          <div className="flex items-center gap-1 p-0.5 rounded-xl bg-black/5 dark:bg-white/5 text-[11px] font-semibold flex-wrap">
+          <div className="flex items-center gap-1 p-0.5 rounded-xl bg-black/5 dark:bg-white/5 text-xs font-semibold flex-wrap">
             {[
               { id: "all", label: "全部", count: uploadStats.all },
               { id: "uploading", label: "上传中", count: uploadStats.uploading },
@@ -70,11 +70,11 @@ export function AudioUploadCenter({
                 className={`px-2 py-0.5 rounded-lg transition flex items-center gap-1 select-none ${
                   uploadFilterTab === tab.id
                     ? "bg-w text-theme font-bold shadow-sm"
-                    : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className="font-mono text-[10px] opacity-70">({tab.count})</span>
+                <span className="font-mono text-xs opacity-70">({tab.count})</span>
               </button>
             ))}
           </div>
@@ -86,7 +86,7 @@ export function AudioUploadCenter({
             <button
               type="button"
               onClick={onRetryFailed}
-              className="px-2 py-1 rounded-lg bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 font-semibold transition flex items-center gap-1 text-[11px]"
+              className="px-2 py-1 rounded-lg bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 font-semibold transition flex items-center gap-1 text-xs"
               title="重试所有失败的项目"
             >
               <i className="ri-restart-line" />
@@ -96,7 +96,7 @@ export function AudioUploadCenter({
           <button
             type="button"
             onClick={onStartAll}
-            className="px-2 py-1 rounded-lg bg-theme/10 text-theme font-semibold hover:bg-theme/20 transition flex items-center gap-1 text-[11px]"
+            className="px-2 py-1 rounded-lg bg-theme/10 text-theme font-semibold hover:bg-theme/20 transition flex items-center gap-1 text-xs"
           >
             <i className="ri-play-fill" />
             <span>全部开始</span>
@@ -104,7 +104,7 @@ export function AudioUploadCenter({
           <button
             type="button"
             onClick={onPauseAll}
-            className="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 font-semibold hover:bg-black/10 transition flex items-center gap-1 text-[11px]"
+            className="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 font-semibold hover:bg-black/10 transition flex items-center gap-1 text-xs"
           >
             <i className="ri-pause-fill" />
             <span>全部暂停</span>
@@ -112,7 +112,7 @@ export function AudioUploadCenter({
           <button
             type="button"
             onClick={onClearPanel}
-            className="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/5 text-neutral-400 hover:text-neutral-600 font-semibold transition text-[11px]"
+            className="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/5 text-ink-muted hover:text-ink font-semibold transition text-xs"
             title="仅清空本上传列表记录，绝对不删除云端音乐资产"
           >
             清空面板
@@ -120,7 +120,7 @@ export function AudioUploadCenter({
           <button
             type="button"
             onClick={onClosePanel}
-            className="p-1 rounded-lg text-neutral-400 hover:text-neutral-600 transition"
+            className="p-1 rounded-lg text-ink-muted hover:text-ink transition"
             title="收起上传面板"
           >
             <i className="ri-close-line text-sm" />
@@ -148,7 +148,7 @@ export function AudioUploadCenter({
                     {task.name}
                   </span>
                   {task.error && (
-                    <span className="text-[10px] text-rose-500 shrink-0 truncate max-w-[220px]" title={task.error}>
+                    <span className="text-xs text-rose-500 shrink-0 truncate max-w-[220px]" title={task.error}>
                       · {task.error}
                     </span>
                   )}
@@ -176,43 +176,43 @@ export function AudioUploadCenter({
 
               {/* 右侧：指标与操作按钮 */}
               <div className="flex items-center gap-2.5 shrink-0">
-                <span className="font-mono text-[11px] text-neutral-400 w-16 text-right">
+                <span className="font-mono text-xs text-neutral-400 w-16 text-right">
                   {(task.size / (1024 * 1024)).toFixed(1)} MB
                 </span>
 
                 <div className="w-14 flex justify-center">
                   {task.status === "uploading" && (
-                    <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-theme/10 text-theme animate-pulse">
+                    <span className="px-1.5 py-0.5 rounded font-mono text-xs font-bold bg-theme/10 text-theme animate-pulse">
                       {task.progress}%
                     </span>
                   )}
                   {task.status === "completed" && (
-                    <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                    <span className="px-1.5 py-0.5 rounded font-mono text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                       已完成
                     </span>
                   )}
                   {task.status === "paused" && (
-                    <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-amber-500/10 text-amber-600">
+                    <span className="px-1.5 py-0.5 rounded font-mono text-xs font-bold bg-amber-500/10 text-amber-600">
                       已暂停
                     </span>
                   )}
                   {task.status === "duplicate" && (
-                    <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-purple-500/10 text-purple-600">
+                    <span className="px-1.5 py-0.5 rounded font-mono text-xs font-bold bg-purple-500/10 text-purple-600">
                       已存在
                     </span>
                   )}
                   {task.status === "oversized" && (
-                    <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-rose-500/10 text-rose-600">
+                    <span className="px-1.5 py-0.5 rounded font-mono text-xs font-bold bg-rose-500/10 text-rose-600">
                       超限
                     </span>
                   )}
                   {task.status === "error" && (
-                    <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-rose-500/10 text-rose-600">
+                    <span className="px-1.5 py-0.5 rounded font-mono text-xs font-bold bg-rose-500/10 text-rose-600">
                       失败
                     </span>
                   )}
                   {task.status === "queued" && (
-                    <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-neutral-500/10 text-neutral-400">
+                    <span className="px-1.5 py-0.5 rounded font-mono text-xs font-bold bg-neutral-500/10 text-neutral-400">
                       等待中
                     </span>
                   )}
@@ -223,7 +223,7 @@ export function AudioUploadCenter({
                     <button
                       type="button"
                       onClick={() => onPauseTask(task.id)}
-                      className="px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 text-[10px] font-semibold transition flex items-center gap-0.5"
+                      className="px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 text-xs font-semibold transition flex items-center gap-0.5"
                       title="暂停当前文件上传"
                     >
                       <i className="ri-pause-line" />
@@ -234,7 +234,7 @@ export function AudioUploadCenter({
                     <button
                       type="button"
                       onClick={() => onResumeTask(task.id)}
-                      className="px-2 py-0.5 rounded-lg bg-theme/10 text-theme hover:bg-theme/20 text-[10px] font-semibold transition flex items-center gap-0.5"
+                      className="px-2 py-0.5 rounded-lg bg-theme/10 text-theme hover:bg-theme/20 text-xs font-semibold transition flex items-center gap-0.5"
                       title="开始/继续上传"
                     >
                       <i className="ri-play-line" />
@@ -245,7 +245,7 @@ export function AudioUploadCenter({
                     <button
                       type="button"
                       onClick={() => onResumeTask(task.id)}
-                      className="px-2 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 text-[10px] font-semibold transition flex items-center gap-0.5"
+                      className="px-2 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 text-xs font-semibold transition flex items-center gap-0.5"
                       title="重新尝试上传该文件"
                     >
                       <i className="ri-restart-line" />
@@ -256,7 +256,7 @@ export function AudioUploadCenter({
                     <button
                       type="button"
                       onClick={() => onResumeTask(task.id)}
-                      className="px-2 py-0.5 rounded-lg bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 text-[10px] font-semibold transition flex items-center gap-0.5"
+                      className="px-2 py-0.5 rounded-lg bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 text-xs font-semibold transition flex items-center gap-0.5"
                       title="强制覆盖已存在文件"
                     >
                       <i className="ri-upload-2-line" />
@@ -264,7 +264,7 @@ export function AudioUploadCenter({
                     </button>
                   )}
                   {task.status === "completed" && (
-                    <span className="text-[10px] text-emerald-500 font-semibold px-2">✓ 入库</span>
+                    <span className="text-xs text-emerald-500 font-semibold px-2">✓ 入库</span>
                   )}
                 </div>
 

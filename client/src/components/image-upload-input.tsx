@@ -101,7 +101,7 @@ export function ImageUploadInput({
                 alt={t("upload.image.preview_alt")}
                 className="h-full w-full object-contain rounded-xl"
               />
-              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-[11px] font-semibold gap-1 backdrop-blur-sm">
+              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-semibold gap-1 backdrop-blur-sm">
                 <i className="ri-upload-2-line" />
                 <span>更换图片</span>
               </div>
@@ -109,8 +109,8 @@ export function ImageUploadInput({
           ) : (
             <div className="flex flex-col items-center justify-center text-neutral-400 p-2 text-center">
               <i className="ri-image-add-line text-2xl text-theme/70 mb-1" />
-              <span className="text-[11px] font-bold t-primary">点击或拖放图片</span>
-              <span className="text-[9px] font-mono text-neutral-400 mt-0.5">建议 800×480 像素</span>
+              <span className="text-xs font-bold t-primary">点击或拖放图片</span>
+              <span className="text-xs font-mono text-neutral-400 mt-0.5">建议 800×480 像素</span>
             </div>
           )}
 
@@ -125,7 +125,7 @@ export function ImageUploadInput({
         {/* 右侧：URL 直链填入与快捷操作 */}
         <div className="min-w-0 flex-1 flex flex-col justify-between gap-2">
           <div>
-            <label className="text-[10px] font-mono text-neutral-400 block mb-1">
+            <label className="text-[13px] font-mono text-neutral-400 block mb-1">
               图片访问直链 (支持手动输入或粘贴图床链接 · 推荐 800×480)
             </label>
             <input

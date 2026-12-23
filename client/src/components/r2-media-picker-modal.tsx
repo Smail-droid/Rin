@@ -65,7 +65,7 @@ export function R2MediaPickerModal({
             </span>
             <div>
               <h3 className="text-sm font-bold t-primary">{title}</h3>
-              <p className="text-[11px] text-neutral-400">
+              <p className="text-xs text-neutral-400">
                 从图库相册中点选已有图片
               </p>
             </div>
@@ -74,7 +74,7 @@ export function R2MediaPickerModal({
             onClick={onClose}
             type="button"
             aria-label="关闭图库选择器"
-            className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+            className="p-1 rounded-md text-ink-muted hover:text-ink"
           >
             <i className="ri-close-line text-lg" />
           </button>
@@ -125,12 +125,12 @@ export function R2MediaPickerModal({
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 bg-theme/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <span className="px-2 py-1 rounded-md bg-white text-theme text-[10px] font-bold shadow-sm">
+                        <span className="px-2 py-1 rounded-md bg-white text-theme text-xs font-bold shadow-sm">
                           选择此图
                         </span>
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono text-neutral-600 dark:text-neutral-300 truncate mt-1 px-0.5">
+                    <span className="text-xs font-mono text-neutral-600 dark:text-neutral-300 truncate mt-1 px-0.5">
                       {fileName}
                     </span>
                   </div>
@@ -141,7 +141,7 @@ export function R2MediaPickerModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between pt-2 border-t border-black/5 dark:border-white/5 text-[11px] text-neutral-400">
+        <div className="flex items-center justify-between pt-2 border-t border-black/5 dark:border-white/5 text-xs text-neutral-400">
           <span>共载入 {filteredFiles.length} 张媒体图片</span>
           <button
             type="button"

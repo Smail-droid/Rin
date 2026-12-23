@@ -341,11 +341,11 @@ export function QueueStatusPage() {
         {/* 卡片 1: 队列绑定状态 */}
         <div className="relative flex flex-col justify-between p-4 rounded-2xl border border-black/10 bg-w shadow-sm dark:border-white/10 overflow-hidden">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
               <span className={`h-2 w-2 rounded-full ${queueConfigured ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
               <span>队列绑定</span>
             </span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded bg-black/5 dark:bg-white/10 font-mono text-neutral-500">
+            <span className="text-xs px-1.5 py-0.2 rounded bg-black/5 dark:bg-white/10 font-mono text-ink-muted">
               ENV
             </span>
           </div>
@@ -353,7 +353,7 @@ export function QueueStatusPage() {
             <span className="text-2xl font-extrabold t-primary font-mono">
               {queueConfigured ? "已绑定" : "未配置"}
             </span>
-            <p className="text-[11px] text-neutral-400 mt-0.5">
+            <p className="text-xs text-neutral-400 mt-0.5">
               {queueConfigured ? "Cloudflare Queue 正常" : "请在 Worker 绑定队列"}
             </p>
           </div>
@@ -370,7 +370,7 @@ export function QueueStatusPage() {
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-amber-500" />
               <span>排队任务</span>
             </span>
@@ -379,7 +379,7 @@ export function QueueStatusPage() {
                 e.stopPropagation();
                 setStatusModalType("pending");
               }}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500 hover:text-white text-amber-600 dark:text-amber-400 font-mono transition flex items-center gap-0.5"
+              className="text-xs px-1.5 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500 hover:text-white text-amber-600 dark:text-amber-400 font-mono transition flex items-center gap-0.5"
               title="查看排队任务实时清单"
             >
               <i className="ri-list-check text-xs" />
@@ -390,7 +390,7 @@ export function QueueStatusPage() {
             <span className="text-2xl font-extrabold t-primary font-mono text-amber-500">
               {summary.pending}
             </span>
-            <p className="text-[11px] text-neutral-400 mt-0.5">等待 Worker 调度</p>
+            <p className="text-xs text-neutral-400 mt-0.5">等待 Worker 调度</p>
           </div>
           <ProbeSparkline tone="warning" active={summary.pending > 0} />
         </div>
@@ -405,7 +405,7 @@ export function QueueStatusPage() {
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-sky-500 animate-spin" />
               <span>处理中任务</span>
             </span>
@@ -414,7 +414,7 @@ export function QueueStatusPage() {
                 e.stopPropagation();
                 setStatusModalType("processing");
               }}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 hover:bg-sky-500 hover:text-white text-sky-600 dark:text-sky-400 font-mono transition flex items-center gap-0.5"
+              className="text-xs px-1.5 py-0.5 rounded bg-sky-500/10 hover:bg-sky-500 hover:text-white text-sky-600 dark:text-sky-400 font-mono transition flex items-center gap-0.5"
               title="查看处理中任务实时清单"
             >
               <i className="ri-list-check text-xs" />
@@ -425,7 +425,7 @@ export function QueueStatusPage() {
             <span className="text-2xl font-extrabold t-primary font-mono text-sky-500">
               {summary.processing}
             </span>
-            <p className="text-[11px] text-neutral-400 mt-0.5">AI 正在深度分析中</p>
+            <p className="text-xs text-neutral-400 mt-0.5">AI 正在深度分析中</p>
           </div>
           <ProbeSparkline tone="neutral" active={summary.processing > 0} />
         </div>
@@ -440,7 +440,7 @@ export function QueueStatusPage() {
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               <span>已完成任务</span>
             </span>
@@ -449,7 +449,7 @@ export function QueueStatusPage() {
                 e.stopPropagation();
                 setStatusModalType("completed");
               }}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-600 dark:text-emerald-400 font-mono transition flex items-center gap-0.5"
+              className="text-xs px-1.5 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-600 dark:text-emerald-400 font-mono transition flex items-center gap-0.5"
               title="查看已完成任务清单"
             >
               <i className="ri-list-check text-xs" />
@@ -460,7 +460,7 @@ export function QueueStatusPage() {
             <span className="text-2xl font-extrabold t-primary font-mono text-emerald-500">
               {summary.completed}
             </span>
-            <p className="text-[11px] text-neutral-400 mt-0.5">导读与摘要正常交付</p>
+            <p className="text-xs text-neutral-400 mt-0.5">导读与摘要正常交付</p>
           </div>
           <ProbeSparkline tone="success" active={false} />
         </div>
@@ -475,7 +475,7 @@ export function QueueStatusPage() {
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-xs font-mono text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
               <span className={`h-2 w-2 rounded-full ${summary.failed > 0 ? "bg-rose-500 animate-ping" : "bg-neutral-400"}`} />
               <span>失败任务</span>
             </span>
@@ -484,7 +484,7 @@ export function QueueStatusPage() {
                 e.stopPropagation();
                 setStatusModalType("failed");
               }}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-600 dark:text-rose-400 font-mono transition flex items-center gap-0.5"
+              className="text-xs px-1.5 py-0.5 rounded bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-600 dark:text-rose-400 font-mono transition flex items-center gap-0.5"
               title="查看失败任务清单与报错"
             >
               <i className="ri-list-check text-xs" />
@@ -495,7 +495,7 @@ export function QueueStatusPage() {
             <span className={`text-2xl font-extrabold font-mono ${summary.failed > 0 ? "text-rose-500" : "t-primary"}`}>
               {summary.failed}
             </span>
-            <p className="text-[11px] text-neutral-400 mt-0.5">
+            <p className="text-xs text-neutral-400 mt-0.5">
               {summary.failed > 0 ? "需人工排查或一键重试" : "无异常报错"}
             </p>
           </div>
@@ -545,7 +545,7 @@ export function QueueStatusPage() {
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+                className="absolute right-2 text-ink-muted hover:text-ink"
               >
                 <i className="ri-close-circle-fill text-xs" />
               </button>
@@ -555,7 +555,7 @@ export function QueueStatusPage() {
           <button
             type="button"
             onClick={() => reload()}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-black/10 bg-transparent text-neutral-500 hover:text-theme hover:border-theme transition dark:border-white/10"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-black/10 bg-transparent text-ink-muted hover:text-theme hover:border-theme transition dark:border-white/10"
             title="手动刷新队列数据"
           >
             <i className={`ri-refresh-line text-sm ${loading ? "animate-spin text-theme" : ""}`} />
@@ -721,13 +721,13 @@ export function QueueStatusPage() {
                           >
                             {item.title ? String(item.title).trim() : "无标题文章"}
                           </Link>
-                          <i className="ri-external-link-line text-neutral-400 text-[10px] shrink-0" />
+                          <i className="ri-external-link-line text-neutral-400 text-xs shrink-0" />
                         </div>
                       </td>
 
                       {/* 任务流水线类型 */}
                       <td className="py-3 px-3 text-center">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/5 dark:bg-white/5 font-mono text-[11px] text-neutral-600 dark:text-neutral-300">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/5 dark:bg-white/5 font-mono text-xs text-neutral-600 dark:text-neutral-300">
                           <i className="ri-sparkling-line text-theme" />
                           <span>AI 导读摘要</span>
                         </span>
@@ -751,26 +751,26 @@ export function QueueStatusPage() {
                       {/* 诊断与调度日志 */}
                       <td className="py-3 px-3">
                         {item.aiSummaryError ? (
-                          <div className="flex items-center gap-1.5 text-rose-500 font-mono text-[11px]" title={item.aiSummaryError}>
+                          <div className="flex items-center gap-1.5 text-rose-500 font-mono text-xs" title={item.aiSummaryError}>
                             <i className="ri-error-warning-line shrink-0" />
                             <span className="truncate max-w-xs">{item.aiSummaryError}</span>
                           </div>
                         ) : item.aiSummaryStatus === "processing" ? (
-                          <div className="flex items-center gap-1.5 text-sky-500 font-mono text-[11px]">
+                          <div className="flex items-center gap-1.5 text-sky-500 font-mono text-xs">
                             <i className="ri-loader-4-line animate-spin shrink-0" />
                             <span>Worker 正在消费生成...</span>
                           </div>
                         ) : item.aiSummaryStatus === "pending" ? (
-                          <div className="flex items-center gap-1.5 text-amber-500 font-mono text-[11px]">
+                          <div className="flex items-center gap-1.5 text-amber-500 font-mono text-xs">
                             <i className="ri-time-line shrink-0" />
                             <span>队列等待消费...</span>
                           </div>
                         ) : item.aiSummaryStatus === "completed" ? (
-                          <span className="text-[11px] text-neutral-400 font-mono">
+                          <span className="text-xs text-neutral-400 font-mono">
                             摘要生成完成 · 已同步前台
                           </span>
                         ) : (
-                          <span className="text-[11px] text-neutral-400 font-mono">
+                          <span className="text-xs text-neutral-400 font-mono">
                             就绪空闲
                           </span>
                         )}
@@ -790,7 +790,7 @@ export function QueueStatusPage() {
                               type="button"
                               onClick={() => handleCancelTask(item)}
                               disabled={isActing && actingType === "cancel"}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500 text-rose-600 hover:text-white font-semibold text-[11px] transition cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500 text-rose-600 hover:text-white font-semibold text-xs transition cursor-pointer"
                               title="中止此任务并移出队列"
                             >
                               <i className="ri-stop-circle-line" />
@@ -804,7 +804,7 @@ export function QueueStatusPage() {
                               type="button"
                               onClick={() => handleSingleRetry(item)}
                               disabled={isActing || batchLoading}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition text-[11px] cursor-pointer ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition text-xs cursor-pointer ${
                                 item.aiSummaryStatus === "failed"
                                   ? "bg-rose-500/10 hover:bg-rose-500 text-rose-600 hover:text-white"
                                   : "bg-theme/10 hover:bg-theme/20 text-theme"
@@ -843,7 +843,7 @@ export function QueueStatusPage() {
             <span className="text-neutral-500 dark:text-neutral-400 font-medium flex items-center gap-1.5">
               <span>共 <span className="font-mono font-bold text-neutral-800 dark:text-neutral-200">{totalCount}</span> 条</span>
               {generatedAt && (
-                <span className="text-[11px] text-neutral-400 font-mono hidden lg:inline">
+                <span className="text-xs text-neutral-400 font-mono hidden lg:inline">
                   (同步于 {new Date(generatedAt).toLocaleTimeString()})
                 </span>
               )}
@@ -972,7 +972,7 @@ export function QueueStatusPage() {
               <button
                 type="button"
                 onClick={() => setStatusModalType(null)}
-                className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                className="p-1 rounded-md text-ink-muted hover:text-ink"
               >
                 <i className="ri-close-line text-lg" />
               </button>
@@ -995,11 +995,11 @@ export function QueueStatusPage() {
                       <span className="font-mono font-bold text-neutral-400">#{t.id}</span>
                       <div className="min-w-0 flex-1">
                         <p className="font-bold t-primary truncate">{t.title || "无标题文章"}</p>
-                        <p className="text-[10px] text-neutral-400 font-mono mt-0.5">
+                        <p className="text-xs text-neutral-400 font-mono mt-0.5">
                           更新于: {new Date(t.updatedAt).toLocaleString()}
                         </p>
                         {t.aiSummaryError && (
-                          <p className="text-[10px] text-rose-500 mt-1">⚠ 报错: {t.aiSummaryError}</p>
+                          <p className="text-xs text-rose-500 mt-1">⚠ 报错: {t.aiSummaryError}</p>
                         )}
                       </div>
                     </div>
@@ -1012,7 +1012,7 @@ export function QueueStatusPage() {
                             handleCancelTask(t);
                             setStatusModalType(null);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500 text-rose-600 hover:text-white font-semibold text-[11px] transition flex items-center gap-1"
+                          className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500 text-rose-600 hover:text-white font-semibold text-xs transition flex items-center gap-1"
                         >
                           <i className="ri-stop-circle-line" />
                           <span>取消/中止</span>
@@ -1026,7 +1026,7 @@ export function QueueStatusPage() {
                             void handleSingleRetry(t);
                             setStatusModalType(null);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-theme/10 hover:bg-theme text-theme hover:text-white font-semibold text-[11px] transition flex items-center gap-1"
+                          className="px-2.5 py-1 rounded-lg bg-theme/10 hover:bg-theme text-theme hover:text-white font-semibold text-xs transition flex items-center gap-1"
                         >
                           <i className="ri-refresh-line" />
                           <span>重试</span>

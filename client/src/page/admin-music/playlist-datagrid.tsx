@@ -122,7 +122,7 @@ export function PlaylistDataGrid({
             type="button"
             onClick={() => setSelectedGroupTag("")}
             className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition ${
-              selectedGroupTag === "" ? "bg-theme text-white font-bold" : "bg-black/5 dark:bg-white/5 text-neutral-500"
+              selectedGroupTag === "" ? "bg-theme text-white font-bold" : "bg-black/5 dark:bg-white/5 text-ink-muted"
             }`}
           >
             全部 ({fullPlaylist.length})
@@ -139,7 +139,7 @@ export function PlaylistDataGrid({
               }`}
             >
               <span>{g.name}</span>
-              <span className="opacity-60 text-[10px] ml-1">({g.count})</span>
+              <span className="opacity-60 text-xs ml-1">({g.count})</span>
             </button>
           ))}
 
@@ -167,7 +167,7 @@ export function PlaylistDataGrid({
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 text-xs"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink text-xs"
               >
                 <i className="ri-close-line" />
               </button>
@@ -257,7 +257,7 @@ export function PlaylistDataGrid({
       <div className="overflow-x-auto rounded-2xl border border-black/10 dark:border-white/10 bg-w max-h-[60vh] overflow-y-auto">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="border-b border-black/5 bg-black/[0.02] dark:border-white/5 dark:bg-white/[0.02] text-neutral-400 font-mono text-[11px]">
+            <tr className="border-b border-black/5 bg-black/[0.02] dark:border-white/5 dark:bg-white/[0.02] text-neutral-400 font-mono text-xs">
               {isAdmin ? (
                 <th className="py-2.5 px-2.5 w-8 text-center">
                   <input
@@ -346,7 +346,7 @@ export function PlaylistDataGrid({
                                 className="text-neutral-400 hover:text-theme disabled:opacity-20 leading-none"
                                 title="上移一位"
                               >
-                                <i className="ri-arrow-up-s-fill text-[10px]" />
+                                <i className="ri-arrow-up-s-fill text-xs" />
                               </button>
                               <button
                                 type="button"
@@ -355,7 +355,7 @@ export function PlaylistDataGrid({
                                 className="text-neutral-400 hover:text-theme disabled:opacity-20 leading-none"
                                 title="下移一位"
                               >
-                                <i className="ri-arrow-down-s-fill text-[10px]" />
+                                <i className="ri-arrow-down-s-fill text-xs" />
                               </button>
                             </div>
                           </div>
@@ -405,7 +405,7 @@ export function PlaylistDataGrid({
                           <span className={`font-bold block truncate ${isCur ? "text-theme" : "t-primary"}`}>
                             {track.name}
                           </span>
-                          <span className="text-[10px] text-neutral-400 block truncate">
+                          <span className="text-xs text-neutral-400 block truncate">
                             {track.artist}
                           </span>
                         </div>
@@ -414,14 +414,14 @@ export function PlaylistDataGrid({
 
                     {/* 分组 */}
                     <td className="py-2 px-2">
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-theme/5 text-theme font-bold">
+                      <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-theme/5 text-theme font-bold">
                         {track.group || "默认"}
                       </span>
                     </td>
 
                     {/* 音源 */}
                     <td className="py-2 px-2">
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-black/5 dark:bg-white/5 text-neutral-500">
+                      <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-black/5 dark:bg-white/5 text-ink-muted">
                         {formatCleanSourceName(track)}
                       </span>
                     </td>

@@ -768,7 +768,7 @@ export const MAC_THEMES: MacThemeDefinition[] = [
       elevated: "#FFFFFF",
       sidebar: "#EEF0F4",
       ink: "#1D1D1F",
-      inkMuted: "#6E6E73",
+      inkMuted: "#5E5E63",
       hairline: "#E2E5EA",
       accent: "#0066D6",
       accentSecondary: "#5AC8FA",
@@ -788,7 +788,7 @@ export const MAC_THEMES: MacThemeDefinition[] = [
       elevated: "#FFFDF8",
       sidebar: "#E7DCC9",
       ink: "#3A3025",
-      inkMuted: "#6E5E4D",
+      inkMuted: "#625343",
       hairline: "#D8C9B2",
       accent: "#9A4E12",
       accentSecondary: "#D98A4E",
@@ -906,63 +906,34 @@ export function applyThemeColor(
   const isDusk = colorMode === "dusk";
 
   const macBase = getMacThemeDefinition(colorMode).tokens;
-  const defaultPalette = findPaletteById(DEFAULT_CALM_PRESET_ID) || MULTI_COLOR_PALETTES[0];
 
-  let canvasHex: string;
-  let surfaceHex: string;
-  let elevatedHex: string;
-  let sidebarHex: string;
-  let inkHex: string;
-  let inkMutedHex: string;
-  let hairlineHex: string;
+  // 三模式（light / dusk / dark）统一锚定表面、墨色、侧栏、边框与代码块底盘，切换预设绝不劣化对比度
+  let canvasHex: string = macBase.canvas;
+  let surfaceHex: string = macBase.surface;
+  let elevatedHex: string = macBase.elevated;
+  let sidebarHex: string = macBase.sidebar;
+  let inkHex: string = macBase.ink;
+  let inkMutedHex: string = macBase.inkMuted;
+  let hairlineHex: string = macBase.hairline;
   let codeBgHex: string = macBase.codeBg;
   let codeInkHex: string = macBase.codeInk;
   let effectiveHex: string = color;
   let effectiveSecondary: string = secondary;
 
   if (isDusk) {
-    // 黄昏护眼模式：使用暖羊皮纸语义底盘，降低夜间刺眼度
-    canvasHex = macBase.canvas;
-    surfaceHex = macBase.surface;
-    elevatedHex = macBase.elevated;
-    sidebarHex = macBase.sidebar;
-    inkHex = macBase.ink;
-    inkMutedHex = macBase.inkMuted;
-    hairlineHex = macBase.hairline;
+    // 黄昏护眼模式：暖羊皮纸语义底盘固定，仅在非自定义强调色时回退至护眼琥珀主色
     if (isMacPreset || !value || effectivePresetId === "sakura_paper" || effectivePresetId === "mac_dusk") {
       effectiveHex = macBase.accent;
       effectiveSecondary = macBase.accentSecondary;
     }
   } else if (isMacPreset) {
-    canvasHex = macBase.canvas;
-    surfaceHex = macBase.surface;
-    elevatedHex = macBase.elevated;
-    sidebarHex = macBase.sidebar;
-    inkHex = macBase.ink;
-    inkMutedHex = macBase.inkMuted;
-    hairlineHex = macBase.hairline;
     effectiveHex = macBase.accent;
     effectiveSecondary = macBase.accentSecondary;
   } else {
+    // 非 mac_* 预设仅叠加强调色与轻微画布底色，其余表面/墨色/边框严格锚定 macBase
     canvasHex = isDark
-      ? matchedPalette?.tintDark || defaultPalette.tintDark
-      : matchedPalette?.tintLight || defaultPalette.tintLight;
-    surfaceHex = isDark
-      ? matchedPalette?.surfaceDark || defaultPalette.surfaceDark
-      : matchedPalette?.surfaceLight || defaultPalette.surfaceLight;
-    elevatedHex = isDark
-      ? matchedPalette?.elevatedDark || defaultPalette.elevatedDark
-      : matchedPalette?.elevatedLight || defaultPalette.elevatedLight;
-    sidebarHex = macBase.sidebar;
-    inkHex = isDark
-      ? matchedPalette?.inkDark || defaultPalette.inkDark
-      : matchedPalette?.inkLight || defaultPalette.inkLight;
-    inkMutedHex = isDark
-      ? matchedPalette?.inkMutedDark || defaultPalette.inkMutedDark
-      : matchedPalette?.inkMutedLight || defaultPalette.inkMutedLight;
-    hairlineHex = isDark
-      ? matchedPalette?.hairlineDark || defaultPalette.hairlineDark
-      : matchedPalette?.hairlineLight || defaultPalette.hairlineLight;
+      ? matchedPalette?.tintDark || macBase.canvas
+      : matchedPalette?.tintLight || macBase.canvas;
 
     if (isDark) {
       if (matchedPalette && (getRelativeLuminance(color) < 0.04 || color.toLowerCase() === matchedPalette.primary.toLowerCase())) {
@@ -1294,4 +1265,172 @@ export function applyPartitionSkin(raw: unknown): PartitionSkinConfig {
   }
 
   return config;
+}
+
+export type NavigationZoneId = "browse" | "social" | "media" | "meta";
+
+export interface NavigationZoneColorPair {
+  fg: string;
+  activeBg: string;
+}
+
+export type NavigationZoneColors = Record<NavigationZoneId, NavigationZoneColorPair>;
+
+export interface NavigationColorPreset {
+  id: "default_eco" | "morandi_soft" | "macos_prism" | "minimal_mono" | "cyber_neon";
+  name: string;
+  badge?: string;
+  description: string;
+  swatches: [string, string, string, string];
+  tokens: NavigationZoneColors;
+}
+
+const NAVIGATION_ZONE_IDS: NavigationZoneId[] = ["browse", "social", "media", "meta"];
+
+export const NAVIGATION_ZONE_META: Array<{
+  id: NavigationZoneId;
+  label: string;
+  fgLabel: string;
+  bgLabel: string;
+}> = [
+  { id: "browse", label: "浏览区", fgLabel: "浏览区 · 文字图标", bgLabel: "浏览区 · 激活底色" },
+  { id: "social", label: "消息区", fgLabel: "消息区 · 文字图标", bgLabel: "消息区 · 激活底色" },
+  { id: "media", label: "版块区", fgLabel: "版块区 · 角标文字", bgLabel: "版块区 · 激活底色" },
+  { id: "meta", label: "站务区", fgLabel: "站务区 · 文字图标", bgLabel: "站务区 · 激活底色" },
+];
+
+export const NAVIGATION_COLOR_PRESETS: NavigationColorPreset[] = [
+  {
+    id: "default_eco",
+    name: "默认生态",
+    description: "访达蓝、樱花粉、清雅靛与暖棕琥珀经典搭配",
+    swatches: ["#007AFF", "#E11D48", "#4F46E5", "#9A4E12"],
+    tokens: {
+      browse: { fg: "#007AFF", activeBg: "#0066D6" },
+      social: { fg: "#E11D48", activeBg: "#BE123C" },
+      media: { fg: "#4F46E5", activeBg: "#4338CA" },
+      meta: { fg: "#9A4E12", activeBg: "#7C3F0F" },
+    },
+  },
+  {
+    id: "morandi_soft",
+    name: "莫兰迪柔光",
+    description: "雾霾蓝、干枯玫瑰与鼠尾草灰，柔和护眼",
+    swatches: ["#5C7B99", "#A86475", "#5F8373", "#8B7765"],
+    tokens: {
+      browse: { fg: "#5C7B99", activeBg: "#47627D" },
+      social: { fg: "#A86475", activeBg: "#8C4E5D" },
+      media: { fg: "#5F8373", activeBg: "#4B6B5D" },
+      meta: { fg: "#8B7765", activeBg: "#705E4E" },
+    },
+  },
+  {
+    id: "macos_prism",
+    name: "macOS 虹彩",
+    badge: "当前",
+    description: "系统湛蓝、珊瑚橙、翡翠绿与紫罗兰高辨识组合",
+    swatches: ["#007AFF", "#F97316", "#10B981", "#8B5CF6"],
+    tokens: {
+      browse: { fg: "#007AFF", activeBg: "#0066D6" },
+      social: { fg: "#F97316", activeBg: "#EA580C" },
+      media: { fg: "#10B981", activeBg: "#059669" },
+      meta: { fg: "#8B5CF6", activeBg: "#7C3AED" },
+    },
+  },
+  {
+    id: "minimal_mono",
+    name: "极简同色系",
+    description: "四区统一访达蓝主色调，极净低干扰聚焦阅读",
+    swatches: ["#0066D6", "#2563EB", "#4B5563", "#6B7280"],
+    tokens: {
+      browse: { fg: "#0066D6", activeBg: "#0052AD" },
+      social: { fg: "#2563EB", activeBg: "#1D4ED8" },
+      media: { fg: "#4B5563", activeBg: "#374151" },
+      meta: { fg: "#6B7280", activeBg: "#4B5563" },
+    },
+  },
+  {
+    id: "cyber_neon",
+    name: "赛博霓虹",
+    description: "霓虹青、电光粉、极光紫与琥珀金（暗黑首选）",
+    swatches: ["#06B6D4", "#EC4899", "#A855F7", "#F59E0B"],
+    tokens: {
+      browse: { fg: "#06B6D4", activeBg: "#0891B2" },
+      social: { fg: "#EC4899", activeBg: "#DB2777" },
+      media: { fg: "#A855F7", activeBg: "#9333EA" },
+      meta: { fg: "#F59E0B", activeBg: "#D97706" },
+    },
+  },
+];
+
+export function getNavigationColorPreset(id?: string | null): NavigationColorPreset {
+  return (
+    NAVIGATION_COLOR_PRESETS.find((preset) => preset.id === id) ||
+    NAVIGATION_COLOR_PRESETS.find((preset) => preset.id === "macos_prism") ||
+    NAVIGATION_COLOR_PRESETS[0]
+  );
+}
+
+function isValidHexColor(value: unknown): value is string {
+  return typeof value === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.trim());
+}
+
+export function parseNavigationZoneColors(raw: unknown): Partial<NavigationZoneColors> {
+  if (!raw) return {};
+  let source: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      source = JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  if (!source || typeof source !== "object" || Array.isArray(source)) {
+    return {};
+  }
+
+  const record = source as Record<string, unknown>;
+  const result: Partial<NavigationZoneColors> = {};
+
+  for (const zone of NAVIGATION_ZONE_IDS) {
+    const pair = record[zone];
+    if (!pair || typeof pair !== "object" || Array.isArray(pair)) continue;
+    const pairObj = pair as Record<string, unknown>;
+    const fg = isValidHexColor(pairObj.fg) ? normalizeHex(pairObj.fg).toUpperCase() : "";
+    const activeBg = isValidHexColor(pairObj.activeBg) ? normalizeHex(pairObj.activeBg).toUpperCase() : "";
+    if (fg || activeBg) {
+      result[zone] = { fg, activeBg };
+    }
+  }
+
+  return result;
+}
+
+export function applyNavigationZoneColors(config: {
+  enabled: boolean;
+  presetId?: string | null;
+  customTokens?: Partial<NavigationZoneColors> | null;
+}): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+
+  if (!config.enabled) {
+    for (const zone of NAVIGATION_ZONE_IDS) {
+      root.style.removeProperty(`--rin-nav-zone-${zone}-fg`);
+      root.style.removeProperty(`--rin-nav-zone-${zone}-bg`);
+    }
+    return;
+  }
+
+  const preset = getNavigationColorPreset(config.presetId);
+  const parsedCustom = parseNavigationZoneColors(config.customTokens);
+
+  for (const zone of NAVIGATION_ZONE_IDS) {
+    const basePair = preset.tokens[zone];
+    const customPair = parsedCustom[zone];
+    const fg = normalizeHex(customPair?.fg || basePair.fg, basePair.fg).toUpperCase();
+    const bg = normalizeHex(customPair?.activeBg || basePair.activeBg, basePair.activeBg).toUpperCase();
+    setRootVarIfChanged(root, `--rin-nav-zone-${zone}-fg`, fg);
+    setRootVarIfChanged(root, `--rin-nav-zone-${zone}-bg`, bg);
+  }
 }

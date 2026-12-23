@@ -310,7 +310,9 @@ export function FeedService(): Hono<{
                         hasPassword: Boolean(parsed.password),
                     };
                 }
-            } catch {}
+            } catch (err) {
+                console.warn(`[feed] Failed to parse article_lock metadata for key ${r.key}:`, err instanceof Error ? err.message : String(err));
+            }
         }
         return c.json(permissions);
     }, { message: 'Permission denied', status: 403 }));
@@ -497,7 +499,9 @@ export function FeedService(): Hono<{
                         }
                     }
                 }
-            } catch {}
+            } catch (err) {
+                console.warn(`[feed] Failed to parse article_lock row for feed ${feed.id}:`, err instanceof Error ? err.message : String(err));
+            }
         }
 
         // update visits using HyperLogLog for efficient UV estimation

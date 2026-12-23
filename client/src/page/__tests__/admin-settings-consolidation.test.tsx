@@ -3,71 +3,83 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Router } from "wouter";
 
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.get(key) ?? null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, String(value));
+    },
+  };
+}
+
 if (typeof globalThis.location === "undefined" && typeof window !== "undefined") {
-  (globalThis as any).location = window.location;
-}
-if (typeof (globalThis as any).HTMLCollection === "undefined" && typeof window !== "undefined") {
-  (globalThis as any).HTMLCollection = (window as any).HTMLCollection;
-}
-if (typeof (globalThis as any).NodeList === "undefined" && typeof window !== "undefined") {
-  (globalThis as any).NodeList = (window as any).NodeList;
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    writable: true,
+    value: window.location,
+  });
 }
 if (typeof globalThis.requestAnimationFrame === "undefined") {
-  (globalThis as any).requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0);
+  globalThis.requestAnimationFrame = (cb: FrameRequestCallback) =>
+    Number(setTimeout(() => cb(Date.now()), 0));
 }
 if (typeof globalThis.cancelAnimationFrame === "undefined") {
-  (globalThis as any).cancelAnimationFrame = (id: any) => clearTimeout(id);
+  globalThis.cancelAnimationFrame = (id: number) => clearTimeout(id);
 }
+
+Object.defineProperty(globalThis, "localStorage", {
+  configurable: true,
+  writable: true,
+  value: createMemoryStorage(),
+});
+Object.defineProperty(globalThis, "sessionStorage", {
+  configurable: true,
+  writable: true,
+  value: createMemoryStorage(),
+});
 
 const { client } = await import("../../app/runtime");
 const { AdminLayout } = await import("../../components/admin-layout");
+const { WorkbenchModal } = await import("../../components/workbench/workbench-modal");
 const { ClientConfigContext, ConfigWrapper, defaultClientConfig } = await import("../../state/config");
-const { Settings } = await import("../settings");
-const ReactModal = (await import("react-modal")).default as any;
+const { ProfileContext } = await import("../../state/profile");
+const userEvent = (await import("@testing-library/user-event")).default;
+const ReactModal = (await import("react-modal")).default;
 if (typeof ReactModal?.setAppElement === "function") {
   ReactModal.setAppElement(document.body);
 }
-
-const memStorage: Record<string, string> = {};
-(globalThis as any).localStorage = {
-  getItem: (k: string) => memStorage[k] ?? null,
-  setItem: (k: string, v: string) => {
-    memStorage[k] = String(v);
-  },
-  removeItem: (k: string) => {
-    delete memStorage[k];
-  },
-  clear: () => {
-    Object.keys(memStorage).forEach((k) => delete memStorage[k]);
-  },
-};
-(globalThis as any).sessionStorage = {
-  getItem: (k: string) => memStorage[k] ?? null,
-  setItem: (k: string, v: string) => {
-    memStorage[k] = String(v);
-  },
-  removeItem: (k: string) => {
-    delete memStorage[k];
-  },
-  clear: () => {
-    Object.keys(memStorage).forEach((k) => delete memStorage[k]);
-  },
-};
 
 const origGetAll = client.config.getAll.bind(client.config);
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
   client.config.getAll = origGetAll;
 });
 
 describe("Admin Settings & Layout consolidation", () => {
-  it("Settings exposes footer.by_text/by_url in general tab and links AI config cleanly to /admin/ai in services tab", async () => {
+  it("WorkbenchModal loads footer.by_text in 站点配置, tracks dirty state on edit, and switches to embedded 智能助手 without duplicate prompt editors", async () => {
     client.config.getAll = async () => ({
       data: {
         clientConfig: {
@@ -80,34 +92,48 @@ describe("Admin Settings & Layout consolidation", () => {
           "ai_summary.provider": "openai",
           "ai_summary.model": "gpt-4o-mini",
           "ai_summary.api_key": "••••••••",
+          "ai_summary.api_url": "https://api.openai.com/v1",
         },
       },
     });
 
-    const config = new ConfigWrapper({}, defaultClientConfig);
-    const { getByText, getByLabelText, queryByText } = render(
+    const config = new ConfigWrapper(
+      {
+        "site.name": "Gallery Blog",
+        "footer.by_text": "80hou",
+        "footer.by_url": "https://example.com",
+      },
+      defaultClientConfig,
+    );
+
+    const { getByText, getByLabelText, getByRole, queryByText, findByText } = render(
       <Router ssrPath="/admin/settings">
-        <ClientConfigContext.Provider value={config}>
-          <Settings />
-        </ClientConfigContext.Provider>
+        <ProfileContext.Provider value={{ id: 1, name: "admin", avatar: "", permission: true }}>
+          <ClientConfigContext.Provider value={config}>
+            <WorkbenchModal open initialSection="site" onClose={() => {}} />
+          </ClientConfigContext.Provider>
+        </ProfileContext.Provider>
       </Router>,
     );
 
-    await waitFor(() => {
-      expect(queryByText("读取配置…")).toBeNull();
-    });
-
-    // Switch to 基础与安全 tab and verify footer attribution inputs & single save action after editing
-    fireEvent.click(getByText("基础与安全"));
-    const byTextInput = getByLabelText("页脚署名文字") as HTMLInputElement;
+    // Unified 站点配置 section loads footer.by_text without duplicating AI prompt editors
+    const byTextInput = (await waitFor(() => getByLabelText("页脚署名文字"))) as HTMLInputElement;
     expect(byTextInput.value).toBe("80hou");
-    fireEvent.click(getByText("极简纯文本社论顶栏"));
-    expect(await waitFor(() => getByText("有未保存改动"))).toBeDefined();
-
-    // Switch to 扩展与服务 tab and verify AI links to /admin/ai without duplicate prompt editor
-    fireEvent.click(getByText("扩展与服务"));
-    expect(getByText("前往 AI 助手工作台")).toBeDefined();
     expect(queryByText("保存提示词")).toBeNull();
+    expect(queryByText("提示词预设库")).toBeNull();
+
+    // Editing a field triggers the dirty/unsaved state in the sticky action bar
+    const user = userEvent.setup();
+    await user.type(byTextInput, "-gallery");
+    expect(byTextInput.value).toBe("80hou-gallery");
+    expect(await findByText("有 1 项未保存更改")).toBeDefined();
+    expect(getByText("保存到全站 (1)")).toBeDefined();
+
+    // Switching to 智能助手 renders the real embedded AI workspace
+    fireEvent.click(getByRole("button", { name: /智能助手/ }));
+    expect(await findByText("AI 模型与提示词工作台")).toBeDefined();
+    expect(await findByText("模型接入与鉴权")).toBeDefined();
+    expect(await findByText("提示词预设库")).toBeDefined();
   });
 
   it("AdminLayout Ctrl+K opens floating quick-navigation results", async () => {

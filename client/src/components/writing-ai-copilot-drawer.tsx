@@ -496,21 +496,21 @@ export function WritingAICopilotDrawer({
                   className="h-8 w-8 rounded-xl object-cover shadow-sm ring-1 ring-theme/20"
                 />
               ) : (
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-theme to-pink-500 text-white font-extrabold text-[10px] shadow-sm">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-theme to-pink-500 text-white font-extrabold text-xs shadow-sm">
                   80H
                 </span>
               )}
               <div>
                 <div className="flex items-center gap-2">
                   <p className="text-xs font-extrabold t-primary">画廊文字侍从</p>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold font-mono">
+                  <span className="text-xs px-1.5 py-0.2 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold font-mono">
                     就绪
                   </span>
-                  <span className="text-[10px] text-neutral-400 font-normal hidden sm:inline">
+                  <span className="text-xs text-neutral-400 font-normal hidden sm:inline">
                     (可拖拽)
                   </span>
                 </div>
-                <p className="text-[11px] text-neutral-400">{activePersona.tagline}</p>
+                <p className="text-xs text-neutral-400">{activePersona.tagline}</p>
               </div>
             </div>
 
@@ -531,7 +531,7 @@ export function WritingAICopilotDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-white/5 dark:hover:text-neutral-200 transition font-bold"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-neutral-100 hover:text-ink dark:hover:bg-white/5 transition font-bold"
                 title="收回 (-)"
               >
                 <i className="ri-subtract-line text-base" />
@@ -539,7 +539,7 @@ export function WritingAICopilotDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-white/5 dark:hover:text-neutral-200 transition"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-neutral-100 hover:text-ink dark:hover:bg-white/5 transition"
                 title="关闭"
               >
                 <i className="ri-close-line text-base" />
@@ -556,12 +556,12 @@ export function WritingAICopilotDrawer({
                   <i className="ri-cpu-line text-theme" />
                   <span>AI 服务商与模型就地配置</span>
                 </span>
-                <span className="text-[10px] text-neutral-400 font-mono">In-Situ AI Settings</span>
+                <span className="text-xs text-neutral-400 font-mono">In-Situ AI Settings</span>
               </div>
 
               {/* Provider Selection */}
               <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-neutral-500">服务商 (Provider)</label>
+                <label className="text-[13px] font-semibold text-ink-muted">服务商 (Provider)</label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
                     { id: "worker-ai", name: "Cloudflare Workers AI", desc: "免翻墙·原生免费" },
@@ -605,7 +605,7 @@ export function WritingAICopilotDrawer({
                       }`}
                     >
                       <div className="font-semibold text-xs leading-none">{p.name}</div>
-                      <div className="text-[10px] text-neutral-400 mt-1">{p.desc}</div>
+                      <div className="text-xs text-neutral-400 mt-1">{p.desc}</div>
                     </button>
                   ))}
                 </div>
@@ -614,12 +614,12 @@ export function WritingAICopilotDrawer({
               {/* Model Input with Dynamic Fetch */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-semibold text-neutral-500">模型选择 (Model)</label>
+                  <label className="text-[13px] font-semibold text-ink-muted">模型选择 (Model)</label>
                   <button
                     type="button"
                     onClick={handleFetchModels}
                     disabled={fetchingModels || (aiConfig.provider !== "worker-ai" && !hasEffectiveApiKey)}
-                    className="text-[10px] font-bold text-theme hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    className="text-xs font-bold text-theme hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     {fetchingModels ? <i className="ri-loader-4-line animate-spin" /> : <i className="ri-refresh-line" />}
                     <span>{fetchingModels ? "正在拉取..." : fetchedModels.length > 0 ? `已拉取 (${fetchedModels.length})` : "从端点拉取模型"}</span>
@@ -654,9 +654,9 @@ export function WritingAICopilotDrawer({
               {aiConfig.provider !== "worker-ai" && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-semibold text-neutral-500">API Key</label>
+                    <label className="text-[13px] font-semibold text-ink-muted">API Key</label>
                     {aiConfig.apiKeySet && (
-                      <span className="text-[10px] font-mono text-emerald-500 font-bold">已配置（留空沿用）</span>
+                      <span className="text-xs font-mono text-emerald-500 font-bold">已配置（留空沿用）</span>
                     )}
                   </div>
                   <input
@@ -672,7 +672,7 @@ export function WritingAICopilotDrawer({
               {/* API URL (if not worker-ai) */}
               {aiConfig.provider !== "worker-ai" && (
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-neutral-500">
+                  <label className="text-[13px] font-semibold text-ink-muted">
                     API 端点 URL (如需中转/反向代理请在此填写)
                   </label>
                   <input
@@ -763,7 +763,7 @@ export function WritingAICopilotDrawer({
           {activeTab === "chat" && (
             <div className="flex flex-1 min-h-0 flex-col">
               {/* Expert Personas Selector Bar (一键切换专家人设模板) */}
-              <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-2 border-b border-black/5 text-[11px] scrollbar-none dark:border-white/5 bg-black/[0.01] dark:bg-white/[0.01]">
+              <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-2 border-b border-black/5 text-xs scrollbar-none dark:border-white/5 bg-black/[0.01] dark:bg-white/[0.01]">
                 {AI_EXPERT_PERSONAS.map((persona) => {
                   const isSelected = selectedPersonaId === persona.id;
                   return (
@@ -789,7 +789,7 @@ export function WritingAICopilotDrawer({
               </div>
 
               {/* Quick Prompts (多行自适应平铺，不再强制单行截断) */}
-              <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-black/5 text-[11px] dark:border-white/5 bg-black/[0.01] dark:bg-white/[0.01]">
+              <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-black/5 text-xs dark:border-white/5 bg-black/[0.01] dark:bg-white/[0.01]">
                 {[
                   "帮我写段命令行配置",
                   "检查代码块是否闭合",
@@ -802,7 +802,7 @@ export function WritingAICopilotDrawer({
                     key={qp}
                     type="button"
                     onClick={() => handleSendMessage(qp)}
-                    className="rounded-full bg-black/5 px-2.5 py-0.5 text-neutral-600 hover:bg-theme/10 hover:text-theme dark:bg-white/5 dark:text-neutral-300 transition text-[10px]"
+                    className="rounded-full bg-black/5 px-2.5 py-0.5 text-neutral-600 hover:bg-theme/10 hover:text-theme dark:bg-white/5 dark:text-neutral-300 transition text-xs"
                   >
                     {qp}
                   </button>
@@ -821,7 +821,7 @@ export function WritingAICopilotDrawer({
                       msg.role === "user" ? "items-end" : "items-start"
                     }`}
                   >
-                    <div className="flex items-center gap-1 text-[10px] text-neutral-400 px-1">
+                    <div className="flex items-center gap-1 text-xs text-neutral-400 px-1">
                       <span>{msg.role === "user" ? "你" : activePersona.name}</span>
                     </div>
 
@@ -844,7 +844,7 @@ export function WritingAICopilotDrawer({
                                 navigator.clipboard.writeText(msg.content);
                                 showToast("已复制回答纯文本！");
                               }}
-                              className="rounded-md px-2 py-0.5 text-[10px] font-semibold text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
+                              className="rounded-md px-2 py-0.5 text-xs font-semibold text-ink-muted hover:bg-black/5 dark:hover:bg-white/10"
                               title="复制内容"
                             >
                               <i className="ri-file-copy-line mr-0.5" />
@@ -856,7 +856,7 @@ export function WritingAICopilotDrawer({
                                 onInsertText(msg.content);
                                 showToast("已插入到当前光标处！");
                               }}
-                              className="rounded-md bg-theme/10 text-theme px-2 py-0.5 text-[10px] font-semibold hover:bg-theme/20"
+                              className="rounded-md bg-theme/10 text-theme px-2 py-0.5 text-xs font-semibold hover:bg-theme/20"
                               title="插入到编辑器当前光标处"
                             >
                               <i className="ri-arrow-left-down-line mr-0.5" />
@@ -902,7 +902,7 @@ export function WritingAICopilotDrawer({
                     className="w-full resize-none rounded-xl border border-black/10 bg-w px-3 py-2 text-xs leading-relaxed t-primary placeholder-neutral-400 focus:border-theme focus:ring-2 focus:ring-theme/20 outline-none dark:border-white/10"
                   />
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-neutral-400 font-serif italic">
+                    <span className="text-xs text-neutral-400 font-serif italic">
                       岁月不语 · 惟石能言 · 凝结每一次灵感火花
                     </span>
                     <button
@@ -925,11 +925,11 @@ export function WritingAICopilotDrawer({
               <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
                 <span className="text-xs font-bold t-primary">后台提示词预设工坊 (实时联动)</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-neutral-400 font-mono">共 {promptPresets.length} 套预设</span>
+                  <span className="text-xs text-neutral-400 font-mono">共 {promptPresets.length} 套预设</span>
                   <button
                     type="button"
                     onClick={() => setShowAddPresetForm((v) => !v)}
-                    className="px-2 py-0.5 rounded bg-theme/10 hover:bg-theme/20 text-theme text-[10px] font-bold transition"
+                    className="px-2 py-0.5 rounded bg-theme/10 hover:bg-theme/20 text-theme text-xs font-bold transition"
                   >
                     {showAddPresetForm ? "收起" : "+ 新增"}
                   </button>
@@ -973,7 +973,7 @@ export function WritingAICopilotDrawer({
                         setShowAddPresetForm(false);
                         void persistPromptPresets(next);
                       }}
-                      className="px-3 py-1 rounded-lg bg-theme text-white text-[10px] font-bold hover:bg-theme-hover transition"
+                      className="px-3 py-1 rounded-lg bg-theme text-white text-xs font-bold hover:bg-theme-hover transition"
                     >
                       保存预设到服务端
                     </button>
@@ -996,12 +996,12 @@ export function WritingAICopilotDrawer({
                           setActiveTab("chat");
                           showToast("已将预设指令填入对话输入框！");
                         }}
-                        className="px-2 py-0.5 rounded bg-theme/10 hover:bg-theme/20 text-theme text-[10px] font-bold transition shrink-0"
+                        className="px-2 py-0.5 rounded bg-theme/10 hover:bg-theme/20 text-theme text-xs font-bold transition shrink-0"
                       >
                         调用此预设
                       </button>
                     </div>
-                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 line-clamp-2 font-mono leading-relaxed">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 line-clamp-2 font-mono leading-relaxed">
                       {preset.prompt}
                     </p>
                   </div>
@@ -1041,7 +1041,7 @@ export function WritingAICopilotDrawer({
                           <p className={`text-xs font-bold ${isChecked ? "text-theme" : "t-primary"}`}>
                             {st.label}
                           </p>
-                          <p className="text-[11px] text-neutral-400 mt-0.5">{st.desc}</p>
+                          <p className="text-xs text-neutral-400 mt-0.5">{st.desc}</p>
                         </div>
                       </label>
                     );
@@ -1077,7 +1077,7 @@ export function WritingAICopilotDrawer({
                     !pipelineResult.summary.includes("请发送") && (
                       <div className="rounded-xl border border-theme/30 bg-theme/5 p-3 flex flex-col gap-1.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-theme flex items-center gap-1">
+                          <span className="text-xs font-bold text-theme flex items-center gap-1">
                             <i className="ri-file-text-line" />
                             <span>分区 A · AI 独立摘要</span>
                           </span>
@@ -1088,7 +1088,7 @@ export function WritingAICopilotDrawer({
                                 navigator.clipboard.writeText(pipelineResult.summary || "");
                                 showToast("已复制摘要纯文本！");
                               }}
-                              className="rounded-md bg-w px-2 py-0.5 text-[10px] font-semibold text-theme border border-theme/20 shadow-sm"
+                              className="rounded-md bg-w px-2 py-0.5 text-xs font-semibold text-theme border border-theme/20 shadow-sm"
                             >
                               仅复制摘要
                             </button>
@@ -1100,7 +1100,7 @@ export function WritingAICopilotDrawer({
                                   showToast("已填入文章简介！");
                                 }
                               }}
-                              className="rounded-md bg-theme px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm"
+                              className="rounded-md bg-theme px-2 py-0.5 text-xs font-semibold text-white shadow-sm"
                             >
                               应用为简介
                             </button>
@@ -1115,7 +1115,7 @@ export function WritingAICopilotDrawer({
                   {/* Partition B: Processed Content */}
                   <div className="rounded-xl border border-black/10 bg-neutral-50/70 p-3 dark:border-white/10 dark:bg-neutral-900/40 flex flex-col gap-2">
                     <div className="flex items-center justify-between pb-1.5 border-b border-black/5 dark:border-white/5">
-                      <span className="text-[11px] font-bold t-primary flex items-center gap-1">
+                      <span className="text-xs font-bold t-primary flex items-center gap-1">
                         <i className="ri-align-left text-theme" />
                         <span>分区 B · 排版正文纯文本</span>
                       </span>
@@ -1126,7 +1126,7 @@ export function WritingAICopilotDrawer({
                             navigator.clipboard.writeText(pipelineResult.result);
                             showToast("已复制正文纯 Markdown！");
                           }}
-                          className="rounded-md bg-w px-2 py-0.5 text-[10px] font-semibold t-primary border border-black/10 shadow-sm hover:bg-neutral-100 dark:border-white/10"
+                          className="rounded-md bg-w px-2 py-0.5 text-xs font-semibold t-primary border border-black/10 shadow-sm hover:bg-neutral-100 dark:border-white/10"
                         >
                           仅复制正文
                         </button>
@@ -1136,7 +1136,7 @@ export function WritingAICopilotDrawer({
                             onReplaceContent(pipelineResult.result);
                             showToast("已替换正文！可按 Ctrl+Z 撤销");
                           }}
-                          className="rounded-md bg-theme px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm hover:bg-theme-hover"
+                          className="rounded-md bg-theme px-2 py-0.5 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover"
                         >
                           替换正文
                         </button>

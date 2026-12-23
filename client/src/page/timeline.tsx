@@ -350,7 +350,7 @@ export function TimelinePage() {
                                 {shortDate}
                               </time>
 
-                              <span className="whitespace-nowrap shrink-0 rounded border border-hairline bg-canvas/60 px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">
+                              <span className="whitespace-nowrap shrink-0 rounded border border-hairline bg-canvas/60 px-1.5 py-0.5 font-mono text-xs text-ink-muted">
                                 {isFeed ? "手记" : "片刻"}
                               </span>
 

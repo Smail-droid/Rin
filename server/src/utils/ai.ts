@@ -119,7 +119,9 @@ export function buildExternalAIChatCompletionsUrl(
             if (parsed.pathname === "" || parsed.pathname === "/") {
                 return `${base}/v1/messages`;
             }
-        } catch {}
+        } catch (err) {
+            console.warn("[ai] Failed to parse Anthropic native endpoint URL:", err instanceof Error ? err.message : String(err));
+        }
         return `${base}/messages`;
     }
 

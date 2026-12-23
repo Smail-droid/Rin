@@ -920,7 +920,7 @@ export function AdminMusicPage() {
       {/* Editorial Listening Room Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1 min-w-0">
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-ink-muted whitespace-nowrap">
+          <p className="font-mono text-xs uppercase tracking-[0.22em] text-ink-muted whitespace-nowrap">
             LISTENING ROOM
           </p>
           <div className="flex items-baseline gap-3 flex-wrap">
@@ -995,7 +995,7 @@ export function AdminMusicPage() {
                     aria-hidden="true"
                   />
                   <span>同步曲库</span>
-                  {syncCount > 0 ? <span className="font-mono text-[10px] text-theme">+{syncCount}</span> : null}
+                  {syncCount > 0 ? <span className="font-mono text-xs text-theme">+{syncCount}</span> : null}
                 </button>
               ) : null}
 
@@ -1160,7 +1160,7 @@ export function AdminMusicPage() {
               </div>
 
               <div className="min-w-0 space-y-1">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-theme">
+                <p className="font-mono text-xs uppercase tracking-[0.2em] text-theme">
                   {player.isPlaying ? "NOW PLAYING" : "PAUSED"}
                 </p>
                 <h2 className="truncate text-base sm:text-xl font-semibold text-ink">
@@ -1233,7 +1233,7 @@ export function AdminMusicPage() {
               <i className={`${tab.icon} text-sm ${isActive ? "text-theme" : ""}`} aria-hidden="true" />
               <span>{tab.label}</span>
               {typeof tab.count === "number" ? (
-                <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                <span className="font-mono text-xs text-ink-muted tabular-nums">
                   {tab.count}
                 </span>
               ) : null}

@@ -15,7 +15,7 @@ function FeedCardImage({ src, variant }: { src: string; variant: FeedCardVariant
     const aspectRatio = width && height ? `${width} / ${height}` : "16 / 9";
     const imageFrameClass =
         variant === "editorial"
-            ? "relative flex max-h-80 w-full flex-row items-center overflow-hidden rounded-[20px]"
+            ? "relative flex max-h-80 w-full flex-row items-center overflow-hidden rounded-2xl"
             : "relative mb-2 flex max-h-80 w-full flex-row items-center overflow-hidden rounded-xl";
 
     useEffect(() => {
@@ -101,17 +101,17 @@ export function FeedCard({ id, title, avatar, draft, listed, top, summary, readi
                         {timeago(createdAt)}
                     </span>
                     {listed === 0 ? (
-                        <span className="shrink-0 rounded-md bg-neutral-500/10 px-1.5 py-0.5 text-[11px] font-bold text-neutral-400">
+                        <span className="shrink-0 rounded-md bg-neutral-500/10 px-1.5 py-0.5 text-xs font-bold text-neutral-400">
                             {t("unlisted")}
                         </span>
                     ) : null}
                     {top === 1 ? (
-                        <span className="shrink-0 rounded-md bg-theme/10 px-1.5 py-0.5 text-[11px] font-bold text-theme">
+                        <span className="shrink-0 rounded-md bg-theme/10 px-1.5 py-0.5 text-xs font-bold text-theme">
                             {t('article.top.title')}
                         </span>
                     ) : null}
                     {draft === 1 ? (
-                        <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-bold text-amber-500">
+                        <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-xs font-bold text-amber-500">
                             {t("draft")}
                         </span>
                     ) : null}
@@ -123,7 +123,7 @@ export function FeedCard({ id, title, avatar, draft, listed, top, summary, readi
                     {safeHashtags.slice(0, 2).map(({ name }, i) => (
                         <span key={i} className="text-neutral-400 dark:text-neutral-500">#{name}</span>
                     ))}
-                    <span className="text-[11px] font-mono opacity-70">
+                    <span className="text-xs font-mono opacity-70">
                         {finalReadingMinutes}m
                     </span>
                 </div>
@@ -145,7 +145,7 @@ export function FeedCard({ id, title, avatar, draft, listed, top, summary, readi
                         className="block h-auto w-full group-hover:scale-[1.03] transition-transform duration-500"
                     />
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-3.5 pt-8 pb-3 text-white">
-                        <div className="flex items-center justify-between text-[10px] font-mono text-white/75 mb-0.5">
+                        <div className="flex items-center justify-between text-xs font-mono text-white/75 mb-0.5">
                             <span>{timeago(createdAt)}</span>
                             <span>{finalReadingMinutes} 分钟</span>
                         </div>
@@ -153,7 +153,7 @@ export function FeedCard({ id, title, avatar, draft, listed, top, summary, readi
                             {title}
                         </h2>
                         {safeHashtags.length > 0 ? (
-                            <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-white/75 mt-1">
+                            <div className="flex items-center gap-1.5 flex-wrap text-xs text-white/75 mt-1">
                                 {safeHashtags.slice(0, 3).map(({ name }, i) => (
                                     <span key={i}>#{name}</span>
                                 ))}
@@ -173,7 +173,7 @@ export function FeedCard({ id, title, avatar, draft, listed, top, summary, readi
         const editorialBody = (
             <article className="group py-5 border-b border-neutral-200/80 dark:border-white/10 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-5">
                 <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                    <div className="flex items-center gap-2 text-[11px] font-mono text-neutral-400">
+                    <div className="flex items-center gap-2 text-xs font-mono text-neutral-400">
                         <span>{timeago(createdAt)}</span>
                         <span>·</span>
                         <span>{finalReadingMinutes} 分钟阅读</span>
@@ -189,7 +189,7 @@ export function FeedCard({ id, title, avatar, draft, listed, top, summary, readi
                         </p>
                     ) : null}
                     {safeHashtags.length > 0 ? (
-                        <div className="text-[11px] text-neutral-400 flex items-center gap-2 flex-wrap pt-1">
+                        <div className="text-xs text-neutral-400 flex items-center gap-2 flex-wrap pt-1">
                             {safeHashtags.slice(0, 4).map(({ name }, i) => (
                                 <span key={i}>#{name}</span>
                             ))}
@@ -218,7 +218,7 @@ export function FeedCard({ id, title, avatar, draft, listed, top, summary, readi
             ) : null}
             <div className="px-1 pt-3 pb-1">
                 {safeHashtags.length > 0 ? (
-                    <div className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 mb-1 flex items-center gap-1.5 flex-wrap">
+                    <div className="text-xs font-medium text-neutral-400 dark:text-neutral-500 mb-1 flex items-center gap-1.5 flex-wrap">
                         {safeHashtags.map(({ name }, i) => (
                             <span key={i}>#{name}</span>
                         ))}
@@ -230,7 +230,7 @@ export function FeedCard({ id, title, avatar, draft, listed, top, summary, readi
                 <p className="mt-1.5 line-clamp-3 text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
                     {summary}
                 </p>
-                <div className="flex items-center justify-between text-[11px] text-neutral-400 mt-3 pt-2 border-t border-black/5 dark:border-white/5">
+                <div className="flex items-center justify-between text-xs text-neutral-400 mt-3 pt-2 border-t border-black/5 dark:border-white/5">
                     <div className="flex items-center gap-1.5">
                         <span>{timeago(createdAt)}</span>
                         {top === 1 ? <span className="text-theme font-bold">· {t('article.top.title')}</span> : null}

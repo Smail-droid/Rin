@@ -96,7 +96,7 @@ const useTableOfContents = (selector: string) => {
                         <i className="ri-compass-3-line text-theme text-sm" />
                         <span>画廊展厅导览</span>
                     </span>
-                    <span className="text-[10px] text-neutral-400 font-mono">
+                    <span className="text-xs text-neutral-400 font-mono">
                         {tableOfContents.length} 章节
                     </span>
                 </div>

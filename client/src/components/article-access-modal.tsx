@@ -144,7 +144,7 @@ export function ArticleAccessModal({
             </span>
             <div className="min-w-0">
               <h3 className="text-sm font-bold t-primary truncate">文章访问权限与密码锁</h3>
-              <p className="text-[11px] text-neutral-400 font-mono truncate max-w-[260px]">
+              <p className="text-xs text-neutral-400 font-mono truncate max-w-[260px]">
                 #{feedId} {feedTitle}
               </p>
             </div>
@@ -153,7 +153,7 @@ export function ArticleAccessModal({
             type="button"
             onClick={onClose}
             aria-label="关闭文章权限设置弹窗"
-            className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer"
+            className="p-1 rounded-lg text-ink-muted hover:text-ink hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer"
           >
             <i className="ri-close-line text-lg" />
           </button>
@@ -174,7 +174,7 @@ export function ArticleAccessModal({
           <div className="space-y-4">
             {/* 权限模式切换 */}
             <div className="space-y-1.5">
-              <span className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300 block">
+              <span className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300 block">
                 选择访问防护级别
               </span>
               <div className="grid grid-cols-2 gap-2">
@@ -189,7 +189,7 @@ export function ArticleAccessModal({
                 >
                   <i className="ri-earth-line text-lg mb-1" />
                   <span className="text-xs">完全公开</span>
-                  <span className="text-[10px] opacity-75">全网访客自由浏览</span>
+                  <span className="text-xs opacity-75">全网访客自由浏览</span>
                 </button>
 
                 <button
@@ -203,7 +203,7 @@ export function ArticleAccessModal({
                 >
                   <i className="ri-key-2-line text-lg mb-1" />
                   <span className="text-xs">专属密码锁</span>
-                  <span className="text-[10px] opacity-75">输入密码后才可解锁</span>
+                  <span className="text-xs opacity-75">输入密码后才可解锁</span>
                 </button>
               </div>
             </div>
@@ -212,9 +212,9 @@ export function ArticleAccessModal({
             {lockMode === "password" && (
               <div className="p-3.5 rounded-2xl bg-amber-500/[0.04] border border-amber-500/20 space-y-3 ani-show">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center justify-between">
+                  <label className="text-[13px] font-bold text-amber-700 dark:text-amber-300 flex items-center justify-between">
                     <span>访问查看密码 (必填)</span>
-                    <span className="font-mono text-[10px] opacity-80">Key Protect</span>
+                    <span className="font-mono text-xs opacity-80">Key Protect</span>
                   </label>
                   <input
                     type="text"
@@ -226,9 +226,9 @@ export function ArticleAccessModal({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center justify-between">
+                  <label className="text-[13px] font-bold text-amber-700 dark:text-amber-300 flex items-center justify-between">
                     <span>访客加锁提示说明 (选填)</span>
-                    <span className="text-[10px] opacity-80">Hint Tip</span>
+                    <span className="text-xs opacity-80">Hint Tip</span>
                   </label>
                   <input
                     type="text"
@@ -242,7 +242,7 @@ export function ArticleAccessModal({
             )}
 
             {/* 状态指示说明 */}
-            <div className="text-[11px] text-neutral-400 dark:text-neutral-500 flex items-center gap-1.5 px-1">
+            <div className="text-xs text-neutral-400 dark:text-neutral-500 flex items-center gap-1.5 px-1">
               <i className="ri-shield-check-line text-theme text-sm" />
               <span>由边缘 Cloudflare D1 权限中心强校验保护，防泄露</span>
             </div>
@@ -266,7 +266,7 @@ export function ArticleAccessModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3.5 py-1.5 rounded-xl text-neutral-500 hover:bg-black/5 font-semibold transition cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl text-ink-muted hover:text-ink hover:bg-black/5 dark:hover:bg-white/5 font-semibold transition cursor-pointer"
                 >
                   取消
                 </button>

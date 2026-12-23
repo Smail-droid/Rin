@@ -119,14 +119,14 @@ export function AdjacentCard({
       <h3 className="mt-2 min-w-0 text-base font-semibold text-ink group-hover:text-theme transition-colors truncate">
         {data.title}
       </h3>
-      <div className={`flex flex-wrap items-center gap-2 mt-1 text-[11px] text-ink-muted ${isPrev ? "justify-start" : "justify-end"}`}>
+      <div className={`flex flex-wrap items-center gap-2 mt-1 text-xs text-ink-muted ${isPrev ? "justify-start" : "justify-end"}`}>
         <span className="whitespace-nowrap shrink-0">
           {data.createdAt === data.updatedAt
             ? timeago(data.createdAt)
             : t("feed_card.published$time", { time: timeago(data.createdAt) })}
         </span>
         {data.hashtags && data.hashtags.length > 0 ? (
-          <span className="text-[11px] text-theme font-medium whitespace-nowrap shrink-0">
+          <span className="text-xs text-theme font-medium whitespace-nowrap shrink-0">
             {data.hashtags[0].name}
           </span>
         ) : null}

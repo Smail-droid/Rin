@@ -725,7 +725,7 @@ export function AboutPage() {
           {/* Editorial Top Hairline Masthead */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-8 border-b border-hairline">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-[11px] uppercase tracking-[0.22em] font-medium text-ink-muted whitespace-nowrap shrink-0">
+              <span className="text-xs uppercase tracking-[0.22em] font-medium text-ink-muted whitespace-nowrap shrink-0">
                 ABOUT
               </span>
               <span aria-hidden="true" className="text-hairline shrink-0">
@@ -828,7 +828,7 @@ export function AboutPage() {
                           <span>{item.label}</span>
                           {resolved.external ? (
                             <i
-                              className="ri-arrow-right-up-line text-[11px] text-ink-muted"
+                              className="ri-arrow-right-up-line text-xs text-ink-muted"
                               aria-hidden="true"
                             />
                           ) : null}
@@ -861,7 +861,7 @@ export function AboutPage() {
                   href={metric.href}
                   className={`group block py-5 sm:py-6 px-3 sm:px-5 transition-colors hover:bg-surface/65 ${borderClasses}`}
                 >
-                  <p className="text-[10px] uppercase tracking-[0.2em] font-medium text-ink-muted whitespace-nowrap">
+                  <p className="text-xs uppercase tracking-[0.2em] font-medium text-ink-muted whitespace-nowrap">
                     {metric.eyebrow}
                   </p>
                   <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
@@ -871,7 +871,7 @@ export function AboutPage() {
                     <span className="text-xs text-ink-muted inline-flex items-center gap-0.5 whitespace-nowrap shrink-0">
                       <span>{metric.label}</span>
                       <i
-                        className="ri-arrow-right-up-line text-[11px] opacity-0 group-hover:opacity-100 transition-opacity text-theme shrink-0"
+                        className="ri-arrow-right-up-line text-xs opacity-0 group-hover:opacity-100 transition-opacity text-theme shrink-0"
                         aria-hidden="true"
                       />
                     </span>
@@ -884,7 +884,7 @@ export function AboutPage() {
           {/* 3. Curated Focus & Tech Stack (Two-Column Editorial Section) */}
           <section className="grid grid-cols-1 md:grid-cols-12 gap-8 py-9 border-b border-hairline">
             <div className="md:col-span-7 space-y-3">
-              <p className="text-[10px] uppercase tracking-[0.22em] font-medium text-ink-muted">
+              <p className="text-xs uppercase tracking-[0.22em] font-medium text-ink-muted">
                 CURRENT FOCUS
               </p>
               <h2 className="rin-page-title text-lg sm:text-xl font-bold tracking-tight text-ink">
@@ -896,7 +896,7 @@ export function AboutPage() {
             </div>
 
             <div className="md:col-span-5 md:border-l md:border-hairline md:pl-8 space-y-3">
-              <p className="text-[10px] uppercase tracking-[0.22em] font-medium text-ink-muted">
+              <p className="text-xs uppercase tracking-[0.22em] font-medium text-ink-muted">
                 STACK &amp; INTERESTS
               </p>
               <h2 className="rin-page-title text-lg sm:text-xl font-bold tracking-tight text-ink">
@@ -924,7 +924,7 @@ export function AboutPage() {
             <section className="py-9">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] uppercase tracking-[0.22em] font-medium text-ink-muted">
+                  <p className="text-xs uppercase tracking-[0.22em] font-medium text-ink-muted">
                     EXTENDED ESSAY
                   </p>
                   {aboutFeed.title ? (
@@ -961,7 +961,7 @@ export function AboutPage() {
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <i className="ri-file-text-line text-sm shrink-0" aria-hidden="true" />
                   <span>
-                    可在创作台发布别名为 <code className="px-1.5 py-0.5 rounded bg-code-bg text-code-ink font-mono text-[11px]">about</code> 的文章，作为此页的延伸自述长文。
+                    可在创作台发布别名为 <code className="px-1.5 py-0.5 rounded bg-code-bg text-code-ink font-mono text-xs">about</code> 的文章，作为此页的延伸自述长文。
                   </span>
                 </div>
                 <Link

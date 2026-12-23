@@ -3,7 +3,11 @@ import { useTranslation } from "react-i18next";
 import { ClientConfigContext } from "../state/config";
 import { normalizeFeedCardVariant } from "../components/feed-card-options";
 import { normalizeFeedLayout } from "../components/feed-layout-options";
-import { normalizeThemeOpacity } from "../utils/theme-color";
+import {
+    getNavigationColorPreset,
+    normalizeThemeOpacity,
+    parseNavigationZoneColors,
+} from "../utils/theme-color";
 import { normalizeBlobUrl } from "../utils/url";
 
 export interface SidebarNavItemConfig {
@@ -78,6 +82,9 @@ export const SITE_CONFIG_KEYS = {
     themeCustomPalettes: "theme.custom_palettes",
     themeCustomPalettesEnabled: "theme.custom_palettes_enabled",
     themePartitionSkin: "theme.partition_skin",
+    navColorPreset: "theme.nav_color_preset",
+    navColorCustomEnabled: "theme.nav_color_custom_enabled",
+    navColorCustomTokens: "theme.nav_color_custom_tokens",
     themeAmbienceIntensity: "theme.ambience_intensity", // "off" | "subtle" | "standard"
     workbenchOrbVisible: "workbench.orb_visible",
     workbenchOrbIconMode: "workbench.orb_icon_mode", // "default" | "avatar" | "custom"
@@ -292,6 +299,11 @@ export function useSiteConfig() {
         themeCustomPalettes: config.get<string>(SITE_CONFIG_KEYS.themeCustomPalettes) || "",
         themeCustomPalettesEnabled: config.get(SITE_CONFIG_KEYS.themeCustomPalettesEnabled) === true || config.get(SITE_CONFIG_KEYS.themeCustomPalettesEnabled) === "true",
         themePartitionSkin: config.get<string>(SITE_CONFIG_KEYS.themePartitionSkin) || "",
+        navColorPreset: getNavigationColorPreset(config.get<string>(SITE_CONFIG_KEYS.navColorPreset)).id,
+        navColorCustomEnabled:
+            config.get(SITE_CONFIG_KEYS.navColorCustomEnabled) === true ||
+            config.get(SITE_CONFIG_KEYS.navColorCustomEnabled) === "true",
+        navColorCustomTokens: parseNavigationZoneColors(config.get(SITE_CONFIG_KEYS.navColorCustomTokens)),
         themeAmbience: config.get<string>(SITE_CONFIG_KEYS.themeAmbience) || "none",
         themeAmbienceIntensity: (config.get<string>(SITE_CONFIG_KEYS.themeAmbienceIntensity) || "subtle") as "off" | "subtle" | "standard",
         themeCustomColorEnabled: config.getBoolean(SITE_CONFIG_KEYS.themeCustomColorEnabled),

@@ -231,10 +231,14 @@ export function FriendService(): Hono {
                                     suggestedCategory = parsedAi.category.trim();
                                 }
                             }
-                        } catch {}
+                        } catch (err) {
+                            console.warn("[friends] Failed to parse AI summary JSON for friend probe:", err instanceof Error ? err.message : String(err));
+                        }
                     }
                 }
-            } catch {}
+            } catch (err) {
+                console.warn("[friends] Friend AI summary enrichment failed:", err instanceof Error ? err.message : String(err));
+            }
 
             if (aiSummaryDesc) {
                 siteDesc = aiSummaryDesc;
@@ -393,14 +397,16 @@ export function FriendService(): Hono {
                             const mUrl = `https://api.microlink.io/?url=${encodeURIComponent(apiUrl)}&data.body=%7B%22selector%22%3A%22body%22%7D`;
                             const mText = await safeFetch(mUrl, { headers: { "Accept": "application/json" } }, 5000);
                             if (mText) {
-                                const mData: any = JSON.parse(mText);
+                                const mData = JSON.parse(mText) as { data?: { body?: string } };
                                 const cleanJson = (mData?.data?.body || "").replace(/<[^>]+>/g, "").trim();
                                 const parsed = JSON.parse(cleanJson);
                                 if (parsed?.detail) {
                                     infoRes = parsed;
                                 }
                             }
-                        } catch {}
+                        } catch (err) {
+                            console.warn("[friends] Failed to parse Microlink NodeSeek response:", err instanceof Error ? err.message : String(err));
+                        }
                     }
 
                     if (infoRes?.detail) {
@@ -441,7 +447,9 @@ export function FriendService(): Hono {
                     if (bytes.length > 100 && bytes[0] !== 0x3c) {
                         imageBuffer = bytes.buffer;
                     }
-                } catch {}
+                } catch (err) {
+                    console.warn("[friends] Failed to decode client base64 avatar:", err instanceof Error ? err.message : String(err));
+                }
             }
 
             const isValidImageBuffer = (buf: ArrayBuffer, ct: string): { valid: boolean; ext: string; contentType: string } => {
@@ -497,7 +505,9 @@ export function FriendService(): Hono {
                                 return { buffer: buf, ct: checked.contentType, ext: checked.ext };
                             }
                         }
-                    } catch {}
+                    } catch (err) {
+                        console.warn("[friends] Avatar image fetch attempt failed:", err instanceof Error ? err.message : String(err));
+                    }
                 }
                 return { buffer: null, ct: "image/png", ext: "png" };
             };
@@ -581,7 +591,9 @@ export function FriendService(): Hono {
                     aiRefined = aiRes.reply.replace(/["'“”‘’]/g, "").trim().slice(0, 30);
                 }
             }
-        } catch {}
+        } catch (err) {
+            console.warn("[friends] AI friend bio refinement failed:", err instanceof Error ? err.message : String(err));
+        }
 
         if (!aiRefined) {
             if (cat === "主机算力") {

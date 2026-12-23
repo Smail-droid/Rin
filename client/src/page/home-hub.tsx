@@ -6,6 +6,7 @@ import { ImageWithFallback } from "../components/image-with-fallback";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { useColorMode } from "../utils/darkModeUtils";
 import { safeHttpUrl } from "../utils/url";
+import { parseFriendCategory } from "../utils/friend-meta";
 import type { FriendItem } from "./friends";
 
 type ScatterViewportMode = "desktop" | "mobile";
@@ -589,7 +590,8 @@ export function HomeHubPage() {
     const { friend, x, y, diameterPx, driftClass, durationSec, delaySec } = node;
     const safeUrl = safeHttpUrl(friend.url);
     const host = getFriendHost(friend.url);
-    const bioText = (friend.desc || "").trim();
+    const parsedMeta = parseFriendCategory(friend.desc, friend.url, friend.name, friend.avatar);
+    const bioText = parsedMeta.cleanDesc.trim();
     const isActive = activeFriendId === friend.id;
     const tooltipId = `starlight-friend-tip-${friend.id}`;
 
@@ -705,11 +707,11 @@ export function HomeHubPage() {
                 ) : null}
               </div>
               {bioText ? (
-                <p className="mt-0.5 text-[11px] leading-snug text-ink-muted max-w-[200px] line-clamp-2 break-words">
+                <p className="mt-0.5 text-xs leading-snug text-ink-muted max-w-[200px] line-clamp-2 break-words">
                   {bioText}
                 </p>
               ) : host ? (
-                <p className="mt-0.5 text-[11px] leading-snug text-ink-muted max-w-[200px] truncate">
+                <p className="mt-0.5 text-xs leading-snug text-ink-muted max-w-[200px] truncate">
                   {host}
                 </p>
               ) : null}

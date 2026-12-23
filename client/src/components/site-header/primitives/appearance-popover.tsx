@@ -338,10 +338,10 @@ export function AppearancePopover({
               {/* Section 1 · 氛围特效 */}
               <section className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold tracking-wide text-[rgb(var(--rin-ink-muted-rgb))]">
+                  <span className="text-xs font-semibold tracking-wide text-[rgb(var(--rin-ink-muted-rgb))]">
                     氛围特效
                   </span>
-                  <span className="text-[10px] font-mono text-[rgb(var(--rin-ink-muted-rgb))]">
+                  <span className="text-xs font-mono text-[rgb(var(--rin-ink-muted-rgb))]">
                     {AMBIENCE_OPTIONS.find((item) => item.id === ambience)?.label || "关闭"}
                   </span>
                 </div>
@@ -372,16 +372,16 @@ export function AppearancePopover({
               {/* Section 2 · 纸感主题方案 */}
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold tracking-wide text-[rgb(var(--rin-ink-muted-rgb))]">
+                  <span className="text-xs font-semibold tracking-wide text-[rgb(var(--rin-ink-muted-rgb))]">
                     纸感主题方案
                   </span>
-                  <label className="relative inline-flex items-center gap-1.5 rounded-lg border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-2 py-0.5 text-[11px] text-[rgb(var(--rin-ink-rgb))] hover:border-theme/50 transition-colors cursor-pointer">
+                  <label className="relative inline-flex items-center gap-1.5 rounded-lg border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] px-2 py-0.5 text-xs text-[rgb(var(--rin-ink-rgb))] hover:border-theme/50 transition-colors cursor-pointer">
                     <span
                       className="h-2.5 w-2.5 rounded-full border border-black/10 dark:border-white/20 shrink-0"
                       style={{ backgroundColor: liveColorHex }}
                       aria-hidden="true"
                     />
-                    <span className="font-mono text-[10px]">{liveColorHex}</span>
+                    <span className="font-mono text-xs">{liveColorHex}</span>
                     <input
                       type="color"
                       aria-label="自定义主题色"
@@ -428,7 +428,7 @@ export function AppearancePopover({
 
               {/* Section 3 · 阅读字阶 */}
               <section className="space-y-2">
-                <span className="block text-[11px] font-semibold tracking-wide text-[rgb(var(--rin-ink-muted-rgb))]">
+                <span className="block text-xs font-semibold tracking-wide text-[rgb(var(--rin-ink-muted-rgb))]">
                   阅读字阶
                 </span>
                 <div className="grid grid-cols-4 gap-1 rounded-xl border border-[rgb(var(--rin-hairline-rgb)/0.85)] bg-[rgb(var(--rin-canvas-rgb))] p-1">
@@ -440,7 +440,7 @@ export function AppearancePopover({
                         type="button"
                         aria-pressed={active}
                         onClick={() => handleSelectFontFamily(opt.id)}
-                        className={`rounded-lg px-1 py-1 text-[11px] whitespace-nowrap transition-all cursor-pointer ${
+                        className={`rounded-lg px-1 py-1 text-xs whitespace-nowrap transition-all cursor-pointer ${
                           active
                             ? "bg-[rgb(var(--rin-surface-rgb))] text-[rgb(var(--rin-ink-rgb))] font-semibold ring-1 ring-theme/45 shadow-sm"
                             : "text-[rgb(var(--rin-ink-muted-rgb))] hover:text-[rgb(var(--rin-ink-rgb))]"
@@ -452,7 +452,7 @@ export function AppearancePopover({
                   })}
                 </div>
                 <div className="flex items-center justify-between rounded-xl border border-[rgb(var(--rin-hairline-rgb)/0.85)] bg-[rgb(var(--rin-canvas-rgb))] px-2 py-1">
-                  <span className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))]">正文字号</span>
+                  <span className="text-xs text-[rgb(var(--rin-ink-muted-rgb))]">正文字号</span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"

@@ -6,6 +6,7 @@ import { useSiteConfig, type SidebarNavItemConfig } from "../hooks/useSiteConfig
 import { ProfileContext, type Profile } from "../state/profile";
 import { removeAuthToken } from "../utils/auth";
 import { setThemeMode, useColorMode, type ResolvedColorMode } from "../utils/darkModeUtils";
+import type { NavigationZoneId } from "../utils/theme-color";
 import { HairlineIcon, resolveHairlineIconName, type HairlineIconName } from "./hairline-icons";
 import { ImageWithFallback } from "./image-with-fallback";
 import { useMusicPlayer } from "./music-player/music-player-context";
@@ -26,6 +27,26 @@ function isNavItemActive(location: string, href: string): boolean {
     return location === "/articles" || location.startsWith("/feed/");
   }
   return location === href || location.startsWith(`${href}/`);
+}
+
+function resolveNavZone(itemId: string): NavigationZoneId {
+  switch (itemId) {
+    case "home":
+    case "articles":
+    case "timeline":
+      return "browse";
+    case "moments":
+    case "friends":
+      return "social";
+    case "gallery":
+    case "music":
+    case "hashtags":
+      return "media";
+    case "about":
+      return "meta";
+    default:
+      return "browse";
+  }
 }
 
 function switchMacThemeMode(mode: ResolvedColorMode) {
@@ -175,7 +196,7 @@ function QuickSearchModal({
               <HairlineIcon name="close" size={14} strokeWidth={1.5} />
             </button>
           ) : (
-            <kbd className="hidden sm:inline-flex items-center rounded border border-hairline px-1.5 py-0.5 text-[10px] font-mono text-ink-muted">
+            <kbd className="hidden sm:inline-flex items-center rounded border border-hairline px-1.5 py-0.5 text-xs font-mono text-ink-muted">
               ESC
             </kbd>
           )}
@@ -190,13 +211,13 @@ function QuickSearchModal({
               </div>
             ) : results.length > 0 ? (
               <div className="space-y-0.5">
-                <p className="px-2.5 py-1 text-[11px] font-medium text-ink-muted">匹配文章</p>
+                <p className="px-2.5 py-1 text-xs font-medium text-ink-muted">匹配文章</p>
                 {results.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => navigateTo(`/feed/${item.id}`)}
-                    className="w-full flex flex-col items-start rounded-[7px] px-2.5 py-2 text-left hover:bg-ink/[0.05] transition-colors"
+                    className="w-full flex flex-col items-start rounded-lg px-2.5 py-2 text-left hover:bg-ink/[0.05] transition-colors"
                   >
                     <span className="text-[13px] font-medium text-ink line-clamp-1">
                       {item.title || "未命名文章"}
@@ -209,7 +230,7 @@ function QuickSearchModal({
                 <button
                   type="button"
                   onClick={() => navigateTo(`/search/${encodeURIComponent(query.trim())}`)}
-                  className="mt-1 w-full flex items-center justify-between rounded-[7px] border-t border-hairline px-2.5 py-2 text-xs font-medium text-theme hover:bg-theme/[0.08] transition-colors"
+                  className="mt-1 w-full flex items-center justify-between rounded-lg border-t border-hairline px-2.5 py-2 text-xs font-medium text-theme hover:bg-theme/[0.08] transition-colors"
                 >
                   <span>查看关于 "{query.trim()}" 的全部搜索结果</span>
                   <HairlineIcon name="chevronRight" size={14} strokeWidth={1.5} />
@@ -223,14 +244,14 @@ function QuickSearchModal({
             )
           ) : (
             <div className="space-y-1">
-              <p className="px-2.5 py-1 text-[11px] font-medium text-ink-muted">页面直达</p>
+              <p className="px-2.5 py-1 text-xs font-medium text-ink-muted">页面直达</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
                 {navItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => navigateTo(item.href)}
-                    className="flex items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] text-ink-muted hover:text-ink hover:bg-ink/[0.05] transition-colors"
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-ink-muted hover:text-ink hover:bg-ink/[0.05] transition-colors"
                   >
                     <HairlineIcon name={resolveHairlineIconName(item.id)} size={15} strokeWidth={1.45} />
                     <span className="truncate">{item.label}</span>
@@ -402,7 +423,7 @@ function SidebarMusicPlayer({
               <div className="flex items-center gap-1.5 min-w-0">
                 <HairlineIcon name="queue" size={14} strokeWidth={1.45} className="text-theme" />
                 <span className="text-xs font-semibold text-ink truncate">播放队列</span>
-                <span className="font-mono text-[10.5px] text-ink-muted">({playlist.length})</span>
+                <span className="font-mono text-xs text-ink-muted">({playlist.length})</span>
               </div>
               <div className="flex items-center gap-1">
                 <button
@@ -432,7 +453,7 @@ function SidebarMusicPlayer({
                   <button
                     type="button"
                     onClick={handleOpenMusicPage}
-                    className="mt-2 inline-flex items-center gap-1 rounded-md border border-hairline px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:text-theme hover:border-theme/40 whitespace-nowrap shrink-0 transition-colors"
+                    className="mt-2 inline-flex items-center gap-1 rounded-md border border-hairline px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-theme hover:border-theme/40 whitespace-nowrap shrink-0 transition-colors"
                   >
                     <span>前往音廊发现曲目</span>
                   </button>
@@ -451,7 +472,7 @@ function SidebarMusicPlayer({
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-4 shrink-0 text-center font-mono text-[10px] text-ink-muted">
+                        <span className="w-4 shrink-0 text-center font-mono text-xs text-ink-muted">
                           {isCurrent && isPlaying ? (
                             <HairlineIcon name="music" size={12} strokeWidth={1.5} className="text-theme mx-auto" />
                           ) : (
@@ -460,7 +481,7 @@ function SidebarMusicPlayer({
                         </span>
                         <div className="min-w-0">
                           <span className="block truncate text-xs leading-snug">{track.name}</span>
-                          <span className="block truncate text-[10.5px] text-ink-muted leading-snug">
+                          <span className="block truncate text-xs text-ink-muted leading-snug">
                             {track.artist}
                           </span>
                         </div>
@@ -558,7 +579,7 @@ function SidebarMusicPlayer({
             <span className="block text-[12.5px] font-medium text-ink truncate leading-snug group-hover:text-theme transition-colors">
               {trackTitle}
             </span>
-            <span className="block text-[11px] text-ink-muted truncate leading-snug mt-0.5">
+            <span className="block text-xs text-ink-muted truncate leading-snug mt-0.5">
               {trackArtist}
             </span>
           </button>
@@ -686,6 +707,7 @@ interface SidebarContentProps {
   siteName: string;
   siteAvatar: string;
   musicEnabled: boolean;
+  navColorCustomEnabled: boolean;
 }
 
 function SidebarContent({
@@ -701,6 +723,7 @@ function SidebarContent({
   siteName,
   siteAvatar,
   musicEnabled,
+  navColorCustomEnabled,
 }: SidebarContentProps) {
   const isCompact = collapsed && !isDrawer;
 
@@ -743,10 +766,10 @@ function SidebarContent({
               src={siteAvatar}
               alt={siteName}
               fallbackText={siteName}
-              className="h-7 w-7 rounded-[7px] shrink-0 ring-1 ring-hairline"
+              className="h-7 w-7 rounded-lg shrink-0 ring-1 ring-hairline"
             />
           ) : (
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-theme/[0.12] text-theme text-xs font-semibold">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-theme/[0.12] text-theme text-xs font-semibold">
               {siteName.slice(0, 1).toUpperCase()}
             </span>
           )}
@@ -762,7 +785,7 @@ function SidebarContent({
             type="button"
             onClick={onNavigate}
             aria-label="关闭侧边栏"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
           >
             <HairlineIcon name="close" size={16} strokeWidth={1.5} />
           </button>
@@ -772,7 +795,7 @@ function SidebarContent({
             onClick={onToggleCollapse}
             title="折叠侧边栏"
             aria-label="折叠侧边栏"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
           >
             <HairlineIcon name="sidebarLeft" size={16} strokeWidth={1.45} />
           </button>
@@ -787,7 +810,7 @@ function SidebarContent({
             onClick={onToggleCollapse}
             title="展开侧边栏"
             aria-label="展开侧边栏"
-            className="flex h-8 w-full items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
+            className="flex h-8 w-full items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
           >
             <HairlineIcon name="sidebarRight" size={16} strokeWidth={1.45} />
           </button>
@@ -798,6 +821,14 @@ function SidebarContent({
       <nav aria-label="主导航" className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-0.5">
         {navItems.map((item) => {
           const active = isNavItemActive(location, item.href);
+          const zone = resolveNavZone(item.id);
+          const zoneFgVar = `var(--rin-nav-zone-${zone}-fg, rgb(var(--theme-rgb)))`;
+          const zoneActiveBg = `color-mix(in srgb, var(--rin-nav-zone-${zone}-bg, rgb(var(--theme-rgb))) 14%, transparent)`;
+          const linkStyle =
+            navColorCustomEnabled && active
+              ? { color: zoneFgVar, backgroundColor: zoneActiveBg }
+              : undefined;
+          const iconStyle = navColorCustomEnabled ? { color: zoneFgVar } : undefined;
           return (
             <Link
               key={item.id}
@@ -805,15 +836,24 @@ function SidebarContent({
               onClick={() => onNavigate?.()}
               title={item.label}
               aria-current={active ? "page" : undefined}
-              className={`w-full flex items-center rounded-[8px] text-[14.5px] tracking-[0.01em] transition-colors ${
+              data-nav-zone={zone}
+              style={linkStyle}
+              className={`w-full flex items-center rounded-lg text-[14.5px] tracking-[0.01em] transition-colors ${
                 isCompact ? "justify-center py-2.5 px-0" : "gap-3 py-2.5 px-3 text-left"
               } ${
                 active
-                  ? "bg-theme/[0.12] text-theme font-semibold"
+                  ? navColorCustomEnabled
+                    ? "font-semibold"
+                    : "bg-theme/[0.12] text-theme font-semibold"
                   : "text-ink-muted hover:text-ink hover:bg-ink/[0.05] font-medium"
               }`}
             >
-              <HairlineIcon name={resolveHairlineIconName(item.id)} size={18} strokeWidth={1.45} />
+              <HairlineIcon
+                name={resolveHairlineIconName(item.id)}
+                size={18}
+                strokeWidth={1.45}
+                style={iconStyle}
+              />
               {!isCompact ? <span className="truncate whitespace-nowrap">{item.label}</span> : null}
             </Link>
           );
@@ -839,7 +879,7 @@ function SidebarContent({
           }}
           title="快捷搜索 (Cmd/Ctrl+K)"
           aria-label="快捷搜索"
-          className={`w-full flex items-center h-8 rounded-[7px] text-xs text-ink-muted hover:text-ink transition-colors ${
+          className={`w-full flex items-center h-8 rounded-lg text-xs text-ink-muted hover:text-ink transition-colors ${
             isCompact
               ? "justify-center hover:bg-ink/[0.06]"
               : "justify-between px-2.5 bg-surface/70 border border-hairline/80 hover:border-hairline"
@@ -850,7 +890,7 @@ function SidebarContent({
             {!isCompact ? <span className="truncate whitespace-nowrap">搜索</span> : null}
           </span>
           {!isCompact ? (
-            <kbd className="text-[10px] font-mono text-ink-muted/80 whitespace-nowrap shrink-0">{isMacPlatform ? "Cmd K" : "Ctrl K"}</kbd>
+            <kbd className="text-xs font-mono text-ink-muted/80 whitespace-nowrap shrink-0">{isMacPlatform ? "Cmd K" : "Ctrl K"}</kbd>
           ) : null}
         </button>
 
@@ -861,7 +901,7 @@ function SidebarContent({
             onClick={handleCycleTheme}
             title={`当前主题：${THEME_MODES.find((m) => m.id === colorMode)?.label || "素昼"}（点击切换）`}
             aria-label="切换主题模式"
-            className="flex h-8 w-full items-center justify-center rounded-[7px] text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
+            className="flex h-8 w-full items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
           >
             <HairlineIcon
               name={THEME_MODES.find((m) => m.id === colorMode)?.icon || "day"}
@@ -873,7 +913,7 @@ function SidebarContent({
           <div
             role="group"
             aria-label="外观主题切换"
-            className="grid grid-cols-3 gap-0.5 rounded-[7px] bg-ink/[0.05] p-0.5 border border-hairline/60"
+            className="grid grid-cols-3 gap-0.5 rounded-lg bg-ink/[0.05] p-0.5 border border-hairline/60"
           >
             {THEME_MODES.map((mode) => {
               const active = colorMode === mode.id;
@@ -885,7 +925,7 @@ function SidebarContent({
                   title={mode.label}
                   aria-label={mode.label}
                   aria-pressed={active}
-                  className={`flex h-7 items-center justify-center gap-1 rounded-[5px] px-1 text-[11px] whitespace-nowrap shrink-0 transition-colors ${
+                  className={`flex h-7 items-center justify-center gap-1 rounded-md px-1 text-xs whitespace-nowrap shrink-0 transition-colors ${
                     active
                       ? "bg-surface text-theme font-semibold shadow-sm"
                       : "text-ink-muted hover:text-ink"
@@ -902,7 +942,7 @@ function SidebarContent({
         {/* Login / User Status */}
         {profile ? (
           <div
-            className={`flex items-center rounded-[7px] ${
+            className={`flex items-center rounded-lg ${
               isCompact ? "justify-center" : "justify-between gap-1 px-1.5 py-1 hover:bg-ink/[0.04]"
             } transition-colors`}
           >
@@ -938,7 +978,7 @@ function SidebarContent({
                     <span className="block truncate whitespace-nowrap text-xs font-medium text-ink">
                       {profile.name || "已登录"}
                     </span>
-                    <span className="block truncate whitespace-nowrap text-[10px] text-theme leading-tight">
+                    <span className="block truncate whitespace-nowrap text-xs text-theme leading-tight">
                       站点管理
                     </span>
                   </span>
@@ -980,7 +1020,7 @@ function SidebarContent({
                 onClick={handleLogout}
                 title="退出登录"
                 aria-label="退出登录"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-ink-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
               >
                 <HairlineIcon name="external" size={13} strokeWidth={1.5} />
               </button>
@@ -992,7 +1032,7 @@ function SidebarContent({
             onClick={() => onNavigate?.()}
             title="登录"
             aria-label="登录"
-            className={`w-full flex items-center h-8 rounded-[7px] text-[13px] font-medium text-ink-muted hover:text-ink hover:bg-ink/[0.06] whitespace-nowrap transition-colors ${
+            className={`w-full flex items-center h-8 rounded-lg text-[13px] font-medium text-ink-muted hover:text-ink hover:bg-ink/[0.06] whitespace-nowrap transition-colors ${
               isCompact ? "justify-center px-0" : "gap-2.5 px-2.5"
             }`}
           >
@@ -1075,6 +1115,7 @@ export function SidebarNav({
           siteName={siteConfig.name}
           siteAvatar={siteConfig.avatar}
           musicEnabled={siteConfig.musicEnabled}
+          navColorCustomEnabled={siteConfig.navColorCustomEnabled}
         />
       </aside>
 
@@ -1105,6 +1146,7 @@ export function SidebarNav({
                   siteName={siteConfig.name}
                   siteAvatar={siteConfig.avatar}
                   musicEnabled={siteConfig.musicEnabled}
+                  navColorCustomEnabled={siteConfig.navColorCustomEnabled}
                 />
               </aside>
             </div>,
@@ -1207,7 +1249,7 @@ export function SidebarShell({
             onClick={() => setMobileOpen(true)}
             aria-label="打开导航菜单"
             title="菜单"
-            className="fixed top-3 left-3 z-40 lg:hidden flex h-9 w-9 items-center justify-center rounded-[9px] border border-hairline/70 bg-surface/85 backdrop-blur-xl text-ink shadow-sm hover:bg-elevated active:scale-95 transition"
+            className="fixed top-3 left-3 z-40 lg:hidden flex h-9 w-9 items-center justify-center rounded-lg border border-hairline/70 bg-surface/85 backdrop-blur-xl text-ink shadow-sm hover:bg-elevated active:scale-95 transition"
           >
             <HairlineIcon name="sidebarRight" size={16} strokeWidth={1.5} />
           </button>

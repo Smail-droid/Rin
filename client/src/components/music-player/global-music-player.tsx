@@ -338,7 +338,9 @@ export function GlobalMusicPlayer() {
         setIsDraggingOrb(true);
         setShowOrbTooltip(false);
         try {
-          e.currentTarget.setPointerCapture(e.pointerId);
+          if (typeof e.currentTarget.setPointerCapture === "function") {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }
         } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
       }
       const nextPos = clampOrbPos(orbDragStartRef.current.initX + deltaX, orbDragStartRef.current.initY + deltaY);
@@ -351,7 +353,11 @@ export function GlobalMusicPlayer() {
     if (orbPointerIdRef.current !== e.pointerId) return;
     orbPointerIdRef.current = null;
     try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      if (
+        typeof e.currentTarget.hasPointerCapture === "function" &&
+        e.currentTarget.hasPointerCapture(e.pointerId) &&
+        typeof e.currentTarget.releasePointerCapture === "function"
+      ) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
     } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
@@ -374,7 +380,11 @@ export function GlobalMusicPlayer() {
     if (orbPointerIdRef.current !== e.pointerId) return;
     orbPointerIdRef.current = null;
     try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      if (
+        typeof e.currentTarget.hasPointerCapture === "function" &&
+        e.currentTarget.hasPointerCapture(e.pointerId) &&
+        typeof e.currentTarget.releasePointerCapture === "function"
+      ) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
     } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
@@ -435,7 +445,11 @@ export function GlobalMusicPlayer() {
     dockPointerIdRef.current = null;
     setIsDraggingDock(false);
     try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      if (
+        typeof e.currentTarget.hasPointerCapture === "function" &&
+        e.currentTarget.hasPointerCapture(e.pointerId) &&
+        typeof e.currentTarget.releasePointerCapture === "function"
+      ) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
     } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
@@ -512,7 +526,7 @@ export function GlobalMusicPlayer() {
           {showOrbTooltip && !isDraggingOrb && (
             <div
               role="tooltip"
-              className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 max-w-[220px] truncate whitespace-nowrap rounded-full border border-hairline bg-elevated/95 px-2.5 py-1 text-[11px] font-medium text-ink shadow-md backdrop-blur-xl ani-show"
+              className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 max-w-[220px] truncate whitespace-nowrap rounded-full border border-hairline bg-elevated/95 px-2.5 py-1 text-xs font-medium text-ink shadow-md backdrop-blur-xl ani-show"
             >
               {trackTitle} · {trackArtist}
             </div>
@@ -678,12 +692,12 @@ export function GlobalMusicPlayer() {
             />
             <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
               {showLyrics && currentLyricText ? (
-                <i className="ri-music-2-line shrink-0 text-[10px] text-theme" aria-hidden="true" />
+                <i className="ri-music-2-line shrink-0 text-xs text-theme" aria-hidden="true" />
               ) : null}
               <MarqueeText
                 text={subtitleText}
                 isPlaying={isPlaying}
-                className={`text-[11px] ${
+                className={`text-xs ${
                   showLyrics && currentLyricText ? "text-theme font-medium" : "text-ink-muted"
                 }`}
               />
@@ -730,7 +744,7 @@ export function GlobalMusicPlayer() {
             <i className="ri-skip-forward-fill text-sm" aria-hidden="true" />
           </button>
 
-          <span className="hidden md:inline-block ml-1.5 font-mono text-[11px] tabular-nums text-ink-muted">
+          <span className="hidden md:inline-block ml-1.5 font-mono text-xs tabular-nums text-ink-muted">
             {formatTime(currentTime)} <span className="opacity-45">/</span> {formatTime(duration)}
           </span>
         </div>
@@ -761,7 +775,7 @@ export function GlobalMusicPlayer() {
             onClick={() => setShowLyrics((p) => !p)}
             aria-label={showLyrics ? "关闭歌词显示" : "开启歌词显示"}
             title={showLyrics ? "显示歌手名" : "显示实时歌词"}
-            className={`hidden sm:inline-flex h-7 items-center justify-center rounded-lg px-1.5 font-mono text-[10px] font-semibold tracking-wide transition cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-theme/50 ${
+            className={`hidden sm:inline-flex h-7 items-center justify-center rounded-lg px-1.5 font-mono text-xs font-semibold tracking-wide transition cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-theme/50 ${
               showLyrics
                 ? "bg-theme/[0.12] text-theme"
                 : "text-ink-muted hover:bg-ink/5 hover:text-ink"
@@ -816,7 +830,7 @@ export function GlobalMusicPlayer() {
             }`}
           >
             <i className="ri-play-list-line text-sm" aria-hidden="true" />
-            <span className="hidden sm:inline font-mono text-[10px] tabular-nums">{playlist.length}</span>
+            <span className="hidden sm:inline font-mono text-xs tabular-nums">{playlist.length}</span>
           </button>
 
           {/* Direct /music Link */}
@@ -894,7 +908,7 @@ export function GlobalMusicPlayer() {
             <span className="flex items-center gap-1.5 font-semibold text-ink">
               <i className="ri-play-list-line text-theme" aria-hidden="true" />
               <span>曲目队列</span>
-              <span className="font-mono text-[11px] text-ink-muted">({playlist.length})</span>
+              <span className="font-mono text-xs text-ink-muted">({playlist.length})</span>
             </span>
             <button
               type="button"
@@ -923,7 +937,7 @@ export function GlobalMusicPlayer() {
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="w-5 shrink-0 text-center font-mono text-[10px] text-ink-muted">
+                      <span className="w-5 shrink-0 text-center font-mono text-xs text-ink-muted">
                         {isCur && isPlaying ? (
                           <i className="ri-volume-up-line text-theme" aria-hidden="true" />
                         ) : (
@@ -932,7 +946,7 @@ export function GlobalMusicPlayer() {
                       </span>
                       <div className="min-w-0 truncate">
                         <span className="truncate text-xs">{track.name}</span>
-                        <span className="ml-1.5 text-[11px] text-ink-muted">{track.artist}</span>
+                        <span className="ml-1.5 text-xs text-ink-muted">{track.artist}</span>
                       </div>
                     </div>
                     <button
@@ -959,7 +973,7 @@ export function GlobalMusicPlayer() {
       {loadError && (
         <div
           role="alert"
-          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-rose-500/25 bg-elevated/95 px-3 py-1 text-[11px] text-rose-500 shadow-sm backdrop-blur-md ani-show ${
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-rose-500/25 bg-elevated/95 px-3 py-1 text-xs text-rose-500 shadow-sm backdrop-blur-md ani-show ${
             openPopoverUpward ? "-top-9" : "-bottom-9"
           }`}
         >

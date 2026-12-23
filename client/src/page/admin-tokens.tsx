@@ -75,7 +75,7 @@ export function AdminTokensPage() {
             <div>
               <h2 className="text-base font-bold t-primary flex items-center gap-2">
                 <span>开放图床 API Token</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                   ACTIVE 活跃有效
                 </span>
               </h2>
@@ -97,13 +97,13 @@ export function AdminTokensPage() {
 
         {/* Token 展示与一键复制 */}
         <div className="flex flex-col gap-2">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+          <label className="text-[13px] font-bold uppercase tracking-wider text-ink-muted">
             Bearer Authorization Token (请求鉴权凭证)
           </label>
           <div className="flex items-center gap-2">
             <div className="flex-1 flex items-center justify-between rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-neutral-850 px-3.5 py-2.5 font-mono text-xs t-primary">
               <span className="select-all break-all">{apiToken}</span>
-              <span className="text-[10px] text-neutral-400 ml-2 shrink-0">永久免密授权</span>
+              <span className="text-xs text-neutral-400 ml-2 shrink-0">永久免密授权</span>
             </div>
             <button
               type="button"
@@ -118,13 +118,13 @@ export function AdminTokensPage() {
 
         {/* 上传接口端点 */}
         <div className="flex flex-col gap-2">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+          <label className="text-[13px] font-bold uppercase tracking-wider text-ink-muted">
             API Endpoint (图片上传标准接口)
           </label>
           <div className="flex items-center gap-2">
             <div className="flex-1 flex items-center justify-between rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-neutral-850 px-3.5 py-2.5 font-mono text-xs t-primary">
               <span className="select-all break-all">{uploadApiEndpoint}</span>
-              <span className="text-[10px] text-neutral-400 ml-2 shrink-0">POST (multipart/form-data)</span>
+              <span className="text-xs text-neutral-400 ml-2 shrink-0">POST (multipart/form-data)</span>
             </div>
             <button
               type="button"
@@ -163,12 +163,12 @@ export function AdminTokensPage() {
                     "PicGo 配置"
                   )
                 }
-                className="text-[11px] text-theme hover:underline font-semibold cursor-pointer"
+                className="text-xs text-theme hover:underline font-semibold cursor-pointer"
               >
                 复制 JSON
               </button>
             </div>
-            <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 space-y-1">
+            <div className="text-xs font-mono text-neutral-500 dark:text-neutral-400 space-y-1">
               <div>API URL: <span className="text-neutral-700 dark:text-neutral-300">{uploadApiEndpoint}</span></div>
               <div>POST 参数名: <span className="text-neutral-700 dark:text-neutral-300">file</span></div>
               <div>JSON 路径: <span className="text-neutral-700 dark:text-neutral-300">data.url</span></div>
@@ -191,12 +191,12 @@ export function AdminTokensPage() {
                     "cURL 命令"
                   )
                 }
-                className="text-[11px] text-theme hover:underline font-semibold cursor-pointer"
+                className="text-xs text-theme hover:underline font-semibold cursor-pointer"
               >
                 复制命令
               </button>
             </div>
-            <pre className="text-[11px] font-mono p-2 rounded-lg bg-black/5 dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 overflow-x-auto">
+            <pre className="text-xs font-mono p-2 rounded-lg bg-black/5 dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 overflow-x-auto">
               curl -X POST "{uploadApiEndpoint}" \<br />
               &nbsp;&nbsp;-H "Authorization: Bearer {apiToken.slice(0, 8)}..." \<br />
               &nbsp;&nbsp;-F "file=@image.png"
@@ -224,11 +224,11 @@ export function AdminTokensPage() {
             <div>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-xs t-primary">AI Provider API Key</span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-theme/10 text-theme font-mono">已配置</span>
+                <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-theme/10 text-theme font-mono">已配置</span>
               </div>
-              <p className="text-[11px] text-neutral-400 mt-1">OpenAI / CF Workers AI 边缘摘要调度凭证</p>
+              <p className="text-xs text-neutral-400 mt-1">OpenAI / CF Workers AI 边缘摘要调度凭证</p>
             </div>
-            <Link href="/admin/ai" className="mt-3 text-[11px] text-theme font-semibold hover:underline">
+            <Link href="/admin/ai" className="mt-3 text-xs text-theme font-semibold hover:underline">
               前往 AI 助手管理 →
             </Link>
           </div>
@@ -237,11 +237,11 @@ export function AdminTokensPage() {
             <div>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-xs t-primary">Webhook 推送 Secret</span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-theme/10 text-theme font-mono">就绪</span>
+                <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-theme/10 text-theme font-mono">就绪</span>
               </div>
-              <p className="text-[11px] text-neutral-400 mt-1">文章发布与更新时外部推送通知签名验证</p>
+              <p className="text-xs text-neutral-400 mt-1">文章发布与更新时外部推送通知签名验证</p>
             </div>
-            <Link href="/admin/settings" className="mt-3 text-[11px] text-theme font-semibold hover:underline">
+            <Link href="/admin/settings" className="mt-3 text-xs text-theme font-semibold hover:underline">
               前往 Webhook 设置 →
             </Link>
           </div>
@@ -250,11 +250,11 @@ export function AdminTokensPage() {
             <div>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-xs t-primary">文章隐私密码锁</span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 font-mono">D1 强鉴权</span>
+                <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 font-mono">D1 强鉴权</span>
               </div>
-              <p className="text-[11px] text-neutral-400 mt-1">单篇文章独立密码、防暴力破解与前台解锁</p>
+              <p className="text-xs text-neutral-400 mt-1">单篇文章独立密码、防暴力破解与前台解锁</p>
             </div>
-            <Link href="/admin/access" className="mt-3 text-[11px] text-theme font-semibold hover:underline">
+            <Link href="/admin/access" className="mt-3 text-xs text-theme font-semibold hover:underline">
               前往权限安全中心 →
             </Link>
           </div>

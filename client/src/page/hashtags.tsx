@@ -587,7 +587,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                             setFilterMode(f.id);
                             setCurrentPage(1);
                           }}
-                          className={`rounded-md px-2.5 h-full inline-flex items-center text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 ${
+                          className={`rounded-md px-2.5 h-full inline-flex items-center text-xs transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 ${
                             filterMode === f.id
                               ? "bg-theme text-white font-medium"
                               : "text-ink-muted hover:text-ink"
@@ -603,7 +603,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         <button
                           type="button"
                           onClick={() => setSortBy("latest")}
-                          className={`rounded-md px-2.5 h-full inline-flex items-center text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 ${
+                          className={`rounded-md px-2.5 h-full inline-flex items-center text-xs transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 ${
                             sortBy === "latest"
                               ? "bg-theme/15 text-theme font-medium"
                               : "text-ink-muted hover:text-ink"
@@ -614,7 +614,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         <button
                           type="button"
                           onClick={() => setSortBy("popular")}
-                          className={`rounded-md px-2.5 h-full inline-flex items-center text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 ${
+                          className={`rounded-md px-2.5 h-full inline-flex items-center text-xs transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 ${
                             sortBy === "popular"
                               ? "bg-theme/15 text-theme font-medium"
                               : "text-ink-muted hover:text-ink"
@@ -630,7 +630,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     <button
                       type="button"
                       onClick={() => setSortBy("latest")}
-                      className={`rounded-md px-2.5 h-full text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
+                      className={`rounded-md px-2.5 h-full text-xs transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
                         sortBy === "latest"
                           ? "bg-theme text-white font-medium"
                           : "text-ink-muted hover:text-ink"
@@ -642,7 +642,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     <button
                       type="button"
                       onClick={() => setSortBy("popular")}
-                      className={`rounded-md px-2.5 h-full text-[11px] transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
+                      className={`rounded-md px-2.5 h-full text-xs transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
                         sortBy === "popular"
                           ? "bg-theme text-white font-medium"
                           : "text-ink-muted hover:text-ink"
@@ -673,7 +673,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                           aria-pressed={active}
                           data-style-option={opt.id}
                           onClick={() => handleCloudStyleChange(opt.id)}
-                          className={`rounded-md px-2.5 h-full inline-flex items-center text-[11px] transition-all cursor-pointer select-none whitespace-nowrap shrink-0 ${
+                          className={`rounded-md px-2.5 h-full inline-flex items-center text-xs transition-all cursor-pointer select-none whitespace-nowrap shrink-0 ${
                             active
                               ? "bg-surface text-theme font-semibold shadow-sm ring-1 ring-hairline/70"
                               : "text-ink-muted hover:text-ink"
@@ -692,7 +692,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       <button
                         type="button"
                         onClick={() => setViewMode("cloud")}
-                        className={`rounded-md px-2.5 h-full text-[11px] transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                        className={`rounded-md px-2.5 h-full text-xs transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
                           viewMode === "cloud"
                             ? "bg-theme text-white font-medium"
                             : "text-ink-muted hover:text-ink"
@@ -704,7 +704,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       <button
                         type="button"
                         onClick={() => setViewMode("datagrid")}
-                        className={`rounded-md px-2.5 h-full text-[11px] transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                        className={`rounded-md px-2.5 h-full text-xs transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
                           viewMode === "datagrid"
                             ? "bg-theme text-white font-medium"
                             : "text-ink-muted hover:text-ink"
@@ -753,7 +753,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     ) : null}
                   </>
                 ) : (
-                  <span className="px-1.5 text-[11px] font-mono text-ink-muted tabular-nums whitespace-nowrap shrink-0">
+                  <span className="px-1.5 text-xs font-mono text-ink-muted tabular-nums whitespace-nowrap shrink-0">
                     {sortedHashtagsForCloud.length} 个话题
                   </span>
                 )}
@@ -855,7 +855,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                             title={tagTitle}
                           >
                             <span className="whitespace-nowrap">{hashtag.name}</span>
-                            <span className="opacity-70 font-mono text-[11px] ml-1.5 tabular-nums whitespace-nowrap">
+                            <span className="opacity-70 font-mono text-xs ml-1.5 tabular-nums whitespace-nowrap">
                               {feedCount}
                             </span>
                           </Link>
@@ -892,7 +892,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                             >
                               {hashtag.name}
                             </span>
-                            <span className="inline-flex items-center justify-center min-w-[1.3rem] h-[1.15rem] px-1.5 rounded bg-canvas/90 border border-hairline/75 font-mono text-[10.5px] leading-none text-ink-muted tabular-nums whitespace-nowrap">
+                            <span className="inline-flex items-center justify-center min-w-[1.3rem] h-[1.15rem] px-1.5 rounded bg-canvas/90 border border-hairline/75 font-mono text-xs leading-none text-ink-muted tabular-nums whitespace-nowrap">
                               {feedCount}
                             </span>
                           </Link>
@@ -928,7 +928,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                             >
                               {hashtag.name}
                             </span>
-                            <sup className="text-[10px] font-mono font-normal -top-1 relative ml-0.5 opacity-65 text-ink-muted tabular-nums whitespace-nowrap">
+                            <sup className="text-xs font-mono font-normal -top-1 relative ml-0.5 opacity-65 text-ink-muted tabular-nums whitespace-nowrap">
                               {feedCount}
                             </sup>
                           </Link>
@@ -956,7 +956,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                           <span className="text-xs font-medium whitespace-nowrap">
                             {hashtag.name}
                           </span>
-                          <span className="opacity-75 font-mono text-[11px] text-ink-muted tabular-nums whitespace-nowrap">
+                          <span className="opacity-75 font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap">
                             {feedCount}
                           </span>
                         </Link>
@@ -1044,7 +1044,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                   className="rounded accent-theme cursor-pointer"
                                 />
                               </td>
-                              <td className="py-2.5 px-3 font-mono text-[11px] text-ink-muted">
+                              <td className="py-2.5 px-3 font-mono text-xs text-ink-muted">
                                 #{tag.id}
                               </td>
                               <td className="py-2.5 px-3">
@@ -1084,7 +1084,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                   >
                                     <span className={tagTheme.meTagClass}>{tag.name}</span>
                                     {feedCount === 0 ? (
-                                      <span className="text-[10px] text-ink-muted font-normal">
+                                      <span className="text-xs text-ink-muted font-normal">
                                         (空)
                                       </span>
                                     ) : null}
@@ -1093,7 +1093,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                               </td>
                               <td className="py-2.5 px-3 text-center font-mono">
                                 <span
-                                  className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                                  className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${
                                     feedCount > 0
                                       ? "bg-theme/10 text-theme"
                                       : "bg-canvas text-ink-muted"
@@ -1112,7 +1112,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                       handleMoveTagToIndex(globalIndex - 1, (e.target as HTMLInputElement).value);
                                     }
                                   }}
-                                  className="w-14 rounded-md border border-hairline px-1.5 py-0.5 text-center font-mono text-[11px] outline-none focus:border-theme bg-surface text-ink"
+                                  className="w-14 rounded-md border border-hairline px-1.5 py-0.5 text-center font-mono text-xs outline-none focus:border-theme bg-surface text-ink"
                                   title="输入目标数字回车直接调序"
                                 />
                               </td>
@@ -1157,7 +1157,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                   data-hashtags-pagination-footer="true"
                   className="px-3 sm:px-4 py-2.5 border-t border-hairline/80 bg-canvas/60 flex flex-wrap items-center justify-between text-xs select-none gap-2"
                 >
-                  <div className="text-[11px] text-ink-muted font-mono">
+                  <div className="text-xs text-ink-muted font-mono">
                     {totalItems === 0
                       ? "共 0 项"
                       : `显示第 ${startItem} - ${endItem} 项 (共 ${totalItems} 项)`}
@@ -1190,7 +1190,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         <i className="ri-arrow-left-s-line" />
                         <span className="hidden sm:inline">上一页</span>
                       </button>
-                      <span className="px-1.5 sm:px-2 text-ink-muted text-[11px] sm:text-xs whitespace-nowrap">
+                      <span className="px-1.5 sm:px-2 text-ink-muted text-xs whitespace-nowrap">
                         {safeCurrentPage} / {totalPages}
                       </span>
                       <button
@@ -1229,7 +1229,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                     {associatingTag.name}
                   </span>
                 </h3>
-                <p className="text-[11px] text-ink-muted mt-0.5">
+                <p className="text-xs text-ink-muted mt-0.5">
                   勾选文章即挂载此标签，取消勾选即从该文章解绑
                 </p>
               </div>
@@ -1287,7 +1287,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                             {feed.title}
                           </span>
                         </div>
-                        <span className="font-mono text-[10px] text-ink-muted shrink-0 ml-2">
+                        <span className="font-mono text-xs text-ink-muted shrink-0 ml-2">
                           {new Date(feed.createdAt).toLocaleDateString()}
                         </span>
                       </label>

@@ -41,7 +41,9 @@ async function tryServeAsset(request: Request, env: Env) {
     if (asset.status === 200 || (asset.status >= 300 && asset.status < 400)) {
       return asset;
     }
-  } catch {}
+  } catch (err) {
+    console.warn("[fetch-handler] Static asset lookup failed:", err instanceof Error ? err.message : String(err));
+  }
 
   return null;
 }
@@ -58,7 +60,9 @@ async function serveSpaEntry(request: Request, env: Env) {
     if (indexResponse.status === 200 || (indexResponse.status >= 300 && indexResponse.status < 400)) {
       return indexResponse;
     }
-  } catch {}
+  } catch (err) {
+    console.warn("[fetch-handler] SPA entry fallback lookup failed:", err instanceof Error ? err.message : String(err));
+  }
 
   return null;
 }

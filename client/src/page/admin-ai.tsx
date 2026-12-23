@@ -101,7 +101,7 @@ export function AdminAIPage() {
             <i className="ri-sparkling-2-line text-theme text-base" />
             <span className="font-semibold text-[rgb(var(--rin-ink-rgb))]">AI 模型与提示词工作台</span>
             {isDirty ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
                 <span>未保存</span>
               </span>
@@ -118,7 +118,7 @@ export function AdminAIPage() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-neutral-500 hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-ink-muted hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer"
               >
                 重置
               </button>

@@ -339,7 +339,7 @@ function MarkdownCodeBlock({
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 inline-block shadow-sm" />
           </div>
           {rawLanguage && (
-            <span className="ml-2 font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-theme/10 text-theme border border-theme/20 whitespace-nowrap shrink-0">
+            <span className="ml-2 font-mono text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-theme/10 text-theme border border-theme/20 whitespace-nowrap shrink-0">
               {rawLanguage}
             </span>
           )}
@@ -827,7 +827,7 @@ export function Markdown({ content }: { content: string }) {
           return (
             <div className="my-7 flex items-center gap-3 select-none" data-hr-variant="diamond">
               <hr className="flex-1 border-0 h-px bg-gradient-to-r from-transparent to-emerald-400/40" {...props} />
-              <span className="text-emerald-500/70 dark:text-emerald-400/75 text-[10px]" aria-hidden="true">◆</span>
+              <span className="text-emerald-500/70 dark:text-emerald-400/75 text-xs" aria-hidden="true">◆</span>
               <span className="flex-1 h-px bg-gradient-to-l from-transparent to-amber-400/40" aria-hidden="true" />
             </div>
           );

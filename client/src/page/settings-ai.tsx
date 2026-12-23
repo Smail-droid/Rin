@@ -301,8 +301,8 @@ export function AISummarySettings({
       <div className="px-5 py-3.5 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] shadow-sm flex items-center justify-between gap-4">
         <div className="flex items-center gap-2 min-w-0">
           <h3 className="text-sm font-bold t-primary shrink-0">发布时自动生成导读</h3>
-          <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${
-            value.enabled ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-neutral-500/10 text-neutral-400"
+          <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${
+            value.enabled ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-neutral-500/10 text-ink-muted"
           }`}>
             {value.enabled ? "已开启" : "已关闭"}
           </span>
@@ -328,7 +328,7 @@ export function AISummarySettings({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {/* 服务商 */}
               <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">AI 供应商</label>
+                <label className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">AI 供应商</label>
                 <SearchableSelect
                   value={value.provider}
                   onChange={handleProviderChange}
@@ -344,12 +344,12 @@ export function AISummarySettings({
               {/* 模型 */}
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">模型名称 (Model)</label>
+                  <label className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">模型名称 (Model)</label>
                   <button
                     type="button"
                     onClick={handleFetchRemoteModels}
                     disabled={fetchingModels || (providerFields.requiresApiKey && !hasEffectiveApiKey)}
-                    className="text-[10px] font-bold text-theme hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    className="text-xs font-bold text-theme hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     {fetchingModels ? <i className="ri-loader-4-line animate-spin" /> : <i className="ri-refresh-line" />}
                     <span>{fetchingModels ? "拉取中..." : fetchedModelList.length > 0 ? `已拉取 (${fetchedModelList.length})` : "从端点拉取模型"}</span>
@@ -371,7 +371,7 @@ export function AISummarySettings({
                   customValueLabel={(nextValue) => `使用自定义: ${nextValue}`}
                 />
                 {fetchModelsNotice && (
-                  <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                  <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
                     ✓ {fetchModelsNotice}
                   </p>
                 )}
@@ -381,11 +381,11 @@ export function AISummarySettings({
               {providerFields.requiresApiKey && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">API 密钥 (API Key)</label>
+                    <label className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">API 密钥 (API Key)</label>
                     {value.apiKeySet && !isProviderSwitched ? (
-                      <span className="text-[10px] font-mono text-emerald-500 font-bold">已配置</span>
+                      <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold">已配置</span>
                     ) : isProviderSwitched ? (
-                      <span className="text-[10px] font-mono text-amber-500 font-bold">切换服务商后请填写新密钥</span>
+                      <span className="text-xs font-mono text-amber-600 dark:text-amber-400 font-bold">切换服务商后请填写新密钥</span>
                     ) : null}
                   </div>
                   <input
@@ -409,7 +409,7 @@ export function AISummarySettings({
               {/* API 端点 */}
               {providerFields.requiresApiUrl && (
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">接口服务端点 (API URL)</label>
+                  <label className="text-[13px] font-semibold text-neutral-500 dark:text-neutral-400">接口服务端点 (API URL)</label>
                   <input
                     type="text"
                     value={value.apiUrl}
@@ -445,7 +445,7 @@ export function AISummarySettings({
             <div className="rounded-xl border border-black/10 dark:border-white/10 overflow-hidden shadow-sm">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-black/5 bg-black/[0.02] dark:border-white/5 dark:bg-white/[0.02] select-none text-neutral-400 font-mono text-[11px]">
+                  <tr className="border-b border-black/5 bg-black/[0.02] dark:border-white/5 dark:bg-white/[0.02] select-none text-ink-muted font-mono text-xs">
                     <th className="py-2.5 px-3 w-14 text-center">启用</th>
                     <th className="py-2.5 px-3 w-28">阶段定位</th>
                     <th className="py-2.5 px-3">预设版本名</th>
@@ -475,7 +475,7 @@ export function AISummarySettings({
                           />
                         </td>
                         <td className="py-2 px-3">
-                          <span className="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-black/5 dark:bg-white/10 text-neutral-600 dark:text-neutral-300">
+                          <span className="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-black/5 dark:bg-white/10 text-neutral-600 dark:text-neutral-300">
                             {preset.stageLabel}
                           </span>
                         </td>
@@ -483,13 +483,13 @@ export function AISummarySettings({
                           <div className="flex items-center gap-1.5">
                             <span>{preset.name}</span>
                             {isEditing && (
-                              <span className="text-[10px] text-theme font-mono font-normal">正在编辑</span>
+                              <span className="text-xs text-theme font-mono font-normal">正在编辑</span>
                             )}
                           </div>
                         </td>
                         <td className="py-2 px-3 text-center">
-                          <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
-                            preset.enabled ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-neutral-500/10 text-neutral-400"
+                          <span className={`text-xs font-mono px-2 py-0.5 rounded-full font-bold ${
+                            preset.enabled ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-neutral-500/10 text-ink-muted"
                           }`}>
                             {preset.enabled ? "已入流水线" : "未开启"}
                           </span>
@@ -587,10 +587,10 @@ export function AISummarySettings({
             <div className="flex items-center gap-2.5 self-end sm:self-auto">
               {testStatus === "testing" && <i className="ri-loader-4-line animate-spin text-theme text-base" />}
               {testStatus === "success" && (
-                <span className="text-[11px] font-mono font-bold text-emerald-500">连接测试成功 ✓</span>
+                <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">连接测试成功 ✓</span>
               )}
               {testStatus === "error" && (
-                <span className="text-[11px] font-mono font-bold text-rose-500" title={testResult?.error || ""}>
+                <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400" title={testResult?.error || ""}>
                   测试失败 ✕
                 </span>
               )}

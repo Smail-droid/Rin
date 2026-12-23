@@ -11,6 +11,25 @@ import { ProfileContext } from "../state/profile";
 import { safeHttpUrl } from "../utils/url";
 import { emitToast } from "../utils/toast";
 import { useSiteConfig } from "../hooks/useSiteConfig";
+import {
+    type AvatarDisplayMode,
+    type NodeSeekUserData,
+    type ParsedFriendMeta,
+    PRESET_CATEGORIES,
+    formatFriendDesc,
+    normalizeCategory,
+    parseFriendCategory,
+    sanitizeAvatarUrl,
+} from "../utils/friend-meta";
+
+export type { AvatarDisplayMode, NodeSeekUserData, ParsedFriendMeta };
+export {
+    PRESET_CATEGORIES,
+    formatFriendDesc,
+    normalizeCategory,
+    parseFriendCategory,
+    sanitizeAvatarUrl,
+};
 
 export type FriendItem = {
     name: string;
@@ -25,24 +44,6 @@ export type FriendItem = {
     health: string;
     sort_order?: number | null;
 };
-
-// 头像呈现模式：dual（子母融合：主站点Logo + 坛友头像角标）、site（仅站点Logo）、ns（仅NodeSeek坛友头像）
-export type AvatarDisplayMode = "dual" | "site" | "ns";
-
-export interface NodeSeekUserData {
-    name?: string;
-    member_name?: string;
-    rank?: number;
-    coin?: number;
-    days?: number | string;
-    join_days?: number | string;
-    posts?: number;
-    nPost?: number;
-    comments?: number;
-    nComment?: number;
-    bio?: string;
-    created_at_str?: string;
-}
 
 // 纯矢量手绘钻石等级切面 SVG 图标 (彻底终结黄色奖杯或系统原生 Emoji 像素失真)
 export function DiamondRankSvg({ className = "w-3 h-3" }: { className?: string }) {
@@ -159,51 +160,6 @@ export function parseNodeSeekPastedText(text: string): {
     return { name, rank, coin, days, posts, comments, bio };
 }
 
-// 历史分类向后兼容标准化映射
-export function normalizeCategory(cat: string): string {
-    const raw = (cat || "").trim();
-    if (raw === "友友们") return "友邻博客";
-    if (raw === "VPS/基础设施" || raw === "VPS" || raw === "基础设施" || raw === "主机算力") return "主机算力";
-    if (
-        raw === "测速/探针监控" ||
-        raw === "网络测速/路由" ||
-        raw === "买鸡/探针监控" ||
-        raw === "测速" ||
-        raw === "探针监控" ||
-        raw === "探针测速"
-    ) return "探针测速";
-    if (raw === "极客常用工具" || raw === "常用工具" || raw === "极客工具") return "极客工具";
-    if (raw === "技术极客社区" || raw === "极客社区" || raw === "技术社区") return "技术社区";
-    if (raw === "其他灵感" || raw === "漫游灵感") return "漫游灵感";
-    return raw || "友邻博客";
-}
-
-// 清洗脱壳历史受损的 weserv 头像链接，还原为真实的原图直链
-export function sanitizeAvatarUrl(url: string | null | undefined): string {
-    if (!url) return "";
-    const trimmed = url.trim();
-    // 匹配 images.weserv.nl 代理的 NodeSeek 头像
-    const weservNsMatch = trimmed.match(/images\.weserv\.nl\/\?url=(?:https?:\/\/)?(?:www\.)?nodeseek\.com\/avatar\/(\d+)\.png/i);
-    if (weservNsMatch && weservNsMatch[1]) {
-        return `https://www.nodeseek.com/avatar/${weservNsMatch[1]}.png`;
-    }
-    // 匹配通用 images.weserv.nl 包装的外部图片链接
-    const generalWeservMatch = trimmed.match(/images\.weserv\.nl\/\?url=([^\s&]+)/i);
-    if (generalWeservMatch && generalWeservMatch[1]) {
-        let raw = generalWeservMatch[1];
-        try {
-            raw = decodeURIComponent(raw);
-        } catch (err) {
-            console.warn("Failed to decode weserv avatar URL:", err);
-        }
-        if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
-            raw = `https://${raw}`;
-        }
-        return raw;
-    }
-    return trimmed;
-}
-
 // 浏览器客户端轻量直取头像并转 Base64 供直接存入 R2
 export async function fetchClientAvatarBase64(uid: string): Promise<string | null> {
     if (!uid) return null;
@@ -280,233 +236,6 @@ export async function fetchClientSideNsDetail(uid: string): Promise<NodeSeekUser
 
     return null;
 }
-
-// 从描述中解析分类标签 [分类]、HTML 注释元数据扩展以及纯净简介
-export function parseFriendCategory(
-    desc: string | null,
-    url: string = "",
-    friendName: string = "",
-    avatar: string = ""
-): {
-    category: string;
-    cleanDesc: string;
-    spaceUrl?: string;
-    probeUrl?: string;
-    nodeCount?: number;
-    nsData?: NodeSeekUserData;
-    avatarMode?: AvatarDisplayMode;
-    nsAvatar?: string;
-    siteAvatar?: string;
-} {
-    let raw = desc || "";
-    let spaceUrl: string | undefined;
-    let probeUrl: string | undefined;
-    let nodeCount: number | undefined;
-    let nsData: NodeSeekUserData | undefined;
-    let avatarMode: AvatarDisplayMode = "dual";
-    let nsAvatar: string | undefined;
-    let siteAvatar: string | undefined;
-
-    // 1. 提取 HTML 注释 metadata: <!--space:xxx|probe:xxx|nodes:5|ns:{...}|avatarMode:dual|nsAvatar:xxx|siteAvatar:xxx-->
-    const commentMatch = raw.match(/<!--(.*?)-->/);
-    if (commentMatch) {
-        const metaStr = commentMatch[1];
-        raw = raw.replace(/<!--.*?-->/, "").trim();
-        metaStr.split("|").forEach(part => {
-            const colonIdx = part.indexOf(":");
-            if (colonIdx !== -1) {
-                const k = part.slice(0, colonIdx).trim();
-                const v = part.slice(colonIdx + 1).trim();
-                if (k === "space" && v) spaceUrl = v;
-                if (k === "probe" && v) probeUrl = v;
-                if (k === "nodes" && v) nodeCount = parseInt(v, 10);
-                if (k === "avatarMode" && (v === "site" || v === "ns" || v === "dual")) avatarMode = v as AvatarDisplayMode;
-                if (k === "nsAvatar" && v) nsAvatar = sanitizeAvatarUrl(v);
-                if (k === "siteAvatar" && v) siteAvatar = sanitizeAvatarUrl(v);
-                if (k === "ns" && v) {
-                    try {
-                        nsData = JSON.parse(decodeURIComponent(v));
-                    } catch (err) {
-                        console.warn("Failed to parse friend nsData metadata:", err);
-                    }
-                }
-            }
-        });
-    }
-
-    // 自动推导 spaceUrl
-    if (!spaceUrl) {
-        if (url && (url.includes("nodeseek.com/space/") || url.includes("space/"))) {
-            spaceUrl = url;
-        } else if (friendName) {
-            const uidMatch = friendName.match(/NodeSeek#(\d+)/i) || friendName.match(/UID[:\s#]+(\d+)/i);
-            if (uidMatch && uidMatch[1]) {
-                spaceUrl = `https://www.nodeseek.com/space/${uidMatch[1]}#/general`;
-            }
-        }
-        if (!spaceUrl && avatar) {
-            const cleanAv = sanitizeAvatarUrl(avatar);
-            const avUidMatch = cleanAv.match(/nodeseek\.com\/avatar\/(\d+)\.png/i);
-            if (avUidMatch && avUidMatch[1]) {
-                spaceUrl = `https://www.nodeseek.com/space/${avUidMatch[1]}#/general`;
-            }
-        }
-    }
-
-    if (spaceUrl && !probeUrl && url && !url.includes("nodeseek.com/space/")) {
-        probeUrl = url;
-    }
-
-    // 2. 匹配开头的分类标识 [分类] 或 【分类】
-    const match = raw.match(/^\[([^\]]+)\]\s*(.*)$/) || raw.match(/^【([^】]+)】\s*(.*)$/);
-    if (match) {
-        return {
-            category: normalizeCategory(match[1]),
-            cleanDesc: match[2].trim(),
-            spaceUrl,
-            probeUrl,
-            nodeCount,
-            nsData,
-            avatarMode,
-            nsAvatar,
-            siteAvatar,
-        };
-    }
-
-    // 3. 启发式回退推导
-    const fallbackCategory = inferCategoryFallback(url, raw);
-    return {
-        category: fallbackCategory,
-        cleanDesc: raw.trim(),
-        spaceUrl,
-        probeUrl,
-        nodeCount,
-        nsData,
-        avatarMode,
-        nsAvatar,
-        siteAvatar,
-    };
-}
-
-// 启发式分类推导引擎
-function inferCategoryFallback(url: string, text: string): string {
-    const combined = `${url} ${text}`.toLowerCase();
-    if (
-        combined.includes("vps") ||
-        combined.includes("cloud") ||
-        combined.includes("host") ||
-        combined.includes("server") ||
-        combined.includes("idc") ||
-        combined.includes("机房") ||
-        combined.includes("云服务器") ||
-        combined.includes("主机")
-    ) {
-        return "主机算力";
-    }
-    if (
-        combined.includes("speedtest") ||
-        combined.includes("looking glass") ||
-        combined.includes("probe") ||
-        combined.includes("ping") ||
-        combined.includes("bgp") ||
-        combined.includes("测速") ||
-        combined.includes("路由") ||
-        combined.includes("回程") ||
-        combined.includes("traceroute") ||
-        combined.includes("探针") ||
-        combined.includes("nezha") ||
-        combined.includes("uptime") ||
-        combined.includes("serverstatus")
-    ) {
-        return "探针测速";
-    }
-    if (
-        combined.includes("github") ||
-        combined.includes("tool") ||
-        combined.includes("api") ||
-        combined.includes("docker") ||
-        combined.includes("dev") ||
-        combined.includes("toolbox") ||
-        combined.includes("工具") ||
-        combined.includes("转换")
-    ) {
-        return "极客工具";
-    }
-    if (
-        combined.includes("nodeseek") ||
-        combined.includes("v2ex") ||
-        combined.includes("linux.do") ||
-        combined.includes("hostloc") ||
-        combined.includes("community") ||
-        combined.includes("forum") ||
-        combined.includes("论坛") ||
-        combined.includes("社区")
-    ) {
-        return "技术社区";
-    }
-    if (
-        combined.includes("design") ||
-        combined.includes("art") ||
-        combined.includes("灵感") ||
-        combined.includes("画廊") ||
-        combined.includes("美学")
-    ) {
-        return "漫游灵感";
-    }
-    return "友邻博客";
-}
-
-// 规范化拼接分类前缀与 HTML 注释元数据
-export function formatFriendDesc(
-    category: string,
-    desc: string,
-    meta?: {
-        spaceUrl?: string;
-        probeUrl?: string;
-        nodeCount?: number;
-        nsData?: NodeSeekUserData;
-        avatarMode?: AvatarDisplayMode;
-        nsAvatar?: string;
-        siteAvatar?: string;
-    }
-): string {
-    const cat = normalizeCategory(category);
-    const cleanDesc = desc.trim();
-
-    let metaParts: string[] = [];
-    if (meta) {
-        if (meta.spaceUrl) metaParts.push(`space:${meta.spaceUrl.trim()}`);
-        if (meta.probeUrl) metaParts.push(`probe:${meta.probeUrl.trim()}`);
-        if (meta.nodeCount !== undefined && meta.nodeCount > 0 && meta.probeUrl) metaParts.push(`nodes:${meta.nodeCount}`);
-        if (meta.avatarMode) metaParts.push(`avatarMode:${meta.avatarMode}`);
-        if (meta.nsAvatar) metaParts.push(`nsAvatar:${meta.nsAvatar.trim()}`);
-        if (meta.siteAvatar) metaParts.push(`siteAvatar:${meta.siteAvatar.trim()}`);
-        if (meta.nsData) {
-            try {
-                metaParts.push(`ns:${encodeURIComponent(JSON.stringify(meta.nsData))}`);
-            } catch (err) {
-                console.warn("Failed to serialize friend nsData metadata:", err);
-            }
-        }
-    }
-    const metaStr = metaParts.length > 0 ? `<!--${metaParts.join("|")}-->` : "";
-
-    const combined = cat && cat !== "全部"
-        ? `[${cat}] ${cleanDesc}`
-        : cleanDesc;
-
-    return metaStr ? `${metaStr} ${combined}`.trim() : combined;
-}
-
-export const PRESET_CATEGORIES = [
-    "全部",
-    "友邻博客",
-    "主机算力",
-    "探针测速",
-    "极客工具",
-    "技术社区",
-    "漫游灵感"
-];
 
 export function FriendsPage() {
     const { t } = useTranslation();
@@ -1158,7 +887,7 @@ export function FriendsPage() {
                                 type="button"
                                 aria-pressed={viewStyle === modeOpt.id}
                                 onClick={() => handleViewStyleChange(modeOpt.id)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                                     viewStyle === modeOpt.id
                                         ? "bg-surface text-ink shadow-sm font-semibold"
                                         : "text-ink-muted hover:text-ink"
@@ -1300,7 +1029,7 @@ export function FriendsPage() {
                     <button
                         type="button"
                         onClick={() => setIsAddModalOpen(false)}
-                        className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer"
+                        className="text-ink-muted hover:text-ink cursor-pointer"
                         aria-label="关闭弹窗"
                     >
                         <i className="ri-close-line text-lg" />
@@ -1315,7 +1044,7 @@ export function FriendsPage() {
 
                     {/* 1. 站点链接与快速嗅探 */}
                     <div>
-                        <label className="block text-neutral-500 mb-1">站点链接 (必填)</label>
+                        <label className="block text-ink-muted mb-1">站点链接 (必填)</label>
                         <div className="flex items-center gap-2 min-w-0">
                             <input
                                 type="url"
@@ -1339,7 +1068,7 @@ export function FriendsPage() {
                     {/* 2. 站点名称与分类 */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label className="block text-neutral-500 mb-1">站点名称 (必填)</label>
+                            <label className="block text-ink-muted mb-1">站点名称 (必填)</label>
                             <input
                                 type="text"
                                 required
@@ -1350,7 +1079,7 @@ export function FriendsPage() {
                             />
                         </div>
                         <div>
-                            <label className="block text-neutral-500 mb-1">站点分类</label>
+                            <label className="block text-ink-muted mb-1">站点分类</label>
                             <select
                                 value={formCategory}
                                 onChange={(e) => setFormCategory(e.target.value)}
@@ -1366,9 +1095,9 @@ export function FriendsPage() {
                     {/* 3. 来源空间 (NodeSeek 坛友识别) */}
                     <div>
                         <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
-                            <label className="text-neutral-500">NodeSeek 空间或数字 UID (选填)</label>
+                            <label className="text-ink-muted">NodeSeek 空间或数字 UID (选填)</label>
                             {extractBtnFeedback && (
-                                <span className="inline-flex items-center gap-0.5 text-[11px] text-emerald-600 font-bold animate-fade-in whitespace-nowrap shrink-0">
+                                <span className="inline-flex items-center gap-0.5 text-xs text-emerald-600 font-bold animate-fade-in whitespace-nowrap shrink-0">
                                     <i className="ri-check-line text-xs" />
                                     <span>{extractBtnFeedback}</span>
                                 </span>
@@ -1396,12 +1125,12 @@ export function FriendsPage() {
                     {/* 4. 站点简介与 AI 精炼 */}
                     <div>
                         <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                            <label className="text-neutral-500">站点简介（支持完整展示）</label>
+                            <label className="text-ink-muted">站点简介（支持完整展示）</label>
                             <button
                                 type="button"
                                 onClick={handleRefineDesc}
                                 disabled={isRefiningDesc}
-                                className="text-[11px] text-theme hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0"
+                                className="text-xs text-theme hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0"
                             >
                                 <i className="ri-magic-line text-xs shrink-0" />
                                 <span>{isRefiningDesc ? "提炼中..." : "AI 智能精炼"}</span>
@@ -1419,7 +1148,7 @@ export function FriendsPage() {
 
                     {/* 5. 头像 URL 与头像展示模式 */}
                     <div>
-                        <label className="block text-neutral-500 mb-1">头像图标 URL (必填)</label>
+                        <label className="block text-ink-muted mb-1">头像图标 URL (必填)</label>
                         <div className="flex items-center gap-2 min-w-0">
                             <input
                                 type="url"
@@ -1438,7 +1167,7 @@ export function FriendsPage() {
                             )}
                         </div>
                         {nsAvatarUrl && siteFaviconUrl && (
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2 text-[11px] text-neutral-500">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2 text-xs text-ink-muted">
                                 <span className="whitespace-nowrap shrink-0">展示模式:</span>
                                 <label className="inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0">
                                     <input
@@ -1786,7 +1515,7 @@ function NodeSeekMetaInline({
     const hasDays = nsData?.days !== undefined;
     return (
         <div
-            className={`flex items-center flex-wrap gap-x-1.5 gap-y-0.5 min-w-0 text-[11px] font-mono text-ink-muted ${
+            className={`flex items-center flex-wrap gap-x-1.5 gap-y-0.5 min-w-0 text-xs font-mono text-ink-muted ${
                 centered ? "justify-center" : ""
             }`}
         >
@@ -1890,8 +1619,8 @@ function FriendOrderBadge({
                 data-friend-order-badge="true"
                 className={
                     variant === "glass"
-                        ? "inline-flex items-center px-2 h-6 rounded-full bg-surface/80 backdrop-blur-md border border-hairline/75 text-[11px] font-mono text-ink-muted/85 whitespace-nowrap shrink-0 tabular-nums shadow-sm"
-                        : "text-[11px] font-mono text-ink-muted/75 whitespace-nowrap shrink-0 tabular-nums"
+                        ? "inline-flex items-center px-2 h-6 rounded-full bg-surface/80 backdrop-blur-md border border-hairline/75 text-xs font-mono text-ink-muted/85 whitespace-nowrap shrink-0 tabular-nums shadow-sm"
+                        : "text-xs font-mono text-ink-muted/75 whitespace-nowrap shrink-0 tabular-nums"
                 }
             >
                 #{displayOrder}
@@ -1906,8 +1635,8 @@ function FriendOrderBadge({
                 onClick={(e) => e.stopPropagation()}
                 className={
                     variant === "glass"
-                        ? "inline-flex items-center gap-0.5 pl-2 pr-1 h-6 rounded-full bg-surface border border-theme/55 text-[11px] font-mono text-ink-muted whitespace-nowrap shrink-0"
-                        : "inline-flex items-center gap-0.5 text-[11px] font-mono text-ink-muted whitespace-nowrap shrink-0"
+                        ? "inline-flex items-center gap-0.5 pl-2 pr-1 h-6 rounded-full bg-surface border border-theme/55 text-xs font-mono text-ink-muted whitespace-nowrap shrink-0"
+                        : "inline-flex items-center gap-0.5 text-xs font-mono text-ink-muted whitespace-nowrap shrink-0"
                 }
             >
                 <span aria-hidden="true">#</span>
@@ -1929,8 +1658,8 @@ function FriendOrderBadge({
                     onBlur={(e) => commitOrder(e.currentTarget.value)}
                     className={
                         variant === "glass"
-                            ? "w-11 h-5 text-center rounded bg-canvas border border-hairline focus:border-theme outline-none font-mono text-[11px] font-semibold text-ink tabular-nums"
-                            : "w-11 h-6 text-center rounded-md bg-canvas border border-theme/55 focus:border-theme outline-none font-mono text-[11px] font-semibold text-ink tabular-nums"
+                            ? "w-11 h-5 text-center rounded bg-canvas border border-hairline focus:border-theme outline-none font-mono text-xs font-semibold text-ink tabular-nums"
+                            : "w-11 h-6 text-center rounded-md bg-canvas border border-theme/55 focus:border-theme outline-none font-mono text-xs font-semibold text-ink tabular-nums"
                     }
                     title="输入排序序号敲回车即时排序 (数字越小越靠前，0 为默认)"
                     aria-label={`${displayName} 排序序号`}
@@ -1952,8 +1681,8 @@ function FriendOrderBadge({
             }}
             className={
                 variant === "glass"
-                    ? "inline-flex items-center px-2 h-6 rounded-full bg-surface/85 backdrop-blur-md border border-hairline/75 text-[11px] font-mono text-ink-muted hover:text-theme hover:border-theme/50 transition whitespace-nowrap shrink-0 cursor-pointer tabular-nums shadow-sm"
-                    : "inline-flex items-center px-1.5 h-5 rounded-md text-[11px] font-mono text-ink-muted/75 hover:text-theme hover:bg-theme/10 border border-transparent hover:border-theme/30 transition whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+                    ? "inline-flex items-center px-2 h-6 rounded-full bg-surface/85 backdrop-blur-md border border-hairline/75 text-xs font-mono text-ink-muted hover:text-theme hover:border-theme/50 transition whitespace-nowrap shrink-0 cursor-pointer tabular-nums shadow-sm"
+                    : "inline-flex items-center px-1.5 h-5 rounded-md text-xs font-mono text-ink-muted/75 hover:text-theme hover:bg-theme/10 border border-transparent hover:border-theme/30 transition whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
             }
             title="点击修改排序序号 (数字越小越靠前，0 为默认)"
             aria-label={`调整 ${displayName} 排序序号，当前 #${displayOrder}`}
@@ -2082,7 +1811,7 @@ function FriendCard({
                             <select
                                 value={category}
                                 onChange={(e) => onMoveCategory(friend, e.target.value)}
-                                className="text-[11px] px-2 py-0.5 rounded-md border border-hairline bg-canvas text-ink-muted outline-none cursor-pointer hover:border-theme/45 hover:text-theme whitespace-nowrap shrink-0"
+                                className="text-xs px-2 py-0.5 rounded-md border border-hairline bg-canvas text-ink-muted outline-none cursor-pointer hover:border-theme/45 hover:text-theme whitespace-nowrap shrink-0"
                                 title="点击直接切换此友链分类"
                             >
                                 {categories.map((c) => (
@@ -2090,7 +1819,7 @@ function FriendCard({
                                 ))}
                             </select>
                         ) : (
-                            <span className="text-[11px] px-2 py-0.5 rounded-md border border-hairline bg-canvas text-ink-muted whitespace-nowrap shrink-0">
+                            <span className="text-xs px-2 py-0.5 rounded-md border border-hairline bg-canvas text-ink-muted whitespace-nowrap shrink-0">
                                 {category}
                             </span>
                         )}
@@ -2099,10 +1828,10 @@ function FriendCard({
                             href={safeHttpUrl(friend.url)}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-0.5 min-w-0 max-w-full text-[11px] text-ink-muted/80 hover:text-theme transition font-mono"
+                            className="inline-flex items-center gap-0.5 min-w-0 max-w-full text-xs text-ink-muted/80 hover:text-theme transition font-mono"
                         >
                             <span className="truncate">{cleanHost}</span>
-                            <i className="ri-arrow-right-up-line text-[11px] shrink-0" aria-hidden="true" />
+                            <i className="ri-arrow-right-up-line text-xs shrink-0" aria-hidden="true" />
                         </a>
                     </div>
 
@@ -2120,7 +1849,7 @@ function FriendCard({
                             <button
                                 type="button"
                                 onClick={() => setIsDescExpanded((prev) => !prev)}
-                                className="mt-0.5 text-[11px] text-theme/85 hover:text-theme hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                                className="mt-0.5 text-xs text-theme/85 hover:text-theme hover:underline cursor-pointer whitespace-nowrap shrink-0"
                             >
                                 {isDescExpanded ? "收起简介" : "展开全部"}
                             </button>
@@ -2139,7 +1868,7 @@ function FriendCard({
 
                     {isPending ? (
                         <div className="flex items-center gap-1 shrink-0 ml-auto">
-                            <span className="px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 font-bold text-[10px] whitespace-nowrap shrink-0">
+                            <span className="px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 font-bold text-xs whitespace-nowrap shrink-0">
                                 待审核
                             </span>
                             {profile?.permission ? (
@@ -2147,14 +1876,14 @@ function FriendCard({
                                     <button
                                         type="button"
                                         onClick={onApprove}
-                                        className="px-1.5 py-0.5 rounded-md bg-emerald-500 text-white font-bold text-[10px] hover:bg-emerald-600 transition cursor-pointer whitespace-nowrap shrink-0"
+                                        className="px-1.5 py-0.5 rounded-md bg-emerald-500 text-white font-bold text-xs hover:bg-emerald-600 transition cursor-pointer whitespace-nowrap shrink-0"
                                     >
                                         通过
                                     </button>
                                     <button
                                         type="button"
                                         onClick={onReject}
-                                        className="px-1.5 py-0.5 rounded-md bg-rose-500 text-white font-bold text-[10px] hover:bg-rose-600 transition cursor-pointer whitespace-nowrap shrink-0"
+                                        className="px-1.5 py-0.5 rounded-md bg-rose-500 text-white font-bold text-xs hover:bg-rose-600 transition cursor-pointer whitespace-nowrap shrink-0"
                                     >
                                         拒绝
                                     </button>
@@ -2208,7 +1937,7 @@ function CompactFriendRow({
                 >
                     {displayName}
                 </a>
-                <span className="hidden md:inline text-[11px] font-mono text-ink-muted/75 whitespace-nowrap shrink-0 max-w-[180px] truncate">
+                <span className="hidden md:inline text-xs font-mono text-ink-muted/75 whitespace-nowrap shrink-0 max-w-[180px] truncate">
                     {cleanHost}
                 </span>
                 <span className="hidden sm:inline min-w-0 truncate text-xs text-ink-muted">
@@ -2222,7 +1951,7 @@ function CompactFriendRow({
                     <select
                         value={category}
                         onChange={(e) => onMoveCategory(friend, e.target.value)}
-                        className="px-2 py-0.5 rounded-md bg-canvas border border-hairline text-[11px] text-ink-muted outline-none cursor-pointer hover:border-theme/45 hover:text-theme whitespace-nowrap shrink-0"
+                        className="px-2 py-0.5 rounded-md bg-canvas border border-hairline text-xs text-ink-muted outline-none cursor-pointer hover:border-theme/45 hover:text-theme whitespace-nowrap shrink-0"
                         title="点击直接切换此友链分类"
                     >
                         {categories.map((c) => (
@@ -2230,14 +1959,14 @@ function CompactFriendRow({
                         ))}
                     </select>
                 ) : (
-                    <span className="text-[11px] text-ink-muted/85 whitespace-nowrap shrink-0">
+                    <span className="text-xs text-ink-muted/85 whitespace-nowrap shrink-0">
                         {category}
                     </span>
                 )}
 
                 {friend.accepted === 0 ? (
                     <div className="flex items-center gap-1 shrink-0">
-                        <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 font-bold text-[10px] whitespace-nowrap shrink-0">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 font-bold text-xs whitespace-nowrap shrink-0">
                             待审核
                         </span>
                         {profile?.permission ? (
@@ -2387,7 +2116,7 @@ function PolaroidFriendCard({
                                     title={refreshNsDone ? "更正成功！" : "更正/同步坛友资产"}
                                     aria-label="更正或同步坛友资产"
                                 >
-                                    <i className={`ri-refresh-line text-[11px] ${isRefreshingNs ? "animate-spin" : ""}`} />
+                                    <i className={`ri-refresh-line text-xs ${isRefreshingNs ? "animate-spin" : ""}`} />
                                 </button>
                             ) : null}
                             <button
@@ -2397,7 +2126,7 @@ function PolaroidFriendCard({
                                 title="编辑友链"
                                 aria-label={`编辑友链 ${displayName}`}
                             >
-                                <i className="ri-edit-line text-[11px]" />
+                                <i className="ri-edit-line text-xs" />
                             </button>
                             <button
                                 type="button"
@@ -2406,7 +2135,7 @@ function PolaroidFriendCard({
                                 title="删除友链"
                                 aria-label={`删除友链 ${displayName}`}
                             >
-                                <i className="ri-delete-bin-line text-[11px]" />
+                                <i className="ri-delete-bin-line text-xs" />
                             </button>
                         </div>
                     ) : null}
@@ -2460,7 +2189,7 @@ function PolaroidFriendCard({
                         <select
                             value={category}
                             onChange={(e) => onMoveCategory(friend, e.target.value)}
-                            className="text-[11px] text-ink-muted font-medium px-2.5 py-0.5 rounded-full border border-hairline bg-canvas hover:border-theme/45 hover:text-theme outline-none cursor-pointer whitespace-nowrap shrink-0"
+                            className="text-xs text-ink-muted font-medium px-2.5 py-0.5 rounded-full border border-hairline bg-canvas hover:border-theme/45 hover:text-theme outline-none cursor-pointer whitespace-nowrap shrink-0"
                             title="点击直接切换此友链分类"
                         >
                             {categories.map((c) => (
@@ -2468,7 +2197,7 @@ function PolaroidFriendCard({
                             ))}
                         </select>
                     ) : (
-                        <span className="text-[11px] text-ink-muted font-medium px-2.5 py-0.5 rounded-full border border-hairline bg-canvas whitespace-nowrap shrink-0">
+                        <span className="text-xs text-ink-muted font-medium px-2.5 py-0.5 rounded-full border border-hairline bg-canvas whitespace-nowrap shrink-0">
                             {category}
                         </span>
                     )}
@@ -2476,7 +2205,7 @@ function PolaroidFriendCard({
 
                 {isPending ? (
                     <div className="mt-2 flex items-center justify-center gap-1 flex-wrap">
-                        <span className="text-[10px] text-amber-600 font-bold px-1.5 py-0.5 rounded bg-amber-500/10 whitespace-nowrap shrink-0">
+                        <span className="text-xs text-amber-600 font-bold px-1.5 py-0.5 rounded bg-amber-500/10 whitespace-nowrap shrink-0">
                             待审核
                         </span>
                         {profile?.permission ? (
@@ -2484,14 +2213,14 @@ function PolaroidFriendCard({
                                 <button
                                     type="button"
                                     onClick={onApprove}
-                                    className="text-emerald-600 font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-[10px] cursor-pointer whitespace-nowrap shrink-0"
+                                    className="text-emerald-600 font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-xs cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                     通过
                                 </button>
                                 <button
                                     type="button"
                                     onClick={onReject}
-                                    className="text-rose-600 font-bold px-1.5 py-0.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-[10px] cursor-pointer whitespace-nowrap shrink-0"
+                                    className="text-rose-600 font-bold px-1.5 py-0.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-xs cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                     拒绝
                                 </button>
@@ -2513,7 +2242,7 @@ function PolaroidFriendCard({
                         <button
                             type="button"
                             onClick={() => setIsDescExpanded((prev) => !prev)}
-                            className="mt-0.5 text-[11px] text-theme/85 hover:text-theme hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                            className="mt-0.5 text-xs text-theme/85 hover:text-theme hover:underline cursor-pointer whitespace-nowrap shrink-0"
                         >
                             {isDescExpanded ? "收起简介" : "展开全部"}
                         </button>
@@ -2539,10 +2268,10 @@ function PolaroidFriendCard({
                         href={safeHttpUrl(friend.url)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 max-w-full text-[11px] font-mono text-ink-muted/75 hover:text-theme transition"
+                        className="inline-flex items-center gap-1 max-w-full text-xs font-mono text-ink-muted/75 hover:text-theme transition"
                     >
                         <span className="truncate">{cleanHost}</span>
-                        <i className="ri-arrow-right-up-line text-[11px] shrink-0" aria-hidden="true" />
+                        <i className="ri-arrow-right-up-line text-xs shrink-0" aria-hidden="true" />
                     </a>
                 </div>
             </div>
@@ -2670,7 +2399,7 @@ function EditFriendModal({
                 <button
                     type="button"
                     onClick={onClose}
-                    className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer"
+                    className="text-ink-muted hover:text-ink cursor-pointer"
                     aria-label="关闭编辑友链弹窗"
                 >
                     <i className="ri-close-line text-lg" />
@@ -2679,7 +2408,7 @@ function EditFriendModal({
             <form onSubmit={handleSave} className="space-y-4 text-xs font-sans">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label className="block text-neutral-500 mb-1">站点名称</label>
+                        <label className="block text-ink-muted mb-1">站点名称</label>
                         <input
                             type="text"
                             required
@@ -2689,7 +2418,7 @@ function EditFriendModal({
                         />
                     </div>
                     <div>
-                        <label className="block text-neutral-500 mb-1">分类</label>
+                        <label className="block text-ink-muted mb-1">分类</label>
                         <select
                             value={category}
                             onChange={(e) => setCategory(e.target.value)}
@@ -2703,7 +2432,7 @@ function EditFriendModal({
                 </div>
 
                 <div>
-                    <label className="block text-neutral-500 mb-1">站点链接</label>
+                    <label className="block text-ink-muted mb-1">站点链接</label>
                     <input
                         type="url"
                         required
@@ -2714,7 +2443,7 @@ function EditFriendModal({
                 </div>
 
                 <div>
-                    <label className="block text-neutral-500 mb-1">头像链接</label>
+                    <label className="block text-ink-muted mb-1">头像链接</label>
                     <input
                         type="url"
                         required
@@ -2725,7 +2454,7 @@ function EditFriendModal({
                 </div>
 
                 <div>
-                    <label className="block text-neutral-500 mb-1">空间地址或论坛直达 (选填)</label>
+                    <label className="block text-ink-muted mb-1">空间地址或论坛直达 (选填)</label>
                     <input
                         type="text"
                         value={spaceUrl}
@@ -2793,7 +2522,7 @@ function EditFriendModal({
                                     window.addEventListener("focus", onFocusBack);
                                 }
                             }}
-                            className="text-[11px] text-purple-600 dark:text-purple-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer font-medium whitespace-nowrap shrink-0"
+                            className="text-xs text-purple-600 dark:text-purple-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer font-medium whitespace-nowrap shrink-0"
                         >
                             <i className="ri-refresh-line text-xs shrink-0" />
                             <span>自动读取/同步</span>
@@ -2802,7 +2531,7 @@ function EditFriendModal({
 
                     <div className="grid grid-cols-3 gap-2">
                         <div>
-                            <label className="block text-[11px] text-neutral-500 mb-0.5 whitespace-nowrap">等级 (Lv)</label>
+                            <label className="block text-[13px] text-ink-muted mb-0.5 whitespace-nowrap">等级 (Lv)</label>
                             <input
                                 type="number"
                                 value={nsRank}
@@ -2812,7 +2541,7 @@ function EditFriendModal({
                             />
                         </div>
                         <div>
-                            <label className="flex items-center gap-1 text-[11px] text-neutral-500 mb-0.5 whitespace-nowrap">
+                            <label className="flex items-center gap-1 text-[13px] text-ink-muted mb-0.5 whitespace-nowrap">
                                 <i className="ri-copper-coin-line text-amber-500 text-xs shrink-0" />
                                 <span>鸡腿数</span>
                             </label>
@@ -2825,7 +2554,7 @@ function EditFriendModal({
                             />
                         </div>
                         <div>
-                            <label className="flex items-center gap-1 text-[11px] text-neutral-500 mb-0.5 whitespace-nowrap">
+                            <label className="flex items-center gap-1 text-[13px] text-ink-muted mb-0.5 whitespace-nowrap">
                                 <i className="ri-time-line text-sky-500 text-xs shrink-0" />
                                 <span>加入天数</span>
                             </label>
@@ -2842,12 +2571,12 @@ function EditFriendModal({
 
                 <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                        <label className="text-neutral-500">站点简介（支持完整展示）</label>
+                        <label className="text-ink-muted">站点简介（支持完整展示）</label>
                         <button
                             type="button"
                             onClick={handleRefineDesc}
                             disabled={isRefiningDesc}
-                            className="text-[11px] text-theme hover:underline inline-flex items-center gap-0.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                            className="text-xs text-theme hover:underline inline-flex items-center gap-0.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                         >
                             <i className="ri-magic-line text-xs shrink-0" />
                             <span>{isRefiningDesc ? "提炼中..." : "AI 智能精炼"}</span>
@@ -2865,7 +2594,7 @@ function EditFriendModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label className="block text-neutral-500 mb-1">审核状态</label>
+                        <label className="block text-ink-muted mb-1">审核状态</label>
                         <select
                             value={accepted}
                             onChange={(e) => setAccepted(Number(e.target.value))}
@@ -2877,7 +2606,7 @@ function EditFriendModal({
                         </select>
                     </div>
                     <div>
-                        <label className="block text-neutral-500 mb-1">排序序号 (数字越小越靠前，0 为默认)</label>
+                        <label className="block text-ink-muted mb-1">排序序号 (数字越小越靠前，0 为默认)</label>
                         <input
                             type="number"
                             value={sortOrder}
@@ -2982,12 +2711,12 @@ function ManageCategoriesModal({
                     <i className="ri-folder-settings-line text-theme" />
                     <span>星廊分类自定义管理</span>
                 </div>
-                <button type="button" onClick={onClose} className="p-1 rounded text-neutral-400 hover:text-neutral-600 cursor-pointer" aria-label="关闭分类管理弹窗">
+                <button type="button" onClick={onClose} className="p-1 rounded text-ink-muted hover:text-ink cursor-pointer" aria-label="关闭分类管理弹窗">
                     <i className="ri-close-line text-lg" />
                 </button>
             </div>
 
-            <p className="text-[11px] text-neutral-400">
+            <p className="text-xs text-neutral-400">
                 可自由新建、重命名、上下排序或删除分类，配置立即全局生效。
             </p>
 

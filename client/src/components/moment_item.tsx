@@ -267,13 +267,13 @@ export function MomentItem({
           </span>
           <span className="text-hairline select-none shrink-0">·</span>
           <time
-            className="font-mono text-[11px] text-ink-muted whitespace-nowrap shrink-0 tabular-nums"
+            className="font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums"
             title={fullDateTooltip}
           >
             {timeago(moment.createdAt)}
           </time>
           <span
-            className="hidden sm:inline font-mono text-[11px] text-ink-muted/75 whitespace-nowrap shrink-0 tabular-nums"
+            className="hidden sm:inline font-mono text-xs text-ink-muted/75 whitespace-nowrap shrink-0 tabular-nums"
             title={fullDateTooltip}
           >
             {shortDate}
@@ -283,7 +283,7 @@ export function MomentItem({
         <div className="flex items-center gap-2.5 shrink-0 text-ink-muted">
           {imageUrls.length > 0 ? (
             <span
-              className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0"
               title={`包含 ${imageUrls.length} 张图片`}
             >
               <i className="ri-image-line text-xs" />
@@ -292,7 +292,7 @@ export function MomentItem({
           ) : null}
 
           <span
-            className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0"
             title={`${commentCount} 条留言`}
           >
             <i className="ri-chat-3-line text-xs" />
@@ -336,7 +336,7 @@ export function MomentItem({
                 />
               ))}
               {imageUrls.length > 3 ? (
-                <span className="inline-flex h-10 w-8 items-center justify-center rounded-md border border-hairline bg-canvas font-mono text-[11px] text-ink-muted whitespace-nowrap shrink-0">
+                <span className="inline-flex h-10 w-8 items-center justify-center rounded-md border border-hairline bg-canvas font-mono text-xs text-ink-muted whitespace-nowrap shrink-0">
                   +{imageUrls.length - 3}
                 </span>
               ) : null}

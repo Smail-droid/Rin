@@ -535,7 +535,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
     <div className="flex items-center gap-1.5">
       {/* 5-step height stepper + auto-fit lock */}
       <div
-        className="inline-flex items-center rounded-lg border border-hairline bg-canvas/70 p-0.5 text-[11px]"
+        className="inline-flex items-center rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs"
         aria-label="编辑器高度档位"
       >
         <button
@@ -548,7 +548,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
         >
           <i className="ri-subtract-line text-xs" aria-hidden="true" />
         </button>
-        <span className="min-w-[44px] px-1.5 text-center font-mono text-[11px] font-medium text-ink select-none">
+        <span className="min-w-[44px] px-1.5 text-center font-mono text-xs font-medium text-ink select-none">
           {currentHeightLabel}
         </span>
         <button
@@ -578,7 +578,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
 
       {/* 4 canvas width modes (desktop) */}
       <div
-        className="hidden md:inline-flex items-center rounded-lg border border-hairline bg-canvas/70 p-0.5 text-[11px]"
+        className="hidden md:inline-flex items-center rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs"
         aria-label="画布宽度模式"
       >
         {WIDTH_MODES.map((mode) => {
@@ -677,7 +677,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
               <i className="ri-magic-line text-sm" aria-hidden="true" />
               <span className="hidden lg:inline">流水线</span>
               {pipelineStages.length > 0 ? (
-                <span className="font-mono text-[10px] font-semibold">{pipelineStages.length}</span>
+                <span className="font-mono text-xs font-semibold">{pipelineStages.length}</span>
               ) : null}
             </button>
 
@@ -778,7 +778,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                       <i className={`text-xs ${draft ? "ri-draft-line text-amber-500" : "ri-article-line text-emerald-500"}`} aria-hidden="true" />
                       <span>草稿模式</span>
                     </span>
-                    <span className="text-[11px] text-ink-muted">
+                    <span className="text-xs text-ink-muted">
                       {draft ? "仅后台可见" : "正式公开发布"}
                     </span>
                   </div>
@@ -800,7 +800,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                       <i className={`text-xs ${listed ? "ri-eye-line text-theme" : "ri-eye-off-line text-ink-muted"}`} aria-hidden="true" />
                       <span>列表可见</span>
                     </span>
-                    <span className="text-[11px] text-ink-muted">
+                    <span className="text-xs text-ink-muted">
                       {listed ? "展示在文章列表" : "仅直链可访"}
                     </span>
                   </div>
@@ -808,7 +808,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-ink-muted font-mono text-[11px]">发表时间</span>
+                <span className="text-ink-muted font-mono text-xs">发表时间</span>
                 <DateTimeInput value={createdAt} onChange={setCreatedAt} className="w-full max-w-[15rem]" />
               </div>
             </div>
@@ -819,7 +819,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
         {isPipelineExpanded ? (
           <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-surface px-3.5 py-2.5 text-xs ani-show select-none">
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-              <span className="font-mono text-[11px] font-semibold text-ink-muted flex items-center gap-1.5 shrink-0">
+              <span className="font-mono text-xs font-semibold text-ink-muted flex items-center gap-1.5 shrink-0">
                 <i className="ri-magic-line text-theme" aria-hidden="true" />
                 <span>AI 梳理阶段</span>
               </span>
@@ -951,7 +951,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                       scheduleFeedbackReset(() => setCopiedSummary(false), 2000);
                       emitToast("已复制摘要到剪贴板", "success");
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-theme/30 bg-surface px-2.5 py-1 text-[11px] font-medium text-theme hover:bg-theme/10 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-theme/30 bg-surface px-2.5 py-1 text-xs font-medium text-theme hover:bg-theme/10 transition cursor-pointer"
                   >
                     <i className={copiedSummary ? "ri-check-line text-emerald-500" : "ri-file-copy-line"} aria-hidden="true" />
                     <span>{copiedSummary ? "已复制" : "复制摘要"}</span>
@@ -966,7 +966,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                         emitToast("已填入文章简介", "success");
                       }
                     }}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-white transition cursor-pointer ${
                       appliedSummary ? "bg-emerald-600" : "bg-theme hover:bg-theme-hover"
                     }`}
                   >
@@ -997,7 +997,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                     emitToast("已复制正文 Markdown", "success");
                   }
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer"
               >
                 <i className={copiedBody ? "ri-check-line text-emerald-500" : "ri-file-copy-line"} aria-hidden="true" />
                 <span>{copiedBody ? "已复制" : "复制正文"}</span>
@@ -1010,7 +1010,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-hairline">
-            <p className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+            <p className="flex items-center gap-1.5 text-xs text-ink-muted">
               <i className="ri-information-line text-theme" aria-hidden="true" />
               <span>确认应用后将直接写入编辑器，如需撤销可随时按 Ctrl+Z。</span>
             </p>
@@ -1139,21 +1139,21 @@ export function WritingPage({ id: propId }: { id?: number }) {
                             loading="lazy"
                           />
                         </div>
-                        <span className="text-[10px] text-ink-muted truncate w-full mt-1.5 text-center" title={fileName}>
+                        <span className="text-xs text-ink-muted truncate w-full mt-1.5 text-center" title={fileName}>
                           {fileName}
                         </span>
                         <div className="flex items-center gap-1 w-full mt-1.5 pt-1.5 border-t border-hairline">
                           <button
                             type="button"
                             onClick={() => insertImageToContent(file.url, fileName)}
-                            className="flex-1 py-0.5 rounded bg-theme/10 hover:bg-theme text-theme hover:text-white text-[10px] font-medium transition cursor-pointer text-center"
+                            className="flex-1 py-0.5 rounded bg-theme/10 hover:bg-theme text-theme hover:text-white text-xs font-medium transition cursor-pointer text-center"
                           >
                             插图
                           </button>
                           <button
                             type="button"
                             onClick={() => insertFileLinkToContent(file.url, fileName, false)}
-                            className="flex-1 py-0.5 rounded bg-surface border border-hairline hover:border-theme text-ink-muted hover:text-theme text-[10px] font-medium transition cursor-pointer text-center"
+                            className="flex-1 py-0.5 rounded bg-surface border border-hairline hover:border-theme text-ink-muted hover:text-theme text-xs font-medium transition cursor-pointer text-center"
                           >
                             链接
                           </button>
@@ -1182,7 +1182,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                           <p className="text-xs font-medium text-ink truncate" title={fileName}>
                             {fileName}
                           </p>
-                          <p className="text-[10px] text-ink-muted">
+                          <p className="text-xs text-ink-muted">
                             {formatFileSize(file.size)}
                           </p>
                         </div>
@@ -1192,7 +1192,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                         <button
                           type="button"
                           onClick={() => insertFileLinkToContent(file.url, fileName, true)}
-                          className="inline-flex items-center gap-0.5 rounded-md bg-theme px-2 py-1 text-[10px] font-semibold text-white hover:bg-theme-hover transition cursor-pointer"
+                          className="inline-flex items-center gap-0.5 rounded-md bg-theme px-2 py-1 text-xs font-semibold text-white hover:bg-theme-hover transition cursor-pointer"
                         >
                           <i className="ri-download-2-line text-xs" aria-hidden="true" />
                           <span>下载卡片</span>
@@ -1200,7 +1200,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
                         <button
                           type="button"
                           onClick={() => insertFileLinkToContent(file.url, fileName, false)}
-                          className="inline-flex items-center gap-0.5 rounded-md border border-hairline bg-surface px-2 py-1 text-[10px] font-medium text-ink-muted hover:border-theme hover:text-theme transition cursor-pointer"
+                          className="inline-flex items-center gap-0.5 rounded-md border border-hairline bg-surface px-2 py-1 text-xs font-medium text-ink-muted hover:border-theme hover:text-theme transition cursor-pointer"
                         >
                           <i className="ri-link text-xs" aria-hidden="true" />
                           <span>链接</span>

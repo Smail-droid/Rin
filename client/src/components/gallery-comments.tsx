@@ -200,7 +200,7 @@ export function UnifiedCommentComposer({
                 {profile ? (
                   <div className="flex items-center gap-1.5">
                     <span className="font-bold text-xs sm:text-sm t-primary">{profile.name || "博主"}</span>
-                    <span className="px-1.5 py-0.5 rounded-md bg-theme/10 text-theme text-[10px] font-bold">
+                    <span className="px-1.5 py-0.5 rounded-md bg-theme/10 text-theme text-xs font-bold">
                       {profile.permission ? "博主已登录" : "已登录"}
                     </span>
                   </div>
@@ -217,7 +217,7 @@ export function UnifiedCommentComposer({
                     <button
                       type="button"
                       onClick={handleRandomize}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-theme/10 hover:bg-theme/20 text-theme text-[11px] font-semibold transition active:scale-95 select-none cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-theme/10 hover:bg-theme/20 text-theme text-xs font-semibold transition active:scale-95 select-none cursor-pointer"
                       title="换一个二次元昵称与头像"
                     >
                       <i className="ri-shuffle-line text-xs" />
@@ -226,7 +226,7 @@ export function UnifiedCommentComposer({
                   </>
                 )}
               </div>
-              <span className="text-[10px] text-neutral-400 mt-0.5">
+              <span className="text-xs text-neutral-400 mt-0.5">
                 {profile ? "使用当前登录身份直接发言" : "自动生成专属头像 · 免填邮箱与网站"}
               </span>
             </div>
@@ -242,7 +242,7 @@ export function UnifiedCommentComposer({
 
         {/* 宽敞一体化 Markdown 输入框与工具栏 */}
         <div className="flex flex-col rounded-2xl border border-black/10 bg-black/[0.015] dark:border-white/10 dark:bg-white/[0.02] overflow-visible focus-within:border-theme focus-within:ring-2 focus-within:ring-theme/15 transition-all">
-          <div className="relative flex flex-wrap items-center justify-between gap-1 px-2.5 py-1.5 border-b border-black/5 dark:border-white/5 bg-black/[0.02] dark:bg-white/[0.02] text-neutral-500">
+          <div className="relative flex flex-wrap items-center justify-between gap-1 px-2.5 py-1.5 border-b border-black/5 dark:border-white/5 bg-black/[0.02] dark:bg-white/[0.02] text-ink-muted">
             <div className="flex flex-wrap items-center gap-0.5">
               {!compact ? (
                 <button
@@ -297,7 +297,7 @@ export function UnifiedCommentComposer({
               <button
                 type="button"
                 onClick={() => insertFormat("```bash\n", "\n```", "echo 'Hello Gallery'")}
-                className="flex h-7 items-center gap-1 px-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 hover:text-theme transition text-[11px] font-mono"
+                className="flex h-7 items-center gap-1 px-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 hover:text-theme transition text-xs font-mono"
                 title="代码块"
               >
                 <i className="ri-terminal-box-line text-xs" />
@@ -313,7 +313,7 @@ export function UnifiedCommentComposer({
               </button>
             </div>
 
-            <span className="text-[10px] font-mono text-neutral-400 hidden sm:inline-block">
+            <span className="text-xs font-mono text-neutral-400 hidden sm:inline-block">
               Markdown
             </span>
           </div>
@@ -337,7 +337,7 @@ export function UnifiedCommentComposer({
         {/* 底部提交动作栏 */}
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[11px] text-neutral-400 font-mono shrink-0">
+            <span className="text-xs text-neutral-400 font-mono shrink-0">
               {content.length > 0 ? `${content.length} 字符` : "Ctrl+Enter 快捷发送"}
             </span>
             {toastMsg ? (
@@ -398,10 +398,10 @@ export function CommentContentRenderer({ content }: { content: string }) {
                   <span className="h-2 w-2 rounded-full bg-rose-500/80 inline-block" />
                   <span className="h-2 w-2 rounded-full bg-amber-500/80 inline-block" />
                   <span className="h-2 w-2 rounded-full bg-emerald-500/80 inline-block" />
-                  {lang ? <span className="ml-2 text-[10px] uppercase font-bold text-neutral-400">{lang}</span> : null}
+                  {lang ? <span className="ml-2 text-xs uppercase font-bold text-neutral-400">{lang}</span> : null}
                 </div>
               </div>
-              <pre className="p-3 overflow-x-auto text-[11px] leading-relaxed">
+              <pre className="p-3 overflow-x-auto text-xs leading-relaxed">
                 <code>{codeText}</code>
               </pre>
             </div>
@@ -481,12 +481,12 @@ export function UnifiedCommentItem({
             <div className="flex items-center gap-1">
               <span className="font-bold text-xs t-primary truncate max-w-[100px]">{commenterName}</span>
               {comment.user ? (
-                <span className="px-1 py-0.2 rounded bg-theme/10 text-theme text-[9px] font-bold shrink-0">
+                <span className="px-1 py-0.2 rounded bg-theme/10 text-theme text-xs font-bold shrink-0">
                   博主
                 </span>
               ) : null}
             </div>
-            <span className="text-[10px] text-neutral-400 font-mono">
+            <span className="text-xs text-neutral-400 font-mono">
               {timeago(comment.createdAt)}
             </span>
           </div>
@@ -494,16 +494,16 @@ export function UnifiedCommentItem({
 
         <div className={`flex items-center gap-1.5 ${compact ? "" : "ml-auto sm:ml-0 sm:mt-1"}`}>
           {floorNumber !== undefined ? (
-            <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/5 text-neutral-500">
+            <span className="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/5 text-ink-muted">
               {floorNumber}#
             </span>
           ) : null}
           {isPending ? (
-            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold" title="待博主审核通过后公开显示">
+            <span className="text-xs font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold" title="待博主审核通过后公开显示">
               待审核
             </span>
           ) : containsUrl ? (
-            <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold" title="已通过安全校验">
+            <span className="text-xs font-mono px-1 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold" title="已通过安全校验">
               含链接
             </span>
           ) : null}
@@ -516,12 +516,12 @@ export function UnifiedCommentItem({
           <CommentContentRenderer content={comment.content} />
         </div>
 
-        <div className="mt-1.5 pt-1 flex items-center justify-end gap-2 text-[11px] text-neutral-400">
+        <div className="mt-1.5 pt-1 flex items-center justify-end gap-2 text-xs text-neutral-400">
           {canManage && isPending && onApprove ? (
             <button
               type="button"
               onClick={() => void onApprove(comment.id)}
-              className="flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 font-bold text-[10px] transition cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 font-bold text-xs transition cursor-pointer"
               title="审核通过并公开发布此留言"
             >
               <i className="ri-check-double-line text-xs" />
@@ -672,7 +672,7 @@ export function GalleryComments({
         <div className="p-8 rounded-2xl border border-dashed border-black/10 dark:border-white/10 text-center my-4">
           <i className="ri-leaf-line text-2xl text-theme/70 mb-1 block" aria-hidden="true" />
           <p className="text-xs font-bold t-primary">展厅长廊静悄悄的</p>
-          <p className="text-[11px] text-neutral-400 mt-0.5">在下方留言板写下你的灵感或问候吧~</p>
+          <p className="text-xs text-neutral-400 mt-0.5">在下方留言板写下你的灵感或问候吧~</p>
         </div>
       ) : (
         <div className="space-y-2.5 my-4">

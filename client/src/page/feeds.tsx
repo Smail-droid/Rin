@@ -231,12 +231,12 @@ export function AtelierPhotoCard({
                     <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2 sm:gap-3">
                         <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
                             {feed.top === 1 ? (
-                                <span className="whitespace-nowrap shrink-0 rounded border border-theme/25 bg-theme/10 px-1.5 py-0.5 text-[11px] font-medium text-theme">
+                                <span className="whitespace-nowrap shrink-0 rounded border border-theme/25 bg-theme/10 px-1.5 py-0.5 text-xs font-medium text-theme">
                                     {t("article.top.title")}
                                 </span>
                             ) : null}
                             {feed.draft === 1 ? (
-                                <span className="whitespace-nowrap shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                                <span className="whitespace-nowrap shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-xs font-medium text-ink-muted">
                                     {t("draft")}
                                 </span>
                             ) : null}
@@ -367,12 +367,12 @@ export function AtelierPhotoCard({
                     <div className="flex-1 min-w-0 flex flex-col">
                         <div className="flex flex-wrap items-center gap-2 min-w-0">
                             {feed.top === 1 ? (
-                                <span className="whitespace-nowrap shrink-0 rounded border border-theme/25 bg-theme/10 px-1.5 py-0.5 text-[11px] font-medium text-theme">
+                                <span className="whitespace-nowrap shrink-0 rounded border border-theme/25 bg-theme/10 px-1.5 py-0.5 text-xs font-medium text-theme">
                                     {t("article.top.title")}
                                 </span>
                             ) : null}
                             {feed.draft === 1 ? (
-                                <span className="whitespace-nowrap shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                                <span className="whitespace-nowrap shrink-0 rounded border border-hairline bg-canvas px-1.5 py-0.5 text-xs font-medium text-ink-muted">
                                     {t("draft")}
                                 </span>
                             ) : null}
@@ -652,7 +652,7 @@ function StickyNoteItem({
                         onMoveStep?.(type, "prev");
                     }}
                     title="向前移动一个槽位"
-                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-500 hover:text-theme shadow-sm transition hover:scale-110 select-none"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-ink-muted hover:text-theme shadow-sm transition hover:scale-110 select-none"
                 >
                     <i className="ri-arrow-left-s-line text-xs" />
                 </button>
@@ -660,7 +660,7 @@ function StickyNoteItem({
                     title="按住拖放重排次序"
                     draggable
                     onDragStart={onDragStart}
-                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-500 hover:text-theme shadow-sm cursor-grab active:cursor-grabbing transition hover:scale-110 select-none"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-ink-muted hover:text-theme shadow-sm cursor-grab active:cursor-grabbing transition hover:scale-110 select-none"
                 >
                     <i className="ri-drag-move-2-line text-xs" />
                 </div>
@@ -671,7 +671,7 @@ function StickyNoteItem({
                         onMoveStep?.(type, "next");
                     }}
                     title="向后移动一个槽位"
-                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-neutral-500 hover:text-theme shadow-sm transition hover:scale-110 select-none"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 dark:bg-neutral-800/90 text-ink-muted hover:text-theme shadow-sm transition hover:scale-110 select-none"
                 >
                     <i className="ri-arrow-right-s-line text-xs" />
                 </button>
@@ -717,18 +717,18 @@ function StickyNoteItem({
                             <span className="font-bold text-xs text-[rgb(var(--rin-ink-rgb))] group-hover:text-theme transition-colors whitespace-nowrap shrink-0">
                                 {meta.title}
                             </span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-theme/10 text-theme font-medium scale-90 origin-left whitespace-nowrap shrink-0">
+                            <span className="text-xs px-1.5 py-0.5 rounded-md bg-theme/10 text-theme font-medium whitespace-nowrap shrink-0">
                                 {t("notes.badge", { defaultValue: "便签" })}
                             </span>
                         </div>
-                        <span className="truncate text-[rgb(var(--rin-ink-muted-rgb))] text-[11px] mt-0.5">
+                        <span className="truncate text-[rgb(var(--rin-ink-muted-rgb))] text-xs mt-0.5">
                             {meta.desc}
                         </span>
                     </div>
                 </Link>
 
                 <div className="flex items-center gap-2 shrink-0">
-                    <Link href={meta.url} className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-theme hover:underline group-hover:translate-x-0.5 transition-transform whitespace-nowrap shrink-0">
+                    <Link href={meta.url} className="inline-flex items-center gap-0.5 text-xs font-semibold text-theme hover:underline group-hover:translate-x-0.5 transition-transform whitespace-nowrap shrink-0">
                         <span>{t("notes.enter", { defaultValue: "进入" })}</span>
                         <i className="ri-arrow-right-s-line text-xs" />
                     </Link>
@@ -743,7 +743,7 @@ function StickyNoteItem({
                                     onMoveStep?.(type, "prev");
                                 }}
                                 title="向前移动一个槽位"
-                                className="h-6 w-6 rounded-md flex items-center justify-center text-neutral-500 hover:text-theme hover:bg-theme/10 transition cursor-pointer"
+                                className="h-6 w-6 rounded-md flex items-center justify-center text-ink-muted hover:text-theme hover:bg-theme/10 transition cursor-pointer"
                             >
                                 <i className="ri-arrow-left-s-line text-xs" />
                             </button>
@@ -751,7 +751,7 @@ function StickyNoteItem({
                                 title="按住拖放重排次序"
                                 draggable
                                 onDragStart={onDragStart}
-                                className="h-6 w-6 rounded-md flex items-center justify-center text-neutral-500 hover:text-theme hover:bg-theme/10 cursor-grab active:cursor-grabbing transition cursor-pointer select-none"
+                                className="h-6 w-6 rounded-md flex items-center justify-center text-ink-muted hover:text-theme hover:bg-theme/10 cursor-grab active:cursor-grabbing transition cursor-pointer select-none"
                             >
                                 <i className="ri-drag-move-2-line text-xs" />
                             </div>
@@ -763,7 +763,7 @@ function StickyNoteItem({
                                     onMoveStep?.(type, "next");
                                 }}
                                 title="向后移动一个槽位"
-                                className="h-6 w-6 rounded-md flex items-center justify-center text-neutral-500 hover:text-theme hover:bg-theme/10 transition cursor-pointer"
+                                className="h-6 w-6 rounded-md flex items-center justify-center text-ink-muted hover:text-theme hover:bg-theme/10 transition cursor-pointer"
                             >
                                 <i className="ri-arrow-right-s-line text-xs" />
                             </button>
@@ -893,7 +893,7 @@ function StickyNoteItem({
                         <p className={`font-bold text-xs truncate max-w-[96px] ${hasBg ? "text-white" : "t-primary"}`}>
                             {spec.title}
                         </p>
-                        <span className={`text-[10px] mt-0.5 font-medium ${hasBg ? "text-white/80" : "text-theme"}`}>
+                        <span className={`text-xs mt-0.5 font-medium ${hasBg ? "text-white/80" : "text-theme"}`}>
                             {spec.cta} &rarr;
                         </span>
                     </div>
@@ -938,7 +938,7 @@ function StickyNoteItem({
                                     {spec.title}
                                 </span>
                                 {spec.shortSub && (
-                                    <span className={`text-[10px] truncate ${hasBg ? "text-white/70" : "text-[rgb(var(--rin-ink-muted-rgb))]"}`}>
+                                    <span className={`text-xs truncate ${hasBg ? "text-white/70" : "text-[rgb(var(--rin-ink-muted-rgb))]"}`}>
                                         {spec.shortSub}
                                     </span>
                                 )}
@@ -981,7 +981,7 @@ function StickyNoteItem({
                             </span>
                             <p className="font-bold text-sm truncate">{spec.title}</p>
                         </div>
-                        <p className="text-[11px] text-white/80 mt-0.5 line-clamp-2 leading-snug">{spec.desc}</p>
+                        <p className="text-xs text-white/80 mt-0.5 line-clamp-2 leading-snug">{spec.desc}</p>
                         {type === "search" ? (
                             <form
                                 onSubmit={(e) => {
@@ -998,11 +998,11 @@ function StickyNoteItem({
                                     value={searchKeyword}
                                     onChange={(e) => setSearchKeyword(e.target.value)}
                                     placeholder="输入关键词按回车..."
-                                    className="w-full rounded-lg border border-white/25 bg-black/45 px-2.5 py-1 text-[11px] text-white placeholder-white/60 backdrop-blur-sm focus:outline-none focus:border-white"
+                                    className="w-full rounded-lg border border-white/25 bg-black/45 px-2.5 py-1 text-[13px] text-white placeholder-white/60 backdrop-blur-sm focus:outline-none focus:border-white"
                                 />
                                 <button
                                     type="submit"
-                                    className="shrink-0 rounded-lg bg-theme px-2.5 py-1 text-[11px] font-bold text-white"
+                                    className="shrink-0 rounded-lg bg-theme px-2.5 py-1 text-xs font-bold text-white"
                                 >
                                     搜
                                 </button>
@@ -1033,7 +1033,7 @@ function StickyNoteItem({
                     </span>
                     <p className="font-bold text-sm text-[rgb(var(--rin-ink-rgb))] truncate">{spec.title}</p>
                 </div>
-                <p className="text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] leading-relaxed line-clamp-2">
+                <p className="text-xs text-[rgb(var(--rin-ink-muted-rgb))] leading-relaxed line-clamp-2">
                     {spec.desc}
                 </p>
 
@@ -1057,13 +1057,13 @@ function StickyNoteItem({
                         />
                         <button
                             type="submit"
-                            className="shrink-0 rounded-lg bg-theme px-3 py-1.5 text-[11px] font-bold text-white hover:bg-theme-hover transition"
+                            className="shrink-0 rounded-lg bg-theme px-3 py-1.5 text-xs font-bold text-white hover:bg-theme-hover transition"
                         >
                             搜索
                         </button>
                     </form>
                 ) : (
-                    <div className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-theme group-hover:underline">
+                    <div className="mt-2 flex items-center gap-1 text-xs font-semibold text-theme group-hover:underline">
                         <span>{spec.cta} &rarr;</span>
                     </div>
                 )}
@@ -1137,7 +1137,7 @@ function NextDeckFlipCard({
                     <span className="truncate text-[rgb(var(--rin-ink-muted-rgb))]">{deckDesc}</span>
                 </Link>
                 <div className="flex items-center gap-2 shrink-0">
-                    <Link href={deckUrl} className="text-[11px] font-medium text-theme hover:underline whitespace-nowrap shrink-0">
+                    <Link href={deckUrl} className="text-xs font-medium text-theme hover:underline whitespace-nowrap shrink-0">
                         浏览 &rarr;
                     </Link>
                     {canManage ? (
@@ -1246,7 +1246,7 @@ function NextDeckFlipCard({
                     <p className={`font-bold text-sm ${deckHasBg ? "text-white" : "t-primary"}`}>
                         {isDragging ? "松开即刻上传至 R2" : "图库相册"}
                     </p>
-                    <p className={`text-[11px] mt-0.5 line-clamp-2 ${deckHasBg ? "text-white/80" : "text-neutral-500 dark:text-neutral-400"}`}>
+                    <p className={`text-xs mt-0.5 line-clamp-2 ${deckHasBg ? "text-white/80" : "text-neutral-500 dark:text-neutral-400"}`}>
                         {canManage ? "拖入图片极速上传至 R2" : deckDesc}
                     </p>
 
@@ -1256,7 +1256,7 @@ function NextDeckFlipCard({
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={uploading}
-                                className="inline-flex items-center justify-center gap-1 rounded-xl bg-theme px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-theme-hover active:scale-95 disabled:opacity-50 whitespace-nowrap shrink-0"
+                                className="inline-flex items-center justify-center gap-1 rounded-xl bg-theme px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-theme-hover active:scale-95 disabled:opacity-50 whitespace-nowrap shrink-0"
                             >
                                 <i className={uploading ? "ri-loader-4-line animate-spin" : "ri-upload-cloud-2-line"} />
                                 <span>{uploading ? "上传中" : "传图"}</span>
@@ -1265,7 +1265,7 @@ function NextDeckFlipCard({
 
                         <Link
                             href={deckUrl}
-                            className={`inline-flex items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition active:scale-95 whitespace-nowrap shrink-0 ${
+                            className={`inline-flex items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition active:scale-95 whitespace-nowrap shrink-0 ${
                                 deckHasBg
                                     ? "bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm"
                                     : "bg-black/5 hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15 t-primary"
@@ -2454,14 +2454,14 @@ export function FeedsPage() {
                         <div className="flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
                             <div>
                                 <h3 className="text-sm font-bold t-primary">快捷更换文章封面</h3>
-                                <p className="text-[11px] text-neutral-400 truncate max-w-xs mt-0.5">
+                                <p className="text-xs text-neutral-400 truncate max-w-xs mt-0.5">
                                     #{editingCoverFeed.id} {editingCoverFeed.title || "无标题文章"}
                                 </p>
                             </div>
                             <button
                                 onClick={() => setEditingCoverFeed(null)}
                                 disabled={isUploadingFeedCover}
-                                className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                                className="p-1 rounded-md text-ink-muted hover:text-ink"
                             >
                                 <i className="ri-close-line text-lg" />
                             </button>
@@ -2490,7 +2490,7 @@ export function FeedsPage() {
 
                         {/* 图片链接输入与来源选择 */}
                         <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
+                            <label className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">
                                 封面图片地址 (URL)
                             </label>
                             <div className="flex flex-wrap sm:flex-nowrap gap-2">
@@ -2538,7 +2538,7 @@ export function FeedsPage() {
                                 type="button"
                                 onClick={() => setEditingCoverFeed(null)}
                                 disabled={isUploadingFeedCover}
-                                className="px-3.5 py-1.5 rounded-xl text-neutral-500 hover:bg-black/5 font-semibold"
+                                className="px-3.5 py-1.5 rounded-xl text-ink-muted hover:bg-black/5 font-semibold"
                             >
                                 取消
                             </button>
@@ -2571,13 +2571,13 @@ export function FeedsPage() {
                                 </span>
                                 <div>
                                     <h3 className="text-sm font-bold t-primary">便签专属排版与内容设置 · {noteTitle}</h3>
-                                    <p className="text-[11px] text-neutral-400">在前台就地修改便签的文案、形态、背景与跳转链接</p>
+                                    <p className="text-xs text-neutral-400">在前台就地修改便签的文案、形态、背景与跳转链接</p>
                                 </div>
                             </div>
                             <button
                                 onClick={() => setEditingNoteType(null)}
                                 disabled={isSavingNote}
-                                className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                                className="p-1 rounded-md text-ink-muted hover:text-ink"
                             >
                                 <i className="ri-close-line text-lg" />
                             </button>
@@ -2587,7 +2587,7 @@ export function FeedsPage() {
                         <div className="p-3 rounded-xl border border-black/5 dark:border-white/5 bg-black/[0.015] dark:bg-white/[0.02] flex items-center justify-between">
                             <div>
                                 <span className="font-bold text-xs t-primary block">在画廊首页展示此便签</span>
-                                <span className="text-[11px] text-neutral-400">开启后此便签将在首页首屏相纸流中呈现</span>
+                                <span className="text-xs text-neutral-400">开启后此便签将在首页首屏相纸流中呈现</span>
                             </div>
                             <button
                                 type="button"
@@ -2607,7 +2607,7 @@ export function FeedsPage() {
                         {/* 视觉形态选择 (除 deck 外均可三段切换) */}
                         {editingNoteType !== "deck" && (
                             <div className="space-y-1.5">
-                                <label className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
+                                <label className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">
                                     便签视觉形态
                                 </label>
                                 <div className="grid grid-cols-3 gap-2">
@@ -2628,7 +2628,7 @@ export function FeedsPage() {
                                         >
                                             <i className={`${v.icon} text-base mb-0.5`} />
                                             <span className="text-xs">{v.label}</span>
-                                            <span className="text-[9px] text-neutral-400 scale-90">{v.desc}</span>
+                                            <span className="text-xs text-neutral-400">{v.desc}</span>
                                         </button>
                                     ))}
                                 </div>
@@ -2639,7 +2639,7 @@ export function FeedsPage() {
                         <div className="p-3 rounded-xl border border-black/5 dark:border-white/5 bg-black/[0.015] dark:bg-white/[0.02] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
                             <div className="min-w-0">
                                 <span className="font-bold text-xs t-primary block">在画廊相纸流中的槽位次序</span>
-                                <span className="text-[11px] text-neutral-400 block truncate">
+                                <span className="text-xs text-neutral-400 block truncate">
                                     {(() => {
                                         const targetKey = editingNoteType === "deck" ? "deck" : `note:${editingNoteType}`;
                                         const allKeys = interleavedItems.map(getItemKey);
@@ -2681,9 +2681,9 @@ export function FeedsPage() {
 
                         {/* 一键直接与任意指定文章互换位置 */}
                         <div className="p-3 rounded-xl border border-black/5 dark:border-white/5 bg-black/[0.015] dark:bg-white/[0.02] space-y-1.5">
-                            <label className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300 flex items-center justify-between">
+                            <label className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300 flex items-center justify-between">
                                 <span>一键与指定文章对调位置</span>
-                                <span className="text-[10px] text-neutral-400">彻底告别单步微移</span>
+                                <span className="text-xs text-neutral-400">彻底告别单步微移</span>
                             </label>
                             <select
                                 onChange={(e) => {
@@ -2721,10 +2721,10 @@ export function FeedsPage() {
 
                         {/* 矢量图标定制（杜绝粗糙 Emoji，采用微光线性质感） */}
                         <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300 flex items-center justify-between">
+                            <label className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300 flex items-center justify-between">
                                 <span>便签专属矢量图标（杜绝 Emoji，纯粹微光线性质感）</span>
                                 {noteIcon && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] text-theme font-mono">
+                                    <span className="inline-flex items-center gap-1 text-xs text-theme font-mono">
                                         <VectorIcon name={noteIcon} />
                                         <span>{noteIcon}</span>
                                     </span>
@@ -2771,7 +2771,7 @@ export function FeedsPage() {
 
                         {/* 描述文案 */}
                         <div className="space-y-1">
-                            <label className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
+                            <label className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">
                                 情绪寄语 / 描述文案
                             </label>
                             <textarea
@@ -2785,7 +2785,7 @@ export function FeedsPage() {
 
                         {/* 背景图片 */}
                         <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
+                            <label className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">
                                 专属背景图片 (支持R2相册/本地上传/URL)
                             </label>
                             <div className="flex flex-wrap sm:flex-nowrap gap-2">
@@ -2832,7 +2832,7 @@ export function FeedsPage() {
                                     <button
                                         type="button"
                                         onClick={() => setNoteBg("")}
-                                        className="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/60 text-white text-[10px] hover:bg-black/80 transition"
+                                        className="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/60 text-white text-xs hover:bg-black/80 transition"
                                     >
                                         清空背景
                                     </button>
@@ -2842,7 +2842,7 @@ export function FeedsPage() {
 
                         {/* 封面图文字显隐策略（遵循《美化章程》第三章：避免文字常驻遮挡封面图） */}
                         <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
+                            <label className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">
                                 封面图文字显示方式（设置背景图时生效）
                             </label>
                             <div className="grid grid-cols-3 gap-2">
@@ -2862,7 +2862,7 @@ export function FeedsPage() {
                                         }`}
                                     >
                                         <span className="text-xs">{opt.label}</span>
-                                        <span className="text-[10px] opacity-75">{opt.desc}</span>
+                                        <span className="text-xs opacity-75">{opt.desc}</span>
                                     </button>
                                 ))}
                             </div>
@@ -2870,7 +2870,7 @@ export function FeedsPage() {
 
                         {/* 跳转目标链接 */}
                         <div className="space-y-1">
-                            <label className="text-[11px] font-bold text-neutral-600 dark:text-neutral-300">
+                            <label className="text-[13px] font-bold text-neutral-600 dark:text-neutral-300">
                                 点击跳转目标链接 (URL)
                             </label>
                             <input
@@ -2887,7 +2887,7 @@ export function FeedsPage() {
                                 type="button"
                                 onClick={() => setEditingNoteType(null)}
                                 disabled={isSavingNote}
-                                className="px-3.5 py-1.5 rounded-xl text-neutral-500 hover:bg-black/5 font-semibold"
+                                className="px-3.5 py-1.5 rounded-xl text-ink-muted hover:bg-black/5 font-semibold"
                             >
                                 取消
                             </button>
@@ -2920,7 +2920,7 @@ export function FeedsPage() {
                                 </span>
                                 <div className="min-w-0">
                                     <h3 className="text-xs sm:text-sm font-bold t-primary truncate">画廊首页推荐标签管理 (Dense DataGrid)</h3>
-                                    <p className="text-[10px] sm:text-[11px] text-neutral-400 truncate hidden sm:block">支持输入数字直接跳位排序、展示上限与色彩方案联动</p>
+                                    <p className="text-xs text-neutral-400 truncate hidden sm:block">支持输入数字直接跳位排序、展示上限与色彩方案联动</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
@@ -2933,7 +2933,7 @@ export function FeedsPage() {
                                 </button>
                                 <button
                                     onClick={() => setIsTagSettingsOpen(false)}
-                                    className="h-7 w-7 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-black/5 transition flex items-center justify-center cursor-pointer"
+                                    className="h-7 w-7 rounded-lg text-ink-muted hover:text-ink hover:bg-black/5 transition flex items-center justify-center cursor-pointer"
                                     title="关闭"
                                 >
                                     <i className="ri-close-line text-lg font-bold" />
@@ -2947,7 +2947,7 @@ export function FeedsPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-black/5 dark:border-white/5">
                                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                                     <span className="font-bold text-xs t-primary whitespace-nowrap">首页标签前台总开关</span>
-                                    <span className="text-[11px] text-neutral-400">关闭后访客端与前台 100% 完全隐藏</span>
+                                    <span className="text-xs text-neutral-400">关闭后访客端与前台 100% 完全隐藏</span>
                                 </div>
                                 <button
                                     type="button"
@@ -2972,7 +2972,7 @@ export function FeedsPage() {
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div>
                                     <span className="font-bold text-xs t-primary">首页展示数量上限</span>
-                                    <span className="text-[11px] text-neutral-400 block sm:inline sm:ml-2">
+                                    <span className="text-xs text-neutral-400 block sm:inline sm:ml-2">
                                         控制画廊首页前台最多推荐呈现的标签个数 (当前可用总数: {orderedTagObjects.length} 个)
                                     </span>
                                 </div>
@@ -3010,7 +3010,7 @@ export function FeedsPage() {
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-black/5 dark:border-white/5">
                                 <div>
                                     <span className="font-bold text-xs t-primary">色彩方案预设</span>
-                                    <span className="text-[11px] text-neutral-400 block sm:inline sm:ml-2">前台标签卡片飘逸色彩搭配风格</span>
+                                    <span className="text-xs text-neutral-400 block sm:inline sm:ml-2">前台标签卡片飘逸色彩搭配风格</span>
                                 </div>
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                     {[
@@ -3081,7 +3081,7 @@ export function FeedsPage() {
                         <div className="overflow-x-auto rounded-xl border border-black/10 dark:border-white/10 bg-w flex-1 min-h-[140px] sm:min-h-[220px] overflow-y-auto scrollbar-thin">
                             <table className="w-full text-left text-xs border-collapse min-w-full sm:min-w-[480px]">
                                 <thead>
-                                    <tr className="border-b border-black/5 bg-black/[0.02] dark:border-white/5 dark:bg-white/[0.02] select-none text-neutral-500 dark:text-neutral-400 font-mono text-[11px] sm:text-xs sticky top-0 bg-white dark:bg-neutral-900 z-10">
+                                    <tr className="border-b border-black/5 bg-black/[0.02] dark:border-white/5 dark:bg-white/[0.02] select-none text-neutral-500 dark:text-neutral-400 font-mono text-xs sticky top-0 bg-white dark:bg-neutral-900 z-10">
                                         <th className="py-2 px-1 sm:px-3 w-12 sm:w-24 text-center whitespace-nowrap">序号</th>
                                         <th className="py-2 px-2 sm:px-3 whitespace-nowrap">标签预览与别名</th>
                                         <th className="py-2 px-1 sm:px-3 w-14 sm:w-24 text-center whitespace-nowrap">首页展示</th>
@@ -3185,7 +3185,7 @@ export function FeedsPage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setEditingTagAliasId(null)}
-                                                                className="px-2 py-1 rounded-lg text-neutral-400 hover:text-neutral-600 text-xs"
+                                                                className="px-2 py-1 rounded-lg text-ink-muted hover:text-ink text-xs"
                                                             >
                                                                 取消
                                                             </button>
@@ -3215,7 +3215,7 @@ export function FeedsPage() {
                                                                 <i className="ri-edit-2-line text-xs" />
                                                             </button>
                                                             {currentAlias && (
-                                                                <span className="text-[10px] text-neutral-400 font-mono hidden sm:inline">(原: #{t.name})</span>
+                                                                <span className="text-xs text-neutral-400 font-mono hidden sm:inline">(原: #{t.name})</span>
                                                             )}
                                                         </div>
                                                     )}

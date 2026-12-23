@@ -5,6 +5,7 @@ import { defaultClientConfig } from "../state/config";
 import {
   applyCustomPalettes,
   applyGalleryTiltDegree,
+  applyNavigationZoneColors,
   applyPartitionSkin,
   applyThemeColor,
   applyThemeCustomCursor,
@@ -14,6 +15,7 @@ import {
   applyThemeTitleEffect,
   applyThemeTitleFont,
   applyThemeWallpaper,
+  parseNavigationZoneColors,
 } from "../utils/theme-color";
 import { readBootstrappedClientConfig } from "./bootstrap-config";
 import { client } from "./runtime";
@@ -38,6 +40,9 @@ type AppliedDomSnapshot = {
   customPalettes?: string;
   customPalettesEnabled?: boolean;
   partitionSkin?: string;
+  navColorPreset?: string;
+  navColorCustomEnabled?: boolean;
+  navColorCustomTokens?: string;
 };
 
 /** 增量脏检查应用 DOM/CSS 副作用，避免改一个颜色时重刷全站字体/字号/壁纸引发整页重排 */
@@ -74,6 +79,35 @@ function applyDomConfigIncremental(nextConfig: Record<string, unknown>, prev: Ap
   if (partitionSkinRaw !== prev.partitionSkin) {
     prev.partitionSkin = partitionSkinRaw;
     applyPartitionSkin(partitionSkinRaw);
+  }
+
+  const navColorPreset =
+    typeof nextConfig["theme.nav_color_preset"] === "string"
+      ? nextConfig["theme.nav_color_preset"]
+      : "macos_prism";
+  const navColorCustomEnabled =
+    nextConfig["theme.nav_color_custom_enabled"] === true ||
+    nextConfig["theme.nav_color_custom_enabled"] === "true";
+  const navColorCustomTokensRaw =
+    typeof nextConfig["theme.nav_color_custom_tokens"] === "string"
+      ? nextConfig["theme.nav_color_custom_tokens"]
+      : nextConfig["theme.nav_color_custom_tokens"]
+      ? JSON.stringify(nextConfig["theme.nav_color_custom_tokens"])
+      : "";
+
+  if (
+    navColorPreset !== prev.navColorPreset ||
+    navColorCustomEnabled !== prev.navColorCustomEnabled ||
+    navColorCustomTokensRaw !== prev.navColorCustomTokens
+  ) {
+    prev.navColorPreset = navColorPreset;
+    prev.navColorCustomEnabled = navColorCustomEnabled;
+    prev.navColorCustomTokens = navColorCustomTokensRaw;
+    applyNavigationZoneColors({
+      enabled: navColorCustomEnabled,
+      presetId: navColorPreset,
+      customTokens: parseNavigationZoneColors(navColorCustomTokensRaw),
+    });
   }
 
   if (color !== prev.color || secondary !== prev.secondary || preset !== prev.preset) {

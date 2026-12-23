@@ -170,7 +170,7 @@ export function AdminLayout({
                 <div className="text-[13px] font-bold text-[rgb(var(--rin-ink-rgb))] truncate leading-tight group-hover:text-theme transition-colors">
                   {siteConfig.name || "画廊随想"}
                 </div>
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))] leading-tight mt-0.5">
+                <div className="text-xs font-mono uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))] leading-tight mt-0.5">
                   Studio Desk
                 </div>
               </div>
@@ -181,7 +181,7 @@ export function AdminLayout({
           <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-none">
             {groupedNav.map((section) => (
               <div key={section.group} className="space-y-1">
-                <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--rin-ink-muted-rgb))]">
+                <div className="px-2.5 pb-1 text-xs font-semibold uppercase tracking-[0.14em] text-[rgb(var(--rin-ink-muted-rgb))]">
                   {section.label}
                 </div>
                 {section.items.map((item) => {
@@ -283,7 +283,7 @@ export function AdminLayout({
             </button>
 
             <div className="flex items-center gap-2 text-xs min-w-0">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))] hidden sm:inline">
+              <span className="font-mono text-xs uppercase tracking-wider text-[rgb(var(--rin-ink-muted-rgb))] hidden sm:inline">
                 工作台
               </span>
               <span className="text-[rgb(var(--rin-ink-muted-rgb))] opacity-50 hidden sm:inline">
@@ -291,7 +291,7 @@ export function AdminLayout({
               </span>
               <span className="font-semibold text-[rgb(var(--rin-ink-rgb))] truncate">{title}</span>
               {description ? (
-                <span className="hidden xl:inline text-[11px] text-[rgb(var(--rin-ink-muted-rgb))] truncate max-w-md border-l border-[rgb(var(--rin-hairline-rgb))] pl-2.5 ml-0.5">
+                <span className="hidden xl:inline text-xs text-[rgb(var(--rin-ink-muted-rgb))] truncate max-w-md border-l border-[rgb(var(--rin-hairline-rgb))] pl-2.5 ml-0.5">
                   {description}
                 </span>
               ) : null}
@@ -332,7 +332,7 @@ export function AdminLayout({
                 {/* 浮动检索面板（桌面/移动端通用，回车即直达） */}
                 <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-elevated-rgb)/0.96)] backdrop-blur-xl p-1.5 shadow-xl z-50 ani-show max-h-72 overflow-y-auto">
                   {filteredNavItems.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-[11px] text-[rgb(var(--rin-ink-muted-rgb))]">
+                    <div className="px-3 py-4 text-center text-xs text-[rgb(var(--rin-ink-muted-rgb))]">
                       未匹配到后台菜单
                     </div>
                   ) : (
@@ -350,7 +350,7 @@ export function AdminLayout({
                           <i className={`${item.icon} text-sm text-theme`} />
                           <span className="font-semibold truncate">{item.label}</span>
                         </span>
-                        <span className="text-[10px] font-mono text-[rgb(var(--rin-ink-muted-rgb))] shrink-0">
+                        <span className="text-xs font-mono text-[rgb(var(--rin-ink-muted-rgb))] shrink-0">
                           {NAV_GROUP_LABELS[item.group || "content"]}
                         </span>
                       </Link>
@@ -369,7 +369,7 @@ export function AdminLayout({
                 title="搜索后台功能 (Ctrl+K)"
               >
                 <i className="ri-search-line text-xs" />
-                <span className="hidden sm:inline font-mono text-[10px]">Ctrl+K</span>
+                <span className="hidden sm:inline font-mono text-xs">Ctrl+K</span>
               </button>
             )}
 

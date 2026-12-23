@@ -9,16 +9,27 @@ import { buildLoginPath, HIDDEN_LOGIN_REDIRECT } from "../utils/auth-redirect";
 import { safeHttpUrl } from "../utils/url";
 
 const ALLOWED_FOOTER_TAGS = new Set(["A", "SPAN", "P", "BR", "SMALL", "STRONG", "EM", "DIV", "B", "I"]);
+const SAFE_CLASS_TOKEN_RE = /^[a-zA-Z0-9_:\-/[\].%]+$/;
+const DOM_ELEMENT_NODE = 1;
+const DOM_TEXT_NODE = 3;
 
-function sanitizeFooterFragment(html: string): DocumentFragment {
+function sanitizeClassAttr(rawClass: string): string {
+    return rawClass
+        .split(/\s+/)
+        .map((token) => token.trim())
+        .filter((token) => token.length > 0 && SAFE_CLASS_TOKEN_RE.test(token))
+        .join(" ");
+}
+
+export function sanitizeFooterFragment(html: string): DocumentFragment {
     const template = document.createElement('template');
     template.innerHTML = html;
 
     const cleanNode = (node: Node): Node | null => {
-        if (node.nodeType === Node.TEXT_NODE) {
+        if (node.nodeType === DOM_TEXT_NODE) {
             return document.createTextNode(node.textContent || "");
         }
-        if (node.nodeType !== Node.ELEMENT_NODE) {
+        if (node.nodeType !== DOM_ELEMENT_NODE) {
             return null;
         }
         const el = node as HTMLElement;
@@ -45,7 +56,10 @@ function sanitizeFooterFragment(html: string): DocumentFragment {
         }
         const cls = el.getAttribute("class");
         if (cls) {
-            safeEl.setAttribute("class", cls);
+            const safeCls = sanitizeClassAttr(cls);
+            if (safeCls) {
+                safeEl.setAttribute("class", safeCls);
+            }
         }
         el.childNodes.forEach((child) => {
             const cleaned = cleanNode(child);

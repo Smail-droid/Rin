@@ -61,7 +61,7 @@ export function AdminOpenListPage() {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-base font-bold t-primary">OpenList 边缘存储资源目录挂载</h2>
-              <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+              <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-full ${
                 workerUrl ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-neutral-500/10 text-neutral-400"
               }`}>
                 {workerUrl ? "已绑定 Worker" : "未挂载"}
@@ -126,7 +126,7 @@ export function AdminOpenListPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-theme">
+            <label className="text-[13px] font-bold uppercase tracking-wider text-theme">
               OpenList Worker 部署端点 (URL)
             </label>
             <input
@@ -136,13 +136,13 @@ export function AdminOpenListPage() {
               placeholder="https://your-openlist.workers.dev"
               className="w-full rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.03] px-3.5 py-2.5 text-xs font-mono t-primary outline-none focus:border-theme focus:ring-1 focus:ring-theme/30 transition select-text"
             />
-            <span className="text-[10px] text-neutral-400 block">
+            <span className="text-xs text-neutral-400 block">
               填写在 Cloudflare Workers 上独立部署的 OpenList 路由完整访问地址
             </span>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-theme">
+            <label className="text-[13px] font-bold uppercase tracking-wider text-theme">
               前台顶栏导航显示名称
             </label>
             <input
@@ -152,7 +152,7 @@ export function AdminOpenListPage() {
               placeholder="资源列表 / 资源仓库 / 知识库"
               className="w-full rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.03] px-3.5 py-2.5 text-xs t-primary outline-none focus:border-theme focus:ring-1 focus:ring-theme/30 transition select-text"
             />
-            <span className="text-[10px] text-neutral-400 block">
+            <span className="text-xs text-neutral-400 block">
               在前台顶栏导航显示的汉字名称（如：资源、网盘、文件库等）
             </span>
           </div>
@@ -162,7 +162,7 @@ export function AdminOpenListPage() {
         <div className="p-3.5 rounded-xl border border-black/5 bg-black/[0.015] dark:border-white/5 dark:bg-white/[0.02] flex items-center justify-between gap-4">
           <div>
             <span className="text-xs font-bold t-primary block">在前台顶栏导航挂载入口</span>
-            <span className="text-[11px] text-neutral-400 block mt-0.5">
+            <span className="text-xs text-neutral-400 block mt-0.5">
               开启后，全站顶部导航将自动增加该链接入口，读者点击可无缝浏览并下载外链资源
             </span>
           </div>
@@ -202,15 +202,15 @@ export function AdminOpenListPage() {
                   <i className="ri-book-2-line text-theme" />
                   <span>OpenList 官方全功能文档</span>
                 </div>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-black/5 dark:bg-white/5 text-neutral-400">
+                <span className="text-xs font-mono px-1.5 py-0.2 rounded bg-black/5 dark:bg-white/5 text-neutral-400">
                   DOCS
                 </span>
               </div>
-              <p className="text-[11px] text-neutral-400 leading-relaxed">
+              <p className="text-xs text-neutral-400 leading-relaxed">
                 查阅 OpenList 网盘系统架构、多驱动存储接入指南、账号权限控制及高级设置手册。
               </p>
             </div>
-            <div className="mt-3 flex items-center gap-1 text-[11px] text-theme font-semibold">
+            <div className="mt-3 flex items-center gap-1 text-xs text-theme font-semibold">
               <span>https://doc.oplist.org</span>
               <i className="ri-arrow-right-up-line text-xs" />
             </div>
@@ -228,15 +228,15 @@ export function AdminOpenListPage() {
                   <i className="ri-cloud-line text-amber-500" />
                   <span>Deploy to Cloudflare Workers 分离式指南</span>
                 </div>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                <span className="text-xs font-mono px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">
                   SERVERLESS
                 </span>
               </div>
-              <p className="text-[11px] text-neutral-400 leading-relaxed">
+              <p className="text-xs text-neutral-400 leading-relaxed">
                 学习如何将 OpenList 作为独立 Serverless Worker 部署在 Cloudflare 边缘端并绑定 KV/D1 与 Google Drive。
               </p>
             </div>
-            <div className="mt-3 flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
+            <div className="mt-3 flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 font-semibold">
               <span>查看 CF Worker 分离部署指南</span>
               <i className="ri-arrow-right-up-line text-xs" />
             </div>

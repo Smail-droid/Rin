@@ -191,7 +191,7 @@ export function AlbumWallView({
             </button>
           </div>
 
-          <span className="font-mono text-[11px] text-ink-muted">
+          <span className="font-mono text-xs text-ink-muted">
             {filteredGroups.length} {groupBy === "album" ? "张专辑" : "位歌手"} · {tracks.length} 首曲目
           </span>
         </div>
@@ -240,7 +240,7 @@ export function AlbumWallView({
                 )}
               </div>
               <div className="min-w-0 space-y-1">
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-theme">
+                <span className="inline-flex items-center gap-1 text-xs font-mono uppercase tracking-wider text-theme">
                   <i className={groupBy === "album" ? "ri-album-line" : "ri-user-voice-line"} aria-hidden="true" />
                   <span>{groupBy === "album" ? "专辑曲目" : "歌手作品集"}</span>
                 </span>
@@ -294,7 +294,7 @@ export function AlbumWallView({
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span
-                      className={`w-5 text-center font-mono text-[11px] tabular-nums shrink-0 ${
+                      className={`w-5 text-center font-mono text-xs tabular-nums shrink-0 ${
                         isTrackCurrent ? "text-theme font-semibold" : "text-ink-muted"
                       }`}
                     >
@@ -325,7 +325,7 @@ export function AlbumWallView({
                       <div className={`font-medium truncate ${isTrackCurrent ? "text-theme" : "text-ink"}`}>
                         {track.name}
                       </div>
-                      <div className="text-[11px] text-ink-muted truncate">
+                      <div className="text-xs text-ink-muted truncate">
                         {resolveTrackArtist(track)}
                         {groupBy === "artist" ? ` · ${resolveTrackAlbumTitle(track)}` : ""}
                       </div>
@@ -334,11 +334,11 @@ export function AlbumWallView({
 
                   <div className="flex items-center gap-2 shrink-0">
                     {durationText ? (
-                      <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                      <span className="font-mono text-xs text-ink-muted tabular-nums">
                         {durationText}
                       </span>
                     ) : null}
-                    <span className="rounded-md border border-hairline bg-canvas/70 px-2 py-0.5 font-mono text-[10px] text-ink-muted">
+                    <span className="rounded-md border border-hairline bg-canvas/70 px-2 py-0.5 font-mono text-xs text-ink-muted">
                       {formatCleanSourceName(track)}
                     </span>
                   </div>
@@ -462,7 +462,7 @@ export function AlbumWallView({
                     {group.title}
                   </div>
                   <div
-                    className="truncate text-[11px] text-ink-muted"
+                    className="truncate text-xs text-ink-muted"
                     title={group.subtitle}
                   >
                     {group.subtitle}
