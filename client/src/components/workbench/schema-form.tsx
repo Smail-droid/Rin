@@ -30,6 +30,7 @@ export interface FormFieldSchema {
   rows?: number;
   options?: FormFieldOption[];
   required?: boolean;
+  allowRelative?: boolean;
   validate?: (value: unknown) => string | null;
 }
 
@@ -104,6 +105,20 @@ export function validateSchemaField(
         const trimmed =
           typeof rawValue === "string" ? rawValue.trim() : String(rawValue).trim();
         if (trimmed.length > 0) {
+          if (field.allowRelative && trimmed.startsWith("/")) {
+            if (trimmed.startsWith("//") || trimmed.startsWith("/\\") || /\s/.test(trimmed)) {
+              return "请输入有效的 http://、https:// 或站内 / 开头链接";
+            }
+            try {
+              const resolved = new URL(trimmed, "https://rin.local");
+              if (resolved.origin !== "https://rin.local" || !resolved.pathname.startsWith("/")) {
+                return "请输入有效的 http://、https:// 或站内 / 开头链接";
+              }
+            } catch {
+              return "请输入有效的 http://、https:// 或站内 / 开头链接";
+            }
+            break;
+          }
           try {
             const parsed = new URL(trimmed);
             if (
@@ -240,7 +255,8 @@ function SchemaFieldControl({
         <input
           id={fieldId}
           name={field.key}
-          type="url"
+          type={field.allowRelative ? "text" : "url"}
+          inputMode="url"
           value={stringVal}
           placeholder={field.placeholder}
           required={field.required}

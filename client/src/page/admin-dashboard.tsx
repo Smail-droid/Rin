@@ -592,119 +592,99 @@ export function AdminDashboardPage() {
       />
 
       {/* ====================================================================
-          第 1 层：Bento Grid 全站核心资产概览 (画廊语义令牌 · 模块化展卡)
+          第 1 层：紧凑单行全站资产概览条 (画廊语义令牌 · 无多余跳转与换行)
           ==================================================================== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        {/* Bento Card 1: 作品与随笔 */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-hairline bg-surface shadow-sm flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase tracking-wider text-ink-muted">
+      <div
+        data-dashboard-overview="true"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"
+      >
+        {/* Card 1: 作品与随笔 */}
+        <div className="px-4 py-3 rounded-xl border border-hairline bg-surface shadow-sm space-y-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-mono text-ink-muted whitespace-nowrap">
               作品与随笔
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-theme/10 text-theme text-base">
-              <i className="ri-article-line" />
-            </span>
+            <i className="ri-article-line text-theme text-sm shrink-0" />
           </div>
-          <div className="flex items-baseline gap-2.5">
-            <span className="text-2xl font-bold tracking-tight text-ink font-mono">
+          <div className="flex items-baseline justify-between gap-2 min-w-0">
+            <span className="text-xl font-bold tracking-tight text-ink font-mono whitespace-nowrap shrink-0">
               {stats.loading ? "..." : stats.feedsPublished}
+              <span className="ml-1 text-xs font-normal text-ink-muted">篇</span>
             </span>
-            <span className="text-xs text-ink-muted">篇公开文章</span>
-          </div>
-          <div className="flex items-center gap-3 pt-2 border-t border-hairline/70 text-xs font-mono">
-            <span className={stats.feedsDraft > 0 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-ink-muted"}>
-              草稿 {stats.loading ? "..." : stats.feedsDraft}
-            </span>
-            <span className="text-hairline">·</span>
-            <span className="text-ink-muted">
-              动态 {stats.loading ? "..." : stats.momentsTotal}
+            <span
+              data-overview-sub="true"
+              className="text-xs font-mono text-ink-muted whitespace-nowrap truncate"
+            >
+              草稿 {stats.loading ? "..." : stats.feedsDraft} · 动态 {stats.loading ? "..." : stats.momentsTotal}
             </span>
           </div>
         </div>
 
-        {/* Bento Card 2: 互动与留言 */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-hairline bg-surface shadow-sm flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase tracking-wider text-ink-muted">
+        {/* Card 2: 互动与留言 */}
+        <div className="px-4 py-3 rounded-xl border border-hairline bg-surface shadow-sm space-y-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-mono text-ink-muted whitespace-nowrap">
               互动与留言
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-pink-500/10 text-pink-500 text-base">
-              <i className="ri-chat-3-line" />
-            </span>
+            <i className="ri-chat-3-line text-pink-500 text-sm shrink-0" />
           </div>
-          <div className="flex items-baseline gap-2.5">
-            <span className="text-2xl font-bold tracking-tight text-ink font-mono">
+          <div className="flex items-baseline justify-between gap-2 min-w-0">
+            <span className="text-xl font-bold tracking-tight text-ink font-mono whitespace-nowrap shrink-0">
               {stats.loading ? "..." : stats.commentsTotal}
+              <span className="ml-1 text-xs font-normal text-ink-muted">条</span>
             </span>
-            <span className="text-xs text-ink-muted">条画廊留言</span>
-          </div>
-          <div className="flex items-center justify-between pt-2 border-t border-hairline/70 text-xs">
-            <span className={stats.commentsPending > 0 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-ink-muted"}>
-              {stats.commentsPending > 0 ? `${stats.commentsPending} 条待审核` : "全部已审核"}
+            <span
+              data-overview-sub="true"
+              className={`text-xs font-mono whitespace-nowrap truncate ${
+                stats.commentsPending > 0 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-ink-muted"
+              }`}
+            >
+              {stats.commentsPending > 0 ? `${stats.commentsPending} 条待审` : "全部已审"}
             </span>
-            <Link href="/admin/ops" className="text-xs text-theme hover:underline font-medium">
-              运维巡检
-            </Link>
           </div>
         </div>
 
-        {/* Bento Card 3: 媒体图床与音廊 */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-hairline bg-surface shadow-sm flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase tracking-wider text-ink-muted">
+        {/* Card 3: 媒体图床与音廊 */}
+        <div className="px-4 py-3 rounded-xl border border-hairline bg-surface shadow-sm space-y-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-mono text-ink-muted whitespace-nowrap">
               云端媒体与音廊
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500 text-base">
-              <i className="ri-gallery-line" />
-            </span>
+            <i className="ri-gallery-line text-sky-500 text-sm shrink-0" />
           </div>
-          <div className="flex items-baseline gap-2.5">
-            <span className="text-2xl font-bold tracking-tight text-ink font-mono">
+          <div className="flex items-baseline justify-between gap-2 min-w-0">
+            <span className="text-xl font-bold tracking-tight text-ink font-mono whitespace-nowrap shrink-0">
               {r2Stats ? r2Stats.imageCount : stats.storageCount}
+              <span className="ml-1 text-xs font-normal text-ink-muted">图</span>
             </span>
-            <span className="text-xs text-ink-muted">
-              张媒体 {r2Stats ? `(${formatFileSize(r2Stats.imageBytes)})` : ""}
+            <span
+              data-overview-sub="true"
+              className="text-xs font-mono text-ink-muted whitespace-nowrap truncate"
+            >
+              {r2Stats ? `${formatFileSize(r2Stats.imageBytes)} · 音廊 ${r2Stats.musicCount} 首` : `${formatFileSize(stats.storageBytes)} · 音廊 0 首`}
             </span>
-          </div>
-          <div className="flex items-center justify-between pt-2 border-t border-hairline/70 text-xs font-mono">
-            <span className="text-ink-muted">
-              音廊 {r2Stats ? `${r2Stats.musicCount} 首 (${formatFileSize(r2Stats.musicBytes)})` : "0 首"}
-            </span>
-            <Link href="/admin/music" className="text-xs font-sans text-theme hover:underline font-medium">
-              进入音廊
-            </Link>
           </div>
         </div>
 
-        {/* Bento Card 4: R2 存储配额与快捷入口 */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-hairline bg-surface shadow-sm flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase tracking-wider text-ink-muted">
+        {/* Card 4: R2 存储配额 */}
+        <div className="px-4 py-3 rounded-xl border border-hairline bg-surface shadow-sm space-y-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-mono text-ink-muted whitespace-nowrap">
               存储配额 · 10 GB
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-base">
-              <i className="ri-hard-drive-2-line" />
-            </span>
+            <i className="ri-hard-drive-2-line text-emerald-600 dark:text-emerald-400 text-sm shrink-0" />
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-mono">
+          <div className="flex items-baseline justify-between gap-2 min-w-0">
+            <span className="text-xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-mono whitespace-nowrap shrink-0">
               {r2Stats ? `${(r2Stats.remainingBytes / (1024 * 1024 * 1024)).toFixed(2)}` : "10.00"}
+              <span className="ml-1 text-xs font-normal text-ink-muted">GB</span>
             </span>
-            <span className="text-xs text-ink-muted">GB 剩余可用</span>
-          </div>
-          <div className="flex items-center flex-wrap gap-2 pt-2 border-t border-hairline/70 text-xs font-medium">
-            <Link href="/writing" className="px-2.5 py-0.5 rounded-lg bg-theme/10 text-theme hover:bg-theme/15 transition">
-              撰写
-            </Link>
-            <Link href="/admin/files" className="px-2.5 py-0.5 rounded-lg bg-canvas border border-hairline/80 text-ink hover:text-theme hover:border-theme/40 transition">
-              图床
-            </Link>
-            <Link href="/admin/settings" className="px-2.5 py-0.5 rounded-lg bg-canvas border border-hairline/80 text-ink hover:text-theme hover:border-theme/40 transition">
-              外观
-            </Link>
-            <Link href="/admin/ai" className="px-2.5 py-0.5 rounded-lg bg-canvas border border-hairline/80 text-ink hover:text-theme hover:border-theme/40 transition">
-              AI
-            </Link>
+            <span
+              data-overview-sub="true"
+              className="text-xs font-mono text-ink-muted whitespace-nowrap truncate"
+            >
+              已用 {r2Stats ? formatFileSize(r2Stats.totalBytes) : "0 B"} · 剩余可用
+            </span>
           </div>
         </div>
       </div>

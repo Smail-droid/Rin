@@ -131,7 +131,7 @@ describe("Admin Settings & Layout consolidation", () => {
 
     // Switching to 智能助手 renders the real embedded AI workspace
     fireEvent.click(getByRole("button", { name: /智能助手/ }));
-    expect(await findByText("AI 模型与提示词工作台")).toBeDefined();
+    expect(await findByText("发布时自动生成导读")).toBeDefined();
     expect(await findByText("模型接入与鉴权")).toBeDefined();
     expect(await findByText("提示词预设库")).toBeDefined();
   });

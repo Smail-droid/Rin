@@ -1,6 +1,6 @@
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet";
-import { Button } from "../components/button";
 import { useAlert } from "../components/dialog";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { emitToast } from "../utils/toast";
@@ -81,13 +81,33 @@ export function AdminAIPage() {
       saveTimerRef.current = setTimeout(() => {
         setSaveStatus((curr) => (curr === "saved" ? "idle" : curr));
       }, 2500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setSaveStatus("error");
-      showAlert(err.message || "保存配置失败");
+      showAlert(err instanceof Error ? err.message : "保存配置失败");
     } finally {
       setSaving(false);
     }
   };
+
+  const topRightExtra: ReactNode = (
+    <>
+      {isDirty ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap shrink-0">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+          <span>未保存</span>
+        </span>
+      ) : null}
+      {isDirty && !saving ? (
+        <button
+          type="button"
+          onClick={handleReset}
+          className="px-3 py-1.5 rounded-xl text-xs font-semibold text-ink-muted hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer whitespace-nowrap shrink-0"
+        >
+          重置
+        </button>
+      ) : null}
+    </>
+  );
 
   return (
     <>
@@ -96,52 +116,22 @@ export function AdminAIPage() {
       </Helmet>
 
       <div className="flex flex-col gap-4">
-        <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb)/0.92)] px-4 py-2.5 shadow-sm backdrop-blur-xl">
-          <div className="flex items-center gap-2 text-xs text-[rgb(var(--rin-ink-muted-rgb))]">
-            <i className="ri-sparkling-2-line text-theme text-base" />
-            <span className="font-semibold text-[rgb(var(--rin-ink-rgb))]">AI 模型与提示词工作台</span>
-            {isDirty ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
-                <span>未保存</span>
-              </span>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {saveStatus === "saved" && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                已保存 ✓
-              </span>
-            )}
-            {isDirty && !saving && (
-              <button
-                type="button"
-                onClick={handleReset}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-ink-muted hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer"
-              >
-                重置
-              </button>
-            )}
-            <Button
-              title={saving ? "保存中…" : saveStatus === "saved" ? "已保存 ✓" : "保存"}
-              onClick={handleSave}
-              disabled={loading || saving}
-              className="py-2 px-5 shadow-sm text-xs font-bold"
-            />
-          </div>
-        </div>
-
-        {/* AI Main Body */}
         {loading ? (
-          <div className="flex items-center justify-center gap-2 p-12 text-xs text-[rgb(var(--rin-ink-muted-rgb))]">
+          <div className="flex items-center justify-center gap-2 p-12 text-xs text-ink-muted">
             <i className="ri-loader-4-line animate-spin text-xl text-theme" />
             <span>正在读取 AI 配置…</span>
           </div>
         ) : (
-          <div className="flex flex-col space-y-4">
-            <AISummarySettings value={aiValue} savedProvider={savedProvider} onChange={handleAIChange} />
-          </div>
+          <AISummarySettings
+            value={aiValue}
+            savedProvider={savedProvider}
+            onChange={handleAIChange}
+            onSave={handleSave}
+            saveButtonLabel="保存"
+            externalSaveStatus={saveStatus}
+            saveDisabled={loading || saving}
+            topRightExtra={topRightExtra}
+          />
         )}
       </div>
 

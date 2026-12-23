@@ -233,6 +233,58 @@ describe("fetchExternalAIModels", () => {
     expect(captured[4].headers["x-goog-api-key"]).toBe("gm-native-key");
     expect(nativeGeminiModels).toEqual(["gemini-2.5-flash"]);
   });
+
+  it("strips accidental Bearer prefix from apiKey, uses OpenAI Bearer for custom /v1 Gemini relays, and normalizes :generateContent URLs", async () => {
+    const captured: Array<{ url: string; headers: Record<string, string> }> = [];
+    globalThis.fetch = mock(async (url: string | URL | Request, init?: RequestInit) => {
+      const urlStr = String(url);
+      const headers = (init?.headers || {}) as Record<string, string>;
+      captured.push({ url: urlStr, headers });
+
+      // Simulate custom non-Google /v1beta relay rejecting x-goog-api-key with 401 and accepting Authorization Bearer
+      if (urlStr === "https://custom-gemini-relay.example.com/v1beta/models" && headers["x-goog-api-key"]) {
+        return new Response(JSON.stringify({ error: "Missing bearer token" }), { status: 401 });
+      }
+      if (urlStr === "https://generativelanguage.googleapis.com/v1beta/models") {
+        return new Response(JSON.stringify({ models: [{ name: "models/gemini-2.5-flash" }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: [{ id: "gemini-2.5-pro" }] }), { status: 200 });
+    }) as typeof fetch;
+
+    const { fetchExternalAIModels, isGeminiNativeEndpoint, normalizeModelsEndpoint } = await import("../ai");
+
+    expect(isGeminiNativeEndpoint("gemini", "https://relay.example.com/v1")).toBe(false);
+    expect(isGeminiNativeEndpoint("gemini", "https://generativelanguage.googleapis.com/v1beta")).toBe(true);
+    expect(
+      normalizeModelsEndpoint("gemini", "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent")
+    ).toBe("https://generativelanguage.googleapis.com/v1beta/models");
+
+    // 1. Custom OpenAI-compat relay ending in /v1 with provider=gemini + pasted "Bearer " prefix
+    const relayModels = await fetchExternalAIModels("gemini", "https://relay.example.com/v1", "Bearer sk-relay-123");
+    expect(relayModels).toEqual(["gemini-2.5-pro"]);
+    expect(captured[0].url).toBe("https://relay.example.com/v1/models");
+    expect(captured[0].headers["Authorization"]).toBe("Bearer sk-relay-123");
+    expect(captured[0].headers["x-goog-api-key"]).toBeUndefined();
+
+    // 2. Non-Google /v1beta relay falling back to Bearer when x-goog-api-key returns 401
+    const betaRelayModels = await fetchExternalAIModels(
+      "gemini",
+      "https://custom-gemini-relay.example.com/v1beta",
+      "Bearer sk-beta-key"
+    );
+    expect(betaRelayModels).toEqual(["gemini-2.5-pro"]);
+    expect(captured[2].headers["Authorization"]).toBe("Bearer sk-beta-key");
+
+    // 3. Google native URL with pasted Bearer prefix strips Bearer before x-goog-api-key
+    const nativeModels = await fetchExternalAIModels(
+      "gemini",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "Bearer AIzaSyTestKey"
+    );
+    expect(nativeModels).toEqual(["gemini-2.5-flash"]);
+    expect(captured[3].url).toBe("https://generativelanguage.googleapis.com/v1beta/models");
+    expect(captured[3].headers["x-goog-api-key"]).toBe("AIzaSyTestKey");
+  });
 });
 
 describe("ConfigService AI stored key fallback & prompt_presets persistence", () => {

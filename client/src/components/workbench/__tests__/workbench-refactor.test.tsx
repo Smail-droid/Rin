@@ -174,4 +174,50 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
     expect(wpDetails?.open).toBe(false);
     expect(webhookDetails?.open).toBe(false);
   });
+
+  it("allows same-origin /api/blob/... paths for site.avatar and pageHeaderBannerUrl while keeping webhook_url strict http(s)", async () => {
+    const schemaMod = await import("../schema-form");
+    const siteMod = await import("../sections/site-settings-section");
+    const { SchemaForm, validateSchemaForm } = schemaMod;
+    const { SITE_BASIC_GROUPS, SITE_HEADER_BANNER_GROUPS, SITE_WEBHOOK_GROUPS } = siteMod;
+
+    const okBasicErrors = validateSchemaForm(SITE_BASIC_GROUPS, {
+      "site.name": "画廊随想",
+      "site.page_size": 5,
+      "site.avatar": "/api/blob/images/09c03d09f6e46ddadff68d32d6f1991f724abfcc.png",
+    });
+    expect(okBasicErrors).toEqual({});
+
+    const okBannerErrors = validateSchemaForm(SITE_HEADER_BANNER_GROUPS, {
+      "site.page_header_banner_url": "/api/blob/images/banner.webp",
+    });
+    expect(okBannerErrors).toEqual({});
+
+    const badProtocolErrors = validateSchemaForm(SITE_BASIC_GROUPS, {
+      "site.name": "画廊随想",
+      "site.page_size": 5,
+      "site.avatar": "javascript:alert(1)",
+    });
+    expect(badProtocolErrors["site.avatar"]).toBeTruthy();
+
+    const strictWebhookErrors = validateSchemaForm(SITE_WEBHOOK_GROUPS, {
+      webhook_url: "/api/webhook",
+    });
+    expect(strictWebhookErrors.webhook_url).toBe("请输入有效的 http:// 或 https:// 链接");
+
+    const { container } = render(
+      <SchemaForm
+        groups={SITE_BASIC_GROUPS}
+        values={{
+          "site.name": "画廊随想",
+          "site.page_size": 5,
+          "site.avatar": "/api/blob/images/09c03d09f6e46ddadff68d32d6f1991f724abfcc.png",
+        }}
+        onChange={mock()}
+      />
+    );
+    const avatarInput = container.querySelector("input[name='site.avatar']") as HTMLInputElement | null;
+    expect(avatarInput).not.toBeNull();
+    expect(avatarInput?.type).toBe("text");
+  });
 });

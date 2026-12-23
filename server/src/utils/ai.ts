@@ -43,12 +43,21 @@ export function getWorkerAIModelId(shortName: string): string {
     return WORKER_AI_MODELS[shortName] || shortName;
 }
 
+export function sanitizeApiKey(apiKey?: string): string {
+    return (apiKey || "")
+        .trim()
+        .replace(/^["']|["']$/g, "")
+        .replace(/^bearer\s+/i, "")
+        .trim();
+}
+
 export function normalizeExternalAIBaseUrl(apiUrl: string): string {
     return apiUrl
         .trim()
         .replace(/\/+$/g, "")
         .replace(/\/chat\/completions$/i, "")
-        .replace(/\/messages$/i, "");
+        .replace(/\/messages$/i, "")
+        .replace(/:(?:stream)?generateContent$/i, "");
 }
 
 export function isAnthropicNativeEndpoint(provider: string, apiUrl: string): boolean {
@@ -70,15 +79,23 @@ export function isGeminiNativeEndpoint(provider: string, apiUrl: string): boolea
     const trimmed = (apiUrl || AI_PROVIDER_URLS[provider] || "").trim().replace(/\/+$/g, "");
     if (!trimmed) return false;
     const lower = trimmed.toLowerCase();
-    if (lower.includes("/openai") || /\/chat\/completions$/i.test(lower)) {
+    if (lower.includes("/openai") || /\/chat\/completions$/i.test(lower) || lower.includes("openrouter.ai")) {
         return false;
     }
-    return (provider === "gemini" || lower.includes("generativelanguage.googleapis.com"))
-        && /\/v\d+(beta)?(\/models.*)?$/i.test(lower);
+    if (lower.includes("generativelanguage.googleapis.com") || lower.includes("aiplatform.googleapis.com")) {
+        return true;
+    }
+    if (/:(?:stream)?generatecontent$/i.test(lower)) {
+        return true;
+    }
+    return provider === "gemini" && /\/v\d+(?:beta|alpha)(\/models.*)?$/i.test(lower);
 }
 
 export function normalizeModelsEndpoint(provider: string, apiUrl?: string): string {
-    const rawBase = (apiUrl || AI_PROVIDER_URLS[provider] || AI_PROVIDER_URLS.openai).trim().replace(/\/+$/, "");
+    const rawBase = (apiUrl || AI_PROVIDER_URLS[provider] || AI_PROVIDER_URLS.openai)
+        .trim()
+        .replace(/\/+$/, "")
+        .replace(/:(?:stream)?generateContent$/i, "");
     if (!rawBase) {
         return `${AI_PROVIDER_URLS.openai}/models`;
     }
@@ -88,10 +105,13 @@ export function normalizeModelsEndpoint(provider: string, apiUrl?: string): stri
     if (/\/messages$/i.test(rawBase)) {
         return rawBase.replace(/\/messages$/i, "/models");
     }
+    if (/\/models\/[^/]+$/i.test(rawBase)) {
+        return rawBase.replace(/\/models\/[^/]+$/i, "/models");
+    }
     if (/\/models$/i.test(rawBase)) {
         return rawBase;
     }
-    if (/\/v\d+(beta)?(\/openai)?$/i.test(rawBase)) {
+    if (/\/v\d+(?:beta|alpha)?(\/openai)?$/i.test(rawBase) || /\/openai$/i.test(rawBase)) {
         return `${rawBase}/models`;
     }
     if (provider === "claude" && rawBase.includes("anthropic.com")) {
@@ -206,7 +226,8 @@ export async function executeExternalAI(
     },
     messages: Array<{ role: "system" | "user" | "assistant"; content: string }>
 ): Promise<string | null> {
-    const { provider, model, api_key, api_url } = config;
+    const { provider, model, api_url } = config;
+    const api_key = sanitizeApiKey(config.api_key);
 
     if (!api_key) {
         throw new Error("API key not configured");
@@ -679,7 +700,7 @@ export async function fetchExternalAIModels(
         return Object.keys(WORKER_AI_MODELS);
     }
 
-    const cleanApiKey = (apiKey || "").trim().replace(/^["']|["']$/g, "");
+    const cleanApiKey = sanitizeApiKey(apiKey);
     if (!cleanApiKey) {
         throw new Error("请先填写 API Key");
     }
@@ -710,20 +731,25 @@ export async function fetchExternalAIModels(
         signal: AbortSignal.timeout(15000),
     });
 
-    // Clean fallback for custom Claude relays that speak OpenAI-style Bearer on /models
+    // Clean fallback for custom Claude/Gemini relays that speak OpenAI-style Bearer on /models
+    let usedRelayBearerFallback = false;
     if (
         !res.ok &&
-        useAnthropicHeaders &&
-        !effectiveUrl.toLowerCase().includes("anthropic.com") &&
-        (res.status === 400 || res.status === 401 || res.status === 403)
+        ((useAnthropicHeaders && !effectiveUrl.toLowerCase().includes("anthropic.com")) ||
+            (useGeminiNativeHeaders && !effectiveUrl.toLowerCase().includes("generativelanguage.googleapis.com"))) &&
+        (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404)
     ) {
-        res = await fetch(endpoint, {
+        const bearerRes = await fetch(endpoint, {
             headers: {
                 Authorization: `Bearer ${cleanApiKey}`,
                 "Content-Type": "application/json",
             },
             signal: AbortSignal.timeout(15000),
         });
+        if (bearerRes.ok) {
+            res = bearerRes;
+            usedRelayBearerFallback = true;
+        }
     }
 
     // Fallback for Gemini OpenAI-compat URL -> native v1beta/models with x-goog-api-key
@@ -733,7 +759,7 @@ export async function fetchExternalAIModels(
         provider === "gemini" &&
         !useGeminiNativeHeaders &&
         effectiveUrl.toLowerCase().includes("generativelanguage.googleapis.com") &&
-        (res.status === 400 || res.status === 401 || res.status === 404)
+        (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404)
     ) {
         const nativeRes = await fetch("https://generativelanguage.googleapis.com/v1beta/models", {
             headers: {
@@ -762,7 +788,9 @@ export async function fetchExternalAIModels(
         .map((item: any) => {
             const rawId = typeof item === "string" ? item : item.id || item.name;
             if (typeof rawId !== "string") return "";
-            return (useGeminiNativeHeaders || usedGeminiNativeFallback) ? rawId.replace(/^models\//, "") : rawId;
+            return ((useGeminiNativeHeaders && !usedRelayBearerFallback) || usedGeminiNativeFallback)
+                ? rawId.replace(/^models\//, "")
+                : rawId;
         })
         .filter(Boolean)
         .sort((a: string, b: string) => a.localeCompare(b));

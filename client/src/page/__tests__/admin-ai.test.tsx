@@ -378,4 +378,38 @@ describe("Admin AI hub & sidebar restoration", () => {
     expect(fetchBtn.disabled).toBe(true);
     expect(fetchCalled).toBe(false);
   });
+
+  it("renders collapsible provider-auth <details>, single-row toggle+save toolbar, and enlarged prompt editor", () => {
+    const { container } = render(
+      <AISummarySettings
+        value={{
+          enabled: true,
+          provider: "openai",
+          model: "gpt-4o-mini",
+          apiKey: "",
+          apiKeySet: true,
+          apiUrl: "https://api.openai.com/v1",
+        }}
+        onChange={() => {}}
+        onSave={() => {}}
+      />,
+    );
+
+    // 1. Provider/auth configuration uses collapsible <details> and starts collapsed when already configured
+    const authDetails = container.querySelector("details[data-ai-section='provider-auth']") as HTMLDetailsElement | null;
+    expect(authDetails).not.toBeNull();
+    expect(authDetails?.open).toBe(false);
+
+    // 2. Auto-summary switch and Save button live inside one compact top row
+    const topToolbar = container.querySelector("[data-ai-section='top-toolbar']");
+    expect(topToolbar).not.toBeNull();
+    expect(topToolbar?.textContent).toContain("发布时自动生成导读");
+    expect(topToolbar?.textContent).toContain("保存提示词");
+
+    // 3. Prompt editor textarea uses comfortable larger typography & rows
+    const promptTextarea = container.querySelector("textarea[data-ai-prompt-editor='true']") as HTMLTextAreaElement | null;
+    expect(promptTextarea).not.toBeNull();
+    expect(promptTextarea!.rows).toBeGreaterThanOrEqual(6);
+    expect(promptTextarea!.className).toContain("text-sm");
+  });
 });
