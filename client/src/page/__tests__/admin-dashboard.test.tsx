@@ -11,11 +11,6 @@ if (typeof globalThis.location === "undefined" && typeof window !== "undefined")
   });
 }
 
-mock.module("react-modal", () => ({
-  default: ({ isOpen, children }: { isOpen?: boolean; children: React.ReactNode }) =>
-    isOpen ? <div role="dialog">{children}</div> : null,
-}));
-
 mock.module("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,

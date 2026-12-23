@@ -475,6 +475,19 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
     });
   }, [hashtags, isAdmin, filterMode, searchQuery, sortBy]);
 
+  const popularFeedThreshold = useMemo(() => {
+    const nonZeroCounts = sortedHashtagsForCloud
+      .map(getTagFeeds)
+      .filter((count) => count > 0)
+      .sort((a, b) => b - a);
+    if (nonZeroCounts.length < 2) return Number.POSITIVE_INFINITY;
+    const maxCount = nonZeroCounts[0];
+    const minCount = nonZeroCounts[nonZeroCounts.length - 1];
+    if (maxCount <= minCount) return Number.POSITIVE_INFINITY;
+    const topIndex = Math.max(0, Math.floor(nonZeroCounts.length * 0.25) - 1);
+    return Math.max(5, nonZeroCounts[topIndex]);
+  }, [sortedHashtagsForCloud]);
+
   // 数据表格模式下的过滤与分页
   const sortedAndFilteredTags = useMemo(() => {
     if (!hashtags) return [];
@@ -877,7 +890,13 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
           {effectiveViewMode === "cloud" ? (
             <div className={embeddedInAdmin ? "w-full pb-8" : "w-full flex-1 min-h-0 flex flex-col"}>
               {sortedHashtagsForCloud.length === 0 ? (
-                <div className="flex-1 min-h-[240px] flex items-center justify-center rounded-2xl border border-hairline bg-surface/60 py-16 text-center text-sm text-ink-muted">
+                <div
+                  className={`flex-1 min-h-[240px] flex items-center justify-center py-16 text-center text-sm text-ink-muted ${
+                    embeddedInAdmin
+                      ? "rounded-2xl border border-hairline bg-surface/60"
+                      : "bg-transparent"
+                  }`}
+                >
                   暂无匹配的标签
                 </div>
               ) : (
@@ -886,10 +905,10 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                   data-cloud-style={cloudStyle}
                   data-single-screen-cloud="true"
                   data-cloud-scale={cloudScale.toFixed(2)}
-                  className={`rounded-2xl border border-hairline bg-surface/60 backdrop-blur-sm flex flex-col ${
+                  className={`flex flex-col ${
                     embeddedInAdmin
-                      ? "min-h-[420px] px-5 py-6"
-                      : `flex-1 min-h-[55dvh] lg:min-h-0 overflow-y-auto lg:overflow-hidden overflow-x-hidden scrollbar-none ${
+                      ? "rounded-2xl border border-hairline bg-surface/60 backdrop-blur-sm min-h-[420px] px-5 py-6"
+                      : `bg-transparent flex-1 min-h-[55dvh] lg:min-h-0 overflow-y-auto lg:overflow-hidden overflow-x-hidden scrollbar-none ${
                           isDenseSpacing ? "px-4 py-4 sm:px-6 sm:py-5" : "px-5 py-6 sm:px-8 sm:py-7"
                         }`
                   }`}
@@ -917,6 +936,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       const feedCount = getTagFeeds(hashtag);
                       const isSingleArticle = feedCount === 1 && Boolean(hashtag.singleFeedId);
                       const isEmptyTag = feedCount === 0;
+                      const isPopularTag = !isDenseSpacing && feedCount >= popularFeedThreshold;
                       const targetHref = isSingleArticle
                         ? `/feed/${hashtag.singleFeedId}`
                         : `/hashtag/${encodeURIComponent(hashtag.name)}`;
@@ -954,9 +974,11 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                 : `${tagTheme.meTagClass} border-0`
                             } ${offsetClass} ${horizontalOffsetClass} ${driftClass} tag-cloud-tilt hover:[animation-play-state:paused] hover:shadow-[0_8px_20px_-6px_rgba(15,23,42,0.22)] dark:hover:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.48)] ${
                               isDenseSpacing
-                                ? "!min-h-[1.8rem] !px-3 !py-1 !text-xs"
-                                : "!min-h-[2rem] !px-3.5 !py-1.5 !text-[13px]"
-                            } !font-medium transition-[filter,box-shadow,opacity,scale] duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 select-none cursor-pointer`}
+                                ? "!min-h-[1.8rem] !px-3 !py-1 !text-xs !font-medium"
+                                : isPopularTag
+                                  ? "!min-h-[2.25rem] !px-4 !py-2 !text-sm !font-semibold"
+                                  : "!min-h-[2rem] !px-3.5 !py-1.5 !text-[13px] !font-medium"
+                            } transition-[filter,box-shadow,opacity,scale] duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 select-none cursor-pointer`}
                             style={
                               isEmptyTag
                                 ? driftStyle
@@ -983,7 +1005,11 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                           href={targetHref}
                           data-tag-style="washi"
                           className={`inline-flex items-center gap-2 ${
-                            isDenseSpacing ? "px-3 py-1" : "px-3.5 py-1.5"
+                            isDenseSpacing
+                              ? "px-3 py-1"
+                              : isPopularTag
+                                ? "px-4 py-2"
+                                : "px-3.5 py-1.5"
                           } rounded-xl border border-hairline/80 bg-surface/85 backdrop-blur-md shadow-[0_3px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_14px_-4px_rgba(0,0,0,0.35)] text-ink hover:border-theme/65 hover:text-theme hover:bg-surface hover:shadow-[0_10px_26px_-6px_rgb(var(--theme-rgb)/0.3)] transition-[border-color,box-shadow,color,background-color,opacity,scale] duration-200 active:scale-[0.98] select-none cursor-pointer whitespace-nowrap shrink-0 ${offsetClass} ${horizontalOffsetClass} ${driftClass} tag-cloud-tilt hover:[animation-play-state:paused] ${
                             isEmptyTag ? "opacity-65 border-dashed" : ""
                           }`}
@@ -996,10 +1022,22 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                               isEmptyTag ? "bg-hairline" : tagTheme.dotClass
                             }`}
                           />
-                          <span className="text-[13px] font-medium whitespace-nowrap">
+                          <span
+                            className={`${
+                              isDenseSpacing
+                                ? "text-xs font-medium"
+                                : isPopularTag
+                                  ? "text-sm font-semibold"
+                                  : "text-[13px] font-medium"
+                            } whitespace-nowrap`}
+                          >
                             {hashtag.name}
                           </span>
-                          <span className="opacity-75 font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap">
+                          <span
+                            className={`opacity-75 font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap ${
+                              isPopularTag && !isDenseSpacing ? "font-semibold" : ""
+                            }`}
+                          >
                             {feedCount}
                           </span>
                         </Link>

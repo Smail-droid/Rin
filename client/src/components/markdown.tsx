@@ -1,4 +1,4 @@
-import React, { cloneElement, isValidElement, useEffect, useMemo, useRef } from "react";
+import React, { Suspense, cloneElement, isValidElement, lazy, useEffect, useMemo, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import {
@@ -11,11 +11,9 @@ import gfm from "remark-gfm";
 import remarkMermaid from "../remark/remarkMermaid";
 import { remarkAlert } from "remark-github-blockquote-alert";
 import remarkBreaks from "remark-breaks";
-import Lightbox, { SlideImage } from "yet-another-react-lightbox";
-import Counter from "yet-another-react-lightbox/plugins/counter";
-import Download from "yet-another-react-lightbox/plugins/download";
-import Zoom from "yet-another-react-lightbox/plugins/zoom";
-import "yet-another-react-lightbox/styles.css";
+import type { SlideImage } from "yet-another-react-lightbox";
+
+const LazyGalleryLightbox = lazy(() => import("./gallery-lightbox"));
 import { drawBlurhashToCanvas } from "../utils/blurhash";
 import { useColorMode } from "../utils/darkModeUtils";
 import { parseImageUrlMetadata } from "../utils/image-upload";
@@ -938,14 +936,16 @@ export function Markdown({ content }: { content: string }) {
   return (
     <>
       {Content}
-      <Lightbox
-        plugins={[Download, Zoom, Counter]}
-        index={index}
-        slides={slides.current}
-        open={index >= 0}
-        close={() => setIndex(-1)}
-        controller={{ closeOnBackdropClick: true }}
-      />
+      {index >= 0 ? (
+        <Suspense fallback={null}>
+          <LazyGalleryLightbox
+            open={index >= 0}
+            index={index}
+            slides={slides.current || []}
+            onClose={() => setIndex(-1)}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

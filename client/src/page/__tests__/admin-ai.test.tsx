@@ -25,10 +25,6 @@ const { WritingAICopilotDrawer } = await import("../../components/writing-ai-cop
 const { ClientConfigContext, ConfigWrapper, defaultClientConfig } = await import("../../state/config");
 const { AdminAIPage } = await import("../admin-ai");
 const { AISummarySettings } = await import("../settings-ai");
-const ReactModal = (await import("react-modal")).default as any;
-if (typeof ReactModal?.setAppElement === "function") {
-  ReactModal.setAppElement(document.body);
-}
 
 const memStorage: Record<string, string> = {};
 (globalThis as any).localStorage = {

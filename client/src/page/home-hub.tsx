@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet";
+import { Link } from "wouter";
 import { client } from "../app/runtime";
-import { HairlineIcon } from "../components/hairline-icons";
+import { HairlineIcon, resolveHairlineIconName } from "../components/hairline-icons";
 import { ImageWithFallback } from "../components/image-with-fallback";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { useColorMode } from "../utils/darkModeUtils";
@@ -46,6 +47,50 @@ const DRIFT_CLASSES: readonly DriftAnimationClass[] = [
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const RELAXATION_ITERATIONS = 32;
+
+/** Delicate architectural astrolabe compass ticks around the center star core */
+const ASTROLABE_RADIAL_TICKS: ReadonlyArray<{
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  isCardinal: boolean;
+  isMajor: boolean;
+}> = [
+  // Outer graduated astrolabe ring (r = 390, 72 ticks every 5 deg)
+  ...Array.from({ length: 72 }, (_, idx) => {
+    const deg = idx * 5;
+    const rad = (deg * Math.PI) / 180;
+    const isCardinal = deg % 90 === 0;
+    const isMajor = !isCardinal && deg % 30 === 0;
+    const rInner = isCardinal ? 375 : isMajor ? 381 : 386.5;
+    const rOuter = isCardinal ? 405 : isMajor ? 399 : 393.5;
+    return {
+      x1: Math.round((720 + Math.cos(rad) * rInner) * 100) / 100,
+      y1: Math.round((450 + Math.sin(rad) * rInner) * 100) / 100,
+      x2: Math.round((720 + Math.cos(rad) * rOuter) * 100) / 100,
+      y2: Math.round((450 + Math.sin(rad) * rOuter) * 100) / 100,
+      isCardinal,
+      isMajor,
+    };
+  }),
+  // Inner ecliptic bezel ticks (r = 230, 36 ticks every 10 deg)
+  ...Array.from({ length: 36 }, (_, idx) => {
+    const deg = idx * 10;
+    const rad = (deg * Math.PI) / 180;
+    const isMajor = deg % 90 === 0;
+    const rInner = isMajor ? 222 : 226.5;
+    const rOuter = isMajor ? 238 : 233.5;
+    return {
+      x1: Math.round((720 + Math.cos(rad) * rInner) * 100) / 100,
+      y1: Math.round((450 + Math.sin(rad) * rInner) * 100) / 100,
+      x2: Math.round((720 + Math.cos(rad) * rOuter) * 100) / 100,
+      y2: Math.round((450 + Math.sin(rad) * rOuter) * 100) / 100,
+      isCardinal: false,
+      isMajor,
+    };
+  }),
+];
 
 /** Whisper-faint deterministic star-field dots for ambient celestial depth */
 const AMBIENT_STAR_DOTS: ReadonlyArray<{
@@ -416,6 +461,31 @@ function getTooltipPositionClasses(
   return `${verticalClass} ${horizontalClass} ${motionClass}`;
 }
 
+function AstrolabeNavLink({
+  href,
+  isCurrent,
+  className,
+  children,
+}: {
+  href: string;
+  isCurrent: boolean;
+  className: string;
+  children: React.ReactNode;
+}) {
+  if (typeof globalThis.location === "undefined") {
+    return (
+      <a href={href} aria-current={isCurrent ? "page" : undefined} className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} aria-current={isCurrent ? "page" : undefined} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 export function HomeHubPage() {
   const siteConfig = useSiteConfig();
   const colorMode = useColorMode();
@@ -492,6 +562,16 @@ export function HomeHubPage() {
   const scatterLayout = useMemo(
     () => computeScatteredFriendPositions(friends, viewportMode),
     [friends, viewportMode]
+  );
+
+  const activeNode = useMemo(
+    () => scatterLayout.nodes.find((item) => item.friend.id === activeFriendId) ?? null,
+    [scatterLayout.nodes, activeFriendId]
+  );
+
+  const navDestinations = useMemo(
+    () => siteConfig.navItemsConfig.filter((item) => item.enabled),
+    [siteConfig.navItemsConfig]
   );
 
   const atmosphericLayerStyle = useMemo(() => {
@@ -577,33 +657,48 @@ export function HomeHubPage() {
 
   const centerIdentity = (
     <div className="relative flex flex-col items-center text-center select-none">
-      {/* Soft radial theme halo behind the owner avatar */}
+      {/* Subtle multi-layered celestial aura behind the center owner star core */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -top-5 h-32 w-32 rounded-full blur-2xl"
+        className="pointer-events-none absolute -top-9 h-44 w-44 rounded-full blur-2xl"
         style={{
           background:
             colorMode === "dark"
-              ? "radial-gradient(circle, rgb(var(--theme-rgb) / 0.24) 0%, transparent 72%)"
-              : "radial-gradient(circle, rgb(var(--theme-rgb) / 0.16) 0%, transparent 72%)",
+              ? "radial-gradient(circle, rgb(var(--theme-rgb) / 0.28) 0%, rgb(var(--theme-secondary-rgb) / 0.12) 48%, transparent 74%)"
+              : "radial-gradient(circle, rgb(var(--theme-rgb) / 0.18) 0%, rgb(var(--theme-secondary-rgb) / 0.09) 50%, transparent 74%)",
+        }}
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-2 h-28 w-28 rounded-full blur-xl"
+        style={{
+          background:
+            colorMode === "dark"
+              ? "radial-gradient(circle, rgb(var(--rin-elevated-rgb) / 0.35) 0%, transparent 70%)"
+              : "radial-gradient(circle, rgb(var(--rin-elevated-rgb) / 0.72) 0%, transparent 72%)",
         }}
       />
 
-      {/* Tactile optical-ring owner avatar */}
+      {/* Tactile architectural astrolabe owner star core */}
       <div
-        className={`relative p-1.5 rounded-full border border-surface/80 ring-1 ring-hairline/70 bg-surface/80 backdrop-blur-md ${
+        className={`relative p-1.5 rounded-full border border-surface/80 ring-1 ring-hairline/75 bg-surface/80 backdrop-blur-md ${
           reducedMotion ? "" : "transition-transform duration-500 ease-out hover:scale-[1.03]"
         }`}
         style={{ boxShadow: ownerAvatarShadow }}
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-2.5 rounded-full border border-hairline/50"
+          className="pointer-events-none absolute -inset-2.5 rounded-full border border-hairline/55"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-5 rounded-full border border-hairline/25"
+          className="pointer-events-none absolute -inset-5 rounded-full border border-dashed border-hairline/35"
         />
+        {/* Four cardinal astrolabe compass ticks framing the star core */}
+        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 -top-7 h-2 w-px -translate-x-1/2 bg-hairline/70" />
+        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 -bottom-7 h-2 w-px -translate-x-1/2 bg-hairline/70" />
+        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 -left-7 h-px w-2 -translate-y-1/2 bg-hairline/70" />
+        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 -right-7 h-px w-2 -translate-y-1/2 bg-hairline/70" />
         <ImageWithFallback
           src={siteConfig.avatar}
           alt={siteConfig.name}
@@ -628,6 +723,53 @@ export function HomeHubPage() {
         </p>
       ) : null}
     </div>
+  );
+
+  const renderStarlightTetherLayer = (originY: string) => (
+    <svg
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible"
+    >
+      {activeNode ? (
+        <g className={reducedMotion ? undefined : "transition-opacity duration-200"}>
+          <line
+            x1="50%"
+            y1={originY}
+            x2={`${activeNode.x}%`}
+            y2={`${activeNode.y}%`}
+            stroke="rgb(var(--theme-rgb) / 0.14)"
+            strokeWidth={4}
+            strokeLinecap="round"
+          />
+          <line
+            data-active-tether="true"
+            data-friend-id={activeNode.friend.id}
+            x1="50%"
+            y1={originY}
+            x2={`${activeNode.x}%`}
+            y2={`${activeNode.y}%`}
+            stroke="rgb(var(--theme-rgb) / 0.4)"
+            strokeWidth={1.25}
+            strokeLinecap="round"
+          />
+          <circle
+            cx={`${activeNode.x}%`}
+            cy={`${activeNode.y}%`}
+            r={Math.round(activeNode.diameterPx * 0.5 + 8)}
+            fill="none"
+            stroke="rgb(var(--theme-rgb) / 0.28)"
+            strokeWidth={1}
+            strokeDasharray="3 4"
+          />
+          <circle
+            cx={`${activeNode.x}%`}
+            cy={`${activeNode.y}%`}
+            r={2.5}
+            fill="rgb(var(--theme-rgb) / 0.55)"
+          />
+        </g>
+      ) : null}
+    </svg>
   );
 
   const renderFriendNode = (node: ScatteredFriendNode) => {
@@ -830,14 +972,17 @@ export function HomeHubPage() {
             preserveAspectRatio="xMidYMid slice"
             className="h-full w-full"
           >
+            {/* Concentric astrolabe orbital paths */}
             <g
               fill="none"
               stroke="rgb(var(--rin-ink-rgb))"
               strokeWidth="1"
-              strokeOpacity={colorMode === "dark" ? 0.1 : 0.07}
+              strokeOpacity={colorMode === "dark" ? 0.11 : 0.07}
             >
+              <circle cx="720" cy="450" r="148" strokeOpacity={colorMode === "dark" ? 0.08 : 0.05} />
               <circle cx="720" cy="450" r="230" strokeDasharray="2 10" />
-              <circle cx="720" cy="450" r="390" strokeDasharray="2 14" />
+              <circle cx="720" cy="450" r="236" strokeOpacity={colorMode === "dark" ? 0.06 : 0.04} />
+              <circle cx="720" cy="450" r="390" strokeOpacity={colorMode === "dark" ? 0.09 : 0.06} />
               <circle cx="720" cy="450" r="560" strokeDasharray="2 18" />
               <ellipse
                 cx="720"
@@ -846,9 +991,59 @@ export function HomeHubPage() {
                 ry="255"
                 transform="rotate(-14 720 450)"
                 stroke="rgb(var(--theme-rgb))"
-                strokeOpacity={colorMode === "dark" ? 0.14 : 0.09}
+                strokeOpacity={colorMode === "dark" ? 0.15 : 0.1}
                 strokeDasharray="3 16"
               />
+              <ellipse
+                cx="720"
+                cy="450"
+                rx="440"
+                ry="205"
+                transform="rotate(16 720 450)"
+                stroke="rgb(var(--theme-secondary-rgb))"
+                strokeOpacity={colorMode === "dark" ? 0.1 : 0.07}
+                strokeDasharray="1.5 14"
+              />
+            </g>
+
+            {/* Meridian & horizon architectural axes with open center clearance */}
+            <g
+              stroke="rgb(var(--rin-ink-rgb))"
+              strokeWidth="0.85"
+              strokeOpacity={colorMode === "dark" ? 0.09 : 0.06}
+            >
+              <line x1="720" y1="36" x2="720" y2="296" />
+              <line x1="720" y1="604" x2="720" y2="864" />
+              <line x1="116" y1="450" x2="566" y2="450" />
+              <line x1="874" y1="450" x2="1324" y2="450" />
+            </g>
+
+            {/* Faint astrolabe compass radial ticks */}
+            <g data-astrolabe-ticks="true">
+              {ASTROLABE_RADIAL_TICKS.map((tick, idx) => (
+                <line
+                  key={idx}
+                  x1={tick.x1}
+                  y1={tick.y1}
+                  x2={tick.x2}
+                  y2={tick.y2}
+                  stroke={tick.isCardinal ? "rgb(var(--theme-rgb))" : "rgb(var(--rin-ink-rgb))"}
+                  strokeWidth={tick.isCardinal ? 1.2 : tick.isMajor ? 0.95 : 0.7}
+                  strokeOpacity={
+                    tick.isCardinal
+                      ? colorMode === "dark"
+                        ? 0.28
+                        : 0.2
+                      : tick.isMajor
+                        ? colorMode === "dark"
+                          ? 0.16
+                          : 0.11
+                        : colorMode === "dark"
+                          ? 0.1
+                          : 0.07
+                  }
+                />
+              ))}
             </g>
             <g
               className={reducedMotion ? undefined : "galaxy-orbit-spin"}
@@ -924,9 +1119,12 @@ export function HomeHubPage() {
               minHeight:
                 scatterLayout.canvasMinHeightPx > 780
                   ? `${scatterLayout.canvasMinHeightPx}px`
-                  : "100vh",
+                  : undefined,
             }}
           >
+            {/* Interactive Starlight Tether from center star core to active satellite */}
+            {renderStarlightTetherLayer("50%")}
+
             {/* All accepted friends organically scattered across full canvas */}
             <div className="pointer-events-none absolute inset-0">
               {scatterLayout.nodes.map(renderFriendNode)}
@@ -947,7 +1145,7 @@ export function HomeHubPage() {
           </div>
         ) : (
           /* Mobile responsive layout: serene top-center identity + full organic scattered field below */
-          <div className="relative z-10 flex-1 w-full flex flex-col items-center pt-16 pb-10">
+          <div className="relative z-10 flex-1 w-full flex flex-col items-center pt-16 pb-6">
             <div className="px-6">{centerIdentity}</div>
 
             {scatterLayout.nodes.length > 0 ? (
@@ -957,11 +1155,46 @@ export function HomeHubPage() {
                   height: `${scatterLayout.canvasMinHeightPx}px`,
                 }}
               >
+                {renderStarlightTetherLayer("0%")}
                 {scatterLayout.nodes.map(renderFriendNode)}
               </div>
             ) : null}
           </div>
         )}
+
+        {/* Ultra-quiet glass astrolabe control bar */}
+        {navDestinations.length > 0 ? (
+          <div className="pointer-events-none sticky bottom-4 z-30 w-full px-4 pb-2 flex justify-center">
+            <nav
+              aria-label="星廊空间切换"
+              data-astrolabe-bar="true"
+              className="pointer-events-auto inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-hairline/70 bg-surface/75 px-2 py-1 backdrop-blur-md shadow-sm"
+            >
+              {navDestinations.map((item) => {
+                const isHome = item.href === "/";
+                return (
+                  <AstrolabeNavLink
+                    key={item.id}
+                    href={item.href}
+                    isCurrent={isHome}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs whitespace-nowrap shrink-0 transition-colors ${
+                      isHome
+                        ? "bg-theme/[0.1] text-theme font-medium"
+                        : "text-ink-muted hover:text-ink hover:bg-ink/[0.05]"
+                    }`}
+                  >
+                    <HairlineIcon
+                      name={resolveHairlineIconName(item.id)}
+                      size={13}
+                      strokeWidth={1.45}
+                    />
+                    <span>{item.label}</span>
+                  </AstrolabeNavLink>
+                );
+              })}
+            </nav>
+          </div>
+        ) : null}
       </section>
     </>
   );

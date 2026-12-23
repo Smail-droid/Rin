@@ -36,6 +36,7 @@ type AppliedDomSnapshot = {
   wallpaper?: string;
   wallpaperOpacity?: number;
   customCursor?: boolean;
+  ambienceIntensity?: string;
   tiltDegree?: number;
   customPalettes?: string;
   customPalettesEnabled?: boolean;
@@ -164,6 +165,16 @@ function applyDomConfigIncremental(nextConfig: Record<string, unknown>, prev: Ap
   if (customCursor !== prev.customCursor) {
     applyThemeCustomCursor(customCursor);
     prev.customCursor = customCursor;
+  }
+
+  const rawAmbienceIntensity = nextConfig["theme.ambience_intensity"];
+  const ambienceIntensity =
+    rawAmbienceIntensity === "off" || rawAmbienceIntensity === "subtle" || rawAmbienceIntensity === "standard"
+      ? rawAmbienceIntensity
+      : "subtle";
+  if (ambienceIntensity !== prev.ambienceIntensity && typeof document !== "undefined") {
+    document.documentElement.setAttribute("data-ambience-intensity", ambienceIntensity);
+    prev.ambienceIntensity = ambienceIntensity;
   }
 
   if (nextConfig["gallery.tilt_degree"] !== undefined) {

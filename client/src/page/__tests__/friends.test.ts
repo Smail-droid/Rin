@@ -57,7 +57,6 @@ if (typeof globalThis.sessionStorage === "undefined") {
 }
 
 const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
-const userEvent = (await import("@testing-library/user-event")).default;
 const { afterEach, describe, it, expect, spyOn } = await import("bun:test");
 const { Router } = await import("wouter");
 const {
@@ -72,10 +71,6 @@ const { ClientConfigContext, ConfigWrapper, defaultClientConfig } = await import
 const { ProfileContext } = await import("../../state/profile");
 const { client } = await import("../../app/runtime");
 const { subscribeToast } = await import("../../utils/toast");
-const ReactModal = (await import("react-modal")).default as any;
-if (typeof ReactModal?.setAppElement === "function") {
-  ReactModal.setAppElement(document.body);
-}
 
 const activeSpies: Array<{ mockRestore: () => void }> = [];
 
@@ -857,12 +852,13 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
                 fireEvent.click(getByRole("button", { name: /收录星标站点|friends\.add_site/ }));
             });
 
-            const user = userEvent.setup({ document });
             const urlInput = document.body.querySelector("input[placeholder='https://example.com']") as HTMLInputElement;
-            await user.clear(urlInput);
-            await user.type(urlInput, "https://github.com/octocat");
             await act(async () => {
-                fireEvent.click(getByRole("button", { name: "自动嗅探" }));
+                fireEvent.change(urlInput, { target: { value: "https://github.com/octocat" } });
+            });
+            const sniffBtn = getByRole("button", { name: "自动嗅探" }) as HTMLButtonElement;
+            await act(async () => {
+                fireEvent.click(sniffBtn);
             });
 
             await waitFor(() => {

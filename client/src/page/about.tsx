@@ -432,28 +432,24 @@ export function AboutPage() {
     () => [
       {
         key: "articles",
-        eyebrow: "ESSAYS",
         label: "长文归档",
         value: telemetry.articles,
         href: "/articles",
       },
       {
         key: "moments",
-        eyebrow: "MOMENTS",
         label: "灵感动态",
         value: telemetry.moments,
         href: "/moments",
       },
       {
         key: "tags",
-        eyebrow: "TOPICS",
         label: "话题索引",
         value: telemetry.tags,
         href: "/hashtags",
       },
       {
         key: "friends",
-        eyebrow: "STARLIGHT",
         label: "星邻",
         value: telemetry.friends,
         href: "/friends",
@@ -720,25 +716,23 @@ export function AboutPage() {
         <meta name="description" content={aboutProfile.headline || siteConfig.description} />
       </Helmet>
 
-      <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-10 text-ink`}>
-        <div className="max-w-4xl mx-auto">
-          {/* Editorial Top Hairline Masthead */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-8 border-b border-hairline">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-xs uppercase tracking-[0.22em] font-medium text-ink-muted whitespace-nowrap shrink-0">
-                ABOUT
+      <main className={`${GALLERY_CONTAINER_CLASS} py-8 sm:py-12 text-ink`}>
+        <div className="max-w-5xl mx-auto">
+          {/* Editorial Monograph Top Hairline Masthead */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-10 border-b border-hairline">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="text-xs font-medium tracking-widest text-ink-muted whitespace-nowrap shrink-0">
+                自述
               </span>
-              <span aria-hidden="true" className="text-hairline shrink-0">
-                /
-              </span>
-              <span className="text-xs text-ink-muted whitespace-nowrap shrink-0">自述</span>
+              <span aria-hidden="true" className="h-3 w-px bg-hairline shrink-0" />
+              <span className="text-xs text-ink-muted truncate">{aboutProfile.displayName}</span>
             </div>
 
             {isAdmin ? (
               <button
                 type="button"
                 onClick={openEditor}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface hover:border-theme/40 hover:text-theme px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface hover:border-theme/45 hover:text-theme px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors whitespace-nowrap shrink-0"
               >
                 <i className="ri-edit-line text-xs" aria-hidden="true" />
                 <span>编辑自述</span>
@@ -746,91 +740,173 @@ export function AboutPage() {
             ) : null}
           </div>
 
-          {/* 1. Editorial Hero Band */}
-          <section className="pb-9 border-b border-hairline">
-            <div className="flex flex-col sm:flex-row sm:items-start gap-6 sm:gap-8">
-              <div className="relative shrink-0 self-start">
+          {/* 1. Asymmetrical Editorial Spread Hero */}
+          <section className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-start pb-10 sm:pb-12 border-b border-hairline">
+            <div className="md:col-span-4">
+              <figure className="relative w-44 sm:w-52 md:w-full max-w-[280px] mx-auto md:mx-0">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute -inset-2.5 rounded-3xl opacity-75 blur-xl"
+                  className="pointer-events-none absolute -inset-4 rounded-2xl opacity-65 blur-2xl"
                   style={{
                     background:
-                      "radial-gradient(circle at 50% 35%, rgb(var(--theme-rgb) / 0.22), rgb(var(--theme-secondary-rgb) / 0.08) 58%, transparent 78%)",
+                      "radial-gradient(circle at 50% 35%, rgb(var(--theme-rgb) / 0.2), rgb(var(--theme-secondary-rgb) / 0.08) 58%, transparent 78%)",
                   }}
                 />
-                <div className="relative rounded-2xl p-1 border border-hairline/80 bg-surface/85 backdrop-blur-md shadow-md ring-1 ring-inset ring-elevated/70">
+                <div className="relative rounded-xl border border-hairline bg-surface/90 p-2 sm:p-2.5 shadow-sm ring-1 ring-inset ring-elevated/60">
                   <ImageWithFallback
                     src={siteConfig.avatar}
                     alt={aboutProfile.displayName}
                     fallbackText={aboutProfile.displayName}
                     surfaceTone="auto"
-                    className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl shrink-0"
+                    className="w-full aspect-[4/5] rounded-lg"
                     imageClassName="object-cover object-top"
                   />
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-1 rounded-xl ring-1 ring-inset ring-ink/5"
+                    className="pointer-events-none absolute inset-2 sm:inset-2.5 rounded-lg ring-1 ring-inset ring-ink/5"
                     style={{
                       background:
-                        "linear-gradient(180deg, rgb(var(--rin-elevated-rgb) / 0.14) 0%, transparent 28%, transparent 76%, rgb(var(--rin-surface-rgb) / 0.24) 100%)",
+                        "linear-gradient(180deg, rgb(var(--rin-elevated-rgb) / 0.12) 0%, transparent 25%, transparent 78%, rgb(var(--rin-surface-rgb) / 0.22) 100%)",
                     }}
                   />
                 </div>
+              </figure>
+            </div>
+
+            <div className="md:col-span-8 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-4 border-b border-hairline/75">
+                <span className="text-sm sm:text-base font-semibold tracking-tight text-ink">
+                  {aboutProfile.displayName}
+                </span>
+
+                {aboutProfile.status || aboutProfile.location ? (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
+                    {aboutProfile.status ? (
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-emerald-500/90 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{aboutProfile.status}</span>
+                      </span>
+                    ) : null}
+                    {aboutProfile.location ? (
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                        <i className="ri-map-pin-2-line text-xs shrink-0" aria-hidden="true" />
+                        <span>{aboutProfile.location}</span>
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
 
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <h1 className="rin-page-title text-2xl sm:text-4xl font-bold tracking-tight text-ink">
-                    {aboutProfile.displayName}
-                  </h1>
+              <h1 className="rin-page-title mt-6 text-2xl sm:text-3xl lg:text-[2.25rem] font-semibold leading-[1.32] tracking-tight text-ink text-balance">
+                {aboutProfile.headline || aboutProfile.displayName}
+              </h1>
 
-                  {aboutProfile.status || aboutProfile.location ? (
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-                      {aboutProfile.status ? (
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                          <span
-                            className="h-2 w-2 rounded-full bg-emerald-500/90 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>{aboutProfile.status}</span>
-                        </span>
-                      ) : null}
-                      {aboutProfile.location ? (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
-                          <i className="ri-map-pin-2-line text-xs shrink-0" aria-hidden="true" />
-                          <span>{aboutProfile.location}</span>
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-
-                {aboutProfile.headline ? (
-                  <p className="mt-3 text-base sm:text-[1.125rem] font-medium leading-relaxed text-ink/90">
-                    {aboutProfile.headline}
-                  </p>
-                ) : null}
-
-                {aboutProfile.bio ? (
-                  <p className="mt-2.5 text-sm leading-7 text-ink-muted max-w-2xl whitespace-pre-line">
+              {aboutProfile.bio ? (
+                <div className="mt-7 border-y border-hairline/80 py-5">
+                  <p className="max-w-[65ch] border-l-2 border-theme/45 pl-4 sm:pl-5 text-sm sm:text-[15px] leading-8 text-ink-muted whitespace-pre-line">
                     {aboutProfile.bio}
                   </p>
-                ) : null}
+                </div>
+              ) : null}
+            </div>
+          </section>
 
-                {aboutProfile.socials.length > 0 ? (
-                  <div className="mt-5 flex flex-wrap items-center gap-2">
+          {/* 2. Architectural Telemetry Barometer (Pure hairline dividers, zero card chrome) */}
+          <section
+            data-about-telemetry="true"
+            aria-label="站点实时足迹"
+            className="grid grid-cols-2 sm:grid-cols-4 border-b border-hairline sm:divide-x sm:divide-hairline"
+          >
+            {metricItems.map((metric, idx) => {
+              const mobileBorders = [
+                idx % 2 === 1 ? "border-l border-hairline sm:border-l-0" : "",
+                idx >= 2 ? "border-t border-hairline sm:border-t-0" : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+
+              return (
+                <Link
+                  key={metric.key}
+                  href={metric.href}
+                  className={`group block py-6 sm:py-7 px-3 sm:px-6 transition-colors hover:bg-surface/55 ${mobileBorders}`}
+                >
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-2xl font-light tracking-tight tabular-nums text-ink group-hover:text-theme transition-colors whitespace-nowrap shrink-0">
+                      {metric.value}
+                    </span>
+                    <span className="text-xs text-ink-muted group-hover:text-ink transition-colors whitespace-nowrap shrink-0">
+                      {metric.label}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </section>
+
+          {/* 3. Two-Column Monograph Body */}
+          <section className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 py-10 sm:py-12 border-b border-hairline">
+            <div className="md:col-span-7">
+              <div className="max-w-[65ch] space-y-4">
+                <h2 className="rin-page-title text-xl sm:text-2xl font-semibold tracking-tight text-ink">
+                  {aboutProfile.focusTitle}
+                </h2>
+                <div className="text-sm sm:text-[15px] leading-8 text-ink/85 whitespace-pre-line">
+                  {aboutProfile.focusContent}
+                </div>
+              </div>
+            </div>
+
+            <div className="md:col-span-5 md:border-l md:border-hairline md:pl-10 space-y-8">
+              <div className="space-y-3">
+                <h2 className="rin-page-title text-base sm:text-lg font-semibold tracking-tight text-ink">
+                  工具与标签
+                </h2>
+                {aboutProfile.skills.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {aboutProfile.skills.map((skill) => (
+                      <span
+                        key={skill}
+                        className={`me-tag ${getMeTagToneClass(skill)}`}
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-muted">暂未配置标签</p>
+                )}
+              </div>
+
+              {aboutProfile.socials.length > 0 ? (
+                <div className="space-y-3 pt-6 border-t border-hairline/75">
+                  <h2 className="rin-page-title text-base sm:text-lg font-semibold tracking-tight text-ink">
+                    联络与坐标
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
                     {aboutProfile.socials.map((item, idx) => {
                       const resolved = resolveSafeSocialHref(item.url);
                       if (!resolved) return null;
                       const iconClass = inferSocialIcon(item);
                       const sharedClass =
-                        "inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface/80 hover:border-theme/45 hover:text-theme px-3 py-1.5 text-xs font-medium text-ink transition-colors whitespace-nowrap shrink-0";
+                        "group inline-flex items-center gap-2 rounded-lg border border-hairline bg-surface/75 hover:border-theme/45 hover:bg-surface hover:text-theme px-3 py-1.5 text-xs font-medium text-ink transition-colors whitespace-nowrap shrink-0";
+                      const chipContent = (
+                        <>
+                          <i
+                            className={`${iconClass} text-sm text-ink-muted group-hover:text-theme transition-colors`}
+                            aria-hidden="true"
+                          />
+                          <span>{item.label}</span>
+                        </>
+                      );
 
                       if (resolved.href.startsWith("/") && !resolved.external) {
                         return (
                           <Link key={`${item.label}-${idx}`} href={resolved.href} className={sharedClass}>
-                            <i className={`${iconClass} text-sm`} aria-hidden="true" />
-                            <span>{item.label}</span>
+                            {chipContent}
                           </Link>
                         );
                       }
@@ -843,102 +919,23 @@ export function AboutPage() {
                           rel={resolved.external ? "noopener noreferrer" : undefined}
                           className={sharedClass}
                         >
-                          <i className={`${iconClass} text-sm`} aria-hidden="true" />
-                          <span>{item.label}</span>
+                          {chipContent}
                         </a>
                       );
                     })}
                   </div>
-                ) : null}
-              </div>
-            </div>
-          </section>
-
-          {/* 2. Live Site Telemetry Strip (Hairline-divided, zero chunky cards) */}
-          <section
-            data-about-telemetry="true"
-            aria-label="站点实时足迹"
-            className="grid grid-cols-2 sm:grid-cols-4 border-b border-hairline"
-          >
-            {metricItems.map((metric, idx) => {
-              const borderClasses = [
-                idx % 2 === 1 ? "border-l border-hairline" : "",
-                idx >= 2 ? "border-t sm:border-t-0 border-hairline" : "",
-                idx > 0 ? "sm:border-l sm:border-hairline" : "",
-              ]
-                .filter(Boolean)
-                .join(" ");
-
-              return (
-                <Link
-                  key={metric.key}
-                  href={metric.href}
-                  className={`group block py-5 sm:py-6 px-3 sm:px-5 transition-colors hover:bg-surface/65 ${borderClasses}`}
-                >
-                  <p className="text-xs uppercase tracking-[0.2em] font-medium text-ink-muted whitespace-nowrap">
-                    {metric.eyebrow}
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                    <span className="text-2xl sm:text-[1.75rem] font-semibold tracking-tight tabular-nums text-ink group-hover:text-theme transition-colors whitespace-nowrap shrink-0">
-                      {metric.value}
-                    </span>
-                    <span className="text-xs text-ink-muted group-hover:text-ink transition-colors whitespace-nowrap shrink-0">
-                      {metric.label}
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
-          </section>
-
-          {/* 3. Curated Focus & Tech Stack (Two-Column Editorial Section) */}
-          <section className="grid grid-cols-1 md:grid-cols-12 gap-8 py-9 border-b border-hairline">
-            <div className="md:col-span-7 space-y-3">
-              <p className="text-xs uppercase tracking-[0.22em] font-medium text-ink-muted">
-                CURRENT FOCUS
-              </p>
-              <h2 className="rin-page-title text-lg sm:text-xl font-bold tracking-tight text-ink">
-                {aboutProfile.focusTitle}
-              </h2>
-              <div className="text-sm sm:text-[15px] leading-8 text-ink/85 whitespace-pre-line">
-                {aboutProfile.focusContent}
-              </div>
-            </div>
-
-            <div className="md:col-span-5 md:border-l md:border-hairline md:pl-8 space-y-3">
-              <p className="text-xs uppercase tracking-[0.22em] font-medium text-ink-muted">
-                STACK &amp; INTERESTS
-              </p>
-              <h2 className="rin-page-title text-lg sm:text-xl font-bold tracking-tight text-ink">
-                工具与标签
-              </h2>
-              {aboutProfile.skills.length > 0 ? (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {aboutProfile.skills.map((skill) => (
-                    <span
-                      key={skill}
-                      className={`me-tag ${getMeTagToneClass(skill)}`}
-                    >
-                      {skill}
-                    </span>
-                  ))}
                 </div>
-              ) : (
-                <p className="text-xs text-ink-muted">暂未配置标签</p>
-              )}
+              ) : null}
             </div>
           </section>
 
           {/* 4. Extended Essay Slot (alias = "about") */}
           {aboutFeed ? (
-            <section className="py-9">
+            <section className="py-10 sm:py-12">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs uppercase tracking-[0.22em] font-medium text-ink-muted">
-                    EXTENDED ESSAY
-                  </p>
                   {aboutFeed.title ? (
-                    <h2 className="rin-page-title mt-1 text-xl sm:text-2xl font-bold tracking-tight text-ink">
+                    <h2 className="rin-page-title text-xl sm:text-2xl font-semibold tracking-tight text-ink">
                       {aboutFeed.title}
                     </h2>
                   ) : null}
@@ -955,7 +952,7 @@ export function AboutPage() {
                 ) : null}
               </div>
 
-              <article className="prose prose-neutral dark:prose-invert prose-img:!m-0 max-w-none leading-8 text-ink">
+              <article className="prose prose-neutral dark:prose-invert prose-img:!m-0 max-w-[65ch] leading-8 text-ink">
                 <Suspense
                   fallback={
                     <div className="py-6 text-xs text-ink-muted">正在加载延伸自述...</div>
@@ -966,7 +963,7 @@ export function AboutPage() {
               </article>
             </section>
           ) : isAdmin ? (
-            <section className="py-7">
+            <section className="py-8">
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <i className="ri-file-text-line text-sm shrink-0" aria-hidden="true" />

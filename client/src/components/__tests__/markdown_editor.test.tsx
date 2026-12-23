@@ -40,11 +40,6 @@ mock.module("react-i18next", () => ({
   }),
 }));
 
-mock.module("react-modal", () => ({
-  default: ({ isOpen, children }: { isOpen?: boolean; children: React.ReactNode }) =>
-    isOpen ? <div role="dialog">{children}</div> : null,
-}));
-
 mock.module("@monaco-editor/react", () => ({
   default: (props: Record<string, any>) => {
     lastEditorProps = props;

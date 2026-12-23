@@ -39,12 +39,6 @@ const createMemStorage = () => {
 
 (globalThis as any).sessionStorage = createMemStorage();
 (globalThis as any).localStorage = createMemStorage();
-if (typeof globalThis.requestAnimationFrame === "undefined") {
-  (globalThis as any).requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0);
-}
-if (typeof globalThis.cancelAnimationFrame === "undefined") {
-  (globalThis as any).cancelAnimationFrame = (id: any) => clearTimeout(id);
-}
 
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
@@ -53,6 +47,7 @@ import { client } from "../../app/runtime";
 import { useAppBootstrap } from "../../app/use-app-bootstrap";
 import { Router } from "wouter";
 import { AtelierPhotoCard, FeedsPage, clearFeedsMemoryCache } from "../feeds";
+import { AtelierPhotoCard as PhotoCardsAtelierPhotoCard } from "../feeds/photo-cards";
 import { TimelinePage } from "../timeline";
 import { MomentsPage } from "../moments";
 
@@ -68,7 +63,9 @@ afterEach(() => {
     sessionStorage.clear();
     localStorage.clear();
     delete (globalThis as Record<string, unknown>).__RIN_CLIENT_CONFIG__;
-  } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
+  } catch (err) {
+    console.warn("[app] Suppressed non-fatal error:", err);
+  }
 });
 
 const sampleFeed = {
@@ -87,7 +84,11 @@ const sampleFeed = {
   ],
 };
 
-function renderCard(variant: "default" | "poster" | "editorial" | "compact", extraConfig: Record<string, unknown> = {}) {
+function renderCard(
+  variant: "default" | "poster" | "editorial" | "compact",
+  extraConfig: Record<string, unknown> = {},
+  index = 0,
+) {
   const config = new ConfigWrapper(
     {
       "feed.card_variant": variant,
@@ -100,38 +101,65 @@ function renderCard(variant: "default" | "poster" | "editorial" | "compact", ext
   return render(
     <Router ssrPath="/">
       <ClientConfigContext.Provider value={config}>
-        <AtelierPhotoCard feed={sampleFeed} index={0} />
+        <AtelierPhotoCard feed={sampleFeed} index={index} />
       </ClientConfigContext.Provider>
     </Router>,
   );
 }
 
-describe("Feeds AtelierPhotoCard variants", () => {
-  it("keeps Polaroid title visibly readable in the bottom chin and preserves natural aspect ratio without zero-height collapse", () => {
+describe("Feeds AtelierPhotoCard variants & modular exports", () => {
+  it("re-exports AtelierPhotoCard, FeedsPage, and clearFeedsMemoryCache from page/feeds.tsx", () => {
+    expect(AtelierPhotoCard).toBe(PhotoCardsAtelierPhotoCard);
+    expect(typeof FeedsPage).toBe("function");
+    expect(typeof clearFeedsMemoryCache).toBe("function");
+  });
+
+  it("renders museum-matted default gallery card with visible wall plaque title, hover lift, and natural aspect ratio", () => {
     const { container, getByText } = renderCard("default");
 
     const titleHeading = getByText(sampleFeed.title);
     expect(titleHeading.tagName).toBe("H2");
     expect(titleHeading.closest(".opacity-0")).toBeNull();
 
+    const plaque = container.querySelector("[data-gallery-plaque]") as HTMLElement | null;
+    expect(plaque).not.toBeNull();
+    expect(plaque?.contains(titleHeading)).toBe(true);
+    expect(getByText("2026年11月6日").isConnected).toBe(true);
+    expect(getByText("#Linux").isConnected).toBe(true);
+
+    const cardLink = titleHeading.closest("a") as HTMLElement | null;
+    expect(cardLink?.className).toContain("hover:-translate-y-0.5");
+
     const coverWrapper = container.querySelector("[data-cover-frame]") as HTMLElement | null;
     expect(coverWrapper).not.toBeNull();
     expect(coverWrapper?.style.aspectRatio).toBe("1200 / 800");
   });
 
-  it("renders regular article summary in editorial mode even when ai_summary.enabled is false", () => {
-    const { getByText } = renderCard("editorial", { "ai_summary.enabled": false });
+  it("renders Kinfolk/Monocle editorial spread with zero-padded index numeral, 16/10 thumbnail, lead, and Morandi tags", () => {
+    const { container, getByText } = renderCard("editorial", { "ai_summary.enabled": false }, 0);
+
+    const indexEl = container.querySelector("[data-editorial-index]") as HTMLElement | null;
+    expect(indexEl).not.toBeNull();
+    expect(indexEl?.textContent).toBe("01");
+    expect(indexEl?.className).toContain("font-mono");
+    expect(indexEl?.className).toContain("text-ink-muted/50");
 
     expect(getByText(sampleFeed.summary).isConnected).toBe(true);
     expect(getByText("#Linux").isConnected).toBe(true);
+    expect(container.querySelector(".aspect-\\[16\\/10\\]")).not.toBeNull();
   });
 
-  it("renders pure hashtag labels in compact mode without arrow icons", () => {
+  it("renders broadsheet compact catalog row with right-aligned Chinese tabular date and pure Morandi tags without arrow icons", () => {
     const { getByText, container } = renderCard("compact");
 
+    const titleHeading = getByText(sampleFeed.title);
+    expect(titleHeading.className).toContain("font-semibold");
+    expect(getByText(sampleFeed.summary).isConnected).toBe(true);
+    expect(getByText("2026年11月6日").isConnected).toBe(true);
     expect(getByText("#Linux").isConnected).toBe(true);
     expect(getByText("#TCP").isConnected).toBe(true);
     expect(container.querySelector(".ri-arrow-right-up-line")).toBeNull();
+    expect(titleHeading.closest("a")?.className).toContain("hover:bg-surface/65");
   });
 });
 
@@ -235,7 +263,19 @@ describe("Shared PageHeader & container alignment", () => {
         error: null,
       } as any),
       spyOn(client.moments, "list").mockResolvedValue({
-        data: { size: 1, data: [{ id: 1, content: "随笔测试", createdAt: new Date(), updatedAt: new Date(), user: { id: 1, username: "80hou", avatar: "" } }], hasNext: false },
+        data: {
+          size: 1,
+          data: [
+            {
+              id: 1,
+              content: "随笔测试",
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              user: { id: 1, username: "80hou", avatar: "" },
+            },
+          ],
+          hasNext: false,
+        },
         error: null,
       } as any),
     );
@@ -367,9 +407,7 @@ describe("Shared PageHeader & container alignment", () => {
     firstRender.unmount();
 
     // Returning to /articles while feed.list is still pending renders cached feed immediately without skeleton flash
-    activeSpies.push(
-      spyOn(client.feed, "list").mockReturnValue(new Promise(() => {}) as any),
-    );
+    activeSpies.push(spyOn(client.feed, "list").mockReturnValue(new Promise(() => {}) as any));
     const compactConfig = new ConfigWrapper({ "feed.card_variant": "compact" }, defaultClientConfig);
     const secondRender = render(
       <Router ssrPath="/articles">
@@ -384,6 +422,31 @@ describe("Shared PageHeader & container alignment", () => {
     expect(secondRender.container.querySelector("[data-skeleton-variant]")).toBeNull();
     expect(secondRender.getByText(sampleFeed.title).isConnected).toBe(true);
     expect(secondRender.getByText("影集").isConnected).toBe(true);
+  });
+
+  it("assigns sequential editorial index numerals only to photo articles across interleaved notes", async () => {
+    const secondFeed = { ...sampleFeed, id: 43, title: "第二篇编辑部专栏文章" };
+    activeSpies.push(
+      spyOn(client.feed, "list").mockResolvedValue({
+        data: { size: 2, data: [sampleFeed, secondFeed], hasNext: false },
+        error: null,
+      } as any),
+      spyOn(client.tag, "list").mockResolvedValue({ data: [], error: null } as any),
+    );
+
+    const config = new ConfigWrapper({ "feed.card_variant": "editorial" }, defaultClientConfig);
+    const { container } = render(
+      <Router ssrPath="/articles">
+        <ClientConfigContext.Provider value={config}>
+          <FeedsPage />
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+
+    await waitFor(() => {
+      const indices = Array.from(container.querySelectorAll("[data-editorial-index]")).map((n) => n.textContent);
+      expect(indices).toEqual(["01", "02"]);
+    });
   });
 
   it("synchronously reads initial client config from bootstrap/storage/visitor overrides without 1-frame gallery flash", async () => {

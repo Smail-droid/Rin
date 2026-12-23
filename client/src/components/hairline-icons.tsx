@@ -630,13 +630,15 @@ export function HairlineIcon({
       );
 
     case "lyrics":
+      // 悬浮歌词：极简 LRC 徽章线框
       return (
         <svg {...common}>
-          <path d="M5 7h14" />
-          <path d="M5 12h10" />
-          <path d="M5 17h7" />
-          <circle cx="17.5" cy="16.5" r="1.8" />
-          <path d="M19.3 16.5v-5.2" />
+          <rect x="2.5" y="6" width="19" height="12" rx="3" />
+          <g strokeWidth={Math.min(strokeWidth, 1.35)}>
+            <path d="M5.5 9.5v5h2.3" />
+            <path d="M9.6 14.5v-5h1.75a1.25 1.25 0 0 1 0 2.5H9.6m1.6 0l1.4 2.5" />
+            <path d="M18.5 10.25a2.1 2.45 0 1 0 0 3.5" />
+          </g>
         </svg>
       );
 

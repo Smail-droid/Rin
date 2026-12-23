@@ -1,6 +1,6 @@
 import "../../test/setup";
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { Router } from "wouter";
 import { client } from "../../app/runtime";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
@@ -178,5 +178,96 @@ describe("HomeHubPage starlight friend constellation", () => {
     expect(driftNode).not.toBeNull();
     expect(driftNode?.className ?? "").not.toMatch(/animate-bubble-float/);
     expect(driftNode?.style.animationDuration ?? "").toBe("");
+
+    // Hover/focus under reduced-motion still illuminates the starlight tether without drift motion
+    const quietLink = container.querySelector<HTMLElement>('a[aria-label="访问星邻：静谧书房"]');
+    expect(quietLink).not.toBeNull();
+    fireEvent.focus(quietLink!);
+
+    const tether = container.querySelector<SVGLineElement>('[data-active-tether="true"]');
+    expect(tether).not.toBeNull();
+    expect(tether?.getAttribute("stroke")).toBe("rgb(var(--theme-rgb) / 0.4)");
+    expect(tether?.closest("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(quietLink?.getAttribute("aria-describedby")).toBe("starlight-friend-tip-201");
+  });
+
+  it("illuminates the starlight tether on hover and clears on leave while preserving tooltip accessibility", async () => {
+    const friendsPayload = {
+      friend_list: [
+        {
+          id: 301,
+          name: "星盘观测站",
+          url: "https://astrolabe.example.org/",
+          avatar: "https://astrolabe.example.org/avatar.png",
+          desc: "[漫游灵感] 观测星象与静谧画廊",
+          accepted: 1,
+          sort_order: 1,
+        },
+        {
+          id: 302,
+          name: "墨色手记",
+          url: "https://ink.example.org/",
+          avatar: "https://ink.example.org/avatar.png",
+          desc: "独立刊物排版研究",
+          accepted: 1,
+          sort_order: 2,
+        },
+      ],
+    };
+
+    activeSpies.push(
+      spyOn(client.friend, "list").mockResolvedValue({ data: friendsPayload, error: null } as unknown as Awaited<ReturnType<typeof client.friend.list>>)
+    );
+
+    const config = new ConfigWrapper(
+      { "site.name": "画廊随想", "site.description": "独立画廊笔记" },
+      defaultClientConfig
+    );
+
+    const { container } = render(
+      <Router ssrPath="/">
+        <ClientConfigContext.Provider value={config}>
+          <HomeHubPage />
+        </ClientConfigContext.Provider>
+      </Router>
+    );
+
+    await waitFor(() => {
+      expect(container.querySelectorAll('[role="tooltip"]').length).toBe(2);
+    });
+
+    // Astrolabe ticks & quiet glass control bar are mounted
+    expect(container.querySelector('[data-astrolabe-ticks="true"]')).not.toBeNull();
+    const controlBar = container.querySelector<HTMLElement>('[data-astrolabe-bar="true"]');
+    expect(controlBar).not.toBeNull();
+    expect(controlBar?.className).toContain("bg-surface/75");
+    expect(controlBar?.className).toContain("backdrop-blur-md");
+    expect(controlBar?.className).toContain("border-hairline/70");
+
+    // Before interaction, no active tether is lit
+    expect(container.querySelector('[data-active-tether]')).toBeNull();
+
+    const triggerLink = container.querySelector<HTMLElement>('a[aria-label="访问星邻：星盘观测站"]');
+    expect(triggerLink).not.toBeNull();
+    const groupWrapper = triggerLink?.closest(".group");
+    expect(groupWrapper).not.toBeNull();
+
+    // Active hover illuminates starlight tether and links accessible tooltip
+    fireEvent.mouseEnter(groupWrapper!);
+
+    const activeTether = container.querySelector<SVGLineElement>('[data-active-tether="true"]');
+    expect(activeTether).not.toBeNull();
+    expect(activeTether?.getAttribute("data-friend-id")).toBe("301");
+    expect(activeTether?.getAttribute("stroke")).toBe("rgb(var(--theme-rgb) / 0.4)");
+    expect(activeTether?.closest("svg")?.getAttribute("aria-hidden")).toBe("true");
+
+    const activeTip = container.querySelector("#starlight-friend-tip-301");
+    expect(activeTip?.getAttribute("aria-hidden")).toBe("false");
+    expect(triggerLink?.getAttribute("aria-describedby")).toBe("starlight-friend-tip-301");
+
+    // Leaving the bubble extinguishes the tether and restores tooltip aria-hidden
+    fireEvent.mouseLeave(groupWrapper!);
+    expect(container.querySelector('[data-active-tether]')).toBeNull();
+    expect(activeTip?.getAttribute("aria-hidden")).toBe("true");
   });
 });

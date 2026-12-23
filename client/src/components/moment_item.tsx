@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Markdown } from "./markdown";
 import { timeago } from "../utils/timeago";
 import { ImageWithFallback } from "./image-with-fallback";
+import { getTagColorTheme } from "./hashtag";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { client } from "../app/runtime";
 import { ProfileContext } from "../state/profile";
@@ -74,9 +75,33 @@ function extractImageUrls(markdown: string): string[] {
   return urls;
 }
 
+function extractMomentTags(markdown: string): string[] {
+  if (!markdown) return [];
+  const sanitized = markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`[^`]*`/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/https?:\/\/\S+/gi, " ");
+
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  const tagRegex = /(?:^|[\s\u3000])#([^\s#.,!?;:'"()[\]{}<>/\\]+)/g;
+  let match: RegExpExecArray | null;
+  while ((match = tagRegex.exec(sanitized)) !== null) {
+    const tag = match[1]?.trim();
+    if (tag && !seen.has(tag)) {
+      seen.add(tag);
+      tags.push(tag);
+    }
+  }
+  return tags;
+}
+
 function extractPlainExcerpt(markdown: string, maxLength = 140): string {
   if (!markdown) return "";
-  let text = markdown
+  const cleaned = markdown
     .replace(/```[\s\S]*?```/g, " [代码片段] ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/<img[^>]*>/gi, " ")
@@ -91,6 +116,11 @@ function extractPlainExcerpt(markdown: string, maxLength = 140): string {
     .replace(/\s+/g, " ")
     .trim();
 
+  const withoutLeadingTags = cleaned
+    .replace(/^(?:#[^\s#.,!?;:'"()[\]{}<>/\\]+\s*)+/, "")
+    .trim();
+  let text = withoutLeadingTags.length > 0 ? withoutLeadingTags : cleaned;
+
   if (text.length > maxLength) {
     text = text.slice(0, maxLength).trimEnd() + "...";
   }
@@ -98,9 +128,11 @@ function extractPlainExcerpt(markdown: string, maxLength = 140): string {
 }
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+  if (!target || typeof (target as Element).closest !== "function") return false;
   return Boolean(
-    target.closest("a, button, input, textarea, select, label, summary, [data-no-toggle='true']")
+    (target as Element).closest(
+      "a, button, input, textarea, select, label, summary, [data-no-toggle='true']"
+    )
   );
 }
 
@@ -140,6 +172,7 @@ export function MomentItem({
   }, [moment.comments]);
 
   const imageUrls = useMemo(() => extractImageUrls(moment.content), [moment.content]);
+  const tags = useMemo(() => extractMomentTags(moment.content), [moment.content]);
   const plainExcerpt = useMemo(() => extractPlainExcerpt(moment.content, 140), [moment.content]);
 
   const authorAvatar =
@@ -221,24 +254,25 @@ export function MomentItem({
   return (
     <article
       onClick={handleCardClick}
-      className={`group rounded-2xl border transition-all duration-200 cursor-pointer ${
+      data-moment-expanded={expanded ? "true" : "false"}
+      className={`group relative border-l-2 transition-all duration-200 cursor-pointer rounded-r-xl ${
         expanded
-          ? "border-theme/35 bg-surface px-4 py-4 sm:px-6 sm:py-5 shadow-sm ring-1 ring-theme/10"
-          : "border-hairline/85 bg-surface/90 hover:border-theme/35 hover:bg-surface hover:shadow-sm px-4 py-3.5 sm:px-5 sm:py-4"
+          ? "border-l-theme/65 bg-surface/85 px-4 py-5 sm:px-6 sm:py-6 shadow-sm"
+          : "border-l-transparent hover:border-l-theme/30 hover:bg-surface/65 px-3.5 py-4 sm:px-5 sm:py-5"
       }`}
     >
-      {/* 1. 顶部元信息行：作者、时间、图片/留言数与展开箭头 */}
+      {/* 1. 顶部元信息行：作者、日期与轻量计数 */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
           <ImageWithFallback
             src={authorAvatar}
             alt={moment.user.username}
-            className="h-6 w-6 rounded-full object-cover border border-hairline/80 shrink-0"
+            className="h-5 w-5 rounded-full object-cover border border-hairline/80 shrink-0"
           />
-          <span className="text-xs font-semibold text-ink whitespace-nowrap truncate max-w-[140px] sm:max-w-none">
+          <span className="text-xs font-medium text-ink-muted whitespace-nowrap truncate max-w-[140px] sm:max-w-none">
             {moment.user.username}
           </span>
-          <span className="text-ink-muted/40 select-none shrink-0">·</span>
+          <span className="text-ink-muted/40 select-none shrink-0" aria-hidden="true">·</span>
           <time
             className="font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums"
             title={fullDateTooltip}
@@ -246,7 +280,7 @@ export function MomentItem({
             {timeago(parsedCreatedAt)}
           </time>
           <span
-            className="hidden sm:inline font-mono text-xs text-ink-muted/70 whitespace-nowrap shrink-0 tabular-nums"
+            className="hidden sm:inline font-mono text-xs text-ink-muted/75 whitespace-nowrap shrink-0 tabular-nums"
             title={fullDateTooltip}
           >
             {shortDate}
@@ -259,7 +293,7 @@ export function MomentItem({
               className="inline-flex items-center gap-1 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums"
               title={`包含 ${imageUrls.length} 张图片`}
             >
-              <i className="ri-image-line text-xs" />
+              <i className="ri-image-line text-xs" aria-hidden="true" />
               <span>{imageUrls.length}</span>
             </span>
           ) : null}
@@ -268,7 +302,7 @@ export function MomentItem({
             className="inline-flex items-center gap-1 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums"
             title={`${commentCount} 条留言`}
           >
-            <i className="ri-chat-3-line text-xs" />
+            <i className="ri-chat-3-line text-xs" aria-hidden="true" />
             <span>{commentCount}</span>
           </span>
 
@@ -286,20 +320,36 @@ export function MomentItem({
               className={`ri-arrow-down-s-line text-base transition-transform duration-200 ${
                 expanded ? "rotate-180 text-theme" : ""
               }`}
+              aria-hidden="true"
             />
           </button>
         </div>
       </div>
 
-      {/* 2. 折叠态：精炼双行纯文本摘要 + 最多 3 张行内缩略图 */}
+      {/* 2. 折叠态：折页便签摘要、标签胶囊与行内微缩图预览条 */}
       {!expanded ? (
-        <div className="mt-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <p className="text-sm text-ink/90 leading-relaxed line-clamp-2 flex-1 min-w-0 break-words">
-            {plainExcerpt || (imageUrls.length > 0 ? `分享了 ${imageUrls.length} 张图片` : "空动态")}
-          </p>
+        <div className="mt-2.5 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="font-medium text-[15px] text-ink leading-relaxed line-clamp-2 break-words">
+              {plainExcerpt || (imageUrls.length > 0 ? `分享了 ${imageUrls.length} 张图片` : "空动态")}
+            </p>
+
+            {tags.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5" data-moment-tags="true">
+                {tags.slice(0, 5).map((tag) => (
+                  <span
+                    key={tag}
+                    className={`${getTagColorTheme(tag).meTagClass} whitespace-nowrap shrink-0`}
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
 
           {imageUrls.length > 0 ? (
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0" data-moment-thumbs="true">
               {imageUrls.slice(0, 3).map((url, idx) => (
                 <ImageWithFallback
                   key={`${url}-${idx}`}
@@ -318,7 +368,7 @@ export function MomentItem({
         </div>
       ) : (
         /* 3. 展开态：完整 Markdown 正文、管理操作与可折叠留言区 */
-        <div className="mt-3.5 pt-4 border-t border-hairline/70 ani-show-fast">
+        <div className="mt-3 pt-3.5 border-t border-hairline/65 ani-show-fast">
           <div className="text-[15px] leading-relaxed text-ink">
             <Markdown content={moment.content} />
           </div>
@@ -333,7 +383,7 @@ export function MomentItem({
                   : "border-hairline bg-canvas/60 text-ink-muted hover:text-ink hover:border-theme/35"
               }`}
             >
-              <i className="ri-chat-3-line text-xs" />
+              <i className="ri-chat-3-line text-xs" aria-hidden="true" />
               <span>
                 {showComments
                   ? "收起留言"
@@ -353,7 +403,7 @@ export function MomentItem({
                     className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas/60 px-2.5 py-1 text-xs text-ink-muted hover:text-theme hover:border-theme/35 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     title="编辑此动态"
                   >
-                    <i className="ri-edit-2-line text-xs" />
+                    <i className="ri-edit-2-line text-xs" aria-hidden="true" />
                     <span>{t("edit", { defaultValue: "编辑" })}</span>
                   </button>
                   <button
@@ -363,7 +413,7 @@ export function MomentItem({
                     className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas/60 px-2.5 py-1 text-xs text-ink-muted hover:text-rose-500 hover:border-rose-400/40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     title="删除此动态"
                   >
-                    <i className="ri-delete-bin-line text-xs" />
+                    <i className="ri-delete-bin-line text-xs" aria-hidden="true" />
                     <span>{t("delete.title", { defaultValue: "删除" })}</span>
                   </button>
                 </>
@@ -374,7 +424,7 @@ export function MomentItem({
                 onClick={() => setExpanded(false)}
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-ink-muted hover:text-ink hover:bg-canvas/70 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <i className="ri-arrow-up-s-line text-sm" />
+                <i className="ri-arrow-up-s-line text-sm" aria-hidden="true" />
                 <span>收起</span>
               </button>
             </div>
@@ -383,7 +433,7 @@ export function MomentItem({
           {showComments ? (
             <div
               data-no-toggle="true"
-              className="mt-3.5 pt-3.5 border-t border-hairline/60 rounded-xl bg-canvas/45 p-3 sm:p-3.5 space-y-3 ani-show-fast"
+              className="mt-3.5 rounded-xl border border-hairline/70 bg-canvas/55 p-3 sm:p-4 space-y-3 ani-show-fast"
             >
               {commentsList.length > 0 ? (
                 <div className="space-y-2 max-h-72 overflow-y-auto pr-1">

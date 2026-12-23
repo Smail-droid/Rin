@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import ReactModal from "react-modal";
 import { Router } from "wouter";
 import { client } from "../../../app/runtime";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../../state/config";
@@ -22,9 +21,6 @@ if (typeof globalThis.requestAnimationFrame === "undefined") {
 }
 if (typeof globalThis.cancelAnimationFrame === "undefined") {
   globalThis.cancelAnimationFrame = (id: number) => clearTimeout(id);
-}
-if (typeof document !== "undefined" && typeof ReactModal?.setAppElement === "function") {
-  ReactModal.setAppElement(document.body);
 }
 
 mock.module("react-i18next", () => ({

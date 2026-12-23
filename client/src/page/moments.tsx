@@ -252,6 +252,7 @@ export function MomentsPage() {
                           ? "ri-contract-up-down-line text-sm"
                           : "ri-expand-up-down-line text-sm"
                       }
+                      aria-hidden="true"
                     />
                     <span>{isAllExpanded ? "全部收起" : "全部展开"}</span>
                   </button>
@@ -273,7 +274,7 @@ export function MomentsPage() {
                         : "bg-theme hover:bg-theme-hover"
                     }`}
                   >
-                    <i className={isPublisherOpen ? "ri-close-line" : "ri-edit-line"} />
+                    <i className={isPublisherOpen ? "ri-close-line" : "ri-edit-line"} aria-hidden="true" />
                     <span>
                       {isPublisherOpen
                         ? t("moments.collapse", { defaultValue: "收起编辑" })
@@ -286,156 +287,130 @@ export function MomentsPage() {
           />
 
           <div className="w-full max-w-4xl mx-auto">
-            {/* 管理员登录状态下的简洁可折叠发布面板 */}
+            {/* 管理员登录状态下的静谧极简手记便签台 */}
             {profile?.permission && isPublisherOpen ? (
               <div
                 ref={publisherRef}
-                className="mb-6 rounded-2xl border border-hairline/85 bg-surface p-4 sm:p-5 shadow-sm ani-show-fast"
+                data-moment-composer="true"
+                className="mb-8 rounded-xl border border-hairline bg-surface/80 px-4 py-4 sm:px-5 sm:py-5 ani-show-fast"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline/75 mb-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-theme/10 text-theme text-sm shrink-0">
-                      <i className="ri-quill-pen-line" />
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-hairline/70">
+                  <div className="flex items-center gap-2 text-xs text-ink-muted">
+                    <i className="ri-quill-pen-line text-theme" aria-hidden="true" />
+                    <span className="font-semibold text-ink">
+                      {editingMoment ? "编辑片刻" : "随记片刻"}
                     </span>
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-semibold text-ink">
-                        {editingMoment ? "编辑动态" : "发布新动态"}
-                      </h3>
-                      <p className="text-xs text-ink-muted">
-                        支持 Markdown 语法、代码片段与外链图片
-                      </p>
-                    </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsPublisherOpen(false);
-                      setEditingMoment(null);
-                      setContent("");
-                    }}
-                    className="text-ink-muted hover:text-ink text-xs px-2.5 py-1 rounded-lg hover:bg-canvas transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    取消
-                  </button>
+                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                    {momentStatuses.map((st: MomentStatus) => {
+                      const isSelected = activeStatusId === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => handleApplyStatus(st)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs transition-colors select-none whitespace-nowrap shrink-0 font-medium cursor-pointer ${
+                            isSelected
+                              ? "border-theme bg-theme text-white"
+                              : "border-hairline bg-canvas/65 text-ink-muted hover:text-ink hover:border-theme/40"
+                          }`}
+                        >
+                          <i className={`${st.icon} text-xs`} aria-hidden="true" />
+                          <span>{st.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                {/* 话题状态快捷插入 */}
-                <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                  <span className="text-xs font-medium text-ink-muted whitespace-nowrap shrink-0 mr-1">
-                    话题标记:
-                  </span>
-                  {momentStatuses.map((st: MomentStatus) => {
-                    const isSelected = activeStatusId === st.id;
-                    return (
-                      <button
-                        key={st.id}
-                        type="button"
-                        onClick={() => handleApplyStatus(st)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs transition-colors select-none whitespace-nowrap shrink-0 font-medium cursor-pointer ${
-                          isSelected
-                            ? "border-theme bg-theme text-white"
-                            : "border-hairline bg-canvas/60 text-ink-muted hover:text-ink hover:border-theme/40"
-                        }`}
-                      >
-                        <i className={`${st.icon} text-xs`} />
-                        <span>{st.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <textarea
+                  ref={textareaRef}
+                  rows={4}
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder="记录此刻的想法、见闻或简短笔记...（支持 Markdown）"
+                  className="mt-3 w-full resize-none border-0 bg-transparent py-1 text-[15px] leading-relaxed text-ink placeholder:text-ink-muted/75 outline-none"
+                />
 
-                {/* 轻量 Markdown 工具栏 + 文本域 */}
-                <div className="flex flex-col rounded-xl border border-hairline bg-canvas/50 overflow-hidden focus-within:border-theme transition-colors">
-                  <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5 text-xs text-ink-muted border-b border-hairline/75 bg-surface/60">
+                <div className="mt-2 pt-3 border-t border-hairline/70 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-0.5 text-ink-muted">
                     <button
                       type="button"
                       onClick={() => insertFormat("**", "**", "加粗文字")}
-                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas hover:text-theme transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas/80 hover:text-theme transition-colors cursor-pointer"
                       title="加粗 (**)"
                     >
-                      <i className="ri-bold font-bold" />
+                      <i className="ri-bold font-bold" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => insertFormat("*", "*", "斜体文字")}
-                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas hover:text-theme transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas/80 hover:text-theme transition-colors cursor-pointer"
                       title="斜体 (*)"
                     >
-                      <i className="ri-italic" />
+                      <i className="ri-italic" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => insertFormat("> ", "", "引用内容")}
-                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas hover:text-theme transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas/80 hover:text-theme transition-colors cursor-pointer"
                       title="引用文段 (>)"
                     >
-                      <i className="ri-double-quotes-l" />
+                      <i className="ri-double-quotes-l" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => insertFormat("`", "`", "code")}
-                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas hover:text-theme transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas/80 hover:text-theme transition-colors cursor-pointer"
                       title="行内代码 (`)"
                     >
-                      <i className="ri-code-s-slash-line" />
+                      <i className="ri-code-s-slash-line" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => insertFormat("[", "](https://)", "链接文字")}
-                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas hover:text-theme transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas/80 hover:text-theme transition-colors cursor-pointer"
                       title="插入超链接 [文字](URL)"
                     >
-                      <i className="ri-link" />
+                      <i className="ri-link" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => insertFormat("![图片描述](", ")", "https://")}
-                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas hover:text-theme transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas/80 hover:text-theme transition-colors cursor-pointer"
                       title="插入图片链接"
                     >
-                      <i className="ri-image-line" />
+                      <i className="ri-image-line" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => insertFormat("```bash\n", "\n```", "echo 'Hello'")}
-                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas hover:text-theme transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas/80 hover:text-theme transition-colors cursor-pointer"
                       title="代码块 (```bash)"
                     >
-                      <i className="ri-terminal-box-line" />
+                      <i className="ri-terminal-box-line" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => insertFormat("~~", "~~", "划线文字")}
-                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas hover:text-theme transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas/80 hover:text-theme transition-colors cursor-pointer"
                       title="删除线 (~~)"
                     >
-                      <i className="ri-strikethrough" />
+                      <i className="ri-strikethrough" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => insertFormat("- ", "", "列表项")}
-                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas hover:text-theme transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-canvas/80 hover:text-theme transition-colors cursor-pointer"
                       title="无序列表 (-)"
                     >
-                      <i className="ri-list-unordered" />
+                      <i className="ri-list-unordered" aria-hidden="true" />
                     </button>
+                    <span className="ml-2 font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap shrink-0">
+                      {content.length} 字
+                    </span>
                   </div>
-
-                  <textarea
-                    ref={textareaRef}
-                    rows={4}
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    placeholder="记录此刻的想法、见闻或简短笔记...（支持 Markdown）"
-                    className="w-full resize-none border-0 bg-transparent p-3.5 text-sm leading-relaxed text-ink placeholder:text-ink-muted outline-none"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 mt-1">
-                  <span className="text-xs font-mono text-ink-muted whitespace-nowrap shrink-0">
-                    {content.length} 字
-                  </span>
 
                   <div className="flex items-center gap-2 shrink-0">
                     <button
@@ -445,9 +420,9 @@ export function MomentsPage() {
                         setEditingMoment(null);
                         setContent("");
                       }}
-                      className="rounded-lg px-3.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:bg-canvas transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="rounded-lg px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:bg-canvas/70 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      {t("cancel")}
+                      {t("cancel", { defaultValue: "取消" })}
                     </button>
                     <button
                       type="button"
@@ -455,7 +430,7 @@ export function MomentsPage() {
                       disabled={loading || !content.trim()}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-theme px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-theme-hover active:scale-95 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <i className="ri-send-plane-fill" />
+                      <i className="ri-send-plane-fill" aria-hidden="true" />
                       <span>
                         {loading ? t("saving") : editingMoment ? t("update.title") : "发布动态"}
                       </span>
@@ -465,22 +440,23 @@ export function MomentsPage() {
               </div>
             ) : null}
 
-            {/* 编排克制的单列编辑部动态流：默认折叠摘要，点击平滑展开 */}
+            {/* 静谧刊物折页便签流：发丝线分隔，默认折叠摘要，点击平滑展开 */}
             {moments && moments.length > 0 ? (
-              <div className="space-y-3.5">
+              <div className="divide-y divide-hairline/70 border-y border-hairline/70">
                 {moments.map((moment) => (
-                  <MomentItem
-                    key={moment.id}
-                    moment={moment}
-                    onDelete={handleDelete}
-                    onEdit={handleEdit}
-                    canManage={Boolean(profile?.permission)}
-                    forceExpanded={expandAllState}
-                  />
+                  <div key={moment.id} className="py-1.5">
+                    <MomentItem
+                      moment={moment}
+                      onDelete={handleDelete}
+                      onEdit={handleEdit}
+                      canManage={Boolean(profile?.permission)}
+                      forceExpanded={expandAllState}
+                    />
+                  </div>
                 ))}
               </div>
             ) : (
-              <div className="rounded-2xl border border-hairline/80 bg-surface/65 py-16 text-center text-sm text-ink-muted">
+              <div className="border-y border-hairline/70 py-16 text-center text-sm text-ink-muted">
                 暂无日常随想记录
               </div>
             )}
@@ -495,7 +471,7 @@ export function MomentsPage() {
                     onClick={loadMore}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-4 py-2 text-xs font-medium text-ink hover:border-theme/45 hover:text-theme transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <i className="ri-arrow-down-line text-sm" />
+                    <i className="ri-arrow-down-line text-sm" aria-hidden="true" />
                     <span>{t("load_more")}</span>
                   </button>
                 ) : null}

@@ -47,9 +47,6 @@ interface PlaylistDataGridProps {
   onPlay: (track: MusicTrack) => void;
   onPause: () => void;
   onDeleteTrack: (track: MusicTrack) => void;
-  onOpenLyricModal?: (track: MusicTrack) => void;
-  onBatchAutoMatchLyrics?: () => void;
-  autoMatchingLyrics?: boolean;
 }
 
 export function PlaylistDataGrid({
@@ -84,15 +81,8 @@ export function PlaylistDataGrid({
   onPlay,
   onPause,
   onDeleteTrack,
-  onOpenLyricModal,
-  onBatchAutoMatchLyrics,
-  autoMatchingLyrics = false,
 }: PlaylistDataGridProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const missingLyricsCount = useMemo(
-    () => fullPlaylist.filter((t) => !t.lyric?.trim()).length,
-    [fullPlaylist],
-  );
 
   const filterChips = useMemo<CustomGroupItem[]>(() => {
     if (playlistFilterMode === "artist") {
@@ -215,36 +205,10 @@ export function PlaylistDataGrid({
                   {persistR2Status === "saving"
                     ? "转存中..."
                     : persistR2Status === "done"
-                    ? "已转存 ✓"
+                    ? "已转存"
                     : "全部转存音廊"}
                 </span>
               </button>
-              {onBatchAutoMatchLyrics ? (
-                <button
-                  type="button"
-                  onClick={onBatchAutoMatchLyrics}
-                  disabled={autoMatchingLyrics || missingLyricsCount === 0}
-                  className="px-2.5 py-1 rounded-lg border border-theme/25 bg-theme/[0.06] text-xs font-semibold text-theme hover:bg-theme/[0.12] disabled:opacity-45 transition flex items-center gap-1 cursor-pointer"
-                  title={
-                    missingLyricsCount === 0
-                      ? "所有曲目均已有歌词"
-                      : `为缺少歌词的 ${missingLyricsCount} 首曲目自动匹配歌词`
-                  }
-                >
-                  {autoMatchingLyrics ? (
-                    <i className="ri-loader-4-line animate-spin" aria-hidden="true" />
-                  ) : (
-                    <i className="ri-file-music-line" aria-hidden="true" />
-                  )}
-                  <span>
-                    {autoMatchingLyrics
-                      ? "匹配歌词中..."
-                      : missingLyricsCount === 0
-                      ? "歌词已完备"
-                      : `自动补全缺失歌词 (${missingLyricsCount})`}
-                  </span>
-                </button>
-              ) : null}
               <button
                 type="button"
                 onClick={onBatchDelete}
@@ -356,11 +320,11 @@ export function PlaylistDataGrid({
           </div>
         ) : (
           <div className="rounded-2xl border border-hairline bg-surface overflow-hidden shadow-sm">
-            <div className="flex items-center justify-between px-4 sm:px-5 py-2.5 border-b border-hairline/70 bg-canvas/50 text-xs font-mono text-ink-muted">
-              <span>曲目清单 · {finalPlaylist.length} 首</span>
+            <div className="flex items-center justify-between px-4 sm:px-5 py-2.5 border-b border-hairline/70 bg-canvas/40 text-xs font-mono uppercase tracking-[0.12em] text-ink-muted">
+              <span>TRACKLIST · {finalPlaylist.length} 首</span>
               <span className="hidden sm:inline">专辑 · 音源</span>
             </div>
-            <ul className="divide-y divide-hairline/70">
+            <ul className="divide-y divide-hairline/60">
               {finalPlaylist.map((track, idx) => {
                 const isCur = currentTrack ? isSameTrack(currentTrack, track) : false;
                 const isPlayingThis = isCur && isPlaying;
@@ -370,10 +334,17 @@ export function PlaylistDataGrid({
                 return (
                   <li
                     key={`${track.id ?? "track"}-${idx}`}
-                    className={`group flex items-center justify-between gap-3 sm:gap-4 px-3.5 sm:px-5 py-3 transition-colors ${
-                      isCur ? "bg-theme/[0.05]" : "hover:bg-ink/[0.025]"
+                    className={`group relative flex items-center justify-between gap-3 sm:gap-4 px-3.5 sm:px-5 py-3 transition-colors ${
+                      isCur ? "bg-theme/[0.06]" : "hover:bg-canvas/50"
                     }`}
                   >
+                    {isCur ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-2.5 bottom-2.5 w-0.5 rounded-r bg-theme"
+                      />
+                    ) : null}
+
                     <div className="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
                       <span
                         className={`w-6 text-center font-mono text-xs tabular-nums shrink-0 ${
@@ -388,8 +359,8 @@ export function PlaylistDataGrid({
                       </span>
 
                       <div
-                        className={`relative h-11 w-11 rounded-xl overflow-hidden border bg-canvas shrink-0 flex items-center justify-center ${
-                          isCur ? "border-theme/70 ring-1 ring-theme/20" : "border-hairline"
+                        className={`relative h-11 w-11 rounded-xl overflow-hidden border bg-canvas shadow-sm shrink-0 flex items-center justify-center transition-shadow ${
+                          isCur ? "border-theme/70 ring-1 ring-theme/25 shadow-md" : "border-hairline group-hover:shadow"
                         }`}
                       >
                         <TrackCoverImage
@@ -416,7 +387,7 @@ export function PlaylistDataGrid({
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                      <span className="hidden md:inline-flex items-center rounded-lg border border-hairline/80 bg-canvas/60 px-2.5 py-0.5 text-xs text-ink-muted max-w-[180px] truncate">
+                      <span className="hidden md:inline-flex items-center rounded-lg border border-hairline/70 bg-canvas/60 px-2.5 py-0.5 text-xs text-ink-muted max-w-[180px] truncate">
                         {albumTitle}
                       </span>
 
@@ -440,8 +411,8 @@ export function PlaylistDataGrid({
                         aria-label={isPlayingThis ? `暂停 ${track.name}` : `播放 ${track.name}`}
                         className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 transition active:scale-95 cursor-pointer ${
                           isPlayingThis
-                            ? "bg-theme text-white shadow-sm"
-                            : "bg-theme/10 text-theme opacity-90 sm:opacity-75 group-hover:opacity-100 hover:bg-theme hover:text-white"
+                            ? "bg-theme text-white shadow-md scale-105"
+                            : "bg-theme/10 text-theme opacity-85 group-hover:opacity-100 hover:bg-theme hover:text-white"
                         }`}
                       >
                         <i
@@ -500,7 +471,6 @@ export function PlaylistDataGrid({
                   const isPlayingThis = isCur && isPlaying;
                   const isSel = selectedTrackIds.has(track.id);
                   const isR2 = track.source === "r2" || track.url.includes("/api/blob/music/");
-                  const hasLyric = Boolean(track.lyric?.trim());
 
                   return (
                     <tr
@@ -604,25 +574,13 @@ export function PlaylistDataGrid({
                           </div>
 
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                className={`font-semibold truncate ${
-                                  isCur ? "text-theme" : "text-ink"
-                                }`}
-                              >
-                                {track.name}
-                              </span>
-                              <span
-                                className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 font-mono text-xs ${
-                                  hasLyric
-                                    ? "bg-theme/10 text-theme font-medium"
-                                    : "border border-hairline bg-canvas/70 text-ink-muted"
-                                }`}
-                                title={hasLyric ? "已有歌词" : "暂无歌词"}
-                              >
-                                {hasLyric ? "有词" : "无词"}
-                              </span>
-                            </div>
+                            <span
+                              className={`font-semibold truncate block ${
+                                isCur ? "text-theme" : "text-ink"
+                              }`}
+                            >
+                              {track.name}
+                            </span>
                             <span className="text-xs text-ink-muted block truncate">
                               {resolveTrackArtist(track)}
                             </span>
@@ -669,22 +627,6 @@ export function PlaylistDataGrid({
 
                       <td className="py-2 px-2 text-right pr-4">
                         <div className="inline-flex items-center gap-1.5">
-                          {onOpenLyricModal ? (
-                            <button
-                              type="button"
-                              onClick={() => onOpenLyricModal(track)}
-                              className={`p-1 rounded-md transition cursor-pointer ${
-                                hasLyric
-                                  ? "text-theme hover:bg-theme/10"
-                                  : "text-ink-muted hover:text-theme hover:bg-ink/[0.05]"
-                              }`}
-                              title={hasLyric ? "编辑歌词" : "匹配歌词"}
-                              aria-label={hasLyric ? `编辑歌词 ${track.name}` : `匹配歌词 ${track.name}`}
-                            >
-                              <i className="ri-file-music-line text-xs" aria-hidden="true" />
-                            </button>
-                          ) : null}
-
                           <button
                             type="button"
                             onClick={() => onMoveToTop(track.id)}

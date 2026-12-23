@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ReactLoading from "react-loading";
+import { Spinner } from "@rin/ui";
 import {
   DEFAULT_IMAGE_MAX_FILE_SIZE,
   isImageFile,
@@ -116,7 +116,7 @@ export function ImageUploadInput({
 
           {uploading && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm text-white text-xs font-semibold gap-1.5">
-              <ReactLoading type="spin" color="#ffffff" height={16} width={16} />
+              <Spinner size="16px" className="text-white" label={t("uploading")} />
               <span>上传中...</span>
             </div>
           )}

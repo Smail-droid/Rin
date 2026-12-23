@@ -51,5 +51,4 @@ export interface MusicPlayerContextType {
   removeTrack: (id: string | number) => void;
   setPlaylist: (tracks: MusicTrack[]) => void;
   clearPlaylist: () => void;
-  updateTrackLyric?: (trackId: string | number, lyric: string) => void;
 }

@@ -247,11 +247,11 @@ export function AlbumWallView({
       {selectedGroup ? (
         <section
           aria-label={`专辑详情：${selectedGroup.title}`}
-          className="rounded-2xl border border-hairline bg-surface p-4 sm:p-5 space-y-4 ani-show"
+          className="rounded-2xl border border-hairline bg-surface p-4 sm:p-5 space-y-4 shadow-md ani-show"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-hairline">
             <div className="flex items-center gap-4 min-w-0">
-              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border border-hairline bg-canvas overflow-hidden shadow-sm shrink-0 flex items-center justify-center">
+              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border border-hairline bg-canvas overflow-hidden shadow-md shrink-0 flex items-center justify-center">
                 <TrackCoverImage
                   src={selectedGroup.coverUrl}
                   alt={selectedGroup.title}
@@ -283,7 +283,7 @@ export function AlbumWallView({
                     onPlay(selectedGroup.tracks[0]);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover active:scale-95 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover hover:shadow-md active:scale-95 transition cursor-pointer"
               >
                 <i className="ri-play-fill text-sm" aria-hidden="true" />
                 <span>全部播放</span>
@@ -389,7 +389,7 @@ export function AlbumWallView({
           ) : null}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5 sm:gap-6">
           {filteredGroups.map((group) => {
             const isSelected = selectedGroup?.key === group.key;
             const isGroupCurrent = Boolean(
@@ -407,9 +407,9 @@ export function AlbumWallView({
                 }`}
               >
                 <div
-                  className={`relative aspect-square rounded-2xl border bg-surface overflow-hidden shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:shadow-md ${
+                  className={`relative aspect-square rounded-2xl border bg-surface overflow-hidden shadow-md transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-xl ${
                     isGroupCurrent
-                      ? "border-theme ring-2 ring-theme/25 shadow-md"
+                      ? "border-theme ring-2 ring-theme/25 shadow-lg"
                       : "border-hairline group-hover:border-theme/45"
                   }`}
                 >
@@ -427,12 +427,12 @@ export function AlbumWallView({
                       discWrapperClassName="h-full w-full p-3 flex items-center justify-center bg-canvas/70"
                     />
                   </button>
-                  <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/10" />
+                  <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-hairline/40" />
 
                   {isGroupPlaying ? (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-2 right-2 px-2 py-1 rounded-full bg-black/60 backdrop-blur-sm flex items-center gap-0.5 border border-white/15"
+                      className="pointer-events-none absolute top-2.5 right-2.5 px-2 py-1 rounded-full bg-surface/85 backdrop-blur-md flex items-center gap-0.5 border border-hairline shadow-sm"
                     >
                       <span className="w-0.5 h-2 bg-theme rounded-full animate-bounce [animation-delay:0ms]" />
                       <span className="w-0.5 h-3 bg-theme rounded-full animate-bounce [animation-delay:150ms]" />
@@ -440,7 +440,7 @@ export function AlbumWallView({
                     </div>
                   ) : null}
 
-                  <div className="pointer-events-none absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center justify-center">
+                  <div className="pointer-events-none absolute inset-0 bg-canvas/25 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center justify-center">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -470,7 +470,7 @@ export function AlbumWallView({
                 <button
                   type="button"
                   onClick={() => setSelectedGroupKey(isSelected ? null : group.key)}
-                  className="mt-2.5 px-0.5 text-left space-y-0.5 cursor-pointer focus:outline-none"
+                  className="mt-3 px-0.5 text-left space-y-0.5 cursor-pointer focus:outline-none"
                 >
                   <div
                     className={`truncate font-semibold text-[13px] leading-snug transition-colors ${

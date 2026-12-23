@@ -1,5 +1,4 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import Popup from 'reactjs-popup';
 import { useLocation } from 'wouter';
 import { ClientConfigContext } from '../state/config';
 import { Helmet } from "react-helmet";
@@ -85,6 +84,8 @@ function Footer() {
     const footerHtmlRef = useRef<HTMLDivElement | null>(null);
     const loginEnabled = config.getBoolean('login.enabled');
     const [doubleClickTimes, setDoubleClickTimes] = useState(0);
+    const [rssOpen, setRssOpen] = useState(false);
+    const rssPopoverRef = useRef<HTMLSpanElement | null>(null);
 
     const byText = config.get<string>("footer.by_text") || "80hou";
     const byUrl = safeHttpUrl(config.get<string>("footer.by_url") || "https://www.nodeseek.com/space/39375#/general") || "https://www.nodeseek.com/space/39375#/general";
@@ -96,6 +97,24 @@ function Footer() {
         if (!footerHtml) return;
         container.appendChild(sanitizeFooterFragment(footerHtml));
     }, [footerHtml]);
+
+    useEffect(() => {
+        if (!rssOpen || typeof document === "undefined") return;
+        const onPointerDown = (e: MouseEvent) => {
+            if (rssPopoverRef.current && !rssPopoverRef.current.contains(e.target as Node)) {
+                setRssOpen(false);
+            }
+        };
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setRssOpen(false);
+        };
+        document.addEventListener("mousedown", onPointerDown);
+        document.addEventListener("keydown", onKeyDown);
+        return () => {
+            document.removeEventListener("mousedown", onPointerDown);
+            document.removeEventListener("keydown", onKeyDown);
+        };
+    }, [rssOpen]);
 
     return (
         <footer className="w-full flex flex-col items-center justify-center pt-2 pb-6 text-center select-none overflow-hidden">
@@ -121,31 +140,34 @@ function Footer() {
                     </span>
                     {config.getBoolean('rss') && <>
                         <Spliter />
-                        <Popup trigger={
-                            <button className="hover:underline text-ink-muted hover:text-ink transition-colors cursor-pointer" type="button">
+                        <span ref={rssPopoverRef} className="relative inline-flex items-center">
+                            <button
+                                className="hover:underline text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                                type="button"
+                                aria-expanded={rssOpen}
+                                onClick={() => setRssOpen((prev) => !prev)}
+                            >
                                 RSS
                             </button>
-                        }
-                            position="top center"
-                            arrow={false}
-                            closeOnDocumentClick>
-                            <div className="border-card border border-hairline bg-elevated text-ink-muted rounded-xl p-4 shadow-xl">
-                                <p className='font-bold text-ink'>
-                                    {t('footer.rss')}
-                                </p>
-                                <p className="text-ink-muted">
-                                    <a href='/rss.xml' className="hover:text-theme transition-colors">
-                                        RSS
-                                    </a> <Spliter />
-                                    <a href='/atom.xml' className="hover:text-theme transition-colors">
-                                        Atom
-                                    </a> <Spliter />
-                                    <a href='/rss.json' className="hover:text-theme transition-colors">
-                                        JSON
-                                    </a>
-                                </p>
-                            </div>
-                        </Popup>
+                            {rssOpen ? (
+                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 min-w-[180px] border border-hairline bg-elevated text-ink-muted rounded-xl p-3.5 shadow-xl">
+                                    <p className='font-bold text-ink mb-1'>
+                                        {t('footer.rss')}
+                                    </p>
+                                    <p className="text-ink-muted whitespace-nowrap">
+                                        <a href='/rss.xml' className="hover:text-theme transition-colors">
+                                            RSS
+                                        </a> <Spliter />
+                                        <a href='/atom.xml' className="hover:text-theme transition-colors">
+                                            Atom
+                                        </a> <Spliter />
+                                        <a href='/rss.json' className="hover:text-theme transition-colors">
+                                            JSON
+                                        </a>
+                                    </p>
+                                </div>
+                            ) : null}
+                        </span>
                     </>}
                 </p>
             </div>

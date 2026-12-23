@@ -10,7 +10,6 @@ import {
 } from "react";
 import type { LyricLine, MusicPlayerContextType, MusicTrack, PlayMode } from "./types";
 import { useSiteConfig } from "../../hooks/useSiteConfig";
-import { autoMatchLyricForTrack } from "../../services/music-api";
 
 export const DEFAULT_PRESET_TRACKS: MusicTrack[] = [];
 
@@ -76,8 +75,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const siteConfig = useSiteConfig();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const consecutiveErrorsRef = useRef<number>(0);
-  const lyricMatchAttemptedRef = useRef<Set<string>>(new Set());
-  const activeLyricMatchKeyRef = useRef<string | null>(null);
 
   // 播放列表状态
   const [playlist, setPlaylistState] = useState<MusicTrack[]>(() => {
@@ -345,73 +342,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
   }, [pause]);
 
-  const updateTrackLyric = useCallback((trackId: string | number, lyric: string) => {
-    const idKey = String(trackId);
-    setPlaylistState((prev) => {
-      let changed = false;
-      const nextList = prev.map((t) => {
-        if (String(t.id) === idKey) {
-          changed = true;
-          return { ...t, lyric };
-        }
-        return t;
-      });
-      if (!changed) return prev;
-      try {
-        localStorage.setItem("rin_music_playlist", JSON.stringify(nextList));
-      } catch (err) {
-        console.warn("[MusicPlayer] Failed to persist updated lyric:", err);
-      }
-      return nextList;
-    });
-    setTemporaryTrack((prev) => {
-      if (prev && String(prev.id) === idKey) {
-        return { ...prev, lyric };
-      }
-      return prev;
-    });
-  }, []);
-
-  // 切歌或加载无歌词曲目时后台自动匹配 LRC 歌词（去重 + 竞态保护）
-  useEffect(() => {
-    if (!currentTrack) {
-      activeLyricMatchKeyRef.current = null;
-      return;
-    }
-    const trackId = currentTrack.id;
-    const attemptKey = `${String(trackId)}::${currentTrack.url || ""}`;
-    activeLyricMatchKeyRef.current = attemptKey;
-
-    if (currentTrack.lyric && currentTrack.lyric.trim()) {
-      return;
-    }
-    if (lyricMatchAttemptedRef.current.has(attemptKey)) {
-      return;
-    }
-    lyricMatchAttemptedRef.current.add(attemptKey);
-
-    let cancelled = false;
-    void autoMatchLyricForTrack({
-      id: trackId,
-      name: currentTrack.name,
-      artist: currentTrack.artist,
-      source: currentTrack.source,
-    })
-      .then((matched) => {
-        if (cancelled || activeLyricMatchKeyRef.current !== attemptKey) return;
-        if (matched?.lyric) {
-          updateTrackLyric(trackId, matched.lyric);
-        }
-      })
-      .catch((err) => {
-        console.warn("[MusicPlayer] Background lyric auto-match failed:", err);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentTrack, updateTrackLyric]);
-
   // 同步音量与设置 no-referrer 避免源站防盗链
   useEffect(() => {
     if (audioRef.current) {
@@ -535,7 +465,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       removeTrack,
       setPlaylist,
       clearPlaylist,
-      updateTrackLyric,
     }),
     [
       currentTrack,
@@ -566,7 +495,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       removeTrack,
       setPlaylist,
       clearPlaylist,
-      updateTrackLyric,
     ]
   );
 

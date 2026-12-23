@@ -1,13 +1,11 @@
 import i18n from 'i18next';
-import _ from 'lodash';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet";
 import { useTranslation } from "react-i18next";
 import { useSearch } from "wouter";
-import Loading from 'react-loading';
 import { ShowAlertType, useAlert } from '../components/dialog';
 import { Checkbox, Input } from "../components/input";
-import { DateTimeInput, FlatPanel, Modal } from "@rin/ui";
+import { DateTimeInput, FlatPanel, Modal, Spinner } from "@rin/ui";
 import { client } from "../app/runtime";
 import { Cache } from '../utils/cache';
 import { useSiteConfig } from "../hooks/useSiteConfig";
@@ -292,13 +290,6 @@ export function WritingPage({ id: propId }: { id?: number }) {
     feedbackTimersRef.current.add(timer);
   }, []);
 
-  const debouncedUpdate = useCallback(
-    _.debounce(() => {
-      void renderMermaidElements();
-    }, 100),
-    []
-  );
-
   useEffect(() => {
     const handleToggle = () => setCopilotOpen((p) => !p);
     window.addEventListener("toggle-ai-copilot", handleToggle);
@@ -330,8 +321,11 @@ export function WritingPage({ id: propId }: { id?: number }) {
   }, [id]);
 
   useEffect(() => {
-    debouncedUpdate();
-  }, [content, debouncedUpdate]);
+    const timer = setTimeout(() => {
+      void renderMermaidElements();
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [content]);
 
   const updateHeightPreset = (next: HeightPresetKey) => {
     setHeightPreset(next);
@@ -715,7 +709,7 @@ export function WritingPage({ id: propId }: { id?: number }) {
               }`}
             >
               {publishing ? (
-                <Loading type="spin" height={13} width={13} />
+                <Spinner size="13px" className="text-white" label="Saving" />
               ) : publishSuccess ? (
                 <i className="ri-check-line text-sm" aria-hidden="true" />
               ) : null}

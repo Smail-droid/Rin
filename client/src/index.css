@@ -400,11 +400,6 @@ ul {
   @apply flex flex-row items-center !mb-0 !text-inherit !font-bold fill-current;
 }
 
-.p-inputtext {
-  @apply text-end px-2 py-2;
-  background-color: rgb(var(--rin-surface-muted-rgb));
-}
-
 .octicon {
   @apply mr-1 w-3;
 }
@@ -659,23 +654,23 @@ select.bg-w {
 
 @keyframes tagCloudDriftA {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  25% { transform: translate3d(13px, -12px, 0) rotate(1.3deg); }
-  50% { transform: translate3d(4px, -17px, 0) rotate(-0.8deg); }
-  75% { transform: translate3d(-12px, -5px, 0) rotate(-1.4deg); }
+  25% { transform: translate3d(14px, -14px, 0) rotate(1.4deg); }
+  50% { transform: translate3d(5px, -18px, 0) rotate(-0.9deg); }
+  75% { transform: translate3d(-14px, -6px, 0) rotate(-1.6deg); }
 }
 
 @keyframes tagCloudDriftB {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  25% { transform: translate3d(-15px, -10px, 0) rotate(-1.4deg); }
-  50% { transform: translate3d(-5px, 14px, 0) rotate(1.1deg); }
-  75% { transform: translate3d(14px, 7px, 0) rotate(1.5deg); }
+  25% { transform: translate3d(-16px, -11px, 0) rotate(-1.5deg); }
+  50% { transform: translate3d(-6px, 16px, 0) rotate(1.2deg); }
+  75% { transform: translate3d(15px, 8px, 0) rotate(1.6deg); }
 }
 
 @keyframes tagCloudDriftC {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  25% { transform: translate3d(11px, 13px, 0) rotate(1.2deg); }
-  50% { transform: translate3d(-14px, 9px, 0) rotate(-1.5deg); }
-  75% { transform: translate3d(-9px, -15px, 0) rotate(0.9deg); }
+  25% { transform: translate3d(13px, 14px, 0) rotate(1.3deg); }
+  50% { transform: translate3d(-16px, 10px, 0) rotate(-1.6deg); }
+  75% { transform: translate3d(-10px, -17px, 0) rotate(1.0deg); }
 }
 
 .animate-bubble-float-a {
@@ -707,17 +702,17 @@ select.bg-w {
 }
 
 .tag-cloud-drift-a {
-  animation: tagCloudDriftA 4.4s ease-in-out infinite;
+  animation: tagCloudDriftA 4.2s ease-in-out infinite;
   will-change: transform;
 }
 
 .tag-cloud-drift-b {
-  animation: tagCloudDriftB 5.2s ease-in-out infinite;
+  animation: tagCloudDriftB 5.0s ease-in-out infinite;
   will-change: transform;
 }
 
 .tag-cloud-drift-c {
-  animation: tagCloudDriftC 4.8s ease-in-out infinite;
+  animation: tagCloudDriftC 4.6s ease-in-out infinite;
   will-change: transform;
 }
 
@@ -731,15 +726,18 @@ select.bg-w {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .galaxy-orbit-spin,
+  .galaxy-orbit-counter-spin {
+    animation: none !important;
+  }
+
   .animate-bubble-float-a,
   .animate-bubble-float-b,
   .animate-bubble-float-c,
-  .galaxy-orbit-spin,
-  .galaxy-orbit-counter-spin,
   .tag-cloud-drift-a,
   .tag-cloud-drift-b,
   .tag-cloud-drift-c {
-    animation: none !important;
+    animation-duration: 9.5s !important;
   }
 
   .tag-cloud-tilt {
@@ -749,6 +747,15 @@ select.bg-w {
   .tag-cloud-tilt:hover {
     scale: 1;
   }
+}
+
+[data-ambience-intensity="off"] .tag-cloud-drift-a,
+[data-ambience-intensity="off"] .tag-cloud-drift-b,
+[data-ambience-intensity="off"] .tag-cloud-drift-c,
+[data-ambience-intensity="off"] .animate-bubble-float-a,
+[data-ambience-intensity="off"] .animate-bubble-float-b,
+[data-ambience-intensity="off"] .animate-bubble-float-c {
+  animation: none !important;
 }
 
 /* ==========================================================================

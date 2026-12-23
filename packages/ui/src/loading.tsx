@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import ReactLoading from "react-loading";
 
 export function Spinner({
   size = "1.25em",
@@ -11,8 +10,16 @@ export function Spinner({
   className?: string;
 }) {
   return (
-    <span role="status" aria-label={label} className={`inline-flex shrink-0 ${className}`}>
-      <ReactLoading width={size} height={size} type="spin" color="currentColor" />
+    <span
+      role="status"
+      aria-label={label}
+      style={{ width: size, height: size }}
+      className={`inline-flex shrink-0 items-center justify-center ${className}`}
+    >
+      <span
+        aria-hidden="true"
+        className="h-full w-full animate-spin rounded-full border-2 border-current border-t-transparent"
+      />
     </span>
   );
 }
@@ -26,7 +33,7 @@ export function Waiting({
 }) {
   return !wait ? (
     <div className="w-full h-96 flex flex-col justify-center items-center mb-8 ani-show-fast text-theme">
-      <ReactLoading type="cylon" color="currentColor" />
+      <Spinner size="1.85rem" label="Loading content" />
     </div>
   ) : (
     <>{children}</>

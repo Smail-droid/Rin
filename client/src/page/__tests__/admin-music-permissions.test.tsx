@@ -10,14 +10,14 @@ import { ExploreView } from "../admin-music/explore-view";
 import { AlbumWallView } from "../admin-music/album-wall-view";
 import { MusicShowcaseView } from "../admin-music/music-showcase-view";
 import { MusicSettingsDrawer } from "../admin-music/settings-drawer";
-import { LyricEditModal } from "../admin-music/lyric-edit-modal";
 import { GalleryView } from "../admin-music/gallery-view";
 import { formatCleanSourceName } from "../admin-music/types";
+import { HairlineIcon } from "../../components/hairline-icons";
 import { SidebarNav } from "../../components/sidebar-nav";
-import { MusicPlayerProvider } from "../../components/music-player/music-player-context";
+import { MusicPlayerProvider, useMusicPlayer } from "../../components/music-player/music-player-context";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
 import { ProfileContext } from "../../state/profile";
-import { autoMatchLyricForTrack, persistTrackToR2, syncOpenListFiles } from "../../services/music-api";
+import { persistTrackToR2, syncOpenListFiles } from "../../services/music-api";
 import type { MusicTrack } from "../../components/music-player/types";
 
 const originalFetch = globalThis.fetch;
@@ -534,7 +534,7 @@ describe("persistTrackToR2 structured error propagation", () => {
   });
 });
 
-describe("OpenList copy cleanup, lyric search/compare modal, auto-match & sidebar live lyrics", () => {
+describe("OpenList copy cleanup, LRC icon, sidebar floating lyrics & zero background lyric matching", () => {
   it("removes all 5T and yourdomain.com copy from MusicSettingsDrawer, music-api, and formatCleanSourceName", async () => {
     const { container, getByText, getByPlaceholderText } = render(
       <MusicSettingsDrawer
@@ -584,130 +584,30 @@ describe("OpenList copy cleanup, lyric search/compare modal, auto-match & sideba
     expect(formatCleanSourceName(synced[0])).toBe("OpenList");
   });
 
-  it("autoMatchLyricForTrack prioritizes direct gd_ lookup and scores search candidates cleanly", async () => {
-    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/api/music/lyric") && url.includes("id=42")) {
-        return new Response(
-          JSON.stringify({ lyric: "[00:01.00] 直接命中的歌词" }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }
-      if (url.includes("/api/music/search")) {
-        return new Response(
-          JSON.stringify([
-            {
-              id: "101",
-              name: "夜曲 (伴奏)",
-              artist: ["周杰伦"],
-              lyric_id: "101",
-              source: "netease",
-            },
-            {
-              id: "102",
-              name: "夜曲",
-              artist: ["周杰伦"],
-              lyric_id: "102",
-              source: "netease",
-            },
-          ]),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }
-      if (url.includes("/api/music/lyric") && url.includes("id=102")) {
-        return new Response(
-          JSON.stringify({ lyric: "[00:12.00] 为你弹奏萧邦的夜曲" }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }
-      return new Response(JSON.stringify({ lyric: "" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }) as unknown as typeof fetch;
+  it("HairlineIcon name=\"lyrics\" renders the LRC frame SVG (rect) and NO 3-line list bars", () => {
+    const { container } = render(<HairlineIcon name="lyrics" />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
 
-    const directResult = await autoMatchLyricForTrack({
-      id: "gd_netease_42",
-      name: "晴天",
-      artist: "周杰伦",
-    });
-    expect(directResult?.lyric).toBe("[00:01.00] 直接命中的歌词");
-    expect(directResult?.matchedSource).toBe("netease");
+    const rect = svg?.querySelector("rect");
+    expect(rect).not.toBeNull();
+    expect(rect?.getAttribute("x")).toBe("2.5");
+    expect(rect?.getAttribute("y")).toBe("6");
+    expect(rect?.getAttribute("width")).toBe("19");
+    expect(rect?.getAttribute("height")).toBe("12");
+    expect(rect?.getAttribute("rx")).toBe("3");
 
-    const searchedResult = await autoMatchLyricForTrack({
-      id: "r2_music/yequ.mp3",
-      name: "夜曲",
-      artist: "周杰伦",
-    });
-    expect(searchedResult?.lyric).toBe("[00:12.00] 为你弹奏萧邦的夜曲");
-    expect(searchedResult?.matchedTitle).toBe("夜曲");
+    // Ensure old 3-line list + note SVG elements are gone
+    expect(svg?.querySelector("circle")).toBeNull();
+    const paths = Array.from(svg?.querySelectorAll("path") || []);
+    expect(paths.length).toBe(3);
+    const pathDefs = paths.map((p) => p.getAttribute("d") || "");
+    expect(pathDefs).not.toContain("M5 7h14");
+    expect(pathDefs).not.toContain("M5 12h10");
+    expect(pathDefs).not.toContain("M5 17h7");
   });
 
-  it("LyricEditModal searches candidates, previews LRC side-by-side, and calls onSave with updated LRC", async () => {
-    const sampleLrc = "[00:05.00] 一群嗜血的蚂蚁\n[00:10.00] 被腐肉所吸引";
-    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/api/music/search")) {
-        return new Response(
-          JSON.stringify([
-            {
-              id: "99",
-              name: "夜曲",
-              artist: ["周杰伦"],
-              album: "十一月的萧邦",
-              lyric_id: "99",
-              source: "netease",
-            },
-          ]),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }
-      if (url.includes("/api/music/lyric")) {
-        return new Response(JSON.stringify({ lyric: sampleLrc }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-      return new Response("[]", { status: 200 });
-    }) as unknown as typeof fetch;
-
-    const onClose = mock();
-    const onSave = mock();
-
-    const { getByLabelText, getByText } = render(
-      <LyricEditModal
-        targetTrack={sampleTracks[0]}
-        onClose={onClose}
-        onSave={onSave}
-      />,
-    );
-
-    const keywordInput = getByLabelText("搜索歌词关键词") as HTMLInputElement;
-    expect(keywordInput.value).toBe("夜曲 周杰伦");
-
-    fireEvent.click(getByText("搜索候选"));
-
-    await waitFor(() => {
-      expect(getByText("夜曲 · 周杰伦 · 十一月的萧邦 · NETEASE")).toBeDefined();
-    });
-
-    fireEvent.click(getByText("夜曲 · 周杰伦 · 十一月的萧邦 · NETEASE"));
-
-    await waitFor(() => {
-      expect(getByText(/一群嗜血的蚂蚁/)).toBeDefined();
-    });
-
-    fireEvent.click(getByText("使用此候选"));
-    const textarea = getByLabelText("歌词编辑区") as HTMLTextAreaElement;
-    expect(textarea.value).toBe(sampleLrc);
-    expect(getByText("2 行带时间轴 LRC")).toBeDefined();
-
-    fireEvent.click(getByText("保存并应用"));
-    expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith(sampleTracks[0], sampleLrc);
-  });
-
-  it("SidebarNav renders live inline active and next lyric lines when parsedLyrics has entries", () => {
+  it("SidebarNav does NOT render inline '侧边栏实时歌词' even when parsedLyrics has lines, while retaining floating lyrics toggle", () => {
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
       writable: true,
@@ -734,7 +634,7 @@ describe("OpenList copy cleanup, lyric search/compare modal, auto-match & sideba
     );
 
     const { hook } = memoryLocation({ path: "/" });
-    const { getByRole, getByText, queryByRole, rerender } = render(
+    const { getByRole, queryByRole, queryByText } = render(
       <Router hook={hook}>
         <ClientConfigContext.Provider value={configWrapper}>
           <MusicPlayerProvider>
@@ -746,33 +646,91 @@ describe("OpenList copy cleanup, lyric search/compare modal, auto-match & sideba
       </Router>,
     );
 
-    const region = getByRole("region", { name: "侧边栏实时歌词" });
-    expect(region).toBeDefined();
-    expect(getByText("第一句歌词")).toBeDefined();
-    expect(getByText("第二句歌词")).toBeDefined();
+    // Inline sidebar lyrics strip must not render
+    expect(queryByRole("region", { name: "侧边栏实时歌词" })).toBeNull();
+    expect(queryByText("第二句歌词")).toBeNull();
 
-    // Clicking the sidebar inline lyric strip toggles the floating lyric pill cleanly
-    fireEvent.click(getByText("第一句歌词"));
+    // Floating lyrics toggle button remains available and toggles the floating status pill
+    const toggleBtn = getByRole("button", { name: "开启悬浮歌词" });
+    expect(toggleBtn.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(toggleBtn);
+    expect(getByRole("button", { name: "关闭悬浮歌词" }).getAttribute("aria-pressed")).toBe("true");
     expect(getByRole("status").textContent).toContain("第一句歌词");
 
-    rerender(
-      <Router hook={hook}>
-        <ClientConfigContext.Provider value={configWrapper}>
-          <MusicPlayerProvider>
-            <ProfileContext.Provider value={null}>
-              <SidebarNav collapsed={true} />
-            </ProfileContext.Provider>
-          </MusicPlayerProvider>
-        </ClientConfigContext.Provider>
-      </Router>,
-    );
-    expect(queryByRole("region", { name: "侧边栏实时歌词" })).toBeNull();
+    fireEvent.click(getByRole("button", { name: "关闭悬浮歌词" }));
+    expect(queryByRole("status")).toBeNull();
   });
 
-  it("renders admin lyric controls in PlaylistDataGrid and GalleryView while hiding them from visitors", () => {
-    const onOpenLyricModal = mock();
-    const onBatchAutoMatchLyrics = mock();
+  it("playing a track without lyrics inside MusicPlayerProvider makes ZERO /api/music/search or /api/music/lyric requests", async () => {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      writable: true,
+      value: createMemoryStorage(),
+    });
+    if (globalThis.window?.HTMLMediaElement?.prototype) {
+      globalThis.window.HTMLMediaElement.prototype.play = mock(async () => undefined);
+      globalThis.window.HTMLMediaElement.prototype.pause = mock();
+      globalThis.window.HTMLMediaElement.prototype.load = mock();
+    }
 
+    const fetchSpy = mock(async (..._args: unknown[]) =>
+      new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+    const trackNoLyric: MusicTrack = {
+      id: "gd_netease_999",
+      name: "晴天",
+      artist: "周杰伦",
+      url: "https://example.com/api/blob/music/qingtian.mp3",
+      source: "r2",
+      lyric: "",
+    };
+
+    const configWrapper = new ConfigWrapper(
+      { "music.playlist": JSON.stringify([trackNoLyric]) },
+      defaultClientConfig,
+    );
+
+    function PlayerHarness() {
+      const { play, currentTrack } = useMusicPlayer();
+      return (
+        <div>
+          <span data-testid="track-name">{currentTrack?.name ?? "none"}</span>
+          <button type="button" onClick={() => play(trackNoLyric)}>
+            触发播放
+          </button>
+        </div>
+      );
+    }
+
+    const { getByText, getByTestId } = render(
+      <ClientConfigContext.Provider value={configWrapper}>
+        <MusicPlayerProvider>
+          <PlayerHarness />
+        </MusicPlayerProvider>
+      </ClientConfigContext.Provider>,
+    );
+
+    expect(getByTestId("track-name").textContent).toBe("晴天");
+    fireEvent.click(getByText("触发播放"));
+
+    await act(async () => {
+      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    const requestedUrls = fetchSpy.mock.calls.map((args) => String(args[0] ?? ""));
+    expect(requestedUrls.some((u) => u.includes("/api/music/search"))).toBe(false);
+    expect(requestedUrls.some((u) => u.includes("/api/music/lyric"))).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("removes lyric matching buttons and lyric status pills from admin PlaylistDataGrid and GalleryView", () => {
     const adminView = render(
       <PlaylistDataGrid
         isAdmin={true}
@@ -806,26 +764,17 @@ describe("OpenList copy cleanup, lyric search/compare modal, auto-match & sideba
         onPlay={mock()}
         onPause={mock()}
         onDeleteTrack={mock()}
-        onOpenLyricModal={onOpenLyricModal}
-        onBatchAutoMatchLyrics={onBatchAutoMatchLyrics}
       />,
     );
 
-    fireEvent.click(adminView.getByText("自动补全缺失歌词 (1)"));
-    expect(onBatchAutoMatchLyrics).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(adminView.getByLabelText("匹配歌词 夜曲"));
-    expect(onOpenLyricModal).toHaveBeenCalledWith(sampleTracks[0]);
-
-    cleanup();
-
-    const visitorView = renderPlaylistGrid(false);
-    expect(visitorView.queryByText(/自动补全缺失歌词/)).toBeNull();
-    expect(visitorView.queryByLabelText("匹配歌词 夜曲")).toBeNull();
+    expect(adminView.queryByText(/自动补全缺失歌词/)).toBeNull();
+    expect(adminView.queryByText(/补全歌词/)).toBeNull();
+    expect(adminView.queryByText(/匹配歌词/)).toBeNull();
+    expect(adminView.queryByText("有词")).toBeNull();
+    expect(adminView.queryByText("无词")).toBeNull();
 
     cleanup();
 
-    const onGalleryLyricModal = mock();
     const r2Sample = {
       key: "music/yequ.mp3",
       fileName: "yequ.mp3",
@@ -861,7 +810,6 @@ describe("OpenList copy cleanup, lyric search/compare modal, auto-match & sideba
         onImportR2ToQueue={mock()}
         onDeleteR2PhysicalFile={mock()}
         onOpenCoverModal={mock()}
-        onOpenLyricModal={onGalleryLyricModal}
         playlist={sampleTracks}
         currentTrack={null}
         isPlaying={false}
@@ -870,7 +818,106 @@ describe("OpenList copy cleanup, lyric search/compare modal, auto-match & sideba
       />,
     );
 
-    fireEvent.click(galleryView.getByLabelText("匹配歌词 周杰伦 - 夜曲"));
-    expect(onGalleryLyricModal).toHaveBeenCalledWith(sampleTracks[0]);
+    expect(galleryView.queryByText(/匹配歌词/)).toBeNull();
+    expect(galleryView.queryByText("有词")).toBeNull();
+    expect(galleryView.queryByText("无词")).toBeNull();
+  });
+
+  it("renders Listening Room Hero Stage with LRC toggle when track has lyrics and zero network calls", () => {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      writable: true,
+      value: createMemoryStorage(),
+    });
+    if (globalThis.window?.HTMLMediaElement?.prototype) {
+      globalThis.window.HTMLMediaElement.prototype.play = mock(async () => undefined);
+      globalThis.window.HTMLMediaElement.prototype.pause = mock();
+      globalThis.window.HTMLMediaElement.prototype.load = mock();
+    }
+
+    const fetchSpy = mock(async (..._args: unknown[]) =>
+      new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+    const trackWithArtAndLyric: MusicTrack = {
+      id: "track-lrc",
+      name: "晴天",
+      artist: "周杰伦",
+      album: "叶惠美",
+      url: "https://example.com/api/blob/music/qingtian.mp3",
+      pic: "https://example.com/covers/qingtian.jpg",
+      source: "r2",
+      lyric: "[00:00.00] 故事的小黄花\n[00:15.00] 从出生那年就飘着",
+    };
+
+    const configWrapper = new ConfigWrapper(
+      { "music.playlist": JSON.stringify([trackWithArtAndLyric]) },
+      defaultClientConfig,
+    );
+
+    const { getByRole, queryByRole, container } = render(
+      <ClientConfigContext.Provider value={configWrapper}>
+        <MusicPlayerProvider>
+          <ProfileContext.Provider value={null}>
+            <AdminMusicPage />
+          </ProfileContext.Provider>
+        </MusicPlayerProvider>
+      </ClientConfigContext.Provider>,
+    );
+
+    // Paired sleeve artwork + blurred backdrop + VinylDiscArt centerpiece render cleanly
+    const heroSection = getByRole("region", { name: "当前播放" });
+    expect(heroSection.querySelector("svg")).not.toBeNull();
+    expect(container.querySelector("img.blur-3xl")).not.toBeNull();
+
+    // LRC floating-lyric toggle pill appears only because track carries lyric
+    const lrcBtn = getByRole("button", { name: "开启悬浮歌词" });
+    expect(lrcBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(queryByRole("status")).toBeNull();
+
+    fireEvent.click(lrcBtn);
+    expect(getByRole("button", { name: "关闭悬浮歌词" }).getAttribute("aria-pressed")).toBe("true");
+    expect(getByRole("status").textContent).toContain("故事的小黄花");
+
+    fireEvent.click(getByRole("button", { name: "关闭悬浮歌词" }));
+    expect(queryByRole("status")).toBeNull();
+
+    // Zero network requests to /api/music/search or /api/music/lyric
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("hides LRC toggle pill in Hero Stage when active track has no lyric", () => {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      writable: true,
+      value: createMemoryStorage(),
+    });
+    if (globalThis.window?.HTMLMediaElement?.prototype) {
+      globalThis.window.HTMLMediaElement.prototype.play = mock(async () => undefined);
+      globalThis.window.HTMLMediaElement.prototype.pause = mock();
+      globalThis.window.HTMLMediaElement.prototype.load = mock();
+    }
+
+    const configWrapper = new ConfigWrapper(
+      { "music.playlist": JSON.stringify(sampleTracks) },
+      defaultClientConfig,
+    );
+
+    const { queryByRole } = render(
+      <ClientConfigContext.Provider value={configWrapper}>
+        <MusicPlayerProvider>
+          <ProfileContext.Provider value={null}>
+            <AdminMusicPage />
+          </ProfileContext.Provider>
+        </MusicPlayerProvider>
+      </ClientConfigContext.Provider>,
+    );
+
+    expect(queryByRole("button", { name: "开启悬浮歌词" })).toBeNull();
+    expect(queryByRole("button", { name: "关闭悬浮歌词" })).toBeNull();
   });
 });

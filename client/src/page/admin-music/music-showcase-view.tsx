@@ -160,7 +160,7 @@ export function MusicShowcaseView({
               type="button"
               onClick={handlePlayAllClick}
               disabled={filteredTracks.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-40 transition cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover hover:shadow-md active:scale-95 disabled:opacity-40 transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <i className="ri-play-fill text-sm" aria-hidden="true" />
               <span>全部播放</span>
@@ -233,7 +233,7 @@ export function MusicShowcaseView({
           ) : null}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5 sm:gap-6">
           {filteredTracks.map((track, idx) => {
             const isCur = currentTrack ? isSameTrack(currentTrack, track) : false;
             const isPlayingThis = isCur && isPlaying;
@@ -247,9 +247,9 @@ export function MusicShowcaseView({
             return (
               <article key={`${track.id ?? "track"}-${idx}`} className="group flex flex-col">
                 <div
-                  className={`relative aspect-square w-full overflow-hidden rounded-2xl border bg-surface shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:shadow-md ${
+                  className={`relative aspect-square w-full overflow-hidden rounded-2xl border bg-surface shadow-md transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-xl ${
                     isCur
-                      ? "border-theme ring-2 ring-theme/25 shadow-md"
+                      ? "border-theme ring-2 ring-theme/25 shadow-lg"
                       : "border-hairline group-hover:border-theme/45"
                   }`}
                 >
@@ -271,14 +271,14 @@ export function MusicShowcaseView({
                     {/* 封套内缘微光质感描边 */}
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/10"
+                      className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-hairline/40"
                     />
 
                     {/* 播放中动态均衡器指示条 */}
                     {isPlayingThis ? (
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-white/20 bg-black/60 px-2 py-1 backdrop-blur-md"
+                        className="pointer-events-none absolute top-2.5 right-2.5 z-20 flex items-center gap-0.5 rounded-full border border-hairline bg-surface/85 px-2 py-1 backdrop-blur-md shadow-sm"
                       >
                         <span className="w-0.5 h-2.5 bg-theme rounded-full animate-bounce [animation-delay:0ms]" />
                         <span className="w-0.5 h-3.5 bg-theme rounded-full animate-bounce [animation-delay:150ms]" />
@@ -288,7 +288,7 @@ export function MusicShowcaseView({
 
                     {/* 触感悬浮播放遮罩与圆形按钮 */}
                     <span
-                      className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 transition-opacity duration-200 ${
+                      className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-canvas/25 backdrop-blur-[2px] transition-opacity duration-200 ${
                         isPlayingThis
                           ? "opacity-0 group-hover:opacity-100"
                           : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -311,7 +311,7 @@ export function MusicShowcaseView({
                 <button
                   type="button"
                   onClick={handleToggleTrack}
-                  className="mt-2.5 px-0.5 text-left space-y-0.5 cursor-pointer focus:outline-none"
+                  className="mt-3 px-0.5 text-left space-y-0.5 cursor-pointer focus:outline-none"
                 >
                   <div
                     className={`truncate text-[13px] font-semibold leading-snug transition-colors ${

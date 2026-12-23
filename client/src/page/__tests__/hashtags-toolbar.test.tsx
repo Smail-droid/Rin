@@ -1,13 +1,14 @@
 import "../../test/setup";
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Router } from "wouter";
 import { HashtagsPage } from "../hashtags";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
 import { ProfileContext } from "../../state/profile";
 import { client } from "../../app/runtime";
 import { subscribeToast } from "../../utils/toast";
-import ReactModal from "react-modal";
 
 mock.module("react-i18next", () => ({
   useTranslation: () => ({
@@ -17,11 +18,6 @@ mock.module("react-i18next", () => ({
       changeLanguage: mock(),
     },
   }),
-}));
-
-mock.module("react-modal", () => ({
-  default: ({ isOpen, children }: { isOpen?: boolean; children: React.ReactNode }) =>
-    isOpen ? <div role="dialog">{children}</div> : null,
 }));
 
 if (typeof globalThis.location === "undefined" && typeof window !== "undefined") {
@@ -55,10 +51,6 @@ if (typeof globalThis.localStorage === "undefined") {
 }
 if (typeof globalThis.sessionStorage === "undefined") {
   (globalThis as any).sessionStorage = createMemStorage();
-}
-
-if (typeof ReactModal?.setAppElement === "function") {
-  ReactModal.setAppElement(document.body);
 }
 
 const activeSpies: Array<{ mockRestore: () => void }> = [];
@@ -105,13 +97,13 @@ beforeEach(() => {
   );
 });
 
-function renderHashtagsPage(isAdmin = false) {
+function renderHashtagsPage(isAdmin = false, embeddedInAdmin = false) {
   const config = new ConfigWrapper({}, defaultClientConfig);
   return render(
     <Router ssrPath="/hashtags">
       <ProfileContext.Provider value={isAdmin ? { id: 1, name: "admin", avatar: "", permission: true } : undefined}>
         <ClientConfigContext.Provider value={config}>
-          <HashtagsPage />
+          <HashtagsPage embeddedInAdmin={embeddedInAdmin} />
         </ClientConfigContext.Provider>
       </ProfileContext.Provider>
     </Router>,
@@ -185,10 +177,14 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     expect(defaultDesignLink?.style.getPropertyValue("--tag-tilt")).toMatch(/^-?\d+(\.\d+)?deg$/);
     expect(getByText("Cloudflare").isConnected).toBe(true);
 
-    // Single-screen full-canvas cloud wrapper locks desktop scroll (lg:overflow-hidden)
+    // Single-screen full-canvas cloud wrapper locks desktop scroll (lg:overflow-hidden) and renders as an open frameless gallery stage
     const singleScreenCloud = container.querySelector("[data-single-screen-cloud='true']");
     expect(singleScreenCloud).not.toBeNull();
     expect(singleScreenCloud?.className).toContain("lg:overflow-hidden");
+    expect(singleScreenCloud?.className).toContain("bg-transparent");
+    expect(singleScreenCloud?.className).not.toContain("border-hairline");
+    expect(singleScreenCloud?.className).not.toContain("bg-surface/60");
+    expect(singleScreenCloud?.className).not.toContain("rounded-2xl");
     const cloudCanvas = singleScreenCloud?.querySelector("[data-cloud-canvas='true']");
     expect(cloudCanvas).not.toBeNull();
     expect(cloudCanvas?.className).toContain("flex-1");
@@ -256,9 +252,20 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
       const tiltVal = (link as HTMLElement).style.getPropertyValue("--tag-tilt");
       if (tiltVal) tiltAngles.add(tiltVal);
       expect(link.className).toContain("tag-cloud-tilt");
-      expect(link.className).toContain("px-3.5");
-      expect(link.className).toContain("py-1.5");
+      const isPopularSize = link.className.includes("px-4") && link.className.includes("py-2");
+      const isStandardSize = link.className.includes("px-3.5") && link.className.includes("py-1.5");
+      expect(isPopularSize || isStandardSize).toBe(true);
     }
+
+    const topPopularLink = getByText("GalleryTopic-12").closest("a");
+    expect(topPopularLink?.className).toContain("px-4");
+    expect(topPopularLink?.className).toContain("py-2");
+    expect(topPopularLink?.innerHTML).toContain("text-sm");
+
+    const baseStandardLink = getByText("GalleryTopic-1").closest("a");
+    expect(baseStandardLink?.className).toContain("px-3.5");
+    expect(baseStandardLink?.className).toContain("py-1.5");
+    expect(baseStandardLink?.innerHTML).toContain("text-[13px]");
 
     expect(driftVariants.has("tag-cloud-drift-a")).toBe(true);
     expect(driftVariants.has("tag-cloud-drift-b")).toBe(true);
@@ -400,4 +407,58 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
       unsubscribe();
     }
   }, 15000);
+
+  it("keeps tag-cloud-drift and bubble-float alive under prefers-reduced-motion and stops them only under data-ambience-intensity=off", () => {
+    const css = readFileSync(resolve(import.meta.dir, "../../index.css"), "utf8");
+    expect(css).not.toContain(".p-inputtext");
+
+    const reducedMotionStart = css.indexOf("@media (prefers-reduced-motion: reduce)");
+    expect(reducedMotionStart).toBeGreaterThan(-1);
+    const openBrace = css.indexOf("{", reducedMotionStart);
+    let depth = 1;
+    let cursor = openBrace + 1;
+    while (cursor < css.length && depth > 0) {
+      if (css[cursor] === "{") depth++;
+      else if (css[cursor] === "}") depth--;
+      cursor++;
+    }
+    const reducedMotionBlock = css.slice(reducedMotionStart, cursor);
+
+    // prefers-reduced-motion must NOT kill tag drift or bubble float with animation: none !important
+    const animNoneMatch = reducedMotionBlock.match(/([^{}]+)\{\s*animation:\s*none\s*!important;/);
+    if (animNoneMatch) {
+      const stoppedSelectors = animNoneMatch[1];
+      expect(stoppedSelectors).not.toContain("tag-cloud-drift");
+      expect(stoppedSelectors).not.toContain("animate-bubble-float");
+    }
+
+    // Instead, prefers-reduced-motion gently relaxes duration to 9.5s
+    expect(reducedMotionBlock).toMatch(
+      /\.tag-cloud-drift-a[\s\S]*\.tag-cloud-drift-b[\s\S]*\.tag-cloud-drift-c[\s\S]*animation-duration:\s*9\.5s/,
+    );
+    expect(reducedMotionBlock).toMatch(
+      /\.animate-bubble-float-a[\s\S]*\.animate-bubble-float-b[\s\S]*\.animate-bubble-float-c[\s\S]*animation-duration:\s*9\.5s/,
+    );
+
+    // Only [data-ambience-intensity="off"] stops tag drift and bubble float completely
+    expect(css).toMatch(
+      /\[data-ambience-intensity="off"\]\s+\.tag-cloud-drift-a[\s\S]*\[data-ambience-intensity="off"\]\s+\.tag-cloud-drift-b[\s\S]*\[data-ambience-intensity="off"\]\s+\.tag-cloud-drift-c[\s\S]*\[data-ambience-intensity="off"\]\s+\.animate-bubble-float-a[\s\S]*\[data-ambience-intensity="off"\]\s+\.animate-bubble-float-b[\s\S]*\[data-ambience-intensity="off"\]\s+\.animate-bubble-float-c\s*\{[\s\S]*animation:\s*none\s*!important;/,
+    );
+  });
+
+  it("retains subtle glass surface only when embeddedInAdmin is true", async () => {
+    const { container, getByText } = renderHashtagsPage(true, true);
+    await waitFor(
+      () => {
+        expect(getByText("Cloudflare").isConnected).toBe(true);
+      },
+      { timeout: 4000 },
+    );
+
+    const embeddedCloud = container.querySelector("[data-single-screen-cloud='true']");
+    expect(embeddedCloud).not.toBeNull();
+    expect(embeddedCloud?.className).toContain("rounded-2xl");
+    expect(embeddedCloud?.className).toContain("border-hairline");
+    expect(embeddedCloud?.className).toContain("bg-surface/60");
+  });
 });

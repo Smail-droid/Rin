@@ -5,62 +5,30 @@ import { client } from "../app/runtime";
 import { useConfirm } from "../components/dialog";
 import { SegmentedTabs, type SegmentedTabItem } from "../components/segmented-tabs";
 import { useSiteConfig } from "../hooks/useSiteConfig";
-import { formatFileSize, formatLocaleDate, parseUtcDate } from "../utils/format";
+import { formatFileSize, parseUtcDate } from "../utils/format";
 import { emitToast } from "../utils/toast";
 import type { StorageFileItem } from "../api/client";
+import {
+    COPY_FORMATS,
+    GalleryEmptyState,
+    GalleryExhibitionCard,
+    GalleryListRow,
+    GalleryUploadTile,
+    copyToClipboard,
+    getCodeForFormat,
+    getErrorMessage,
+    getFileCategory,
+    isSortOption,
+    type CopyFormat,
+    type FileCategory,
+    type FileTypeFilter,
+    type GalleryViewMode,
+    type SortOption,
+} from "./admin-files/gallery-cards";
+
+export type { FileCategory };
 
 const LazyGalleryLightbox = lazy(() => import("../components/gallery-lightbox"));
-
-function getErrorMessage(value: unknown, fallback = "未知错误"): string {
-    if (typeof value === "string" && value.trim()) {
-        return value;
-    }
-    if (value instanceof Error && value.message.trim()) {
-        return value.message;
-    }
-    if (value && typeof value === "object" && "message" in value) {
-        const msg = (value as { message?: unknown }).message;
-        if (typeof msg === "string" && msg.trim()) {
-            return msg;
-        }
-    }
-    return fallback;
-}
-
-async function copyToClipboard(text: string): Promise<boolean> {
-    try {
-        await navigator.clipboard.writeText(text);
-        return true;
-    } catch (err) {
-        console.warn("Clipboard write failed:", err);
-        return false;
-    }
-}
-
-export type FileCategory = "image" | "document" | "video" | "audio" | "archive" | "other";
-
-type FileTypeFilter = FileCategory | "all";
-type SortOption = "newest" | "oldest" | "largest" | "smallest";
-type CopyFormat = "url" | "html" | "markdown" | "bbcode";
-
-const SORT_OPTIONS: ReadonlyArray<SortOption> = ["newest", "oldest", "largest", "smallest"];
-
-function isSortOption(value: string): value is SortOption {
-    return (SORT_OPTIONS as ReadonlyArray<string>).includes(value);
-}
-
-function getFileCategory(contentType: string, key: string): FileCategory {
-    if (contentType?.startsWith("image/")) return "image";
-    if (contentType?.startsWith("video/")) return "video";
-    if (contentType?.startsWith("audio/")) return "audio";
-    const ext = key.split(".").pop()?.toLowerCase() || "";
-    if (["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "ico", "avif"].includes(ext)) return "image";
-    if (["mp4", "webm", "mkv", "mov", "avi"].includes(ext)) return "video";
-    if (["mp3", "wav", "flac", "aac", "ogg", "m4a"].includes(ext)) return "audio";
-    if (["zip", "rar", "7z", "tar", "gz", "bz2"].includes(ext)) return "archive";
-    if (["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "csv", "json"].includes(ext)) return "document";
-    return "other";
-}
 
 export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}) {
     const { t } = useTranslation();
@@ -81,10 +49,12 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const [isUploading, setIsUploading] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Filters and sorting - 默认优先展示图片，非图片通过选项分类切换
+    // Filters, sorting, and exhibition layout mode
     const [searchQuery, setSearchQuery] = useState("");
     const [typeFilter, setTypeFilter] = useState<FileTypeFilter>("image");
     const [sortBy, setSortBy] = useState<SortOption>("newest");
+    const [viewMode, setViewMode] = useState<GalleryViewMode>("grid");
+    const [defaultCopyFormat, setDefaultCopyFormat] = useState<CopyFormat>("url");
 
     // 相册目录状态 (Album Directories)
     const [directories, setDirectories] = useState<string[]>([]);
@@ -102,9 +72,8 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const [isMoving, setIsMoving] = useState(false);
     const [customMoveDirName, setCustomMoveDirName] = useState("");
 
-    // Per-card format selection: key -> "url" | "html" | "markdown" | "bbcode"
+    // Per-card format selection override & copied key highlight
     const [cardFormats, setCardFormats] = useState<Record<string, CopyFormat>>({});
-    // Recently copied card key (for highlight animation)
     const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
     // Fullscreen image preview lightbox
@@ -171,67 +140,77 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     }, [fetchFiles]);
 
     // Handle file upload
-    const uploadFiles = useCallback(async (fileList: FileList | File[]) => {
-        const filesToUpload = Array.from(fileList);
-        if (filesToUpload.length === 0) return;
+    const uploadFiles = useCallback(
+        async (fileList: FileList | File[]) => {
+            const filesToUpload = Array.from(fileList);
+            if (filesToUpload.length === 0) return;
 
-        setIsUploading(true);
-        let successCount = 0;
-        let failedCount = 0;
-        let lastUrl = "";
+            setIsUploading(true);
+            let successCount = 0;
+            let failedCount = 0;
+            let lastUrl = "";
 
-        // Determine effective target directory
-        const effectiveDir = uploadTargetDir === "_root_"
-            ? ""
-            : (uploadTargetDir || (selectedDir === "all" || selectedDir === "_root_" ? "" : selectedDir));
+            const effectiveDir =
+                uploadTargetDir === "_root_"
+                    ? ""
+                    : uploadTargetDir ||
+                      (selectedDir === "all" || selectedDir === "_root_" ? "" : selectedDir);
 
-        for (const file of filesToUpload) {
-            try {
-                const { data, error } = await client.storage.upload(file, file.name, effectiveDir || undefined);
-                if (data && data.url) {
-                    lastUrl = data.url;
-                    successCount++;
-                    const newItem: StorageFileItem = {
-                        key: data.key || (effectiveDir ? `${effectiveDir}/${file.name}` : file.name),
-                        size: file.size,
-                        uploaded: new Date().toISOString(),
-                        contentType: file.type || "application/octet-stream",
-                        url: data.url,
-                        directory: effectiveDir || undefined,
-                    };
-                    setFiles((prev) => [newItem, ...prev]);
-                    if (effectiveDir) {
-                        setDirectories((prev) => (prev.includes(effectiveDir) ? prev : [...prev, effectiveDir].sort()));
+            for (const file of filesToUpload) {
+                try {
+                    const { data, error } = await client.storage.upload(
+                        file,
+                        file.name,
+                        effectiveDir || undefined,
+                    );
+                    if (data && data.url) {
+                        lastUrl = data.url;
+                        successCount++;
+                        const newItem: StorageFileItem = {
+                            key: data.key || (effectiveDir ? `${effectiveDir}/${file.name}` : file.name),
+                            size: file.size,
+                            uploaded: new Date().toISOString(),
+                            contentType: file.type || "application/octet-stream",
+                            url: data.url,
+                            directory: effectiveDir || undefined,
+                        };
+                        setFiles((prev) => [newItem, ...prev]);
+                        if (effectiveDir) {
+                            setDirectories((prev) =>
+                                prev.includes(effectiveDir) ? prev : [...prev, effectiveDir].sort(),
+                            );
+                        }
+                    } else if (error) {
+                        failedCount++;
+                        console.error("Upload error:", error);
                     }
-                } else if (error) {
+                } catch (err) {
                     failedCount++;
-                    console.error("Upload error:", error);
+                    console.error("Upload failed:", err);
                 }
-            } catch (err) {
-                failedCount++;
-                console.error("Upload failed:", err);
             }
-        }
 
-        setIsUploading(false);
+            setIsUploading(false);
 
-        if (successCount > 0) {
-            const albumDesc = effectiveDir ? ` 至「${effectiveDir}」相册` : "";
-            if (lastUrl) {
-                const copied = await copyToClipboard(lastUrl);
-                emitToast(
-                    copied
-                        ? `上传成功 (${successCount} 个文件${albumDesc})，链接已复制`
-                        : `上传成功 (${successCount} 个文件${albumDesc})`,
-                    "success",
-                );
-            } else {
-                emitToast(`上传成功 (${successCount} 个文件${albumDesc})`, "success");
+            if (successCount > 0) {
+                const albumDesc = effectiveDir ? ` 至「${effectiveDir}」相册` : "";
+                if (lastUrl) {
+                    const copied = await copyToClipboard(lastUrl);
+                    emitToast(
+                        copied
+                            ? `上传成功 (${successCount} 个文件${albumDesc})，链接已复制`
+                            : `上传成功 (${successCount} 个文件${albumDesc})`,
+                        "success",
+                    );
+                } else {
+                    emitToast(`上传成功 (${successCount} 个文件${albumDesc})`, "success");
+                }
+            } else if (failedCount > 0) {
+                emitToast("上传失败，请检查文件格式或网络状态", "error");
             }
-        } else if (failedCount > 0) {
-            emitToast("上传失败，请检查文件格式或网络状态", "error");
-        }
-    }, [uploadTargetDir, selectedDir]);
+        },
+        [uploadTargetDir, selectedDir],
+    );
 
     // Drag and drop handlers
     const handleDragOver = (e: React.DragEvent) => {
@@ -305,7 +284,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         return files
             .filter((file) => {
                 const fileName = file.key.split("/").pop() || file.key;
-                const matchesSearch = searchQuery.trim() === "" || fileName.toLowerCase().includes(searchQuery.toLowerCase());
+                const matchesSearch =
+                    searchQuery.trim() === "" ||
+                    fileName.toLowerCase().includes(searchQuery.toLowerCase());
                 const category = getFileCategory(file.contentType, file.key);
                 const matchesType = typeFilter === "all" || category === typeFilter;
 
@@ -360,7 +341,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         return counts;
     }, [files, directories]);
 
-    // 分类统计 (各类型数量分布，为分类Tab提供数字Badge)
+    // 分类统计 (各类型数量分布，为分类 Tab 提供数字 Badge)
     const categoryCounts = useMemo(() => {
         const counts: Record<FileTypeFilter, number> = {
             image: 0,
@@ -391,7 +372,6 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         [categoryCounts],
     );
 
-    // 仅针对图片构建全功能画廊交互幻灯片
     const imageFilesOnly = useMemo(() => {
         return filteredFiles.filter((f) => getFileCategory(f.contentType, f.key) === "image");
     }, [filteredFiles]);
@@ -485,7 +465,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     // Album and Move Handlers
     const handleCreateDirectory = async (e?: React.FormEvent) => {
         e?.preventDefault();
-        const cleanName = newDirName.trim().replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5/]/g, "").replace(/^\/+|\/+$/g, "");
+        const cleanName = newDirName
+            .trim()
+            .replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5/]/g, "")
+            .replace(/^\/+|\/+$/g, "");
         if (!cleanName) {
             emitToast("请输入有效的相册名称（支持中英文、数字、中划线和下划线）", "error");
             return;
@@ -511,9 +494,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const handleDeleteDirectory = (dirName: string, e?: React.MouseEvent) => {
         e?.stopPropagation();
         const count = albumCounts[dirName] || 0;
-        const msg = count > 0
-            ? `确定要删除相册「${dirName}」吗？该相册内包含的 ${count} 个文件也将一并被删除。`
-            : `确定要删除相册「${dirName}」吗？`;
+        const msg =
+            count > 0
+                ? `确定要删除相册「${dirName}」吗？该相册内包含的 ${count} 个文件也将一并被删除。`
+                : `确定要删除相册「${dirName}」吗？`;
 
         showConfirm("确认删除相册", msg, async () => {
             try {
@@ -549,7 +533,8 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         if (filesToMove.length === 0) return;
         setIsMoving(true);
         try {
-            const cleanTarget = (targetDirName === "_root_" || targetDirName === "root") ? "" : targetDirName.trim();
+            const cleanTarget =
+                targetDirName === "_root_" || targetDirName === "root" ? "" : targetDirName.trim();
             const { data, error } = await client.storage.moveFiles(filesToMove, cleanTarget);
             if (data?.success) {
                 const movedMap = new Map(data.items.map((it) => [it.oldKey, it]));
@@ -575,7 +560,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 setSelectedKeys(new Set());
                 setIsMoveModalOpen(false);
                 setFilesToMove([]);
-                emitToast(`已成功将 ${data.moved} 个文件移动至「${cleanTarget || "默认图床"}」`, "success");
+                emitToast(
+                    `已成功将 ${data.moved} 个文件移动至「${cleanTarget || "默认图床"}」`,
+                    "success",
+                );
             } else if (error) {
                 emitToast(`移动失败: ${getErrorMessage(error.value)}`, "error");
             }
@@ -586,24 +574,8 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         }
     };
 
-    // Helper: generate code for a file and format
-    const getCodeForFormat = (file: StorageFileItem, format: CopyFormat): string => {
-        const fileName = file.key.split("/").pop() || file.key;
-        const rawUrl = file.url;
-        switch (format) {
-            case "url":
-                return rawUrl;
-            case "html":
-                return `<img src="${rawUrl}" alt="${fileName}">`;
-            case "markdown":
-                return `![${fileName}](${rawUrl})`;
-            case "bbcode":
-                return `[img]${rawUrl}[/img]`;
-        }
-    };
-
     const handleCopy = async (file: StorageFileItem) => {
-        const format = cardFormats[file.key] || "html";
+        const format = cardFormats[file.key] || defaultCopyFormat;
         const code = getCodeForFormat(file, format);
         const copied = await copyToClipboard(code);
         if (!copied) {
@@ -617,6 +589,32 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         }, 1500);
     };
 
+    const handlePreviewFile = (file: StorageFileItem) => {
+        if (getFileCategory(file.contentType, file.key) === "image") {
+            const idx = imageFilesOnly.findIndex((f) => f.key === file.key);
+            if (idx !== -1) setPreviewIndex(idx);
+        } else {
+            window.open(file.url, "_blank");
+        }
+    };
+
+    const handleCardFormatChange = (key: string, format: CopyFormat) => {
+        setCardFormats((prev) => ({
+            ...prev,
+            [key]: format,
+        }));
+    };
+
+    const handleResetFilters = () => {
+        setSearchQuery("");
+        setTypeFilter("all");
+        setSelectedDir("all");
+    };
+
+    const hasActiveFilters = Boolean(
+        searchQuery.trim() || typeFilter !== "all" || selectedDir !== "all",
+    );
+
     const activeUploadLabel = isUploading
         ? "上传中..."
         : uploadTargetDir && uploadTargetDir !== "_root_"
@@ -625,8 +623,16 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         ? `上传至「${selectedDir}」`
         : "上传文件";
 
+    const tileUploadLabel = isUploading
+        ? "上传处理中..."
+        : uploadTargetDir && uploadTargetDir !== "_root_"
+        ? `上传至「${uploadTargetDir}」`
+        : selectedDir && selectedDir !== "all" && selectedDir !== "_root_"
+        ? `上传至「${selectedDir}」`
+        : "上传或拖拽图片";
+
     return (
-        <div className="relative w-full lg:w-[90%] max-w-[1400px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-3 ani-show">
+        <div className="relative w-full lg:w-[90%] max-w-[1400px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 ani-show">
             <ConfirmUI />
 
             {/* 全功能交互式画廊缩放灯箱（仅在打开预览时按需异步加载） */}
@@ -652,9 +658,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 />
             ) : null}
 
-            {/* Compact 2-Row Hairline Control Header (<= 115px total height) */}
+            {/* Compact 2-Row Hairline Control Header */}
             <header className="border-b border-hairline pb-3 space-y-2.5">
-                {/* Row 1: Eyebrow + Title + Stats + Search + Sort + Upload/Admin Actions */}
+                {/* Row 1: Eyebrow + Title + Stats + Search + Sort + Format + Layout + Upload/Admin Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-col min-w-0">
                         <span
@@ -665,7 +671,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         </span>
                         <div className="flex items-baseline gap-2 mt-0.5">
                             <h1 className="flex items-center gap-1.5 text-base sm:text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0">
-                                <i className="ri-folder-image-line text-theme" />
+                                <i className="ri-folder-image-line text-theme" aria-hidden="true" />
                                 <span>影集</span>
                             </h1>
                             <span className="text-xs font-mono text-ink-muted tabular-nums whitespace-nowrap shrink-0">
@@ -676,8 +682,8 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
                     <div className="flex flex-wrap items-center gap-1.5 max-w-full">
                         {/* Search input */}
-                        <div className="relative w-36 sm:w-48 shrink-0">
-                            <i className="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" />
+                        <div className="relative w-36 sm:w-44 shrink-0">
+                            <i className="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" aria-hidden="true" />
                             <input
                                 type="text"
                                 value={searchQuery}
@@ -692,7 +698,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     aria-label="清除搜索"
                                     className="absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
                                 >
-                                    <i className="ri-close-line text-xs" />
+                                    <i className="ri-close-line text-xs" aria-hidden="true" />
                                 </button>
                             ) : null}
                         </div>
@@ -713,6 +719,57 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             <option value="largest">{t("admin_files.sort_largest", "最大文件")}</option>
                             <option value="smallest">{t("admin_files.sort_smallest", "最小文件")}</option>
                         </select>
+
+                        {/* Default copy format selector */}
+                        <select
+                            value={defaultCopyFormat}
+                            onChange={(e) => setDefaultCopyFormat(e.target.value as CopyFormat)}
+                            title="默认复制链接格式"
+                            aria-label="默认复制格式"
+                            className="h-7 rounded-lg border border-hairline bg-surface px-2 font-mono text-xs text-ink focus:outline-none focus:border-theme cursor-pointer shrink-0"
+                        >
+                            {COPY_FORMATS.map((fmt) => (
+                                <option key={fmt.id} value={fmt.id}>
+                                    {fmt.shortLabel}
+                                </option>
+                            ))}
+                        </select>
+
+                        {/* Grid / List exhibition view switcher */}
+                        <div
+                            role="group"
+                            aria-label="视图布局"
+                            className="inline-flex h-7 items-center rounded-lg border border-hairline bg-surface p-0.5 shrink-0"
+                        >
+                            <button
+                                type="button"
+                                onClick={() => setViewMode("grid")}
+                                aria-pressed={viewMode === "grid"}
+                                aria-label="展墙网格视图"
+                                title="展墙网格视图"
+                                className={`inline-flex h-full w-6 items-center justify-center rounded-md text-xs transition cursor-pointer ${
+                                    viewMode === "grid"
+                                        ? "bg-theme text-white shadow-sm"
+                                        : "text-ink-muted hover:text-ink"
+                                }`}
+                            >
+                                <i className="ri-layout-grid-line" aria-hidden="true" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setViewMode("list")}
+                                aria-pressed={viewMode === "list"}
+                                aria-label="紧凑列表视图"
+                                title="紧凑列表视图"
+                                className={`inline-flex h-full w-6 items-center justify-center rounded-md text-xs transition cursor-pointer ${
+                                    viewMode === "list"
+                                        ? "bg-theme text-white shadow-sm"
+                                        : "text-ink-muted hover:text-ink"
+                                }`}
+                            >
+                                <i className="ri-list-check" aria-hidden="true" />
+                            </button>
+                        </div>
 
                         {/* Upload target selector */}
                         {canUpload && directories.length > 0 ? (
@@ -743,7 +800,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 className="inline-flex h-7 items-center gap-1 rounded-lg border border-hairline bg-surface px-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer whitespace-nowrap shrink-0"
                                 title="新建相册目录"
                             >
-                                <i className="ri-folder-add-line text-theme text-xs" />
+                                <i className="ri-folder-add-line text-theme text-xs" aria-hidden="true" />
                                 <span className="hidden sm:inline">新建相册</span>
                             </button>
                         ) : null}
@@ -756,7 +813,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 className="inline-flex h-7 items-center gap-1 rounded-lg border border-hairline bg-surface px-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer whitespace-nowrap shrink-0"
                                 title="查看 Typora / PicGo 快捷直传与随机图片 API 接口说明"
                             >
-                                <i className="ri-key-2-line text-theme text-xs" />
+                                <i className="ri-key-2-line text-theme text-xs" aria-hidden="true" />
                                 <span className="hidden md:inline">直传API</span>
                             </button>
                         ) : null}
@@ -769,7 +826,12 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 disabled={isUploading}
                                 className="inline-flex h-7 items-center gap-1 rounded-lg bg-theme px-2.5 text-xs font-semibold text-white hover:bg-theme-hover active:scale-95 transition disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                             >
-                                <i className={`text-xs ${isUploading ? "ri-loader-4-line animate-spin" : "ri-upload-cloud-line"}`} />
+                                <i
+                                    className={`text-xs ${
+                                        isUploading ? "ri-loader-4-line animate-spin" : "ri-upload-cloud-line"
+                                    }`}
+                                    aria-hidden="true"
+                                />
                                 <span>{activeUploadLabel}</span>
                             </button>
                         ) : null}
@@ -783,17 +845,17 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             aria-label={t("admin_files.refresh", "刷新")}
                             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-ink hover:border-theme/50 hover:text-theme transition disabled:opacity-50 cursor-pointer"
                         >
-                            <i className={`ri-refresh-line text-xs ${refreshing ? "animate-spin" : ""}`} />
+                            <i className={`ri-refresh-line text-xs ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
                         </button>
                     </div>
                 </div>
 
-                {/* Row 2: Merged Album Directories + Media Type Filter + Inline Admin Batch Controls */}
+                {/* Row 2: Album Directories + Media Type Filter + Inline Admin Batch Controls */}
                 <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 pt-0.5 text-xs select-none">
                     {/* Album Directories (相册目录) */}
                     <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none min-w-0 max-w-full py-0.5">
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted whitespace-nowrap shrink-0 pr-0.5">
-                            <i className="ri-folder-3-line text-theme" />
+                            <i className="ri-folder-3-line text-theme" aria-hidden="true" />
                             <span>相册</span>
                         </span>
 
@@ -810,7 +872,11 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             }`}
                         >
                             <span>全部</span>
-                            <span className={`font-mono text-xs tabular-nums ${selectedDir === "all" ? "text-white/85" : "text-ink-muted"}`}>
+                            <span
+                                className={`font-mono text-xs tabular-nums ${
+                                    selectedDir === "all" ? "text-white/85" : "text-ink-muted"
+                                }`}
+                            >
                                 {albumCounts.all}
                             </span>
                         </button>
@@ -828,7 +894,11 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             }`}
                         >
                             <span>默认</span>
-                            <span className={`font-mono text-xs tabular-nums ${selectedDir === "_root_" ? "text-white/85" : "text-ink-muted"}`}>
+                            <span
+                                className={`font-mono text-xs tabular-nums ${
+                                    selectedDir === "_root_" ? "text-white/85" : "text-ink-muted"
+                                }`}
+                            >
                                 {albumCounts._root_}
                             </span>
                         </button>
@@ -853,7 +923,11 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
                                     >
                                         <span>{dir}</span>
-                                        <span className={`font-mono text-xs tabular-nums ${active ? "text-white/85" : "text-ink-muted"}`}>
+                                        <span
+                                            className={`font-mono text-xs tabular-nums ${
+                                                active ? "text-white/85" : "text-ink-muted"
+                                            }`}
+                                        >
                                             {albumCounts[dir] ?? 0}
                                         </span>
                                     </button>
@@ -868,7 +942,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                                 active ? "hover:bg-white/20 text-white" : "hover:bg-rose-500/15 text-rose-500"
                                             }`}
                                         >
-                                            <i className="ri-close-line text-xs" />
+                                            <i className="ri-close-line text-xs" aria-hidden="true" />
                                         </button>
                                     ) : null}
                                 </div>
@@ -880,7 +954,6 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     <div className="flex items-center gap-2 overflow-x-auto scrollbar-none shrink-0 max-w-full">
                         <span className="hidden lg:block h-4 w-px bg-hairline shrink-0" />
 
-                        {/* Media Type Filter (图片/文档/视频/音频/压缩/其他/全部) */}
                         <SegmentedTabs<FileTypeFilter>
                             ariaLabel="媒体类型筛选"
                             value={typeFilter}
@@ -890,7 +963,6 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             items={typeFilterTabs}
                         />
 
-                        {/* Admin Batch Selection Inline */}
                         {!readOnly ? (
                             <>
                                 <span className="h-3.5 w-px bg-hairline shrink-0" />
@@ -899,7 +971,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                         type="checkbox"
                                         checked={filteredFiles.length > 0 && selectedKeys.size === filteredFiles.length}
                                         onChange={toggleSelectAll}
-                                        className="h-3.5 w-3.5 rounded text-theme focus:ring-theme cursor-pointer"
+                                        className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
                                     />
                                     <span>{t("admin_files.select_all", "全选")}</span>
                                     {selectedKeys.size > 0 ? (
@@ -914,7 +986,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             onClick={() => openMoveModal(Array.from(selectedKeys))}
                                             className="inline-flex items-center gap-1 rounded-md bg-theme/10 px-2 py-0.5 text-xs font-semibold text-theme transition hover:bg-theme/20 whitespace-nowrap shrink-0 cursor-pointer"
                                         >
-                                            <i className="ri-folder-transfer-line text-xs" />
+                                            <i className="ri-folder-transfer-line text-xs" aria-hidden="true" />
                                             <span>移动</span>
                                         </button>
                                         <button
@@ -922,7 +994,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             onClick={handleDeleteBatch}
                                             className="inline-flex items-center gap-1 rounded-md bg-rose-500/10 px-2 py-0.5 text-xs font-semibold text-rose-600 dark:text-rose-400 transition hover:bg-rose-500/20 whitespace-nowrap shrink-0 cursor-pointer"
                                         >
-                                            <i className="ri-delete-bin-line text-xs" />
+                                            <i className="ri-delete-bin-line text-xs" aria-hidden="true" />
                                             <span>删除</span>
                                         </button>
                                     </div>
@@ -933,291 +1005,120 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 </div>
             </header>
 
-            {/* Cards Grid (首格虚线嵌入上传 + 比例克制的画廊卡片网格) */}
+            {/* Exhibition Print Wall Grid or Compact List View */}
             {loading ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5 animate-pulse">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4 animate-pulse">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
-                        <div key={i} className="overflow-hidden rounded-xl border border-hairline bg-surface">
-                            <div className="aspect-[4/3] max-h-44 w-full bg-elevated" />
-                            <div className="p-2.5 space-y-2">
-                                <div className="h-3.5 w-3/4 rounded bg-elevated" />
-                                <div className="h-6 w-full rounded-lg bg-elevated" />
+                        <div key={i} className="overflow-hidden rounded-xl bg-surface/50 ring-1 ring-hairline/50">
+                            <div className="aspect-[4/3] w-full bg-elevated" />
+                            <div className="px-3 py-2.5">
+                                <div className="h-3.5 w-2/3 rounded bg-elevated" />
                             </div>
                         </div>
                     ))}
                 </div>
             ) : !canUpload && filteredFiles.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-xl border border-hairline bg-surface/60 py-14 text-center">
-                    <i className="ri-image-line text-3xl text-ink-muted mb-2" />
-                    <p className="text-xs font-medium text-ink-muted">当前筛选条件下暂无文件</p>
-                    {searchQuery || typeFilter !== "all" || selectedDir !== "all" ? (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setSearchQuery("");
-                                setTypeFilter("all");
-                                setSelectedDir("all");
-                            }}
-                            className="mt-3 rounded-lg border border-hairline bg-surface px-3 py-1 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer whitespace-nowrap shrink-0"
-                        >
-                            查看全部文件
-                        </button>
-                    ) : null}
-                </div>
-            ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5">
-                    {/* 首格虚线内嵌上传卡片 (跟图片等高，点击或拖拽直接上传) */}
+                <GalleryEmptyState
+                    hasActiveFilters={hasActiveFilters}
+                    onResetFilters={handleResetFilters}
+                />
+            ) : viewMode === "list" ? (
+                <div className="space-y-3">
                     {canUpload ? (
                         <div
+                            role="button"
+                            tabIndex={0}
                             onDragOver={handleDragOver}
                             onDragLeave={handleDragLeave}
                             onDrop={handleDrop}
                             onClick={() => fileInputRef.current?.click()}
-                            className={`group relative flex flex-col items-center justify-center min-h-[220px] rounded-xl border-2 border-dashed cursor-pointer transition-all duration-150 p-4 select-none ${
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    fileInputRef.current?.click();
+                                }
+                            }}
+                            className={`flex items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3 cursor-pointer transition select-none ${
                                 isDragging
-                                    ? "border-theme bg-theme/10 scale-[1.01]"
-                                    : "border-hairline bg-surface/60 hover:border-theme hover:bg-theme/5"
+                                    ? "border-theme bg-theme/10"
+                                    : "border-hairline bg-surface/50 hover:border-theme/60 hover:bg-theme/[0.04]"
                             }`}
                         >
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-canvas border border-hairline text-ink-muted group-hover:text-theme group-hover:border-theme/40 transition-all mb-2">
-                                <i className={`text-xl ${isUploading ? "ri-loader-4-line animate-spin text-theme" : "ri-upload-cloud-2-line"}`} />
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <i
+                                    className={`text-base ${
+                                        isUploading
+                                            ? "ri-loader-4-line animate-spin text-theme"
+                                            : "ri-upload-cloud-2-line text-theme"
+                                    }`}
+                                    aria-hidden="true"
+                                />
+                                <span className="text-xs font-semibold text-ink truncate">
+                                    {tileUploadLabel}
+                                </span>
                             </div>
-                            <span className="font-semibold text-xs text-ink group-hover:text-theme transition-colors text-center">
-                                {isUploading
-                                    ? "上传处理中..."
-                                    : uploadTargetDir && uploadTargetDir !== "_root_"
-                                    ? `上传至「${uploadTargetDir}」`
-                                    : selectedDir && selectedDir !== "all" && selectedDir !== "_root_"
-                                    ? `上传至「${selectedDir}」`
-                                    : "上传或拖拽图片"}
-                            </span>
-                            <span className="text-xs text-ink-muted mt-1 text-center">
-                                支持 JPG/PNG/WebP，可直接 Ctrl+V 粘贴
+                            <span className="hidden sm:inline text-xs text-ink-muted shrink-0">
+                                支持拖拽或 Ctrl+V 粘贴上传
                             </span>
                         </div>
                     ) : null}
 
-                    {filteredFiles.map((file) => {
-                        const fileName = file.key.split("/").pop() || file.key;
-                        const category = getFileCategory(file.contentType, file.key);
-                        const isImage = category === "image";
-                        const isSelected = selectedKeys.has(file.key);
-                        const currentFormat = cardFormats[file.key] || "html";
-                        const displayCode = getCodeForFormat(file, currentFormat);
-                        const isCopied = copiedKey === file.key;
+                    {filteredFiles.length === 0 ? (
+                        <GalleryEmptyState
+                            hasActiveFilters={hasActiveFilters}
+                            onResetFilters={handleResetFilters}
+                        />
+                    ) : (
+                        <div className="divide-y divide-hairline/70 rounded-xl border border-hairline bg-surface overflow-hidden shadow-sm">
+                            {filteredFiles.map((file) => (
+                                <GalleryListRow
+                                    key={file.key}
+                                    file={file}
+                                    readOnly={readOnly}
+                                    isSelected={selectedKeys.has(file.key)}
+                                    isCopied={copiedKey === file.key}
+                                    copyFormat={cardFormats[file.key] || defaultCopyFormat}
+                                    onToggleSelect={toggleSelectKey}
+                                    onPreview={handlePreviewFile}
+                                    onCopy={handleCopy}
+                                    onFormatChange={handleCardFormatChange}
+                                    onMove={(key) => openMoveModal([key])}
+                                    onDelete={handleDeleteSingle}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </div>
+            ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
+                    {canUpload ? (
+                        <GalleryUploadTile
+                            isDragging={isDragging}
+                            isUploading={isUploading}
+                            uploadLabel={tileUploadLabel}
+                            onDragOver={handleDragOver}
+                            onDragLeave={handleDragLeave}
+                            onDrop={handleDrop}
+                            onClick={() => fileInputRef.current?.click()}
+                        />
+                    ) : null}
 
-                        return (
-                            <div
-                                key={file.key}
-                                className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border bg-surface transition-all duration-200 hover:border-theme/45 hover:shadow-md ${
-                                    isSelected
-                                        ? "border-theme ring-2 ring-theme/20"
-                                        : "border-hairline/85"
-                                }`}
-                            >
-                                {/* Top Overlay Controls: Checkbox, Move, Delete (admin-only) */}
-                                {!readOnly ? (
-                                    <>
-                                        <div className="absolute left-3 top-3 z-10">
-                                            <input
-                                                type="checkbox"
-                                                checked={isSelected}
-                                                onChange={() => toggleSelectKey(file.key)}
-                                                className="h-3.5 w-3.5 rounded text-theme focus:ring-theme cursor-pointer shadow-sm"
-                                            />
-                                        </div>
-                                        <div className="absolute right-3 top-3 z-10 flex items-center gap-1 opacity-85 group-hover:opacity-100 transition-opacity">
-                                            <button
-                                                type="button"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    openMoveModal([file.key]);
-                                                }}
-                                                title="移动至相册"
-                                                className="flex h-6 w-6 items-center justify-center rounded-md border border-hairline bg-surface/90 text-ink-muted shadow-sm backdrop-blur-sm transition hover:border-theme hover:bg-theme hover:text-white cursor-pointer"
-                                            >
-                                                <i className="ri-folder-transfer-line text-xs" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    handleDeleteSingle(file);
-                                                }}
-                                                title={t("admin_files.delete", "删除")}
-                                                className="flex h-6 w-6 items-center justify-center rounded-md border border-hairline bg-surface/90 text-rose-500 shadow-sm backdrop-blur-sm transition hover:border-rose-500 hover:bg-rose-500 hover:text-white cursor-pointer"
-                                            >
-                                                <i className="ri-delete-bin-line text-xs" />
-                                            </button>
-                                        </div>
-                                    </>
-                                ) : null}
-
-                                {/* Preview Area: Crisp hairline exhibition mat */}
-                                <div
-                                    onClick={() => {
-                                        if (isImage) {
-                                            const idx = imageFilesOnly.findIndex((f) => f.key === file.key);
-                                            if (idx !== -1) setPreviewIndex(idx);
-                                        } else {
-                                            window.open(file.url, "_blank");
-                                        }
-                                    }}
-                                    className="aspect-[4/3] max-h-44 w-full overflow-hidden bg-canvas/75 p-2 flex items-center justify-center relative cursor-pointer group/img border-b border-hairline/80"
-                                    title={isImage ? "点击画廊大图全屏预览 (支持左右切换翻页)" : "点击在新标签页打开文件"}
-                                >
-                                    {isImage ? (
-                                        <div className="relative h-full w-full flex items-center justify-center overflow-hidden rounded-lg bg-surface/85 ring-1 ring-hairline/70">
-                                            <img
-                                                src={file.url}
-                                                alt={fileName}
-                                                loading="lazy"
-                                                className="max-h-full max-w-full object-contain p-1.5 transition-transform duration-300 ease-out group-hover/img:scale-[1.05]"
-                                                onError={(e) => {
-                                                    (e.target as HTMLElement).style.display = "none";
-                                                }}
-                                            />
-                                            <span className="pointer-events-none absolute bottom-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-md bg-surface/90 border border-hairline text-ink-muted opacity-0 group-hover/img:opacity-100 transition-opacity shadow-sm">
-                                                <i className="ri-zoom-in-line text-xs" />
-                                            </span>
-                                        </div>
-                                    ) : (
-                                        <div className="flex h-full w-full flex-col items-center justify-center rounded-lg bg-surface/65 ring-1 ring-hairline/60 text-ink-muted p-2 text-center transition-transform duration-300 ease-out group-hover/img:scale-[1.02]">
-                                            {category === "video" ? <i className="ri-movie-2-line text-3xl text-sky-500 mb-1" /> : null}
-                                            {category === "audio" ? <i className="ri-music-2-line text-3xl text-emerald-500 mb-1" /> : null}
-                                            {category === "archive" ? <i className="ri-folder-zip-line text-3xl text-amber-500 mb-1" /> : null}
-                                            {category === "document" ? <i className="ri-file-text-line text-3xl text-indigo-500 mb-1" /> : null}
-                                            {category === "other" ? <i className="ri-file-3-line text-3xl text-ink-muted mb-1" /> : null}
-                                            <span className="text-xs uppercase font-mono font-semibold tracking-wider px-2 py-0.5 rounded-full border border-hairline bg-surface text-ink-muted">
-                                                {file.key.split(".").pop() || "FILE"}
-                                            </span>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Crisp Compact Metadata & Copy Footer */}
-                                <div className="p-3 flex flex-col gap-2">
-                                    {/* Balanced Caption Strip: Filename, date, album, size */}
-                                    <div className="space-y-1">
-                                        <p
-                                            className="truncate text-xs font-semibold text-ink tracking-tight"
-                                            title={fileName}
-                                        >
-                                            {fileName}
-                                        </p>
-                                        <div className="flex items-center justify-between gap-1.5 text-xs text-ink-muted tabular-nums">
-                                            <div className="flex items-center gap-1.5 min-w-0">
-                                                <span className="whitespace-nowrap shrink-0">{formatLocaleDate(file.uploaded)}</span>
-                                                {file.directory ? (
-                                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-theme/10 text-theme font-medium text-xs leading-none truncate max-w-[76px] whitespace-nowrap" title={`所属相册: ${file.directory}`}>
-                                                        <i className="ri-folder-line text-xs shrink-0" />
-                                                        <span className="truncate">{file.directory}</span>
-                                                    </span>
-                                                ) : null}
-                                            </div>
-                                            <span className="whitespace-nowrap shrink-0 font-mono">{formatFileSize(file.size)}</span>
-                                        </div>
-                                    </div>
-
-                                    {/* Link code box: Click to copy & turns green on copy */}
-                                    <div
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            void handleCopy(file);
-                                        }}
-                                        title="点击一键复制当前格式代码"
-                                        className={`w-full select-none rounded-lg px-2.5 py-1 text-xs font-mono cursor-pointer transition-all duration-200 truncate ${
-                                            isCopied
-                                                ? "border border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold"
-                                                : "border border-hairline bg-canvas/60 text-ink-muted hover:text-ink hover:border-theme/40"
-                                        }`}
-                                    >
-                                        {displayCode}
-                                    </div>
-
-                                    {/* 4-Color Format Switcher Buttons */}
-                                    <div className="grid grid-cols-4 gap-1 pt-1.5 border-t border-hairline/80 text-xs">
-                                        {/* 1. Raw URL (Lime Green) */}
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setCardFormats((prev) => ({
-                                                    ...prev,
-                                                    [file.key]: "url",
-                                                }))
-                                            }
-                                            title="切换为 URL 格式"
-                                            className={`flex items-center justify-center rounded-md py-0.5 transition text-xs font-semibold cursor-pointer ${
-                                                currentFormat === "url"
-                                                    ? "bg-lime-500 text-white font-bold shadow-sm"
-                                                    : "border border-hairline text-ink-muted hover:border-lime-500 hover:text-lime-600"
-                                            }`}
-                                        >
-                                            <i className="ri-link text-xs" />
-                                        </button>
-
-                                        {/* 2. HTML (Amber Yellow) */}
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setCardFormats((prev) => ({
-                                                    ...prev,
-                                                    [file.key]: "html",
-                                                }))
-                                            }
-                                            title="切换为 HTML 格式"
-                                            className={`flex items-center justify-center rounded-md py-0.5 transition text-xs font-bold cursor-pointer ${
-                                                currentFormat === "html"
-                                                    ? "bg-amber-400 text-slate-900 font-bold shadow-sm"
-                                                    : "border border-hairline text-ink-muted hover:border-amber-400 hover:text-amber-500"
-                                            }`}
-                                        >
-                                            &lt;/&gt;
-                                        </button>
-
-                                        {/* 3. Markdown (Sky Blue) */}
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setCardFormats((prev) => ({
-                                                    ...prev,
-                                                    [file.key]: "markdown",
-                                                }))
-                                            }
-                                            title="切换为 Markdown 格式"
-                                            className={`flex items-center justify-center rounded-md py-0.5 transition text-xs font-bold cursor-pointer ${
-                                                currentFormat === "markdown"
-                                                    ? "bg-sky-400 text-white font-bold shadow-sm"
-                                                    : "border border-hairline text-ink-muted hover:border-sky-400 hover:text-sky-500"
-                                            }`}
-                                        >
-                                            M&darr;
-                                        </button>
-
-                                        {/* 4. BBCode (Rose Red) */}
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setCardFormats((prev) => ({
-                                                    ...prev,
-                                                    [file.key]: "bbcode",
-                                                }))
-                                            }
-                                            title="切换为 BBCode 格式"
-                                            className={`flex items-center justify-center rounded-md py-0.5 transition text-xs font-bold cursor-pointer ${
-                                                currentFormat === "bbcode"
-                                                    ? "bg-rose-400 text-white font-bold shadow-sm"
-                                                    : "border border-hairline text-ink-muted hover:border-rose-400 hover:text-rose-500"
-                                            }`}
-                                        >
-                                            BB
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        );
-                    })}
+                    {filteredFiles.map((file) => (
+                        <GalleryExhibitionCard
+                            key={file.key}
+                            file={file}
+                            readOnly={readOnly}
+                            isSelected={selectedKeys.has(file.key)}
+                            isCopied={copiedKey === file.key}
+                            copyFormat={cardFormats[file.key] || defaultCopyFormat}
+                            onToggleSelect={toggleSelectKey}
+                            onPreview={handlePreviewFile}
+                            onCopy={handleCopy}
+                            onFormatChange={handleCardFormatChange}
+                            onMove={(key) => openMoveModal([key])}
+                            onDelete={handleDeleteSingle}
+                        />
+                    ))}
                 </div>
             )}
 
@@ -1230,7 +1131,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         disabled={loadingMore}
                         className="inline-flex items-center gap-2 rounded-full border border-hairline bg-surface px-5 py-2 text-xs font-medium text-ink shadow-sm transition hover:border-theme/50 hover:text-theme disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                     >
-                        {loadingMore ? <i className="ri-loader-4-line animate-spin" /> : null}
+                        {loadingMore ? <i className="ri-loader-4-line animate-spin" aria-hidden="true" /> : null}
                         <span>{t("admin_files.load_more", "加载更多")}</span>
                     </button>
                 </div>
@@ -1247,7 +1148,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     <div className="flex items-center justify-between pb-3 border-b border-hairline">
                         <div className="flex items-center gap-2">
                             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-theme/15 text-theme text-sm">
-                                <i className="ri-folder-add-line" />
+                                <i className="ri-folder-add-line" aria-hidden="true" />
                             </span>
                             <h3 className="font-semibold text-sm text-ink">新建相册目录</h3>
                         </div>
@@ -1255,8 +1156,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             type="button"
                             onClick={() => setIsCreateDirModalOpen(false)}
                             className="text-ink-muted hover:text-ink cursor-pointer"
+                            aria-label="关闭弹窗"
                         >
-                            <i className="ri-close-line text-lg font-bold" />
+                            <i className="ri-close-line text-lg font-bold" aria-hidden="true" />
                         </button>
                     </div>
 
@@ -1311,7 +1213,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     <div className="flex items-center justify-between pb-3 border-b border-hairline">
                         <div className="flex items-center gap-2">
                             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-theme/15 text-theme text-sm">
-                                <i className="ri-folder-transfer-line" />
+                                <i className="ri-folder-transfer-line" aria-hidden="true" />
                             </span>
                             <h3 className="font-semibold text-sm text-ink">
                                 移动至相册 ({filesToMove.length} 个文件)
@@ -1322,8 +1224,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             onClick={() => setIsMoveModalOpen(false)}
                             disabled={isMoving}
                             className="text-ink-muted hover:text-ink cursor-pointer disabled:opacity-50"
+                            aria-label="关闭弹窗"
                         >
-                            <i className="ri-close-line text-lg font-bold" />
+                            <i className="ri-close-line text-lg font-bold" aria-hidden="true" />
                         </button>
                     </div>
 
@@ -1343,11 +1246,11 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 }`}
                             >
                                 <div className="flex items-center gap-2">
-                                    <i className="ri-home-4-line text-sm" />
+                                    <i className="ri-home-4-line text-sm" aria-hidden="true" />
                                     <span>默认图床 (根目录)</span>
                                 </div>
                                 {moveTargetDir === "_root_" ? (
-                                    <i className="ri-check-line text-theme font-bold" />
+                                    <i className="ri-check-line text-theme font-bold" aria-hidden="true" />
                                 ) : null}
                             </div>
 
@@ -1363,7 +1266,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     }`}
                                 >
                                     <div className="flex items-center gap-2">
-                                        <i className="ri-folder-3-line text-sm text-theme" />
+                                        <i className="ri-folder-3-line text-sm text-theme" aria-hidden="true" />
                                         <span>{dir}</span>
                                     </div>
                                     <div className="flex items-center gap-2">
@@ -1371,7 +1274,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             {albumCounts[dir] ?? 0} 个文件
                                         </span>
                                         {moveTargetDir === dir ? (
-                                            <i className="ri-check-line text-theme font-bold" />
+                                            <i className="ri-check-line text-theme font-bold" aria-hidden="true" />
                                         ) : null}
                                     </div>
                                 </div>
@@ -1387,7 +1290,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 }`}
                             >
                                 <div className="flex items-center gap-2 text-theme font-semibold">
-                                    <i className="ri-folder-add-line" />
+                                    <i className="ri-folder-add-line" aria-hidden="true" />
                                     <span>新建相册并移入</span>
                                 </div>
                                 {moveTargetDir === "__custom__" ? (
@@ -1415,7 +1318,8 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             <button
                                 type="button"
                                 onClick={() => {
-                                    const finalTarget = moveTargetDir === "__custom__" ? customMoveDirName.trim() : moveTargetDir;
+                                    const finalTarget =
+                                        moveTargetDir === "__custom__" ? customMoveDirName.trim() : moveTargetDir;
                                     if (moveTargetDir === "__custom__" && !finalTarget) {
                                         emitToast("请输入新相册名称", "error");
                                         return;
@@ -1425,7 +1329,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 disabled={isMoving || (moveTargetDir === "__custom__" && !customMoveDirName.trim())}
                                 className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-theme text-white text-xs font-semibold shadow-sm hover:bg-theme-hover transition active:scale-95 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                             >
-                                {isMoving ? <i className="ri-loader-4-line animate-spin" /> : null}
+                                {isMoving ? <i className="ri-loader-4-line animate-spin" aria-hidden="true" /> : null}
                                 <span>{isMoving ? "正在移动..." : "确认移动"}</span>
                             </button>
                         </div>
@@ -1444,12 +1348,17 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     <div className="flex items-center justify-between pb-3 border-b border-hairline shrink-0">
                         <div className="flex items-center gap-2">
                             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-theme/15 text-theme text-sm">
-                                <i className="ri-key-2-line" />
+                                <i className="ri-key-2-line" aria-hidden="true" />
                             </span>
                             <h3 className="font-semibold text-sm text-ink">第三方写作软件直传 & 随机图 API</h3>
                         </div>
-                        <button type="button" onClick={() => setIsApiModalOpen(false)} className="text-ink-muted hover:text-ink cursor-pointer">
-                            <i className="ri-close-line text-lg font-bold" />
+                        <button
+                            type="button"
+                            onClick={() => setIsApiModalOpen(false)}
+                            className="text-ink-muted hover:text-ink cursor-pointer"
+                            aria-label="关闭弹窗"
+                        >
+                            <i className="ri-close-line text-lg font-bold" aria-hidden="true" />
                         </button>
                     </div>
 
@@ -1458,7 +1367,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         <div className="p-3.5 rounded-xl bg-canvas/70 border border-hairline space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-semibold text-xs text-ink flex items-center gap-1.5 min-w-0">
-                                    <i className="ri-quill-pen-line text-theme shrink-0" />
+                                    <i className="ri-quill-pen-line text-theme shrink-0" aria-hidden="true" />
                                     <span>Typora / 本地 Markdown 编辑器一键上传命令</span>
                                 </span>
                                 <button
@@ -1487,7 +1396,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         {/* 2. PicGo 自定义 Web 图床配置 */}
                         <div className="p-3.5 rounded-xl bg-canvas/70 border border-hairline space-y-2">
                             <span className="font-semibold text-xs text-ink flex items-center gap-1.5">
-                                <i className="ri-image-add-line text-theme" />
+                                <i className="ri-image-add-line text-theme" aria-hidden="true" />
                                 <span>PicGo / Web 图床插件配置规范</span>
                             </span>
                             <div className="space-y-1 font-mono text-xs bg-surface border border-hairline p-2.5 rounded-lg text-ink">
@@ -1502,7 +1411,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         <div className="p-3.5 rounded-xl bg-canvas/70 border border-hairline space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-semibold text-xs text-ink flex items-center gap-1.5 min-w-0">
-                                    <i className="ri-shuffle-line text-theme shrink-0" />
+                                    <i className="ri-shuffle-line text-theme shrink-0" aria-hidden="true" />
                                     <span>随机图片 API 接口 (支持指定专属壁纸/封面目录)</span>
                                 </span>
                                 <button

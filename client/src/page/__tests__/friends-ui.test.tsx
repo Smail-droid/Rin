@@ -31,11 +31,6 @@ if (typeof globalThis.localStorage === "undefined") {
   });
 }
 
-mock.module("react-modal", () => ({
-  default: ({ isOpen, children }: { isOpen?: boolean; children: React.ReactNode }) =>
-    isOpen ? <div role="dialog">{children}</div> : null,
-}));
-
 mock.module("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
@@ -279,5 +274,83 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
     );
     expect(footerView.container.querySelector(".t-primary")).toBeNull();
     footerView.unmount();
+  });
+
+  it("differentiates architectural card, 16:9 gallery monograph card, and broadsheet compact directory with pure semantic tokens", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join, resolve } = await import("node:path");
+
+    client.friend.list = async () => ({
+      data: {
+        friend_list: [
+          {
+            id: 21,
+            name: "Monograph Studio",
+            desc: '<!--space:https://www.nodeseek.com/space/2048#/general|ns:{"rank":5,"coin":4321,"days":410}--> [友邻博客] 独立排版设计与慢生活记录站。',
+            avatar: "https://example.com/studio.png",
+            url: "https://studio.example.org",
+            accepted: 1,
+            health: "",
+            sort_order: 1,
+            uid: 1,
+            createdAt: "2026-01-01",
+            updatedAt: "2026-01-01",
+          },
+        ],
+        apply_list: null,
+      },
+    });
+
+    const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+    const { container, getByRole } = render(
+      <Router ssrPath="/friends">
+        <ClientConfigContext.Provider value={config}>
+          <FriendsPage />
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector("[data-friend-view='card']")).not.toBeNull();
+    });
+
+    // Mode 1 (名片): 48x48 pearl-matted logo slot, serif title, integrated NS footer strip
+    const cardView = container.querySelector("[data-friend-view='card']")!;
+    const cardLogo = cardView.querySelector("img[alt='Monograph Studio']")?.parentElement;
+    expect(cardLogo?.className).toContain("w-12");
+    expect(cardLogo?.className).toContain("h-12");
+    expect(cardView.querySelector("a.font-serif")?.textContent).toBe("Monograph Studio");
+    expect(cardView.querySelector("[data-friend-card-footer='true']")?.textContent).toContain("NS #2048");
+
+    // Mode 2 (画册): aspect-[16/9] banner sheen, centered cross-seam ring, hairline domain footer
+    fireEvent.click(getByRole("button", { name: /画廊卡/ }));
+    const polaroidView = container.querySelector("[data-friend-view='polaroid']")!;
+    const banner = polaroidView.querySelector("[data-friend-gallery-banner='true']");
+    expect(banner?.className).toContain("aspect-[16/9]");
+    expect(polaroidView.querySelector(".-mt-8")).not.toBeNull();
+    expect(polaroidView.querySelector("[data-friend-gallery-domain='true']")?.textContent).toContain("studio.example.org");
+
+    // Mode 3 (名录): broadsheet catalog divide-y rows with monospace URL and truncated bio
+    fireEvent.click(getByRole("button", { name: /书签行/ }));
+    const compactView = container.querySelector("[data-friend-view='compact']")!;
+    expect(compactView.className).toContain("divide-y");
+    expect(compactView.className).toContain("divide-hairline");
+    expect(compactView.querySelector(".font-mono")?.textContent).toContain("studio.example.org");
+
+    // Semantic token hygiene & zero empty catches across all modularized friends files
+    const pageDir = resolve(import.meta.dir, "..");
+    const filesToCheck = [
+      join(pageDir, "friends.tsx"),
+      join(pageDir, "friends", "ns-parser.ts"),
+      join(pageDir, "friends", "friend-cards.tsx"),
+      join(pageDir, "friends", "friend-modals.tsx"),
+    ];
+    for (const filePath of filesToCheck) {
+      const source = readFileSync(filePath, "utf8");
+      expect(source).not.toMatch(/\btext-neutral-/);
+      expect(source).not.toMatch(/\bbg-black\//);
+      expect(source).not.toMatch(/\bborder-black\//);
+      expect(source).not.toMatch(/catch\s*(?:\([^)]*\))?\s*\{\s*\}/);
+    }
   });
 });

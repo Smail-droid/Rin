@@ -2,8 +2,7 @@ import Editor from '@monaco-editor/react';
 import { editor, Range, Selection } from 'monaco-editor';
 import React, { useRef, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import Loading from 'react-loading';
-import { FlatInset, FlatTabButton } from "@rin/ui";
+import { FlatInset, FlatTabButton, Spinner } from "@rin/ui";
 import { useAlert } from "./dialog";
 import { useColorMode } from "../utils/darkModeUtils";
 import { buildMarkdownImage, uploadImageFile } from "../utils/image-upload";
@@ -632,7 +631,7 @@ export function MarkdownEditor({
 
         {uploading ? (
           <div className="flex shrink-0 flex-row items-center space-x-1.5 px-1.5 text-theme">
-            <Loading type="spin" color="currentColor" height={16} width={16} />
+            <Spinner size="16px" className="text-theme" label={t('uploading')} />
             <span className="text-xs text-ink-muted">{t('uploading')}</span>
           </div>
         ) : null}

@@ -59,10 +59,6 @@ const { WorkbenchModal } = await import("../../components/workbench/workbench-mo
 const { ClientConfigContext, ConfigWrapper, defaultClientConfig } = await import("../../state/config");
 const { ProfileContext } = await import("../../state/profile");
 const userEvent = (await import("@testing-library/user-event")).default;
-const ReactModal = (await import("react-modal")).default;
-if (typeof ReactModal?.setAppElement === "function") {
-  ReactModal.setAppElement(document.body);
-}
 
 const origGetAll = client.config.getAll.bind(client.config);
 

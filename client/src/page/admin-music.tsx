@@ -4,11 +4,12 @@ import { client } from "../app/runtime";
 import { ProfileContext } from "../state/profile";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { useMusicPlayer } from "../components/music-player/music-player-context";
+import { VinylDiscArt } from "../components/music-player/vinyl-disc-art";
+import { HairlineIcon } from "../components/hairline-icons";
 import { GALLERY_CONTAINER_CLASS } from "../components/page-header";
 import { R2MediaPickerModal } from "../components/r2-media-picker-modal";
 import { emitToast } from "../utils/toast";
 import {
-  autoMatchLyricForTrack,
   gdMusicService,
   syncOpenListFiles,
   persistTrackToR2,
@@ -30,7 +31,6 @@ import {
   useAudioUploadQueue,
   AudioUploadCenter,
   CoverEditModal,
-  LyricEditModal,
   MusicSettingsDrawer,
   PlaylistDataGrid,
   GalleryView,
@@ -95,13 +95,11 @@ export function AdminMusicPage() {
   const [editingR2Key, setEditingR2Key] = useState<string | null>(null);
   const [editingR2Name, setEditingR2Name] = useState<string>("");
 
-  // 封面、歌词模态与媒体库
+  // 封面模态与媒体库
   const [autoFetchingAllCovers, setAutoFetchingAllCovers] = useState<boolean>(false);
   const [coverTargetFile, setCoverTargetFile] = useState<R2MusicFileItem | null>(null);
   const [coverInputUrl, setCoverInputUrl] = useState<string>("");
   const [isR2MediaPickerOpen, setIsR2MediaPickerOpen] = useState<boolean>(false);
-  const [lyricTargetTrack, setLyricTargetTrack] = useState<MusicTrack | null>(null);
-  const [autoMatchingLyrics, setAutoMatchingLyrics] = useState<boolean>(false);
 
   // 曲目队列状态
   const [selectedTrackIds, setSelectedTrackIds] = useState<Set<string | number>>(new Set());
@@ -511,88 +509,6 @@ export function AdminMusicPage() {
     player.setPlaylist([...player.playlist, ...newTracks]);
   };
 
-  const handleSaveTrackLyric = async (track: MusicTrack, nextLyric: string) => {
-    const existingIdx = player.playlist.findIndex(
-      (t) =>
-        String(t.id) === String(track.id) ||
-        (Boolean(track.url) && t.url === track.url),
-    );
-    const targetId = existingIdx !== -1 ? player.playlist[existingIdx].id : track.id;
-
-    let updatedList: MusicTrack[];
-    if (existingIdx !== -1) {
-      player.updateTrackLyric?.(targetId, nextLyric);
-      updatedList = player.playlist.map((t, idx) =>
-        idx === existingIdx ? { ...t, lyric: nextLyric } : t,
-      );
-    } else if (nextLyric.trim()) {
-      const trackWithLyric: MusicTrack = { ...track, lyric: nextLyric };
-      updatedList = [trackWithLyric, ...player.playlist];
-      player.setPlaylist(updatedList);
-      player.updateTrackLyric?.(targetId, nextLyric);
-    } else {
-      player.updateTrackLyric?.(targetId, nextLyric);
-      updatedList = player.playlist;
-    }
-
-    if (isAdmin) {
-      const saveErr = await persistPlaylistConfig(updatedList);
-      if (saveErr) {
-        emitToast(`歌词已在本地应用，但同步服务端失败: ${saveErr}`, "error");
-      } else {
-        emitToast("歌词已保存并应用", "success");
-      }
-    } else {
-      emitToast("歌词已保存并应用", "success");
-    }
-    setLyricTargetTrack(null);
-  };
-
-  const handleBatchAutoMatchLyrics = async () => {
-    const missing = player.playlist.filter((t) => !t.lyric?.trim());
-    if (missing.length === 0) {
-      emitToast("当前队列曲目均已有歌词", "info");
-      return;
-    }
-
-    setAutoMatchingLyrics(true);
-    let matchedCount = 0;
-    const workingList = [...player.playlist];
-
-    try {
-      for (const target of missing) {
-        const res = await autoMatchLyricForTrack(target);
-        if (res?.lyric) {
-          matchedCount += 1;
-          player.updateTrackLyric?.(target.id, res.lyric);
-          const idx = workingList.findIndex((t) => String(t.id) === String(target.id));
-          if (idx !== -1) {
-            workingList[idx] = { ...workingList[idx], lyric: res.lyric };
-          }
-        }
-      }
-
-      if (matchedCount === 0) {
-        emitToast("暂未匹配到新的可用歌词", "info");
-        return;
-      }
-
-      if (isAdmin) {
-        const saveErr = await persistPlaylistConfig(workingList);
-        if (saveErr) {
-          emitToast(`已匹配 ${matchedCount} 首歌词，但同步服务端失败: ${saveErr}`, "error");
-          return;
-        }
-      }
-      emitToast(`已自动补全 ${matchedCount} 首曲目歌词`, "success");
-    } catch (err) {
-      console.warn("[AdminMusic] Batch auto match lyrics failed:", err);
-      emitToast("批量匹配歌词失败，请稍后重试", "error");
-    } finally {
-      setAutoMatchingLyrics(false);
-    }
-  };
-
   const handleBatchImportR2Selected = () => {
     if (!selectedR2Keys.size) return;
     r2Files
@@ -944,6 +860,16 @@ export function AdminMusicPage() {
       ];
 
   const activeTrack = player.currentTrack;
+  const activeTrackHasLyric = Boolean(activeTrack?.lyric?.trim());
+  const activeLyricLine = useMemo(() => {
+    if (!activeTrackHasLyric) return "";
+    if (player.currentLyricText) return player.currentLyricText;
+    const firstRaw = activeTrack?.lyric
+      ?.split(/\r?\n/)
+      .map((line) => line.replace(/\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/g, "").trim())
+      .find(Boolean);
+    return firstRaw || "";
+  }, [activeTrack?.lyric, activeTrackHasLyric, player.currentLyricText]);
 
   return (
     <div className={`${GALLERY_CONTAINER_CLASS} flex flex-col gap-6 py-6 sm:py-8 pb-24 ani-show`}>
@@ -1186,20 +1112,20 @@ export function AdminMusicPage() {
         />
       ) : null}
 
-      {/* Ambient Now Playing Hero Strip (shown when a track is active) */}
+      {/* Ambient Listening Room Hero Stage (shown when a track is active) */}
       {activeTrack ? (
         <section
           aria-label="当前播放"
-          className="relative overflow-hidden rounded-2xl border border-hairline bg-surface/95 px-5 py-4 sm:px-6 sm:py-5 shadow-sm"
+          className="relative overflow-hidden rounded-2xl border border-hairline bg-surface/90 px-5 py-5 sm:px-7 sm:py-6 shadow-md"
         >
-          {/* Softly blurred artwork ambient backdrop */}
+          {/* Softly diffused artwork ambient backdrop */}
           {activeTrack.pic ? (
             <>
               <img
                 src={activeTrack.pic}
                 alt=""
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-[0.16] blur-3xl saturate-150"
+                className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-20 blur-3xl saturate-150"
               />
               <div
                 aria-hidden="true"
@@ -1209,55 +1135,97 @@ export function AdminMusicPage() {
           ) : (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-theme/[0.08] via-transparent to-theme/[0.04]"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-br from-theme/[0.12] via-surface/50 to-theme-secondary/[0.08]"
             />
           )}
 
           <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-2xl border border-hairline bg-canvas shadow-md">
-                <TrackCoverImage
-                  src={activeTrack.pic}
-                  alt={activeTrack.name}
-                  isPlaying={player.isPlaying}
-                  discWrapperClassName="h-full w-full p-2 flex items-center justify-center"
-                />
-              </div>
+            <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+              {/* Paired vinyl sleeve + spinning disc centerpiece */}
+              {activeTrack.pic ? (
+                <div className="relative flex items-center shrink-0 pr-5 sm:pr-7">
+                  <div
+                    aria-hidden="true"
+                    className={`absolute right-0 top-1/2 -translate-y-1/2 h-16 w-16 sm:h-20 sm:w-20 transition-transform duration-500 ${
+                      player.isPlaying ? "translate-x-0.5" : "-translate-x-1"
+                    }`}
+                  >
+                    <VinylDiscArt isPlaying={player.isPlaying} className="h-full w-full shadow-md" />
+                  </div>
+                  <div className="relative z-10 h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-2xl border border-hairline bg-canvas shadow-lg">
+                    <TrackCoverImage
+                      src={activeTrack.pic}
+                      alt={activeTrack.name}
+                      isPlaying={player.isPlaying}
+                      imgClassName="h-full w-full object-cover"
+                      discWrapperClassName="h-full w-full p-2 flex items-center justify-center bg-canvas/80"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-hairline/40"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 rounded-2xl border border-hairline bg-canvas/80 p-2 shadow-lg flex items-center justify-center">
+                  <VinylDiscArt isPlaying={player.isPlaying} className="h-full w-full" />
+                </div>
+              )}
 
               <div className="min-w-0 space-y-1">
-                <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-theme">
-                  {player.isPlaying ? (
-                    <span className="h-1.5 w-1.5 rounded-full bg-theme animate-pulse" aria-hidden="true" />
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span
+                    className={`inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.2em] ${
+                      player.isPlaying ? "text-theme" : "text-ink-muted"
+                    }`}
+                  >
+                    {player.isPlaying ? (
+                      <span aria-hidden="true" className="inline-flex items-end gap-0.5 h-3">
+                        <span className="w-0.5 h-2 rounded-full bg-theme animate-bounce [animation-delay:0ms]" />
+                        <span className="w-0.5 h-3 rounded-full bg-theme animate-bounce [animation-delay:150ms]" />
+                        <span className="w-0.5 h-1.5 rounded-full bg-theme animate-bounce [animation-delay:300ms]" />
+                      </span>
+                    ) : (
+                      <span className="h-1.5 w-1.5 rounded-full bg-ink-muted/60" aria-hidden="true" />
+                    )}
+                    <span>{player.isPlaying ? "NOW PLAYING" : "PAUSED"}</span>
+                  </span>
+
+                  {activeTrack.album ? (
+                    <span className="hidden sm:inline-flex items-center rounded-md border border-hairline/80 bg-canvas/60 px-2 py-0.5 text-xs text-ink-muted truncate max-w-[200px]">
+                      {activeTrack.album}
+                    </span>
                   ) : null}
-                  <span>{player.isPlaying ? "NOW PLAYING" : "PAUSED"}</span>
-                </p>
-                <h2 className="truncate text-base sm:text-xl font-semibold tracking-tight text-ink">
+                </div>
+
+                <h2 className="truncate text-lg sm:text-2xl font-semibold tracking-tight text-ink">
                   {activeTrack.name}
                 </h2>
                 <p className="truncate text-xs sm:text-sm text-ink-muted">
                   {activeTrack.artist || "未知歌手"}
-                  {activeTrack.album ? ` · ${activeTrack.album}` : ""}
                 </p>
-                {player.currentLyricText ? (
-                  <p className="truncate pt-0.5 text-xs text-theme/90">
-                    {player.currentLyricText}
-                  </p>
-                ) : null}
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-              {isAdmin ? (
+              {activeTrackHasLyric ? (
                 <button
                   type="button"
-                  onClick={() => setLyricTargetTrack(activeTrack)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-elevated/90 px-2.5 py-1.5 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer backdrop-blur-md whitespace-nowrap"
-                  title={activeTrack.lyric?.trim() ? "编辑当前曲目歌词" : "为当前曲目匹配歌词"}
+                  onClick={() => player.setShowLyrics(!player.showLyrics)}
+                  aria-pressed={player.showLyrics}
+                  aria-label={player.showLyrics ? "关闭悬浮歌词" : "开启悬浮歌词"}
+                  title={player.showLyrics ? "关闭悬浮歌词" : "开启悬浮歌词"}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-mono font-semibold tracking-wide transition cursor-pointer backdrop-blur-md focus:outline-none focus-visible:ring-2 focus-visible:ring-theme/40 ${
+                    player.showLyrics
+                      ? "border-theme/50 bg-theme/15 text-theme shadow-sm"
+                      : "border-hairline bg-elevated/85 text-ink-muted hover:border-theme/50 hover:text-ink"
+                  }`}
                 >
-                  <i className="ri-file-music-line text-sm text-theme" aria-hidden="true" />
-                  <span>{activeTrack.lyric?.trim() ? "编辑歌词" : "匹配歌词"}</span>
+                  <HairlineIcon name="lyrics" size={14} strokeWidth={1.45} />
+                  <span>LRC</span>
                 </button>
               ) : null}
+
               <button
                 type="button"
                 onClick={player.prev}
@@ -1270,7 +1238,7 @@ export function AdminMusicPage() {
                 type="button"
                 onClick={player.togglePlay}
                 aria-label={player.isPlaying ? "暂停" : "播放"}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-theme text-white shadow-sm hover:bg-theme-hover active:scale-95 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-theme/50"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-theme text-white shadow-md hover:bg-theme-hover active:scale-95 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-theme/50"
               >
                 <i
                   className={player.isPlaying ? "ri-pause-fill text-lg" : "ri-play-fill text-lg translate-x-0.5"}
@@ -1287,6 +1255,17 @@ export function AdminMusicPage() {
               </button>
             </div>
           </div>
+
+          {activeTrackHasLyric && player.showLyrics && activeLyricLine ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="relative z-10 mt-3.5 inline-flex max-w-full items-center gap-2 rounded-full border border-hairline/80 bg-elevated/85 px-3.5 py-1.5 text-xs text-ink backdrop-blur-md shadow-sm ani-show-fast"
+            >
+              <HairlineIcon name="lyrics" size={13} strokeWidth={1.45} className="text-theme shrink-0" />
+              <span className="truncate font-medium">{activeLyricLine}</span>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -1399,9 +1378,6 @@ export function AdminMusicPage() {
               onPlay={(t: MusicTrack) => player.play(t)}
               onPause={() => player.pause()}
               onDeleteTrack={handleDeleteTrack}
-              onOpenLyricModal={isAdmin ? (t: MusicTrack) => setLyricTargetTrack(t) : undefined}
-              onBatchAutoMatchLyrics={isAdmin ? handleBatchAutoMatchLyrics : undefined}
-              autoMatchingLyrics={autoMatchingLyrics}
             />
           </div>
         ) : null}
@@ -1496,7 +1472,6 @@ export function AdminMusicPage() {
                 setCoverTargetFile(file);
                 setCoverInputUrl(file.pic || "");
               }}
-              onOpenLyricModal={isAdmin ? (track: MusicTrack) => setLyricTargetTrack(track) : undefined}
               onTriggerUploadClick={() => uploadQueue.audioFilesInputRef.current?.click()}
               onRefreshR2={loadR2Files}
               loadingR2={loadingR2}
@@ -1510,24 +1485,17 @@ export function AdminMusicPage() {
         ) : null}
       </main>
 
-      {/* 封面与歌词编辑弹窗（仅管理员） */}
+      {/* 封面编辑弹窗（仅管理员） */}
       {isAdmin ? (
-        <>
-          <CoverEditModal
-            coverTargetFile={coverTargetFile}
-            coverInputUrl={coverInputUrl}
-            setCoverInputUrl={setCoverInputUrl}
-            onClose={() => setCoverTargetFile(null)}
-            onSave={handleSaveCover}
-            onAutoSniff={handleAutoFetchSingleCover}
-            onOpenMediaPicker={() => setIsR2MediaPickerOpen(true)}
-          />
-          <LyricEditModal
-            targetTrack={lyricTargetTrack}
-            onClose={() => setLyricTargetTrack(null)}
-            onSave={handleSaveTrackLyric}
-          />
-        </>
+        <CoverEditModal
+          coverTargetFile={coverTargetFile}
+          coverInputUrl={coverInputUrl}
+          setCoverInputUrl={setCoverInputUrl}
+          onClose={() => setCoverTargetFile(null)}
+          onSave={handleSaveCover}
+          onAutoSniff={handleAutoFetchSingleCover}
+          onOpenMediaPicker={() => setIsR2MediaPickerOpen(true)}
+        />
       ) : null}
 
       {isAdmin && isR2MediaPickerOpen ? (

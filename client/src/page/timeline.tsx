@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet";
 import { Link } from "wouter";
 import { Waiting } from "../components/loading";
@@ -20,6 +20,20 @@ interface TimelineUnifiedItem {
 }
 
 type TimelineFilter = "all" | "feed" | "moment";
+
+interface TimelineMonthGroup {
+  key: string;
+  year: number;
+  month: number;
+  monthStr: string;
+  items: TimelineUnifiedItem[];
+}
+
+interface TimelineYearGroup {
+  year: number;
+  months: TimelineMonthGroup[];
+  totalCount: number;
+}
 
 // 获取在时间轴上的有效展示时间（优先取最新更新或发表时间）
 function getEffectiveDate(item: TimelineUnifiedItem): Date {
@@ -53,9 +67,12 @@ export function TimelinePage() {
   const [hasInitializedCollapse, setHasInitializedCollapse] = useState(false);
 
   const { t } = useTranslation();
+  const tRef = useRef(t);
+  tRef.current = t;
   const siteConfig = useSiteConfig();
 
   useEffect(() => {
+    let active = true;
     // 聚合全站文章与日常随想动态，完整还原岁月年历索引
     Promise.all([
       client.feed.timeline(),
@@ -65,6 +82,7 @@ export function TimelinePage() {
       }),
     ])
       .then(([feedRes, momentRes]) => {
+        if (!active) return;
         const combined: TimelineUnifiedItem[] = [];
         if (feedRes.data && Array.isArray(feedRes.data)) {
           feedRes.data.forEach((f: any) => {
@@ -90,7 +108,7 @@ export function TimelinePage() {
             title:
               clean.length > 64
                 ? `${clean.slice(0, 64).trimEnd()}...`
-                : clean || t("moments.default_entry_title", { defaultValue: "生活记事" }),
+                : clean || tRef.current("moments.default_entry_title", { defaultValue: "生活记事" }),
             content: m.content,
             createdAt: m.createdAt,
           });
@@ -101,21 +119,21 @@ export function TimelinePage() {
         console.error("fetch timeline error:", err);
       })
       .finally(() => {
-        setLoading(false);
+        if (active) setLoading(false);
       });
-  }, [t]);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredItems = useMemo(() => {
     if (filterType === "all") return timelineItems;
     return timelineItems.filter((item) => item.type === filterType);
   }, [timelineItems, filterType]);
 
-  // 按年月归组（以有效发表/更新时间为准，倒序排列）
-  const monthGroups = useMemo(() => {
-    const groups: Record<
-      string,
-      { year: number; month: number; monthStr: string; items: TimelineUnifiedItem[] }
-    > = {};
+  // 按年份与月份归组（以有效发表/更新时间为准，倒序排列）
+  const yearGroups = useMemo<TimelineYearGroup[]>(() => {
+    const yearsMap = new Map<number, Map<string, TimelineMonthGroup>>();
 
     filteredItems.forEach((item) => {
       const d = getEffectiveDate(item);
@@ -123,27 +141,43 @@ export function TimelinePage() {
       const mo = d.getMonth() + 1;
       const moStr = String(mo).padStart(2, "0");
       const key = `${yr}-${moStr}`;
-      if (!groups[key]) {
-        groups[key] = {
+
+      if (!yearsMap.has(yr)) {
+        yearsMap.set(yr, new Map());
+      }
+      const monthsMap = yearsMap.get(yr)!;
+      if (!monthsMap.has(key)) {
+        monthsMap.set(key, {
+          key,
           year: yr,
           month: mo,
           monthStr: moStr,
           items: [],
-        };
+        });
       }
-      groups[key].items.push(item);
+      monthsMap.get(key)!.items.push(item);
     });
 
-    Object.values(groups).forEach((g) => {
-      g.items.sort((a, b) => getEffectiveDate(b).getTime() - getEffectiveDate(a).getTime());
-    });
-
-    return groups;
+    return Array.from(yearsMap.entries())
+      .sort(([a], [b]) => b - a)
+      .map(([year, monthsMap]) => {
+        const months = Array.from(monthsMap.values())
+          .sort((a, b) => b.month - a.month)
+          .map((m) => ({
+            ...m,
+            items: [...m.items].sort(
+              (a, b) => getEffectiveDate(b).getTime() - getEffectiveDate(a).getTime()
+            ),
+          }));
+        const totalCount = months.reduce((sum, m) => sum + m.items.length, 0);
+        return { year, months, totalCount };
+      });
   }, [filteredItems]);
 
-  const sortedMonthKeys = useMemo(() => {
-    return Object.keys(monthGroups).sort((a, b) => b.localeCompare(a));
-  }, [monthGroups]);
+  const sortedMonthKeys = useMemo(
+    () => yearGroups.flatMap((yg) => yg.months.map((m) => m.key)),
+    [yearGroups]
+  );
 
   // 首次数据就绪后：默认展开最新 2 个月，其余月份干净折叠，支持一键全部展开/收起
   useEffect(() => {
@@ -230,6 +264,7 @@ export function TimelinePage() {
                           ? "ri-contract-up-down-line text-sm"
                           : "ri-expand-up-down-line text-sm"
                       }
+                      aria-hidden="true"
                     />
                     <span>{allExpanded ? "全部收起" : "全部展开"}</span>
                   </button>
@@ -238,96 +273,120 @@ export function TimelinePage() {
             }
           />
 
-          {/* 端正清透的编辑部刊物年历索引 */}
-          {sortedMonthKeys.length === 0 ? (
-            <div className="w-full rounded-2xl border border-hairline/80 bg-surface/65 py-16 text-center text-sm text-ink-muted">
+          {/* 端正清透的粘性年份导览 × 展览档案编年索引 */}
+          {yearGroups.length === 0 ? (
+            <div className="w-full border-y border-hairline/70 py-16 text-center text-sm text-ink-muted">
               当前筛选条件下暂无记录
             </div>
           ) : (
-            <div className="space-y-9 sm:space-y-10">
-              {sortedMonthKeys.map((key) => {
-                const group = monthGroups[key];
-                const monthItems = group.items;
-                const isCollapsed = Boolean(collapsedMonths[key]);
+            <div className="w-full space-y-10 sm:space-y-12">
+              {yearGroups.map((yearGroup) => (
+                <section
+                  key={yearGroup.year}
+                  data-timeline-year={yearGroup.year}
+                  className="grid grid-cols-1 md:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[14rem_minmax(0,1fr)] gap-4 md:gap-8 lg:gap-12 pt-8 first:pt-2 border-t first:border-t-0 border-hairline/70"
+                >
+                  {/* 桌面端粘性建筑感年份陈列栏 */}
+                  <div className="md:sticky md:top-20 md:self-start flex md:flex-col items-baseline md:items-start justify-between gap-2 pb-1 md:pb-0">
+                    <h2 className="text-3xl md:text-5xl font-light tracking-tight tabular-nums text-ink/25 leading-none select-none">
+                      {yearGroup.year}
+                    </h2>
+                    <span className="font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap">
+                      {yearGroup.totalCount} 篇收录
+                    </span>
+                  </div>
 
-                return (
-                  <section key={key} className="space-y-3.5">
-                    {/* 横向编辑部月份分割线标题 */}
-                    <button
-                      type="button"
-                      onClick={() => toggleMonthCollapse(key)}
-                      aria-expanded={!isCollapsed}
-                      className="group w-full flex items-center gap-3.5 py-1.5 text-left cursor-pointer select-none"
-                      title={isCollapsed ? "点击展开该月记录" : "点击收起该月记录"}
-                    >
-                      <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap shrink-0 tabular-nums">
-                        <span className="font-mono text-xs sm:text-sm font-medium text-ink-muted group-hover:text-theme transition-colors">
-                          {group.year}
-                        </span>
-                        <span className="text-ink-muted/50 select-none">/</span>
-                        <span className="text-base sm:text-lg font-semibold tracking-tight text-ink group-hover:text-theme transition-colors">
-                          {group.monthStr} 月
-                        </span>
-                      </span>
+                  {/* 右侧宽敞月度目录条与档案索引列表 */}
+                  <div className="min-w-0 max-w-4xl space-y-7 sm:space-y-8">
+                    {yearGroup.months.map((group) => {
+                      const monthItems = group.items;
+                      const isCollapsed = Boolean(collapsedMonths[group.key]);
 
-                      <span className="rounded-md border border-hairline/75 bg-canvas/75 px-2 py-0.5 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums">
-                        {monthItems.length} 篇
-                      </span>
+                      return (
+                        <div key={group.key} data-timeline-month={group.key} className="space-y-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleMonthCollapse(group.key)}
+                            aria-expanded={!isCollapsed}
+                            className="group w-full flex items-center justify-between gap-3 py-2 text-left cursor-pointer select-none border-b border-hairline/80 hover:border-theme/45 transition-colors"
+                            title={isCollapsed ? "点击展开该月记录" : "点击收起该月记录"}
+                          >
+                            <span className="font-mono text-sm font-semibold tracking-tight text-ink group-hover:text-theme transition-colors tabular-nums whitespace-nowrap">
+                              {group.monthStr} 月 · {monthItems.length} 篇
+                            </span>
 
-                      <span className="flex-1 min-w-[1rem] h-px bg-hairline/80 group-hover:bg-theme/35 transition-colors" />
+                            <i
+                              className={`ri-arrow-down-s-line text-base text-ink-muted group-hover:text-theme transition-transform duration-200 shrink-0 ${
+                                isCollapsed ? "-rotate-90" : "rotate-0"
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </button>
 
-                      <i
-                        className={`ri-arrow-down-s-line text-base text-ink-muted group-hover:text-theme transition-transform duration-200 shrink-0 ${
-                          isCollapsed ? "-rotate-90" : "rotate-0"
-                        }`}
-                      />
-                    </button>
+                          {!isCollapsed ? (
+                            <div className="divide-y divide-hairline/55 ani-show-fast">
+                              {monthItems.map((item) => {
+                                const effectiveDate = getEffectiveDate(item);
+                                const shortDate = formatMonthDay(effectiveDate).replace("-", " · ");
+                                const fullDate = formatFullDatePadded(effectiveDate);
+                                const isFeed = item.type === "feed";
 
-                    {/* 端正无倾角（0°）双列/单列发丝线索引条目 */}
-                    {!isCollapsed ? (
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-3.5 ani-show-fast">
-                        {monthItems.map((item) => {
-                          const effectiveDate = getEffectiveDate(item);
-                          const shortDate = formatMonthDay(effectiveDate);
-                          const fullDate = formatFullDatePadded(effectiveDate);
-                          const isFeed = item.type === "feed";
+                                return (
+                                  <div key={item.id} className="py-1">
+                                    <Link
+                                      href={isFeed ? `/feed/${item.id}` : "/moments"}
+                                      data-timeline-type={item.type}
+                                      className={`group flex items-center justify-between gap-4 min-w-0 py-2.5 px-3.5 rounded-r-lg transition-colors duration-150 hover:bg-surface/70 ${
+                                        isFeed
+                                          ? "border-l-2 border-theme/55"
+                                          : "border-l-2 border-transparent"
+                                      }`}
+                                    >
+                                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        {!isFeed ? (
+                                          <span
+                                            className="h-1.5 w-1.5 rounded-full bg-ink-muted/45 group-hover:bg-theme/70 transition-colors shrink-0"
+                                            aria-hidden="true"
+                                          />
+                                        ) : null}
 
-                          return (
-                            <Link
-                              key={item.id}
-                              href={isFeed ? `/feed/${item.id}` : "/moments"}
-                              className="group flex items-center gap-3.5 min-w-0 rounded-xl border border-hairline/85 bg-surface/85 px-4 py-3 sm:px-4 sm:py-3.5 transition-all duration-200 hover:border-theme/40 hover:bg-surface hover:shadow-sm"
-                            >
-                              <time
-                                className="font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap shrink-0 w-11"
-                                title={fullDate}
-                              >
-                                {shortDate}
-                              </time>
+                                        <span
+                                          className={`font-mono text-xs whitespace-nowrap shrink-0 ${
+                                            isFeed ? "text-theme/85" : "text-ink-muted"
+                                          }`}
+                                        >
+                                          {isFeed ? "手记" : "片刻"}
+                                        </span>
 
-                              <span
-                                className={`whitespace-nowrap shrink-0 rounded-md border px-2 py-0.5 font-mono text-xs ${
-                                  isFeed
-                                    ? "border-theme/25 bg-theme/[0.08] text-theme"
-                                    : "border-hairline bg-canvas/75 text-ink-muted"
-                                }`}
-                              >
-                                {isFeed ? "手记" : "片刻"}
-                              </span>
+                                        <span className="text-sm sm:text-[15px] font-medium text-ink group-hover:text-theme transition-colors min-w-0 flex-1 break-words line-clamp-2 sm:line-clamp-1 leading-snug">
+                                          {item.title || (isFeed ? t("unlisted") : "生活随笔记录")}
+                                        </span>
+                                      </div>
 
-                              <span className="text-sm font-medium text-ink group-hover:text-theme transition-colors min-w-0 flex-1 break-words line-clamp-2 sm:line-clamp-1 leading-snug">
-                                {item.title || (isFeed ? t("unlisted") : "生活随笔记录")}
-                              </span>
-
-                              <i className="ri-arrow-right-line text-sm text-ink-muted/50 group-hover:text-theme group-hover:translate-x-0.5 transition-all shrink-0" />
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    ) : null}
-                  </section>
-                );
-              })}
+                                      <div className="flex items-center gap-2.5 shrink-0">
+                                        <time
+                                          className="font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap shrink-0"
+                                          title={fullDate}
+                                        >
+                                          {shortDate}
+                                        </time>
+                                        <i
+                                          className="ri-arrow-right-line text-sm text-ink-muted/40 group-hover:text-theme group-hover:translate-x-0.5 transition-all shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                      </div>
+                                    </Link>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
           )}
         </main>

@@ -2,7 +2,6 @@ export * from "./types";
 export * from "./use-audio-upload-queue";
 export * from "./audio-upload-center";
 export * from "./cover-edit-modal";
-export * from "./lyric-edit-modal";
 export * from "./settings-drawer";
 export * from "./playlist-datagrid";
 export * from "./gallery-view";
