@@ -287,6 +287,7 @@ function SidebarMusicPlayer({
     duration,
     playMode,
     currentLyricText,
+    parsedLyrics = [],
     togglePlay,
     next,
     prev,
@@ -358,6 +359,30 @@ function SidebarMusicPlayer({
   const trackTitle = currentTrack?.name || "画廊音廊";
   const trackArtist = currentTrack?.artist || (playlist.length > 0 ? "待播曲目" : "暂无曲目");
   const progressPercent = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+
+  const activeLyricIndex = useMemo(() => {
+    if (!Array.isArray(parsedLyrics) || parsedLyrics.length === 0) return -1;
+    for (let i = parsedLyrics.length - 1; i >= 0; i--) {
+      if (currentTime >= parsedLyrics[i].time) {
+        return i;
+      }
+    }
+    return 0;
+  }, [parsedLyrics, currentTime]);
+
+  const activeLyricLine =
+    activeLyricIndex >= 0
+      ? parsedLyrics[activeLyricIndex]?.text || currentLyricText
+      : currentLyricText;
+  const nextLyricLine =
+    activeLyricIndex >= 0 && activeLyricIndex + 1 < parsedLyrics.length
+      ? parsedLyrics[activeLyricIndex + 1]?.text || ""
+      : "";
+
+  const compactTooltip =
+    isPlaying && currentLyricText
+      ? `${trackTitle} · ${trackArtist} — ${currentLyricText}（点击暂停）`
+      : `${trackTitle} · ${trackArtist}（点击${isPlaying ? "暂停" : "播放"}）`;
 
   const handleOpenMusicPage = () => {
     setShowQueue(false);
@@ -515,7 +540,7 @@ function SidebarMusicPlayer({
           <button
             type="button"
             onClick={togglePlay}
-            title={`${trackTitle} · ${trackArtist}（点击${isPlaying ? "暂停" : "播放"}）`}
+            title={compactTooltip}
             aria-label={isPlaying ? `暂停播放 ${trackTitle}` : `开始播放 ${trackTitle}`}
             className={`relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg bg-surface transition-all ${
               isPlaying
@@ -584,6 +609,35 @@ function SidebarMusicPlayer({
             </span>
           </button>
         </div>
+
+        {/* Inline live lyric strip (when track has parsed LRC lines) */}
+        {parsedLyrics.length > 0 ? (
+          <div role="region" aria-label="侧边栏实时歌词" className="mt-2">
+            <button
+              type="button"
+              onClick={() => setShowLyrics((prevState) => !prevState)}
+              title={
+                nextLyricLine
+                  ? `${activeLyricLine} / ${nextLyricLine}（点击${showLyrics ? "关闭" : "开启"}悬浮歌词）`
+                  : `${activeLyricLine}（点击${showLyrics ? "关闭" : "开启"}悬浮歌词）`
+              }
+              className={`w-full rounded-lg border px-2.5 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-theme/60 ${
+                showLyrics
+                  ? "border-theme/45 bg-theme/[0.06]"
+                  : "border-hairline/60 bg-surface/65 hover:border-theme/40 hover:bg-surface/90"
+              }`}
+            >
+              <span className="block truncate text-xs font-medium text-theme leading-tight">
+                {activeLyricLine}
+              </span>
+              {nextLyricLine ? (
+                <span className="block truncate text-xs text-ink-muted/80 leading-tight mt-0.5">
+                  {nextLyricLine}
+                </span>
+              ) : null}
+            </button>
+          </div>
+        ) : null}
 
         {/* Thin 2px interactive progress hairline */}
         <div

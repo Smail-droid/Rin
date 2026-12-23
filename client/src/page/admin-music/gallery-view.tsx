@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, type Dispatch, type SetStateAction } from
 import type { R2MusicFileItem } from "../../services/music-api";
 import type { MusicTrack } from "../../components/music-player/types";
 import { VinylDiscArt } from "../../components/music-player/vinyl-disc-art";
-import { cleanDisplayTitle } from "./types";
+import { buildTrackFromR2File, cleanDisplayTitle, findTrackForR2File } from "./types";
 
 interface GalleryViewProps {
   displayLayout: "grid" | "list";
@@ -29,6 +29,7 @@ interface GalleryViewProps {
   onImportR2ToQueue: (file: R2MusicFileItem) => void;
   onDeleteR2PhysicalFile: (file: R2MusicFileItem) => void;
   onOpenCoverModal: (file: R2MusicFileItem) => void;
+  onOpenLyricModal?: (track: MusicTrack) => void;
   onTriggerUploadClick?: () => void;
   onRefreshR2?: () => void;
   loadingR2?: boolean;
@@ -64,6 +65,7 @@ export function GalleryView({
   onImportR2ToQueue,
   onDeleteR2PhysicalFile,
   onOpenCoverModal,
+  onOpenLyricModal,
   onRefreshR2,
   loadingR2 = false,
   playlist,
@@ -299,6 +301,9 @@ export function GalleryView({
             const isQueued = playlist.some((t) => t.url === file.url);
             const isCur = currentTrack?.url === file.url;
             const isPlayingThis = isCur && isPlaying;
+            const matchedTrack = findTrackForR2File(file, playlist);
+            const resolvedTrack = matchedTrack || buildTrackFromR2File(file);
+            const hasLyric = Boolean(matchedTrack?.lyric?.trim());
 
             return (
               <div
@@ -332,18 +337,42 @@ export function GalleryView({
 
                   <div className="absolute inset-0 flex flex-col justify-between bg-black/45 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
                     <div className="flex items-center justify-between w-full">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenCoverModal(file);
-                        }}
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-theme transition cursor-pointer"
-                        title="更换封面"
-                        aria-label="更换封面"
-                      >
-                        <i className="ri-image-edit-line text-xs" aria-hidden="true" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenCoverModal(file);
+                          }}
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-theme transition cursor-pointer"
+                          title="更换封面"
+                          aria-label="更换封面"
+                        >
+                          <i className="ri-image-edit-line text-xs" aria-hidden="true" />
+                        </button>
+                        {onOpenLyricModal ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenLyricModal(resolvedTrack);
+                            }}
+                            className={`flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${
+                              hasLyric
+                                ? "bg-theme text-white hover:bg-theme-hover"
+                                : "bg-black/45 text-white hover:bg-theme"
+                            }`}
+                            title={hasLyric ? "编辑歌词" : "匹配歌词"}
+                            aria-label={
+                              hasLyric
+                                ? `编辑歌词 ${cleanDisplayTitle(file.displayName)}`
+                                : `匹配歌词 ${cleanDisplayTitle(file.displayName)}`
+                            }
+                          >
+                            <i className="ri-file-music-line text-xs" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </div>
 
                       <button
                         type="button"
@@ -466,9 +495,38 @@ export function GalleryView({
                           <i className="ri-edit-line text-xs" aria-hidden="true" />
                         </button>
                       </div>
-                      <div className="mt-0.5 flex items-center justify-between text-xs text-ink-muted">
+                      <div className="mt-0.5 flex items-center justify-between gap-1 text-xs text-ink-muted">
                         <span className="truncate">{cleanDisplayTitle(file.artist || "未知歌手")}</span>
-                        <span className="font-mono shrink-0">{(file.size / (1024 * 1024)).toFixed(1)} MB</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {onOpenLyricModal ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenLyricModal(resolvedTrack);
+                              }}
+                              className={`rounded px-1.5 py-0.5 font-mono text-xs transition cursor-pointer ${
+                                hasLyric
+                                  ? "bg-theme/10 text-theme font-medium hover:bg-theme/20"
+                                  : "border border-hairline bg-canvas text-ink-muted hover:border-theme/40 hover:text-theme"
+                              }`}
+                              title={hasLyric ? "已有歌词，点击编辑" : "暂无歌词，点击匹配"}
+                            >
+                              {hasLyric ? "有词" : "无词"}
+                            </button>
+                          ) : (
+                            <span
+                              className={`rounded px-1.5 py-0.5 font-mono text-xs ${
+                                hasLyric
+                                  ? "bg-theme/10 text-theme font-medium"
+                                  : "border border-hairline bg-canvas text-ink-muted"
+                              }`}
+                            >
+                              {hasLyric ? "有词" : "无词"}
+                            </span>
+                          )}
+                          <span className="font-mono">{(file.size / (1024 * 1024)).toFixed(1)} MB</span>
+                        </div>
                       </div>
                     </>
                   )}
@@ -497,7 +555,7 @@ export function GalleryView({
                 <th className="py-2.5 px-2">曲目名称 / 歌手</th>
                 <th className="py-2.5 px-2 w-24">大小</th>
                 <th className="py-2.5 px-2 w-28">上传日期</th>
-                <th className="py-2.5 px-2 text-right pr-4 w-32">操作</th>
+                <th className="py-2.5 px-2 text-right pr-4 w-36">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline/70">
@@ -507,6 +565,9 @@ export function GalleryView({
                 const isCur = currentTrack?.url === file.url;
                 const isPlayingThis = isCur && isPlaying;
                 const isSel = selectedR2Keys.has(file.key);
+                const matchedTrack = findTrackForR2File(file, playlist);
+                const resolvedTrack = matchedTrack || buildTrackFromR2File(file);
+                const hasLyric = Boolean(matchedTrack?.lyric?.trim());
 
                 return (
                   <tr
@@ -565,6 +626,16 @@ export function GalleryView({
                             {file.artist ? (
                               <span className="truncate text-xs text-ink-muted">- {cleanDisplayTitle(file.artist)}</span>
                             ) : null}
+                            <span
+                              className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 font-mono text-xs ${
+                                hasLyric
+                                  ? "bg-theme/10 text-theme font-medium"
+                                  : "border border-hairline bg-canvas text-ink-muted"
+                              }`}
+                              title={hasLyric ? "已有歌词" : "暂无歌词"}
+                            >
+                              {hasLyric ? "有词" : "无词"}
+                            </span>
                             <button
                               type="button"
                               onClick={() => {
@@ -625,6 +696,26 @@ export function GalleryView({
                         >
                           <i className="ri-image-edit-line text-sm" aria-hidden="true" />
                         </button>
+
+                        {onOpenLyricModal ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenLyricModal(resolvedTrack)}
+                            className={`rounded-md p-1 transition cursor-pointer ${
+                              hasLyric
+                                ? "text-theme bg-theme/10 hover:bg-theme/20"
+                                : "text-ink-muted hover:bg-ink/5 hover:text-theme"
+                            }`}
+                            title={hasLyric ? "编辑歌词" : "匹配歌词"}
+                            aria-label={
+                              hasLyric
+                                ? `编辑歌词 ${cleanDisplayTitle(file.displayName)}`
+                                : `匹配歌词 ${cleanDisplayTitle(file.displayName)}`
+                            }
+                          >
+                            <i className="ri-file-music-line text-sm" aria-hidden="true" />
+                          </button>
+                        ) : null}
 
                         <button
                           type="button"

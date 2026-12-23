@@ -2,15 +2,22 @@ import "../../test/setup";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, mock } from "bun:test";
+import { Router } from "wouter";
+import { memoryLocation } from "wouter/memory-location";
 import { AdminMusicPage } from "../admin-music";
 import { PlaylistDataGrid } from "../admin-music/playlist-datagrid";
 import { ExploreView } from "../admin-music/explore-view";
 import { AlbumWallView } from "../admin-music/album-wall-view";
 import { MusicShowcaseView } from "../admin-music/music-showcase-view";
+import { MusicSettingsDrawer } from "../admin-music/settings-drawer";
+import { LyricEditModal } from "../admin-music/lyric-edit-modal";
+import { GalleryView } from "../admin-music/gallery-view";
+import { formatCleanSourceName } from "../admin-music/types";
+import { SidebarNav } from "../../components/sidebar-nav";
 import { MusicPlayerProvider } from "../../components/music-player/music-player-context";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
 import { ProfileContext } from "../../state/profile";
-import { persistTrackToR2 } from "../../services/music-api";
+import { autoMatchLyricForTrack, persistTrackToR2, syncOpenListFiles } from "../../services/music-api";
 import type { MusicTrack } from "../../components/music-player/types";
 
 const originalFetch = globalThis.fetch;
@@ -524,5 +531,346 @@ describe("persistTrackToR2 structured error propagation", () => {
       status: 0,
       message: "Network disconnected",
     });
+  });
+});
+
+describe("OpenList copy cleanup, lyric search/compare modal, auto-match & sidebar live lyrics", () => {
+  it("removes all 5T and yourdomain.com copy from MusicSettingsDrawer, music-api, and formatCleanSourceName", async () => {
+    const { container, getByText, getByPlaceholderText } = render(
+      <MusicSettingsDrawer
+        expanded={true}
+        onClose={mock()}
+        musicEnabled={true}
+        setMusicEnabled={mock()}
+        musicAutoPlay={false}
+        setMusicAutoPlay={mock()}
+        musicPosition="bottom-left"
+        setMusicPosition={mock()}
+        openlistMusicUrl=""
+        setOpenlistMusicUrl={mock()}
+        gdSource="all"
+        setGdSource={mock()}
+        onSyncOpenList={mock()}
+        openListSyncStatus="idle"
+        syncCount={0}
+      />,
+    );
+
+    expect(getByText("OpenList 音频目录直链路径")).toBeDefined();
+    expect(getByText("扫描并同步音频")).toBeDefined();
+    expect(getByPlaceholderText("https://openlist.example.com/Music/")).toBeDefined();
+    expect(container.textContent).not.toContain("5T");
+    expect(container.textContent).not.toContain("yourdomain.com");
+
+    globalThis.fetch = mock(async () =>
+      new Response(
+        JSON.stringify({
+          code: 200,
+          data: {
+            content: [{ is_dir: false, name: "晴天.mp3", size: 4096 }],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const synced = await syncOpenListFiles("https://openlist.example.com/Music/");
+    expect(synced.length).toBe(1);
+    expect(synced[0].artist).toBe("音廊原声");
+    expect(synced[0].album).toBe("OpenList 音频库");
+    expect(synced[0].sourceName).toBe("OpenList");
+    expect(synced[0].group).toBe("OpenList 曲库");
+    expect(JSON.stringify(synced)).not.toContain("5T");
+    expect(formatCleanSourceName(synced[0])).toBe("OpenList");
+  });
+
+  it("autoMatchLyricForTrack prioritizes direct gd_ lookup and scores search candidates cleanly", async () => {
+    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/music/lyric") && url.includes("id=42")) {
+        return new Response(
+          JSON.stringify({ lyric: "[00:01.00] 直接命中的歌词" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/music/search")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "101",
+              name: "夜曲 (伴奏)",
+              artist: ["周杰伦"],
+              lyric_id: "101",
+              source: "netease",
+            },
+            {
+              id: "102",
+              name: "夜曲",
+              artist: ["周杰伦"],
+              lyric_id: "102",
+              source: "netease",
+            },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/music/lyric") && url.includes("id=102")) {
+        return new Response(
+          JSON.stringify({ lyric: "[00:12.00] 为你弹奏萧邦的夜曲" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ lyric: "" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+
+    const directResult = await autoMatchLyricForTrack({
+      id: "gd_netease_42",
+      name: "晴天",
+      artist: "周杰伦",
+    });
+    expect(directResult?.lyric).toBe("[00:01.00] 直接命中的歌词");
+    expect(directResult?.matchedSource).toBe("netease");
+
+    const searchedResult = await autoMatchLyricForTrack({
+      id: "r2_music/yequ.mp3",
+      name: "夜曲",
+      artist: "周杰伦",
+    });
+    expect(searchedResult?.lyric).toBe("[00:12.00] 为你弹奏萧邦的夜曲");
+    expect(searchedResult?.matchedTitle).toBe("夜曲");
+  });
+
+  it("LyricEditModal searches candidates, previews LRC side-by-side, and calls onSave with updated LRC", async () => {
+    const sampleLrc = "[00:05.00] 一群嗜血的蚂蚁\n[00:10.00] 被腐肉所吸引";
+    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/music/search")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "99",
+              name: "夜曲",
+              artist: ["周杰伦"],
+              album: "十一月的萧邦",
+              lyric_id: "99",
+              source: "netease",
+            },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/music/lyric")) {
+        return new Response(JSON.stringify({ lyric: sampleLrc }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("[]", { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const onClose = mock();
+    const onSave = mock();
+
+    const { getByLabelText, getByText } = render(
+      <LyricEditModal
+        targetTrack={sampleTracks[0]}
+        onClose={onClose}
+        onSave={onSave}
+      />,
+    );
+
+    const keywordInput = getByLabelText("搜索歌词关键词") as HTMLInputElement;
+    expect(keywordInput.value).toBe("夜曲 周杰伦");
+
+    fireEvent.click(getByText("搜索候选"));
+
+    await waitFor(() => {
+      expect(getByText("夜曲 · 周杰伦 · 十一月的萧邦 · NETEASE")).toBeDefined();
+    });
+
+    fireEvent.click(getByText("夜曲 · 周杰伦 · 十一月的萧邦 · NETEASE"));
+
+    await waitFor(() => {
+      expect(getByText(/一群嗜血的蚂蚁/)).toBeDefined();
+    });
+
+    fireEvent.click(getByText("使用此候选"));
+    const textarea = getByLabelText("歌词编辑区") as HTMLTextAreaElement;
+    expect(textarea.value).toBe(sampleLrc);
+    expect(getByText("2 行带时间轴 LRC")).toBeDefined();
+
+    fireEvent.click(getByText("保存并应用"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(sampleTracks[0], sampleLrc);
+  });
+
+  it("SidebarNav renders live inline active and next lyric lines when parsedLyrics has entries", () => {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      writable: true,
+      value: createMemoryStorage(),
+    });
+    if (globalThis.window?.HTMLMediaElement?.prototype) {
+      globalThis.window.HTMLMediaElement.prototype.play = mock(async () => undefined);
+      globalThis.window.HTMLMediaElement.prototype.pause = mock();
+      globalThis.window.HTMLMediaElement.prototype.load = mock();
+    }
+
+    const trackWithLyrics: MusicTrack = {
+      ...sampleTracks[0],
+      lyric: "[00:00.00] 第一句歌词\n[00:15.00] 第二句歌词\n[00:30.00] 第三句歌词",
+    };
+
+    const configWrapper = new ConfigWrapper(
+      {
+        "nav.sidebar_enabled": "true",
+        "music.enabled": "true",
+        "music.playlist": JSON.stringify([trackWithLyrics]),
+      },
+      defaultClientConfig,
+    );
+
+    const { hook } = memoryLocation({ path: "/" });
+    const { getByRole, getByText, queryByRole, rerender } = render(
+      <Router hook={hook}>
+        <ClientConfigContext.Provider value={configWrapper}>
+          <MusicPlayerProvider>
+            <ProfileContext.Provider value={null}>
+              <SidebarNav collapsed={false} />
+            </ProfileContext.Provider>
+          </MusicPlayerProvider>
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+
+    const region = getByRole("region", { name: "侧边栏实时歌词" });
+    expect(region).toBeDefined();
+    expect(getByText("第一句歌词")).toBeDefined();
+    expect(getByText("第二句歌词")).toBeDefined();
+
+    // Clicking the sidebar inline lyric strip toggles the floating lyric pill cleanly
+    fireEvent.click(getByText("第一句歌词"));
+    expect(getByRole("status").textContent).toContain("第一句歌词");
+
+    rerender(
+      <Router hook={hook}>
+        <ClientConfigContext.Provider value={configWrapper}>
+          <MusicPlayerProvider>
+            <ProfileContext.Provider value={null}>
+              <SidebarNav collapsed={true} />
+            </ProfileContext.Provider>
+          </MusicPlayerProvider>
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+    expect(queryByRole("region", { name: "侧边栏实时歌词" })).toBeNull();
+  });
+
+  it("renders admin lyric controls in PlaylistDataGrid and GalleryView while hiding them from visitors", () => {
+    const onOpenLyricModal = mock();
+    const onBatchAutoMatchLyrics = mock();
+
+    const adminView = render(
+      <PlaylistDataGrid
+        isAdmin={true}
+        displayedPlaylist={sampleTracks}
+        fullPlaylist={sampleTracks}
+        currentTrack={null}
+        isPlaying={false}
+        selectedTrackIds={new Set()}
+        onSelectTrack={mock()}
+        onToggleSelectAll={mock()}
+        onInvertSelect={mock()}
+        playlistFilterMode="all"
+        setPlaylistFilterMode={mock()}
+        selectedGroupTag=""
+        setSelectedGroupTag={mock()}
+        customGroups={[{ name: "默认", count: 1 }]}
+        showNewGroupInput={false}
+        setShowNewGroupInput={mock()}
+        newGroupName=""
+        setNewGroupName={mock()}
+        onAssignGroup={mock()}
+        onBatchMoveToTop={mock()}
+        onBatchPersistR2={mock()}
+        onBatchDelete={mock()}
+        onResetPlaylist={mock()}
+        persistR2Status="idle"
+        persistingTrackId={null}
+        onSingleTrackPersist={mock()}
+        onMoveTrackToIndex={mock()}
+        onMoveToTop={mock()}
+        onPlay={mock()}
+        onPause={mock()}
+        onDeleteTrack={mock()}
+        onOpenLyricModal={onOpenLyricModal}
+        onBatchAutoMatchLyrics={onBatchAutoMatchLyrics}
+      />,
+    );
+
+    fireEvent.click(adminView.getByText("自动补全缺失歌词 (1)"));
+    expect(onBatchAutoMatchLyrics).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(adminView.getByLabelText("匹配歌词 夜曲"));
+    expect(onOpenLyricModal).toHaveBeenCalledWith(sampleTracks[0]);
+
+    cleanup();
+
+    const visitorView = renderPlaylistGrid(false);
+    expect(visitorView.queryByText(/自动补全缺失歌词/)).toBeNull();
+    expect(visitorView.queryByLabelText("匹配歌词 夜曲")).toBeNull();
+
+    cleanup();
+
+    const onGalleryLyricModal = mock();
+    const r2Sample = {
+      key: "music/yequ.mp3",
+      fileName: "yequ.mp3",
+      displayName: "周杰伦 - 夜曲",
+      artist: "周杰伦",
+      size: 4096000,
+      uploaded: "2026-01-01T00:00:00Z",
+      url: sampleTracks[0].url,
+    };
+    const galleryView = render(
+      <GalleryView
+        displayLayout="grid"
+        setDisplayLayout={mock()}
+        gridColumns={6}
+        setGridColumns={mock()}
+        r2Files={[r2Sample]}
+        filteredR2Files={[r2Sample]}
+        searchR2Query=""
+        setSearchR2Query={mock()}
+        sortR2By="newest"
+        setSortR2By={mock()}
+        selectedR2Keys={new Set()}
+        setSelectedR2Keys={mock()}
+        editingR2Key={null}
+        setEditingR2Key={mock()}
+        editingR2Name=""
+        setEditingR2Name={mock()}
+        onSaveRenameR2={mock()}
+        autoFetchingAllCovers={false}
+        onAutoFetchAllMissingCovers={mock()}
+        onBatchImportR2Selected={mock()}
+        onImportAllR2ToQueue={mock()}
+        onImportR2ToQueue={mock()}
+        onDeleteR2PhysicalFile={mock()}
+        onOpenCoverModal={mock()}
+        onOpenLyricModal={onGalleryLyricModal}
+        playlist={sampleTracks}
+        currentTrack={null}
+        isPlaying={false}
+        onPlayTrack={mock()}
+        onPauseTrack={mock()}
+      />,
+    );
+
+    fireEvent.click(galleryView.getByLabelText("匹配歌词 周杰伦 - 夜曲"));
+    expect(onGalleryLyricModal).toHaveBeenCalledWith(sampleTracks[0]);
   });
 });

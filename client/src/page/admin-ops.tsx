@@ -14,7 +14,11 @@ function getFixTarget(id: string): { section: "site" | "ai"; label: string } {
   return { section: "site", label: "前往配置" };
 }
 
-export function AdminOpsHubPage() {
+export function AdminOpsHubPage({
+  embeddedInWorkbench = false,
+}: {
+  embeddedInWorkbench?: boolean;
+} = {}) {
   const { t } = useTranslation();
   const siteConfig = useSiteConfig();
   const { showAlert, AlertUI } = useAlert();
@@ -42,12 +46,17 @@ export function AdminOpsHubPage() {
   const [runningTask, setRunningTask] = useState<"ai-summary" | "blurhash" | null>(null);
 
   const loadCompatStatus = () => {
-    client.config.getCompatTasks().then(({ data }) => {
-      if (data) {
-        setCompatGeneratedAt(data.generatedAt);
-        setCompatStatus(data);
-      }
-    });
+    client.config
+      .getCompatTasks()
+      .then(({ data }) => {
+        if (data) {
+          setCompatGeneratedAt(data.generatedAt);
+          setCompatStatus(data);
+        }
+      })
+      .catch((err) => {
+        console.warn("[admin-ops] Failed to load compat tasks:", err);
+      });
   };
 
   useEffect(() => {
@@ -123,29 +132,32 @@ export function AdminOpsHubPage() {
   };
 
   return (
-    <div className="flex w-full flex-col gap-3.5 ani-show select-none">
-      <Helmet>
-        <title>{`运维与巡检监控台 - ${siteConfig.name}`}</title>
-      </Helmet>
+    <div className="flex w-full flex-col gap-4 ani-show select-none">
+      {!embeddedInWorkbench ? (
+        <Helmet>
+          <title>{`运维与巡检监控台 - ${siteConfig.name}`}</title>
+        </Helmet>
+      ) : null}
       <AlertUI />
 
-      {/* ====================================================================
-          第 1 层：顶部通栏 SEO 引擎直达卡片 + Sitemap 快速操作 (高 80px 紧凑)
-          ==================================================================== */}
-      <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] p-3.5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-theme/10 text-theme text-lg">
-            <i className="ri-search-eye-line" />
+      {/* 第 1 层：顶部通栏 SEO 引擎卡片 + Sitemap 快速操作 */}
+      <div className="rounded-2xl border border-hairline bg-surface p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-1 items-start sm:items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-theme/10 text-theme text-lg">
+            <i className="ri-search-eye-line" aria-hidden="true" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-xs t-primary">SEO 引擎与全网收录广播</span>
-              <span className="text-xs font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-[13px] text-ink whitespace-nowrap">
+                SEO 引擎与全网收录广播
+              </span>
+              <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
                 Sitemap 自动更新
               </span>
             </div>
-            <p className="text-xs text-neutral-400 mt-0.5 line-clamp-1">
-              自动暴露 /sitemap.xml 与 /robots.txt，支持 Cloudflare Crawler Hints (IndexNow) 边缘主动推送
+            <p className="mt-1 text-xs text-ink-muted leading-relaxed">
+              自动暴露 <span className="font-mono text-ink">/sitemap.xml</span> 与{" "}
+              <span className="font-mono text-ink">/robots.txt</span>，支持 Cloudflare Crawler Hints (IndexNow) 边缘主动推送
             </p>
           </div>
         </div>
@@ -155,215 +167,250 @@ export function AdminOpsHubPage() {
           <button
             type="button"
             onClick={() => copyToClipboard(sitemapUrl, "Sitemap 地址")}
-            className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 text-xs font-semibold t-primary hover:border-theme transition flex items-center gap-1"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-canvas/50 px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-theme hover:text-theme transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <i className="ri-file-copy-line text-theme" />
+            <i className="ri-file-copy-line text-theme" aria-hidden="true" />
             <span>复制 Sitemap</span>
           </button>
           <a
             href="https://search.google.com/search-console"
             target="_blank"
             rel="noreferrer"
-            className="px-2 py-1 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 font-bold text-xs transition flex items-center gap-1"
+            className="inline-flex items-center gap-1 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 px-2.5 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 transition-colors whitespace-nowrap shrink-0"
             title="前往 Google 站长提交 Sitemap"
           >
-            <i className="ri-google-fill" />
+            <i className="ri-google-fill" aria-hidden="true" />
             <span>Google</span>
           </a>
           <a
             href="https://www.bing.com/webmasters"
             target="_blank"
             rel="noreferrer"
-            className="px-2 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold text-xs transition flex items-center gap-1"
+            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 transition-colors whitespace-nowrap shrink-0"
             title="前往 Bing 必应站长提交 Sitemap"
           >
-            <i className="ri-microsoft-fill" />
+            <i className="ri-microsoft-fill" aria-hidden="true" />
             <span>Bing</span>
           </a>
           <a
             href="https://ziyuan.baidu.com/"
             target="_blank"
             rel="noreferrer"
-            className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-xs transition flex items-center gap-1"
+            className="inline-flex items-center gap-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 transition-colors whitespace-nowrap shrink-0"
             title="前往百度搜索资源平台提交"
           >
-            <i className="ri-baidu-fill" />
+            <i className="ri-baidu-fill" aria-hidden="true" />
             <span>百度</span>
           </a>
         </div>
       </div>
 
-      {/* ====================================================================
-          第 2 层：左右 50% / 50% 双拼爱快工业级监控表格 (高密工整，单屏全览)
-          ==================================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
-        {/* 左半屏：系统健康诊断 Dense DataGrid */}
-        <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] overflow-hidden shadow-sm flex flex-col">
-          {/* 表头操作栏 */}
-          <div className="p-3.5 border-b border-[rgb(var(--rin-hairline-rgb)/0.7)] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <i className="ri-heart-pulse-line text-theme" />
-              <span className="font-bold text-xs sm:text-sm t-primary">系统健康与运行环境诊断 ({healthItems.length})</span>
-              <span className={`text-xs font-mono px-2 py-0.5 rounded font-bold ${
-                healthSummary.danger > 0 ? "bg-rose-500/10 text-rose-500" : healthSummary.warning > 0 ? "bg-amber-500/10 text-amber-500" : "bg-emerald-500/10 text-emerald-500"
-              }`}>
-                {healthSummary.danger > 0 ? `${healthSummary.danger} 项异常` : healthSummary.warning > 0 ? `${healthSummary.warning} 项关注` : "全部就绪"}
+      {/* 第 2 层：系统健康诊断与增量补偿控制台（工作台内强制上下堆叠，独立页面仅超宽屏并排） */}
+      <div
+        data-ops-layout={embeddedInWorkbench ? "vertical" : "responsive"}
+        className={
+          embeddedInWorkbench
+            ? "flex flex-col gap-4"
+            : "grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start"
+        }
+      >
+        {/* 面板 1：系统健康与运行环境诊断 */}
+        <section className="rounded-2xl border border-hairline bg-surface overflow-hidden shadow-sm flex flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-hairline bg-canvas/50 px-4 py-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <i className="ri-heart-pulse-line shrink-0 text-theme" aria-hidden="true" />
+              <h3 className="truncate font-semibold text-[13px] sm:text-sm text-ink">
+                系统健康与运行环境诊断 ({healthItems.length})
+              </h3>
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold whitespace-nowrap shrink-0 ${
+                  healthSummary.danger > 0
+                    ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                    : healthSummary.warning > 0
+                    ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                    : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                }`}
+              >
+                {healthSummary.danger > 0
+                  ? `${healthSummary.danger} 项异常`
+                  : healthSummary.warning > 0
+                  ? `${healthSummary.warning} 项关注`
+                  : "全部就绪"}
               </span>
             </div>
             <button
               type="button"
               onClick={() => reloadHealth()}
-              className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-neutral-400 hover:text-theme transition"
+              aria-label="重新探测健康状态"
               title="重新探测健康状态"
+              className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-theme transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <i className="ri-refresh-line text-xs" />
+              <i className="ri-refresh-line text-xs" aria-hidden="true" />
+              <span>刷新</span>
             </button>
           </div>
 
-          {/* 表格内容 */}
-          <div className="overflow-x-auto max-h-[calc(100vh-270px)]">
-            <table className="w-full text-left text-xs sm:text-sm border-collapse">
+          <div className={embeddedInWorkbench ? "overflow-x-auto" : "overflow-x-auto max-h-[calc(100vh-270px)]"}>
+            <table className="w-full text-left text-xs sm:text-[13px] border-collapse">
               <thead>
-                <tr className="border-b border-[rgb(var(--rin-hairline-rgb)/0.7)] bg-[rgb(var(--rin-surface-rgb))] select-none text-neutral-500 dark:text-neutral-400 font-mono text-xs sticky top-0 z-10">
-                  <th className="py-2.5 px-3 w-16 text-center">状态</th>
-                  <th className="py-2.5 px-3 w-36">巡检项目</th>
-                  <th className="py-2.5 px-3">现状诊断摘要</th>
-                  <th className="py-2.5 px-3 w-24 text-right pr-4">调控</th>
+                <tr className="border-b border-hairline bg-canvas/60 select-none text-ink-muted font-mono text-xs sticky top-0 z-10">
+                  <th className="py-2.5 px-3 w-24 text-center whitespace-nowrap">状态</th>
+                  <th className="py-2.5 px-3 w-44 whitespace-nowrap">巡检项目</th>
+                  <th className="py-2.5 px-3 min-w-[220px] whitespace-nowrap">现状诊断摘要</th>
+                  <th className="py-2.5 px-3 w-28 text-right pr-4 whitespace-nowrap">调控</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/5 dark:divide-white/5">
+              <tbody className="divide-y divide-hairline/70">
                 {healthLoading ? (
                   <tr>
-                    <td colSpan={4} className="py-8 text-center text-neutral-400 text-xs">
+                    <td colSpan={4} className="py-8 text-center text-ink-muted text-xs">
                       <div className="flex items-center justify-center gap-2">
-                        <i className="ri-loader-4-line animate-spin text-theme text-base" />
+                        <i className="ri-loader-4-line animate-spin text-theme text-base" aria-hidden="true" />
                         <span>正在进行全站探针诊断…</span>
                       </div>
                     </td>
                   </tr>
-                ) : orderedHealthItems.map((item) => (
-                  <tr key={item.id} className="hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors">
-                    <td className="py-2.5 px-3 text-center">
-                      <span className={`inline-block px-2 py-0.5 rounded font-mono font-bold text-xs ${
-                        item.status === "danger"
-                          ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                          : item.status === "warning"
-                          ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                          : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                      }`}>
-                        {item.status === "danger" ? "异常" : item.status === "warning" ? "需关注" : "正常"}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 font-bold t-primary">
-                      {t(item.title.key, item.title.values)}
-                    </td>
-                    <td className="py-2.5 px-3 text-xs text-neutral-600 dark:text-neutral-300">
-                      {item.summary ? (
-                        <span className="font-mono">{t(item.summary.key, item.summary.values)}</span>
-                      ) : (
-                        <span>正常</span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 text-right pr-4 whitespace-nowrap">
-                      {item.status !== "success" ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const target = getFixTarget(item.id);
-                            window.dispatchEvent(
-                              new CustomEvent("rin:open-workbench", {
-                                detail: { section: target.section },
-                              }),
-                            );
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-theme/10 hover:bg-theme/20 text-theme font-bold text-xs transition inline-flex items-center gap-0.5 cursor-pointer"
-                        >
-                          <span>前往</span>
-                          <i className="ri-arrow-right-s-line text-xs" />
-                        </button>
-                      ) : (
-                        <span className="text-xs font-mono text-ink-muted">已闭环</span>
-                      )}
+                ) : orderedHealthItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-ink-muted text-xs">
+                      暂无探针诊断记录
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  orderedHealthItems.map((item) => (
+                    <tr key={item.id} className="hover:bg-ink/[0.02] transition-colors">
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold whitespace-nowrap shrink-0 ${
+                            item.status === "danger"
+                              ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                              : item.status === "warning"
+                              ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                              : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          }`}
+                        >
+                          {item.status === "danger" ? "异常" : item.status === "warning" ? "需关注" : "正常"}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-ink whitespace-nowrap">
+                        {t(item.title.key, item.title.values)}
+                      </td>
+                      <td className="py-2.5 px-3 text-xs text-ink-muted leading-relaxed">
+                        {item.summary ? (
+                          <span className="font-mono">{t(item.summary.key, item.summary.values)}</span>
+                        ) : (
+                          <span>正常</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-right pr-4 whitespace-nowrap">
+                        {item.status !== "success" ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const target = getFixTarget(item.id);
+                              window.dispatchEvent(
+                                new CustomEvent("rin:open-workbench", {
+                                  detail: { section: target.section },
+                                }),
+                              );
+                            }}
+                            className="inline-flex items-center gap-0.5 rounded-lg bg-theme/10 hover:bg-theme/20 px-2.5 py-1 text-xs font-semibold text-theme transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <span>前往</span>
+                            <i className="ri-arrow-right-s-line text-xs" aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <span className="text-xs font-mono text-ink-muted whitespace-nowrap">已闭环</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
 
-        {/* 右半屏：增量数据回填与异步任务 Dense DataGrid */}
-        <div className="rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] overflow-hidden shadow-sm flex flex-col">
-          {/* 表头操作栏 */}
-          <div className="p-3.5 border-b border-[rgb(var(--rin-hairline-rgb)/0.7)] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <i className="ri-history-line text-theme" />
-              <span className="font-bold text-xs sm:text-sm t-primary">增量补偿与离线数据回填控制台</span>
-              <span className="text-xs font-mono text-neutral-400">
+        {/* 面板 2：增量补偿与离线数据回填控制台 */}
+        <section className="rounded-2xl border border-hairline bg-surface overflow-hidden shadow-sm flex flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-hairline bg-canvas/50 px-4 py-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <i className="ri-history-line shrink-0 text-theme" aria-hidden="true" />
+              <h3 className="truncate font-semibold text-[13px] sm:text-sm text-ink">
+                增量补偿与离线数据回填控制台
+              </h3>
+              <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0">
                 {compatGeneratedAt ? new Date(compatGeneratedAt).toLocaleTimeString() : "--:--"}
               </span>
             </div>
             <button
               type="button"
               onClick={() => loadCompatStatus()}
-              className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-neutral-400 hover:text-theme transition"
+              aria-label="重新获取回填指标"
               title="重新获取回填指标"
+              className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-theme transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <i className="ri-refresh-line text-xs" />
+              <i className="ri-refresh-line text-xs" aria-hidden="true" />
+              <span>刷新</span>
             </button>
           </div>
 
-          {/* 表格内容 */}
-          <div className="overflow-x-auto max-h-[calc(100vh-270px)]">
-            <table className="w-full text-left text-xs sm:text-sm border-collapse">
+          <div className={embeddedInWorkbench ? "overflow-x-auto" : "overflow-x-auto max-h-[calc(100vh-270px)]"}>
+            <table className="w-full text-left text-xs sm:text-[13px] border-collapse">
               <thead>
-                <tr className="border-b border-[rgb(var(--rin-hairline-rgb)/0.7)] bg-[rgb(var(--rin-surface-rgb))] select-none text-neutral-500 dark:text-neutral-400 font-mono text-xs sticky top-0 z-10">
-                  <th className="py-2.5 px-3 w-16 text-center">状态</th>
-                  <th className="py-2.5 px-3 w-36">回填任务</th>
-                  <th className="py-2.5 px-3">待处理 / 说明</th>
-                  <th className="py-2.5 px-3 w-40 text-right pr-4">执行通道</th>
+                <tr className="border-b border-hairline bg-canvas/60 select-none text-ink-muted font-mono text-xs sticky top-0 z-10">
+                  <th className="py-2.5 px-3 w-24 text-center whitespace-nowrap">状态</th>
+                  <th className="py-2.5 px-3 w-48 whitespace-nowrap">回填任务</th>
+                  <th className="py-2.5 px-3 min-w-[220px] whitespace-nowrap">待处理 / 说明</th>
+                  <th className="py-2.5 px-3 w-44 text-right pr-4 whitespace-nowrap">执行通道</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/5 dark:divide-white/5">
+              <tbody className="divide-y divide-hairline/70">
                 {/* 任务 1: AI 导读生成 */}
-                <tr className="hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors">
-                  <td className="py-2.5 px-3 text-center">
-                    <span className={`inline-block px-2 py-0.5 rounded font-mono font-bold text-xs ${
-                      compatStatus.aiSummary.eligible > 0 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                    }`}>
+                <tr className="hover:bg-ink/[0.02] transition-colors">
+                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold whitespace-nowrap shrink-0 ${
+                        compatStatus.aiSummary.eligible > 0
+                          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                          : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      }`}
+                    >
                       {compatStatus.aiSummary.eligible > 0 ? "待补偿" : "已就绪"}
                     </span>
                   </td>
-                  <td className="py-2.5 px-3">
+                  <td className="py-2.5 px-3 whitespace-nowrap">
                     <div className="flex flex-col">
-                      <span className="font-bold t-primary">AI 智能导读回填</span>
-                      <span className="text-xs text-neutral-400 font-mono">CF Queue AI</span>
+                      <span className="font-semibold text-ink whitespace-nowrap">AI 智能导读回填</span>
+                      <span className="text-xs text-ink-muted font-mono whitespace-nowrap">CF Queue AI</span>
                     </div>
                   </td>
                   <td className="py-2.5 px-3">
-                    <span className="text-xs font-mono font-bold text-theme">
+                    <span className="text-xs font-mono font-semibold text-theme whitespace-nowrap">
                       {compatStatus.aiSummary.eligible} 篇待处理
                     </span>
-                    <span className="text-xs text-neutral-400 block line-clamp-1">
+                    <span className="mt-0.5 block text-xs text-ink-muted leading-relaxed">
                       为未生成导读的文章增量补充 AI 摘要
                     </span>
                   </td>
                   <td className="py-2.5 px-3 text-right pr-4 whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1.5">
+                    <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                       <button
                         type="button"
                         disabled={runningTask !== null || compatStatus.aiSummary.eligible === 0}
                         onClick={() => runAISummaryBackfill(false)}
-                        className="px-2.5 py-1 rounded-lg bg-theme text-white text-xs font-bold shadow-sm hover:bg-theme-hover disabled:opacity-40 transition flex items-center gap-1"
+                        className="inline-flex items-center gap-1 rounded-lg bg-theme px-2.5 py-1 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
                       >
-                        {runningTask === "ai-summary" && <i className="ri-loader-4-line animate-spin text-xs" />}
+                        {runningTask === "ai-summary" ? (
+                          <i className="ri-loader-4-line animate-spin text-xs" aria-hidden="true" />
+                        ) : null}
                         <span>增量回填</span>
                       </button>
                       <button
                         type="button"
                         disabled={runningTask !== null}
                         onClick={() => runAISummaryBackfill(true)}
-                        className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/10 text-xs font-semibold t-primary hover:border-theme disabled:opacity-40 transition"
+                        className="inline-flex items-center rounded-lg border border-hairline bg-canvas/50 px-2.5 py-1 text-xs font-semibold text-ink hover:border-theme hover:text-theme disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
                         title="全量重刷"
                       >
                         重刷
@@ -373,25 +420,29 @@ export function AdminOpsHubPage() {
                 </tr>
 
                 {/* 任务 2: Blurhash 占位图生成 */}
-                <tr className="hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors">
-                  <td className="py-2.5 px-3 text-center">
-                    <span className={`inline-block px-2 py-0.5 rounded font-mono font-bold text-xs ${
-                      compatStatus.blurhash.eligible > 0 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                    }`}>
+                <tr className="hover:bg-ink/[0.02] transition-colors">
+                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold whitespace-nowrap shrink-0 ${
+                        compatStatus.blurhash.eligible > 0
+                          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                          : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      }`}
+                    >
                       {compatStatus.blurhash.eligible > 0 ? "待补偿" : "已就绪"}
                     </span>
                   </td>
-                  <td className="py-2.5 px-3">
+                  <td className="py-2.5 px-3 whitespace-nowrap">
                     <div className="flex flex-col">
-                      <span className="font-bold t-primary">图片 Blurhash 计算</span>
-                      <span className="text-xs text-neutral-400 font-mono">AST Pre-render</span>
+                      <span className="font-semibold text-ink whitespace-nowrap">图片 Blurhash 计算</span>
+                      <span className="text-xs text-ink-muted font-mono whitespace-nowrap">AST Pre-render</span>
                     </div>
                   </td>
                   <td className="py-2.5 px-3">
-                    <span className="text-xs font-mono font-bold text-blue-500">
+                    <span className="text-xs font-mono font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
                       {compatStatus.blurhash.eligible} 篇待处理
                     </span>
-                    <span className="text-xs text-neutral-400 block line-clamp-1">
+                    <span className="mt-0.5 block text-xs text-ink-muted leading-relaxed">
                       为 Markdown 插图自动生成模糊渐变微占位
                     </span>
                   </td>
@@ -400,9 +451,11 @@ export function AdminOpsHubPage() {
                       type="button"
                       disabled={runningTask !== null || compatStatus.blurhash.eligible === 0}
                       onClick={runBlurhashBackfill}
-                      className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold shadow-sm hover:bg-blue-700 disabled:opacity-40 transition flex items-center gap-1"
+                      className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
                     >
-                      {runningTask === "blurhash" && <i className="ri-loader-4-line animate-spin text-xs" />}
+                      {runningTask === "blurhash" ? (
+                        <i className="ri-loader-4-line animate-spin text-xs" aria-hidden="true" />
+                      ) : null}
                       <span>执行生成</span>
                     </button>
                   </td>
@@ -410,7 +463,7 @@ export function AdminOpsHubPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

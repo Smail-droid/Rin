@@ -7,8 +7,8 @@ export interface MusicTrack {
   pic?: string;
   lyric?: string;
   source?: string; // "gdstudio" | "openlist" | "custom"
-  sourceName?: string; // "网易云" | "5T网盘" | "自定义"
-  group?: string; // 自定义分组标签，例如 "5T云盘" | "华语" | "车载" | "收藏"
+  sourceName?: string; // "网易云" | "OpenList" | "自定义"
+  group?: string; // 自定义分组标签，例如 "OpenList 曲库" | "华语" | "车载" | "收藏"
 }
 
 export type PlayMode = "loop" | "single" | "random";
@@ -51,4 +51,5 @@ export interface MusicPlayerContextType {
   removeTrack: (id: string | number) => void;
   setPlaylist: (tracks: MusicTrack[]) => void;
   clearPlaylist: () => void;
+  updateTrackLyric?: (trackId: string | number, lyric: string) => void;
 }

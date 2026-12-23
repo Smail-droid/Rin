@@ -10,7 +10,19 @@ type ImageWithFallbackProps = Omit<
   imageClassName?: string;
   src?: string | null;
   fallbackText?: string;
+  surfaceTone?: "auto" | "light-badge" | "transparent";
 };
+
+const LIGHT_BADGE_ICON_URL_PATTERN = /favicon|icon\.horse|\.ico(\?|#|$)|\.svg(\?|#|$)|githubassets/i;
+
+function shouldUseLightBadgeSurface(
+  surfaceTone: "auto" | "light-badge" | "transparent",
+  src?: string,
+): boolean {
+  if (surfaceTone === "light-badge") return true;
+  if (surfaceTone === "transparent" || !src) return false;
+  return LIGHT_BADGE_ICON_URL_PATTERN.test(src);
+}
 
 const MONOGRAM_TONES = [
   "bg-rose-500/15 text-rose-600 dark:bg-rose-400/15 dark:text-rose-300",
@@ -39,18 +51,22 @@ export function ImageWithFallback({
   imageClassName = "",
   src,
   fallbackText,
+  surfaceTone = "auto",
   ...props
 }: ImageWithFallbackProps) {
   const normalizedSrc = (normalizeBlobUrl(src) || src?.trim()) || undefined;
   const { failed, imageRef, loaded, onError, onLoad } = useImageLoadState(normalizedSrc);
   const showFallback = !normalizedSrc || failed;
   const monogram = showFallback ? getMonogramMeta(fallbackText) : null;
+  const useLightBadge = loaded && !failed && shouldUseLightBadgeSurface(surfaceTone, normalizedSrc);
 
   return (
     <span
       className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden ${
         loaded && !failed
-          ? "bg-transparent"
+          ? useLightBadge
+            ? "bg-white/95 dark:bg-[#EEF2F7]"
+            : "bg-transparent"
           : monogram
           ? monogram.toneClass
           : "bg-neutral-100 text-neutral-400 dark:bg-neutral-800 dark:text-neutral-500"

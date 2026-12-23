@@ -13,12 +13,13 @@ export function Icon({
 }) {
   return (
     <button
+      type="button"
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={`max-w-12 flex rounded-full border dark:border-neutral-600 px-2 bg-w aspect-[1] items-center justify-center t-primary ${hover ? "bg-button" : ""} ${className ?? ""}`}
+      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline bg-elevated text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/40 ${hover ? "hover:bg-surface hover:border-theme/45 hover:text-theme" : ""} ${className ?? ""}`}
     >
-      <i className={name}></i>
+      <i className={`${name} text-base leading-none`} aria-hidden="true"></i>
     </button>
   );
 }

@@ -8,6 +8,313 @@ import { isValidHttpUrl, isValidSafeMediaUrl, isSafePublicUrl } from '../utils/s
 import { profileAsync } from '../core/server-timing';
 import { executeAIChat } from '../utils/ai';
 
+export interface FriendPageContext {
+    url: string;
+    domain: string;
+    origin: string;
+    title: string;
+    description: string;
+    headings: string[];
+    bodySnippet: string;
+    iconUrl: string;
+    fetched: boolean;
+}
+
+const VALID_FRIEND_CATEGORIES = [
+    "友邻博客",
+    "主机算力",
+    "探针测速",
+    "极客工具",
+    "技术社区",
+    "漫游灵感",
+] as const;
+
+function decodeBasicHtmlEntities(input: string): string {
+    if (!input) return "";
+    return input
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .replace(/&quot;/gi, "\"")
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&#(\d+);/g, (_match, dec) => {
+            const code = Number.parseInt(dec, 10);
+            return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : "";
+        })
+        .replace(/&#x([0-9a-f]+);/gi, (_match, hex) => {
+            const code = Number.parseInt(hex, 16);
+            return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : "";
+        })
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+export function hasChineseText(text: string): boolean {
+    return /[\u4e00-\u9fa5]/.test(text);
+}
+
+export function cleanAIRefinedDesc(raw: string): string {
+    if (!raw) return "";
+    return raw
+        .replace(/```[\s\S]*?```/g, (block) => block.replace(/```[a-z]*\s*/gi, "").replace(/```/g, ""))
+        .replace(/\*\*|__/g, "")
+        .replace(/`/g, "")
+        .replace(/["'“”‘’「」『』]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/^(?:站点简介|精炼简介|一句话简介|中文简介|简介|描述|介绍|说明|摘要|desc)\s*[:：]\s*/i, "")
+        .replace(/[。；;!！]+$/g, "")
+        .trim()
+        .slice(0, 36);
+}
+
+export function buildChineseFallbackDesc(params: {
+    url: string;
+    domain: string;
+    title: string;
+    scrapedDesc: string;
+    category: string;
+    nsMemberName?: string;
+}): string {
+    const cleanScraped = params.scrapedDesc.replace(/\s+/g, " ").trim();
+    if (cleanScraped && hasChineseText(cleanScraped)) {
+        return cleanScraped.slice(0, 60);
+    }
+
+    const ghRepoMatch = params.url.match(/github\.com\/([^/?#]+)\/([^/?#]+)/i);
+    if (ghRepoMatch && ghRepoMatch[1] && ghRepoMatch[2]) {
+        const repoLabel = `${ghRepoMatch[1]}/${ghRepoMatch[2].replace(/\.git$/i, "")}`;
+        return `GitHub 开源项目 ${repoLabel} 仓库`.slice(0, 36);
+    }
+    if (params.domain.includes("github.com")) {
+        return "GitHub 开源项目与代码协作平台";
+    }
+
+    if (params.category === "探针测速") {
+        return `服务器节点状态监控与网络测速面板 (${params.domain})`.slice(0, 36);
+    }
+    if (params.category === "主机算力") {
+        return `云服务器与算力基础设施服务 (${params.domain})`.slice(0, 36);
+    }
+    if (params.category === "极客工具") {
+        return `实用在线效率工具与开发辅助服务 (${params.domain})`.slice(0, 36);
+    }
+    if (params.category === "技术社区") {
+        return `开发者技术交流社区与讨论空间 (${params.domain})`.slice(0, 36);
+    }
+    if (params.category === "漫游灵感") {
+        return `视觉设计灵感与创意内容画廊 (${params.domain})`.slice(0, 36);
+    }
+    if (params.nsMemberName) {
+        return `${params.nsMemberName} 的个人技术与生活空间`.slice(0, 36);
+    }
+    if (params.title && hasChineseText(params.title)) {
+        return `${params.title.slice(0, 18)} 的个人数字空间`.slice(0, 36);
+    }
+    return `独立技术分享与数字创作空间 (${params.domain})`.slice(0, 36);
+}
+
+function classifyFriendCategoryHeuristic(combinedRaw: string, currentCategory: string): string {
+    if (
+        currentCategory !== "友邻博客" &&
+        currentCategory !== "漫游灵感" &&
+        currentCategory !== "友友们"
+    ) {
+        return currentCategory;
+    }
+
+    const combinedContent = combinedRaw.toLowerCase();
+    if (
+        combinedContent.includes("speedtest") ||
+        combinedContent.includes("looking glass") ||
+        combinedContent.includes("probe") ||
+        combinedContent.includes("ping") ||
+        combinedContent.includes("bgp") ||
+        combinedContent.includes("测速") ||
+        combinedContent.includes("路由") ||
+        combinedContent.includes("回程") ||
+        combinedContent.includes("traceroute") ||
+        combinedContent.includes("探针") ||
+        combinedContent.includes("nezha") ||
+        combinedContent.includes("uptime") ||
+        combinedContent.includes("serverstatus")
+    ) {
+        return "探针测速";
+    }
+    if (
+        combinedContent.includes("vps") ||
+        combinedContent.includes("cloud") ||
+        combinedContent.includes("host") ||
+        combinedContent.includes("server") ||
+        combinedContent.includes("idc") ||
+        combinedContent.includes("机房") ||
+        combinedContent.includes("云服务器") ||
+        combinedContent.includes("主机")
+    ) {
+        return "主机算力";
+    }
+    if (
+        combinedContent.includes("github") ||
+        combinedContent.includes("tool") ||
+        combinedContent.includes("api") ||
+        combinedContent.includes("docker") ||
+        combinedContent.includes("dev") ||
+        combinedContent.includes("toolbox") ||
+        combinedContent.includes("工具") ||
+        combinedContent.includes("转换")
+    ) {
+        return "极客工具";
+    }
+    if (
+        combinedContent.includes("nodeseek") ||
+        combinedContent.includes("v2ex") ||
+        combinedContent.includes("linux.do") ||
+        combinedContent.includes("hostloc") ||
+        combinedContent.includes("community") ||
+        combinedContent.includes("forum") ||
+        combinedContent.includes("论坛") ||
+        combinedContent.includes("社区")
+    ) {
+        return "技术社区";
+    }
+    if (
+        combinedContent.includes("design") ||
+        combinedContent.includes("art") ||
+        combinedContent.includes("灵感") ||
+        combinedContent.includes("画廊") ||
+        combinedContent.includes("美学")
+    ) {
+        return "漫游灵感";
+    }
+    return "友邻博客";
+}
+
+export async function fetchFriendPageContext(rawUrl: string): Promise<FriendPageContext> {
+    const parsed = new URL(rawUrl);
+    const domain = parsed.hostname;
+    const origin = parsed.origin;
+    const defaultFavicon = `https://icon.horse/icon/${domain}`;
+
+    const fallback: FriendPageContext = {
+        url: rawUrl,
+        domain,
+        origin,
+        title: domain,
+        description: "",
+        headings: [],
+        bodySnippet: "",
+        iconUrl: defaultFavicon,
+        fetched: false,
+    };
+
+    if (!isSafePublicUrl(rawUrl)) {
+        return fallback;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 6000);
+
+    try {
+        const resp = await fetch(rawUrl, {
+            headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+            },
+            signal: controller.signal,
+        });
+
+        if (!resp.ok) {
+            return fallback;
+        }
+
+        const html = (await resp.text()).slice(0, 120000);
+        let siteTitle = domain;
+        let siteDesc = "";
+        let iconUrl = `${origin}/favicon.ico`;
+
+        const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        if (titleMatch?.[1]) {
+            const decodedTitle = decodeBasicHtmlEntities(titleMatch[1]);
+            if (decodedTitle) {
+                siteTitle = decodedTitle.slice(0, 60);
+            }
+        }
+
+        const descMatch = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i)
+            || html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*name=["']description["']/i)
+            || html.match(/<meta[^>]*property=["']og:description["'][^>]*content=["']([^"']+)["']/i)
+            || html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*property=["']og:description["']/i)
+            || html.match(/<meta[^>]*name=["']twitter:description["'][^>]*content=["']([^"']+)["']/i);
+        if (descMatch?.[1]) {
+            siteDesc = decodeBasicHtmlEntities(descMatch[1]).slice(0, 300);
+        }
+
+        let foundIconHref: string | null = null;
+        const linkRegex = /<link\b[^>]*>/gi;
+        let m: RegExpExecArray | null;
+        while ((m = linkRegex.exec(html)) !== null) {
+            const linkTag = m[0];
+            const relMatch = linkTag.match(/\brel=["']([^"']+)["']/i);
+            const hrefMatch = linkTag.match(/\bhref=["']([^"']+)["']/i);
+            if (relMatch && hrefMatch) {
+                const rel = relMatch[1].toLowerCase();
+                if (rel.includes("icon")) {
+                    foundIconHref = hrefMatch[1].trim();
+                    if (rel === "icon" || rel.includes("shortcut")) break;
+                }
+            }
+        }
+
+        if (foundIconHref) {
+            try {
+                iconUrl = new URL(foundIconHref, rawUrl).toString();
+            } catch {
+                iconUrl = foundIconHref.startsWith("http")
+                    ? foundIconHref
+                    : `${origin}/${foundIconHref.replace(/^\//, "")}`;
+            }
+        }
+
+        const cleanedHtml = html
+            .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+            .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+            .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, " ")
+            .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, " ")
+            .replace(/<!--[\s\S]*?-->/g, " ");
+
+        const headings: string[] = [];
+        const headingRegex = /<(h1|h2)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+        let hm: RegExpExecArray | null;
+        while ((hm = headingRegex.exec(cleanedHtml)) !== null && headings.length < 6) {
+            const cleanHeading = decodeBasicHtmlEntities(hm[2].replace(/<[^>]+>/g, " "));
+            if (cleanHeading && !headings.includes(cleanHeading)) {
+                headings.push(cleanHeading.slice(0, 80));
+            }
+        }
+
+        const bodyRegion = cleanedHtml.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? cleanedHtml;
+        const bodySnippet = decodeBasicHtmlEntities(bodyRegion.replace(/<[^>]+>/g, " ")).slice(0, 1000);
+
+        return {
+            url: rawUrl,
+            domain,
+            origin,
+            title: siteTitle,
+            description: siteDesc,
+            headings,
+            bodySnippet,
+            iconUrl,
+            fetched: true,
+        };
+    } catch {
+        return fallback;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
 export function FriendService(): Hono {
     const app = new Hono();
 
@@ -113,7 +420,7 @@ export function FriendService(): Hono {
         return c.text('OK');
     });
 
-    // POST /friend/inspect - 自动嗅探目标站点元数据（title, description, favicon）并由 AI 智能归类
+    // POST /friend/inspect - 自动嗅探目标站点元数据（title, description, favicon）并由 AI 提炼简体中文作用简介
     app.post('/inspect', async (c: AppContext) => {
         const body = await c.req.json<{ url?: string }>().catch(() => ({ url: "" }));
         const rawUrl = body?.url?.trim();
@@ -122,84 +429,12 @@ export function FriendService(): Hono {
         }
 
         try {
-            const parsed = new URL(rawUrl);
-            const domain = parsed.hostname;
-            const origin = parsed.origin;
+            const pageCtx = await fetchFriendPageContext(rawUrl);
+            const siteTitle = pageCtx.title;
+            const scrapedDesc = pageCtx.description;
+            const siteAvatar = pageCtx.iconUrl;
 
-            const defaultFavicon = `https://icon.horse/icon/${domain}`;
-
-            let siteTitle = domain;
-            let siteDesc = "";
-            let siteAvatar = `${origin}/favicon.ico`;
-            let rawHtmlText = "";
-
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 6500); // 6.5秒充裕探测
-
-                const resp = await fetch(rawUrl, {
-                    headers: {
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                    },
-                    signal: controller.signal,
-                });
-                clearTimeout(timeoutId);
-
-                if (resp.ok) {
-                    const html = await resp.text();
-                    rawHtmlText = html.slice(0, 3000);
-
-                    // 1. 匹配 <title>
-                    const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-                    if (titleMatch && titleMatch[1]?.trim()) {
-                        siteTitle = titleMatch[1].trim().slice(0, 30);
-                    }
-
-                    // 2. 匹配 description
-                    const descMatch = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i)
-                        || html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*name=["']description["']/i)
-                        || html.match(/<meta[^>]*property=["']og:description["'][^>]*content=["']([^"']+)["']/i);
-                    if (descMatch && descMatch[1]?.trim()) {
-                        siteDesc = descMatch[1].trim().slice(0, 100);
-                    }
-
-                    // 3. 增强匹配 icon: 属性顺序无关，全面支持 rel 在前或 href 在前，兼容 apple-touch-icon
-                    let foundIconHref: string | null = null;
-                    const linkRegex = /<link\b[^>]*>/gi;
-                    let m: RegExpExecArray | null;
-                    while ((m = linkRegex.exec(html)) !== null) {
-                        const linkTag = m[0];
-                        const relMatch = linkTag.match(/\brel=["']([^"']+)["']/i);
-                        const hrefMatch = linkTag.match(/\bhref=["']([^"']+)["']/i);
-                        if (relMatch && hrefMatch) {
-                            const rel = relMatch[1].toLowerCase();
-                            if (rel.includes("icon")) {
-                                foundIconHref = hrefMatch[1].trim();
-                                if (rel === "icon" || rel.includes("shortcut")) break;
-                            }
-                        }
-                    }
-
-                    if (foundIconHref) {
-                        try {
-                            siteAvatar = new URL(foundIconHref, rawUrl).toString();
-                        } catch {
-                            siteAvatar = foundIconHref.startsWith("http")
-                                ? foundIconHref
-                                : `${origin}/${foundIconHref.replace(/^\//, "")}`;
-                        }
-                    } else {
-                        // 未声明 link rel=icon 时默认使用根路径 favicon.ico
-                        siteAvatar = `${origin}/favicon.ico`;
-                    }
-                }
-            } catch {
-                // 网络或超时异常使用保底
-                siteAvatar = defaultFavicon;
-            }
-
-            // 智能分类与 AI 提炼
+            // 智能分类与简体中文简介提炼
             let suggestedCategory = "友邻博客";
             let aiSummaryDesc = "";
 
@@ -207,15 +442,24 @@ export function FriendService(): Hono {
                 const env = c.get('env');
                 const serverConfig = c.get('serverConfig');
                 if (env && serverConfig) {
-                    const cleanText = rawHtmlText.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 800);
+                    const headingsText = pageCtx.headings.length > 0 ? pageCtx.headings.join(" | ") : "无";
                     const aiResult = await executeAIChat(env, serverConfig, [
                         {
                             role: "system",
-                            content: `你是一个专业的网站信息精炼与分类助手。根据用户提供的网站信息，输出一段【严格不超过10个汉字】的极炼一句话简介（严禁抒情长句，一行说清站点核心定位），并将其归类为以下类别之一：['友邻博客', '主机算力', '探针测速', '极客工具', '技术社区', '漫游灵感']。请直接返回规范的 JSON 格式：{"desc": "极炼简介（10字以内）", "category": "分类名称"}`
+                            content: `你是一个专业的网站信息提炼与中文编辑助手。根据提供的网页标题、Meta描述、页面主标题与正文摘要，输出：
+1. desc：必须严格使用【简体中文】撰写一段 12～32 个汉字的简洁说明，准确介绍【该页面/站点的实际作用、提供的服务或核心内容】（即使站点是英文、GitHub 项目或海外工具站，也必须翻译并概括为自然地道的简体中文，严禁直接返回英文整句；常见缩写如 GitHub、Docker、API、VPS 可保留并配中文说明；严禁引号、星号、前缀及抒情废话）。示例：「开源服务器探针与多节点实时监控面板」「专注前端架构与摄影记录的独立博客」。
+2. category：从以下固定类别中选出最匹配的一项：['友邻博客', '主机算力', '探针测速', '极客工具', '技术社区', '漫游灵感']。
+请直接返回规范 JSON 格式：{"desc": "简体中文站点作用简介", "category": "分类名称"}`
                         },
                         {
                             role: "user",
-                            content: `网站地址: ${rawUrl}\n网站标题: ${siteTitle}\n初始描述: ${siteDesc}\n网页文本摘要: ${cleanText}`
+                            content: [
+                                `网站地址: ${rawUrl}`,
+                                `网站标题: ${siteTitle}`,
+                                `网页 Meta 描述: ${scrapedDesc || "无"}`,
+                                `页面核心标题(H1/H2): ${headingsText}`,
+                                `网页正文摘要: ${pageCtx.bodySnippet || "无"}`,
+                            ].join("\n")
                         }
                     ]);
 
@@ -225,10 +469,21 @@ export function FriendService(): Hono {
                             if (jsonMatch) {
                                 const parsedAi = JSON.parse(jsonMatch[0]);
                                 if (parsedAi.desc && typeof parsedAi.desc === "string") {
-                                    aiSummaryDesc = parsedAi.desc.replace(/["'“”‘’]/g, "").trim().slice(0, 10);
+                                    const candidate = cleanAIRefinedDesc(parsedAi.desc).slice(0, 36);
+                                    if (candidate && hasChineseText(candidate)) {
+                                        aiSummaryDesc = candidate;
+                                    }
                                 }
                                 if (parsedAi.category && typeof parsedAi.category === "string") {
-                                    suggestedCategory = parsedAi.category.trim();
+                                    const candidateCat = parsedAi.category.trim();
+                                    if ((VALID_FRIEND_CATEGORIES as readonly string[]).includes(candidateCat)) {
+                                        suggestedCategory = candidateCat;
+                                    }
+                                }
+                            } else {
+                                const fallbackText = cleanAIRefinedDesc(aiResult.reply).slice(0, 36);
+                                if (fallbackText && hasChineseText(fallbackText)) {
+                                    aiSummaryDesc = fallbackText;
                                 }
                             }
                         } catch (err) {
@@ -240,83 +495,27 @@ export function FriendService(): Hono {
                 console.warn("[friends] Friend AI summary enrichment failed:", err instanceof Error ? err.message : String(err));
             }
 
-            if (aiSummaryDesc) {
-                siteDesc = aiSummaryDesc;
-            } else if (!siteDesc) {
-                siteDesc = siteTitle;
-            }
+            suggestedCategory = classifyFriendCategoryHeuristic(
+                `${pageCtx.domain} ${siteTitle} ${scrapedDesc} ${pageCtx.headings.join(" ")} ${pageCtx.bodySnippet}`,
+                suggestedCategory,
+            );
 
-            // 启发式分类引擎
-            if (suggestedCategory === "友邻博客" || suggestedCategory === "漫游灵感" || suggestedCategory === "友友们") {
-                const combinedContent = `${domain} ${siteTitle} ${siteDesc} ${rawHtmlText}`.toLowerCase();
-                if (
-                    combinedContent.includes("speedtest") ||
-                    combinedContent.includes("looking glass") ||
-                    combinedContent.includes("probe") ||
-                    combinedContent.includes("ping") ||
-                    combinedContent.includes("bgp") ||
-                    combinedContent.includes("测速") ||
-                    combinedContent.includes("路由") ||
-                    combinedContent.includes("回程") ||
-                    combinedContent.includes("traceroute") ||
-                    combinedContent.includes("探针") ||
-                    combinedContent.includes("nezha") ||
-                    combinedContent.includes("uptime") ||
-                    combinedContent.includes("serverstatus")
-                ) {
-                    suggestedCategory = "探针测速";
-                } else if (
-                    combinedContent.includes("vps") ||
-                    combinedContent.includes("cloud") ||
-                    combinedContent.includes("host") ||
-                    combinedContent.includes("server") ||
-                    combinedContent.includes("idc") ||
-                    combinedContent.includes("机房") ||
-                    combinedContent.includes("云服务器") ||
-                    combinedContent.includes("主机")
-                ) {
-                    suggestedCategory = "主机算力";
-                } else if (
-                    combinedContent.includes("github") ||
-                    combinedContent.includes("tool") ||
-                    combinedContent.includes("api") ||
-                    combinedContent.includes("docker") ||
-                    combinedContent.includes("dev") ||
-                    combinedContent.includes("toolbox") ||
-                    combinedContent.includes("工具") ||
-                    combinedContent.includes("转换")
-                ) {
-                    suggestedCategory = "极客工具";
-                } else if (
-                    combinedContent.includes("nodeseek") ||
-                    combinedContent.includes("v2ex") ||
-                    combinedContent.includes("linux.do") ||
-                    combinedContent.includes("hostloc") ||
-                    combinedContent.includes("community") ||
-                    combinedContent.includes("forum") ||
-                    combinedContent.includes("论坛") ||
-                    combinedContent.includes("社区")
-                ) {
-                    suggestedCategory = "技术社区";
-                } else if (
-                    combinedContent.includes("design") ||
-                    combinedContent.includes("art") ||
-                    combinedContent.includes("灵感") ||
-                    combinedContent.includes("画廊") ||
-                    combinedContent.includes("美学")
-                ) {
-                    suggestedCategory = "漫游灵感";
-                } else {
-                    suggestedCategory = "友邻博客";
-                }
-            }
+            const siteDesc = aiSummaryDesc
+                ? aiSummaryDesc.slice(0, 36)
+                : buildChineseFallbackDesc({
+                    url: rawUrl,
+                    domain: pageCtx.domain,
+                    title: siteTitle,
+                    scrapedDesc,
+                    category: suggestedCategory,
+                });
 
             return c.json({
                 name: siteTitle,
                 desc: siteDesc,
                 avatar: siteAvatar,
                 url: rawUrl,
-                domain,
+                domain: pageCtx.domain,
                 category: suggestedCategory,
             });
         } catch (e: any) {
@@ -523,7 +722,7 @@ export function FriendService(): Hono {
 
             let finalAvatarUrl = avatarFetchUrl;
             if (imageBuffer && imageBuffer.byteLength > 100 && env?.R2_BUCKET) {
-                const safeKey = nsUid ? `avatars/ns_${nsUid}.${fileExt}` : `avatars/site_${Math.random().toString(36).slice(2, 10)}.${fileExt}`;
+                const safeKey = nsUid ? `avatars/ns_${nsUid}.${fileExt}` : `avatars/site_${crypto.randomUUID().replace(/-/g, "").slice(0, 8)}.${fileExt}`;
                 try {
                     await env.R2_BUCKET.put(safeKey, imageBuffer, {
                         httpMetadata: { contentType },
@@ -548,73 +747,126 @@ export function FriendService(): Hono {
         }
     });
 
-    // POST /friend/ai-refine-desc - AI 智能精炼简介 (不超过 10 个汉字，单行说清核心)
+    // POST /friend/ai-refine-desc - AI 智能精炼简介 (12～36 个汉字，简体中文说明页面实际作用，支持重复多角度提炼)
     app.post('/ai-refine-desc', async (c: AppContext) => {
         const body: any = await c.req.json().catch(() => ({}));
-        const url = (body.url || "").trim();
-        const title = (body.title || "").trim();
-        const curDesc = (body.currentDesc || "").trim();
-        const ns = body.nsData;
-        const cat = body.category || "友邻博客";
+        const url = typeof body?.url === "string" ? body.url.trim() : "";
+        const title = typeof body?.title === "string" ? body.title.trim() : "";
+        const curDesc = typeof body?.currentDesc === "string" ? body.currentDesc.trim() : "";
+        const previousDesc = typeof body?.previousDesc === "string" ? body.previousDesc.trim() : "";
+        const attempt = typeof body?.attempt === "number" && Number.isFinite(body.attempt) && body.attempt >= 1
+            ? Math.floor(body.attempt)
+            : 1;
+        const ns = body?.nsData;
+        const cat = typeof body?.category === "string" && body.category.trim() ? body.category.trim() : "友邻博客";
+
+        if (!url && !title && !curDesc && !ns) {
+            return c.json({ error: "请先填写站点链接、名称或简介后再使用 AI 精炼" }, 400);
+        }
+
+        const pageCtx = isValidHttpUrl(url) ? await fetchFriendPageContext(url) : null;
+        const resolvedDomain = pageCtx?.domain || (() => {
+            try { return url ? new URL(url).hostname : "site"; } catch { return "site"; }
+        })();
 
         const env = c.get('env');
         const serverConfig = c.get('serverConfig');
 
-        let aiRefined = "";
-        try {
-            if (env && serverConfig) {
-                const userPrompt = [
-                    `站点网址: ${url || "未提供"}`,
-                    `站点名称/标题: ${title || "未提供"}`,
-                    `当前描述/摘要: ${curDesc || "未提供"}`,
-                    `站点分类: ${cat}`,
-                    ns ? `来源 NodeSeek 坛友: ${ns.name || ns.member_name} (Lv.${ns.rank || 1}, 鸡腿:${ns.coin || 0})` : "",
-                ].filter(Boolean).join("\n");
+        if (!env || !serverConfig) {
+            const fallbackDesc = buildChineseFallbackDesc({
+                url,
+                domain: resolvedDomain,
+                title: title || pageCtx?.title || "",
+                scrapedDesc: curDesc || pageCtx?.description || "",
+                category: cat,
+                nsMemberName: ns?.member_name || ns?.name,
+            });
+            return c.json({
+                success: true,
+                desc: fallbackDesc,
+                source: "fallback",
+                attempt,
+                warning: "AI 服务上下文未配置，已使用规则摘要",
+            });
+        }
 
-                const aiRes = await executeAIChat(env, serverConfig, [
-                    {
-                        role: "system",
-                        content: `你是一个专业的画廊博客与知识库鉴赏官。请根据提供的站点与博主信息，为该站点生成一段【8到24个汉字之间】的精炼一句话定位简介。
+        const angleHints = [
+            "",
+            "请换一个更清晰、侧重说明该页面提供的核心功能或实际服务的视角来表述",
+            "请换一个侧重说明适用人群、内容主题或核心使用场景的视角来表述",
+            "请用更凝练直观的简体中文重写该站点的核心价值，避免沿用旧句式",
+        ];
+        const angleHint = attempt > 1
+            ? angleHints[Math.min(attempt - 1, angleHints.length - 1)]
+            : "";
+
+        const systemPrompt = `你是一个专业的画廊博客与站群知识库中文编辑官。请根据提供的网页实时信息与站点资料，为该站点生成一段【12到36个汉字之间】的精炼一句话简体中文简介。
 要求：
-1. 语言沉稳专业，单行直接说清核心技术方向、业务特色或博主调性；
-2. 严禁客套抒情套话（如“欢迎访问”、“记录生活”等无信息量废话），严禁任何引号、前缀、感叹号或多余修饰标点；
-3. 若为探针测速/主机服务，突出集群监控与网络节点特征；若为技术社区/极客工具，突出开源生产力与领域专注；若为个人随笔，突出生活哲学与审美沉淀；
-4. 严格直接输出最终纯文本文字。`
-                    },
-                    {
-                        role: "user",
-                        content: userPrompt
-                    }
-                ]);
+1. 必须 100% 使用简体中文：即使目标站点是英文官网、GitHub 开源项目或海外工具站，也必须翻译并概括为地道自然的简体中文，严禁直接返回英文整句（常见专有名词缩写如 GitHub、Docker、API、VPS 可保留并配中文说明）；
+2. 准确说明该网页/站点的实际作用、提供什么服务或分享什么内容，单行纯文本直接说清核心定位；
+3. 严禁空洞抒情套话（如“欢迎访问”“记录美好生活”），严禁任何引号、星号、前缀（如“简介：”）、感叹号或换行；
+4. 若提供了上一版旧简介或属于第 2 次及以上重新提炼，请务必换一个更清晰、更具体或更能体现页面实际用途的角度重写，严禁原样复读旧简介。`;
 
-                if (aiRes.success && aiRes.reply) {
-                    aiRefined = aiRes.reply.replace(/["'“”‘’]/g, "").trim().slice(0, 30);
+        const userPrompt = [
+            `站点网址: ${url || "未提供"}`,
+            `站点名称/标题: ${title || pageCtx?.title || "未提供"}`,
+            `站点分类: ${cat}`,
+            pageCtx?.fetched ? `实时抓取网页标题: ${pageCtx.title}` : "",
+            pageCtx?.description ? `实时抓取 Meta 描述: ${pageCtx.description}` : "",
+            pageCtx?.headings?.length ? `实时抓取页面主标题: ${pageCtx.headings.join(" | ")}` : "",
+            pageCtx?.bodySnippet ? `实时抓取正文摘要: ${pageCtx.bodySnippet}` : "",
+            `当前表单简介: ${curDesc || "未提供"}`,
+            (attempt > 1 || previousDesc) && previousDesc
+                ? `上一版旧简介（第 ${Math.max(1, attempt - 1)} 版，严禁原样复读）: ${previousDesc}`
+                : "",
+            angleHint ? `本次提炼要求（第 ${attempt} 次）: ${angleHint}` : "",
+            ns ? `来源 NodeSeek 坛友: ${ns.name || ns.member_name} (Lv.${ns.rank || 1}, 鸡腿:${ns.coin || 0})` : "",
+        ].filter(Boolean).join("\n");
+
+        const baseMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+        ];
+
+        try {
+            const aiRes = await executeAIChat(env, serverConfig, baseMessages);
+            if (!aiRes.success) {
+                return c.json({ error: aiRes.error || "AI 服务调用失败" }, 502);
+            }
+
+            let aiRefined = cleanAIRefinedDesc(aiRes.reply).slice(0, 36);
+            const needsRetry =
+                !aiRefined ||
+                !hasChineseText(aiRefined) ||
+                ((attempt > 1 || Boolean(previousDesc)) && previousDesc && aiRefined === previousDesc);
+
+            if (needsRetry) {
+                const retryPrompt = !hasChineseText(aiRefined)
+                    ? "你上一次输出未使用简体中文。请严格使用简体中文重新概括该网页的实际作用与核心内容（12～36个汉字），仅输出单行纯文本，不带引号和前缀。"
+                    : `你上一次输出与旧简介「${previousDesc}」完全相同。请换一个角度（例如具体功能、技术主题或使用场景）用 12～36 个简体汉字重新提炼，绝不重复原句。`;
+
+                const retryRes = await executeAIChat(env, serverConfig, [
+                    ...baseMessages,
+                    { role: "assistant", content: aiRes.reply || aiRefined || "" },
+                    { role: "user", content: retryPrompt },
+                ]);
+                if (retryRes.success && retryRes.reply) {
+                    const retryCleaned = cleanAIRefinedDesc(retryRes.reply).slice(0, 36);
+                    if (retryCleaned && hasChineseText(retryCleaned)) {
+                        aiRefined = retryCleaned;
+                    }
                 }
             }
-        } catch (err) {
-            console.warn("[friends] AI friend bio refinement failed:", err instanceof Error ? err.message : String(err));
-        }
 
-        if (!aiRefined) {
-            if (cat === "主机算力") {
-                aiRefined = "极客云基建与算力分享";
-            } else if (cat === "极客工具") {
-                aiRefined = "实用轻量极客数字工具";
-            } else if (cat === "技术社区") {
-                aiRefined = "极客技术交流论坛群落";
-            } else if (cat === "漫游灵感") {
-                aiRefined = "漫游灵感美学艺术画廊";
-            } else if (ns?.member_name) {
-                aiRefined = `${ns.member_name}的空间`;
-            } else if (title && !title.includes("http") && title.length <= 10) {
-                aiRefined = `${title.slice(0, 6)}的个人博客`;
-            } else {
-                aiRefined = "个人技术生活随想";
+            if (!aiRefined || !hasChineseText(aiRefined)) {
+                return c.json({ error: "AI 未能生成有效简体中文简介，请检查模型设置或重试" }, 502);
             }
-        }
-        aiRefined = aiRefined.slice(0, 40);
 
-        return c.json({ success: true, desc: aiRefined });
+            return c.json({ success: true, desc: aiRefined, source: "ai", attempt });
+        } catch (err: any) {
+            console.warn("[friends] AI friend bio refinement failed:", err instanceof Error ? err.message : String(err));
+            return c.json({ error: err?.message || "AI 精炼服务异常" }, 502);
+        }
     });
 
     // POST /friend - 管理员直接收录 / 用户已登录申请

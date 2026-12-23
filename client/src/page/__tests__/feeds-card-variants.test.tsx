@@ -39,13 +39,20 @@ const createMemStorage = () => {
 
 (globalThis as any).sessionStorage = createMemStorage();
 (globalThis as any).localStorage = createMemStorage();
+if (typeof globalThis.requestAnimationFrame === "undefined") {
+  (globalThis as any).requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0);
+}
+if (typeof globalThis.cancelAnimationFrame === "undefined") {
+  (globalThis as any).cancelAnimationFrame = (id: any) => clearTimeout(id);
+}
 
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
 import { ProfileContext } from "../../state/profile";
 import { client } from "../../app/runtime";
+import { useAppBootstrap } from "../../app/use-app-bootstrap";
 import { Router } from "wouter";
-import { AtelierPhotoCard, FeedsPage } from "../feeds";
+import { AtelierPhotoCard, FeedsPage, clearFeedsMemoryCache } from "../feeds";
 import { TimelinePage } from "../timeline";
 import { MomentsPage } from "../moments";
 
@@ -53,12 +60,14 @@ const activeSpies: Array<{ mockRestore: () => void }> = [];
 
 afterEach(() => {
   cleanup();
+  clearFeedsMemoryCache();
   while (activeSpies.length > 0) {
     activeSpies.pop()?.mockRestore();
   }
   try {
     sessionStorage.clear();
     localStorage.clear();
+    delete (globalThis as Record<string, unknown>).__RIN_CLIENT_CONFIG__;
   } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 });
 
@@ -271,5 +280,140 @@ describe("Shared PageHeader & container alignment", () => {
     const expandMomentBtn = momentsRender.getByRole("button", { name: "展开动态详情" });
     fireEvent.click(expandMomentBtn);
     expect(momentsRender.getByRole("button", { name: "收起动态详情" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("renders variant-specific loading skeletons for compact, editorial, and default without gallery flash", () => {
+    const pendingPromise = new Promise(() => {});
+    activeSpies.push(
+      spyOn(client.feed, "list").mockReturnValue(pendingPromise as any),
+      spyOn(client.tag, "list").mockResolvedValue({ data: [], error: null } as any),
+    );
+
+    const compactConfig = new ConfigWrapper({ "feed.card_variant": "compact" }, defaultClientConfig);
+    const compactRender = render(
+      <Router ssrPath="/articles">
+        <ClientConfigContext.Provider value={compactConfig}>
+          <FeedsPage />
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+    const compactSkeleton = compactRender.container.querySelector("[data-skeleton-variant='compact']");
+    expect(compactSkeleton).not.toBeNull();
+    expect(compactSkeleton?.querySelector(".max-w-4xl.mx-auto.divide-y.divide-hairline")).not.toBeNull();
+    expect(compactRender.container.querySelector("[data-skeleton-variant='default']")).toBeNull();
+    compactRender.unmount();
+
+    const editorialConfig = new ConfigWrapper({ "feed.card_variant": "editorial" }, defaultClientConfig);
+    const editorialRender = render(
+      <Router ssrPath="/articles">
+        <ClientConfigContext.Provider value={editorialConfig}>
+          <FeedsPage />
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+    const editorialSkeleton = editorialRender.container.querySelector("[data-skeleton-variant='editorial']");
+    expect(editorialSkeleton).not.toBeNull();
+    expect(editorialSkeleton?.querySelector(".max-w-5xl.mx-auto.divide-y.divide-hairline")).not.toBeNull();
+    expect(editorialSkeleton?.querySelector(".aspect-\\[16\\/10\\]")).not.toBeNull();
+    expect(editorialRender.container.querySelector("[data-skeleton-variant='default']")).toBeNull();
+    editorialRender.unmount();
+
+    const defaultConfig = new ConfigWrapper({ "feed.card_variant": "default" }, defaultClientConfig);
+    const defaultRender = render(
+      <Router ssrPath="/articles">
+        <ClientConfigContext.Provider value={defaultConfig}>
+          <FeedsPage />
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+    expect(defaultRender.container.querySelector("[data-skeleton-variant='default']")).not.toBeNull();
+  });
+
+  it("persists visitor layout overrides to localStorage & rin_visitor_overrides, uses SWR feed cache, and names deck 影集", async () => {
+    activeSpies.push(
+      spyOn(client.feed, "list").mockResolvedValue({
+        data: { size: 1, data: [sampleFeed], hasNext: false },
+        error: null,
+      } as any),
+      spyOn(client.tag, "list").mockResolvedValue({ data: [], error: null } as any),
+    );
+
+    const config = new ConfigWrapper({ "feed.card_variant": "default" }, defaultClientConfig);
+    const firstRender = render(
+      <Router ssrPath="/articles">
+        <ProfileContext.Provider value={undefined}>
+          <ClientConfigContext.Provider value={config}>
+            <FeedsPage />
+          </ClientConfigContext.Provider>
+        </ProfileContext.Provider>
+      </Router>,
+    );
+
+    await waitFor(() => {
+      expect(firstRender.getByText(sampleFeed.title).isConnected).toBe(true);
+    });
+    expect(firstRender.getByText("影集").isConnected).toBe(true);
+    expect(firstRender.queryByText("图库相册")).toBeNull();
+
+    const compactBtn = firstRender.getByRole("button", { name: /列表|variant\.compact/ });
+    await act(async () => {
+      fireEvent.click(compactBtn);
+    });
+
+    expect(localStorage.getItem("rin_feed_card_variant")).toBe("compact");
+    const visitorOverrides = JSON.parse(sessionStorage.getItem("rin_visitor_overrides") || "{}");
+    expect(visitorOverrides["feed.card_variant"]).toBe("compact");
+
+    firstRender.unmount();
+
+    // Returning to /articles while feed.list is still pending renders cached feed immediately without skeleton flash
+    activeSpies.push(
+      spyOn(client.feed, "list").mockReturnValue(new Promise(() => {}) as any),
+    );
+    const compactConfig = new ConfigWrapper({ "feed.card_variant": "compact" }, defaultClientConfig);
+    const secondRender = render(
+      <Router ssrPath="/articles">
+        <ProfileContext.Provider value={undefined}>
+          <ClientConfigContext.Provider value={compactConfig}>
+            <FeedsPage />
+          </ClientConfigContext.Provider>
+        </ProfileContext.Provider>
+      </Router>,
+    );
+
+    expect(secondRender.container.querySelector("[data-skeleton-variant]")).toBeNull();
+    expect(secondRender.getByText(sampleFeed.title).isConnected).toBe(true);
+    expect(secondRender.getByText("影集").isConnected).toBe(true);
+  });
+
+  it("synchronously reads initial client config from bootstrap/storage/visitor overrides without 1-frame gallery flash", async () => {
+    localStorage.setItem("rin_feed_card_variant", "compact");
+    sessionStorage.setItem("rin_visitor_overrides", JSON.stringify({ "feed.card_variant": "compact" }));
+    (globalThis as Record<string, unknown>).__RIN_CLIENT_CONFIG__ = { "feed.card_variant": "default" };
+
+    activeSpies.push(
+      spyOn(client.user, "profile").mockResolvedValue({ data: null, error: { status: 401 } } as any),
+      spyOn(client.config, "get").mockResolvedValue({
+        data: { "feed.card_variant": "default" },
+        error: null,
+      } as any),
+    );
+
+    const seenVariants: string[] = [];
+    function BootstrapProbe() {
+      const { config } = useAppBootstrap();
+      const variant = config.get<string>("feed.card_variant") || "unset";
+      seenVariants.push(variant);
+      return <span data-testid="bootstrap-variant">{variant}</span>;
+    }
+
+    const { getByTestId } = render(<BootstrapProbe />);
+    expect(seenVariants[0]).toBe("compact");
+    expect(getByTestId("bootstrap-variant").textContent).toBe("compact");
+
+    await waitFor(() => {
+      expect(getByTestId("bootstrap-variant").textContent).toBe("compact");
+    });
+    expect(seenVariants.every((v) => v === "compact")).toBe(true);
   });
 });

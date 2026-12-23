@@ -763,7 +763,8 @@ export function AboutPage() {
                     src={siteConfig.avatar}
                     alt={aboutProfile.displayName}
                     fallbackText={aboutProfile.displayName}
-                    className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-surface shrink-0"
+                    surfaceTone="auto"
+                    className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl shrink-0"
                     imageClassName="object-cover object-top"
                   />
                   <span

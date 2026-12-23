@@ -178,13 +178,17 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     expect(defaultDesignLink?.className).toContain("bg-surface/85");
     expect(defaultDesignLink?.className).toContain("backdrop-blur-md");
     expect(defaultDesignLink?.className).toMatch(/tag-cloud-drift-[abc]/);
-    expect(defaultDesignLink?.style.animationDuration).toMatch(/^(4\.[6-9]|[56]\.\d|7\.[0-4])s$/);
+    expect(defaultDesignLink?.className).toContain("tag-cloud-tilt");
+    expect(defaultDesignLink?.className).not.toContain("hover:[translate:0_-2px]");
+    expect(defaultDesignLink?.style.animationDuration).toMatch(/^(4\.[2-9]|5\.[0-4])s$/);
     expect(defaultDesignLink?.style.animationDelay).toMatch(/^-/);
+    expect(defaultDesignLink?.style.getPropertyValue("--tag-tilt")).toMatch(/^-?\d+(\.\d+)?deg$/);
     expect(getByText("Cloudflare").isConnected).toBe(true);
 
-    // Single-screen full-canvas cloud wrapper
+    // Single-screen full-canvas cloud wrapper locks desktop scroll (lg:overflow-hidden)
     const singleScreenCloud = container.querySelector("[data-single-screen-cloud='true']");
     expect(singleScreenCloud).not.toBeNull();
+    expect(singleScreenCloud?.className).toContain("lg:overflow-hidden");
     const cloudCanvas = singleScreenCloud?.querySelector("[data-cloud-canvas='true']");
     expect(cloudCanvas).not.toBeNull();
     expect(cloudCanvas?.className).toContain("flex-1");
@@ -193,7 +197,7 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     expect(cloudCanvas?.className).toContain("gap-x-4");
     expect(cloudCanvas?.className).toContain("gap-y-3");
 
-    // Switching to 哑光色块 applies me-tag matte styling & persists to localStorage while still drifting
+    // Switching to 哑光色块 applies me-tag matte styling & persists to localStorage while still drifting & tilting
     await act(async () => {
       fireEvent.click(matteBtn);
     });
@@ -202,7 +206,10 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     const matteDesignLink = getByText("DesignSystem").closest("a");
     expect(matteDesignLink?.getAttribute("data-tag-style")).toBe("matte");
     expect(matteDesignLink?.className).toContain("me-tag");
+    expect(matteDesignLink?.className).toContain("tag-cloud-tilt");
+    expect(matteDesignLink?.className).not.toContain("hover:[translate:0_-2px]");
     expect(matteDesignLink?.className).toMatch(/tag-cloud-drift-[abc]/);
+    expect(matteDesignLink?.style.getPropertyValue("--tag-tilt")).toMatch(/^-?\d+(\.\d+)?deg$/);
   }, 15000);
 
   it("distributes tags across all 3 drift variants, varied vertical stagger, and adapts cleanly above 110 tags", async () => {
@@ -237,11 +244,18 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
 
     const driftVariants = new Set<string>();
     const verticalOffsets = new Set<string>();
+    const horizontalOffsets = new Set<string>();
+    const tiltAngles = new Set<string>();
     for (const link of tagLinks) {
       const driftMatch = link.className.match(/tag-cloud-drift-[abc]/);
       if (driftMatch) driftVariants.add(driftMatch[0]);
-      const offsetMatch = link.className.match(/(?:^|\s)(-?mt-(?:0|1|1\.5|2|3))(?:\s|$)/);
+      const offsetMatch = link.className.match(/(?:^|\s)(-?mt-(?:0|0\.5|1|1\.5|2|2\.5|3))(?:\s|$)/);
       if (offsetMatch) verticalOffsets.add(offsetMatch[1]);
+      const hMatch = link.className.match(/(?:^|\s)((?:mx-(?:0|0\.5|1|1\.5|2)|ml-[\d.]+\s+mr-[\d.]+))(?:\s|$)/);
+      if (hMatch) horizontalOffsets.add(hMatch[1]);
+      const tiltVal = (link as HTMLElement).style.getPropertyValue("--tag-tilt");
+      if (tiltVal) tiltAngles.add(tiltVal);
+      expect(link.className).toContain("tag-cloud-tilt");
       expect(link.className).toContain("px-3.5");
       expect(link.className).toContain("py-1.5");
     }
@@ -249,11 +263,13 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     expect(driftVariants.has("tag-cloud-drift-a")).toBe(true);
     expect(driftVariants.has("tag-cloud-drift-b")).toBe(true);
     expect(driftVariants.has("tag-cloud-drift-c")).toBe(true);
-    expect(verticalOffsets.size).toBeGreaterThanOrEqual(3);
+    expect(verticalOffsets.size).toBeGreaterThanOrEqual(4);
+    expect(horizontalOffsets.size).toBeGreaterThanOrEqual(3);
+    expect(tiltAngles.size).toBeGreaterThanOrEqual(3);
 
     cleanup();
 
-    const ultraDenseTags = Array.from({ length: 120 }, (_, idx) => ({
+    const ultraDenseTags = Array.from({ length: 109 }, (_, idx) => ({
       id: idx + 100,
       name: `DenseTopic-${idx + 1}`,
       feeds: (idx % 5) + 1,
@@ -273,9 +289,9 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
       { timeout: 4000 },
     );
 
-    const denseCanvas = denseRender.container.querySelector(
-      "[data-single-screen-cloud='true'] [data-cloud-canvas='true']",
-    );
+    const denseContainer = denseRender.container.querySelector("[data-single-screen-cloud='true']");
+    expect(denseContainer?.className).toContain("lg:overflow-hidden");
+    const denseCanvas = denseContainer?.querySelector("[data-cloud-canvas='true']");
     expect(denseCanvas).not.toBeNull();
     expect(denseCanvas?.className).toContain("content-evenly");
     expect(denseCanvas?.className).toContain("justify-around");

@@ -1,5 +1,5 @@
 import { Modal, Spinner } from "@rin/ui";
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet";
 import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
@@ -48,13 +48,39 @@ function getErrorMessage(err: unknown, fallback: string): string {
 }
 
 const CLOUD_VERTICAL_OFFSETS = [
-  "mt-0",
-  "mt-2",
-  "-mt-1",
-  "mt-3",
-  "mt-1",
+  "-mt-2.5",
   "-mt-1.5",
+  "-mt-0.5",
+  "mt-0",
+  "mt-1",
+  "mt-2",
+  "mt-2.5",
+  "mt-3",
 ] as const;
+
+const CLOUD_HORIZONTAL_OFFSETS = [
+  "mx-0.5",
+  "mx-2",
+  "ml-3 mr-1",
+  "ml-1 mr-3",
+  "ml-4 mr-0.5",
+  "ml-0.5 mr-4",
+  "mx-1.5",
+  "ml-2.5 mr-1",
+] as const;
+
+const CLOUD_COMPACT_HORIZONTAL_OFFSETS = [
+  "mx-0.5",
+  "mx-1",
+  "ml-2 mr-0.5",
+  "ml-0.5 mr-2",
+  "mx-1.5",
+  "ml-1.5 mr-0.5",
+  "ml-0.5 mr-1.5",
+  "mx-0",
+] as const;
+
+const CLOUD_TILT_ANGLES = [-2.1, -1.3, -0.6, 0.7, 1.4, 2.1, -1.7, 1.6] as const;
 
 const CLOUD_DRIFT_CLASSES = [
   "tag-cloud-drift-a",
@@ -137,6 +163,11 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
   const [loadingFeeds, setLoadingFeeds] = useState(false);
   const [savingAssociation, setSavingAssociation] = useState(false);
   const [feedSearchQuery, setFeedSearchQuery] = useState("");
+  const cloudContainerRef = useRef<HTMLDivElement>(null);
+  const cloudCanvasRef = useRef<HTMLDivElement>(null);
+  const [cloudScale, setCloudScale] = useState(1);
+  const [cloudMinHeightPx, setCloudMinHeightPx] = useState<number | null>(null);
+  const [containerMeasureTick, setContainerMeasureTick] = useState(0);
 
   const loadTags = useCallback(async () => {
     try {
@@ -507,7 +538,123 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
   const startItem = totalItems === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
   const endItem = Math.min(safeCurrentPage * pageSize, totalItems);
 
-  const isUltraDenseCloud = sortedHashtagsForCloud.length > 110;
+  const isUltraDenseCloud = sortedHashtagsForCloud.length >= 96;
+  const isDenseSpacing = isUltraDenseCloud || cloudScale < 0.96;
+
+  useEffect(() => {
+    if (embeddedInAdmin || effectiveViewMode !== "cloud") return;
+    const containerEl = cloudContainerRef.current;
+    if (!containerEl) return;
+
+    let prevWidth = containerEl.clientWidth;
+    let prevHeight = containerEl.clientHeight;
+    let observer: ResizeObserver | undefined;
+
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(() => {
+        const nextWidth = containerEl.clientWidth;
+        const nextHeight = containerEl.clientHeight;
+        if (nextWidth !== prevWidth || nextHeight !== prevHeight) {
+          prevWidth = nextWidth;
+          prevHeight = nextHeight;
+          setContainerMeasureTick((tick) => tick + 1);
+        }
+      });
+      observer.observe(containerEl);
+    }
+
+    const handleResize = () => {
+      setContainerMeasureTick((tick) => tick + 1);
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", handleResize);
+    }
+
+    return () => {
+      observer?.disconnect();
+      if (typeof window !== "undefined") {
+        window.removeEventListener("resize", handleResize);
+      }
+    };
+  }, [embeddedInAdmin, effectiveViewMode, hashtags]);
+
+  useLayoutEffect(() => {
+    if (embeddedInAdmin || effectiveViewMode !== "cloud") {
+      setCloudScale(1);
+      setCloudMinHeightPx(null);
+      return;
+    }
+
+    const containerEl = cloudContainerRef.current;
+    const canvasEl = cloudCanvasRef.current;
+    if (!containerEl || !canvasEl || typeof window === "undefined") {
+      return;
+    }
+
+    if (window.innerWidth < 1024) {
+      setCloudScale(1);
+      setCloudMinHeightPx(null);
+      return;
+    }
+
+    const computed = window.getComputedStyle(containerEl);
+    const verticalPadding =
+      (Number.parseFloat(computed.paddingTop) || 0) +
+      (Number.parseFloat(computed.paddingBottom) || 0);
+    const availableHeight = containerEl.clientHeight - verticalPadding;
+    if (availableHeight <= 0) {
+      return;
+    }
+
+    const prevWidth = canvasEl.style.width;
+    const prevMinHeight = canvasEl.style.minHeight;
+    const prevTransform = canvasEl.style.transform;
+    const prevTransformOrigin = canvasEl.style.transformOrigin;
+
+    canvasEl.style.width = "100%";
+    canvasEl.style.minHeight = "0px";
+    canvasEl.style.transform = "none";
+
+    const contentHeight = canvasEl.scrollHeight;
+    let nextScale = 1;
+    if (contentHeight > availableHeight) {
+      nextScale = Math.max(0.72, Math.min(1, availableHeight / contentHeight));
+      canvasEl.style.width = `${(100 / nextScale).toFixed(3)}%`;
+      canvasEl.style.transformOrigin = "top left";
+      canvasEl.style.transform = `scale(${nextScale})`;
+
+      const scaledHeight = canvasEl.scrollHeight * nextScale;
+      if (scaledHeight > availableHeight && nextScale > 0.72) {
+        nextScale = Math.max(
+          0.72,
+          Math.min(1, nextScale * (availableHeight / scaledHeight) * 0.98)
+        );
+      }
+    }
+
+    const nextMinHeightPx = nextScale < 1 ? Math.floor(availableHeight / nextScale) : null;
+
+    if (nextScale < 1 && nextMinHeightPx) {
+      canvasEl.style.width = `${(100 / nextScale).toFixed(3)}%`;
+      canvasEl.style.minHeight = `${nextMinHeightPx}px`;
+      canvasEl.style.transformOrigin = "top left";
+      canvasEl.style.transform = `scale(${nextScale})`;
+    } else {
+      canvasEl.style.width = prevWidth;
+      canvasEl.style.minHeight = prevMinHeight;
+      canvasEl.style.transform = prevTransform;
+      canvasEl.style.transformOrigin = prevTransformOrigin;
+    }
+
+    setCloudScale((prev) => (Math.abs(prev - nextScale) < 0.004 ? prev : nextScale));
+    setCloudMinHeightPx((prev) => (prev === nextMinHeightPx ? prev : nextMinHeightPx));
+  }, [
+    embeddedInAdmin,
+    effectiveViewMode,
+    sortedHashtagsForCloud,
+    cloudStyle,
+    containerMeasureTick,
+  ]);
 
   const toolbarContent = (
     <div
@@ -735,19 +882,34 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                 </div>
               ) : (
                 <div
+                  ref={cloudContainerRef}
                   data-cloud-style={cloudStyle}
                   data-single-screen-cloud="true"
+                  data-cloud-scale={cloudScale.toFixed(2)}
                   className={`rounded-2xl border border-hairline bg-surface/60 backdrop-blur-sm flex flex-col ${
                     embeddedInAdmin
                       ? "min-h-[420px] px-5 py-6"
-                      : "flex-1 min-h-[55dvh] lg:min-h-0 overflow-y-auto overflow-x-hidden scrollbar-none px-5 py-6 sm:px-8 sm:py-7"
+                      : `flex-1 min-h-[55dvh] lg:min-h-0 overflow-y-auto lg:overflow-hidden overflow-x-hidden scrollbar-none ${
+                          isDenseSpacing ? "px-4 py-4 sm:px-6 sm:py-5" : "px-5 py-6 sm:px-8 sm:py-7"
+                        }`
                   }`}
                 >
                   <div
+                    ref={cloudCanvasRef}
                     data-cloud-canvas="true"
+                    style={
+                      !embeddedInAdmin && cloudScale < 1
+                        ? {
+                            width: `${(100 / cloudScale).toFixed(3)}%`,
+                            minHeight: cloudMinHeightPx ? `${cloudMinHeightPx}px` : undefined,
+                            transform: `scale(${cloudScale})`,
+                            transformOrigin: "top left",
+                          }
+                        : undefined
+                    }
                     className={`w-full flex-1 min-h-fit flex flex-wrap items-center justify-around content-evenly ${
-                      isUltraDenseCloud
-                        ? "gap-x-3 gap-y-2.5 sm:gap-x-4 sm:gap-y-3"
+                      isDenseSpacing
+                        ? "gap-x-3 gap-y-2 sm:gap-x-4 sm:gap-y-2.5"
                         : "gap-x-4 gap-y-3 sm:gap-x-6 sm:gap-y-4"
                     }`}
                   >
@@ -761,10 +923,20 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       const tagTheme = getTagColorTheme(hashtag.name);
                       const cloudSeed = getTagCloudSeed(hashtag.name, index);
                       const offsetClass = CLOUD_VERTICAL_OFFSETS[cloudSeed % CLOUD_VERTICAL_OFFSETS.length];
+                      const horizontalOffsets = isDenseSpacing
+                        ? CLOUD_COMPACT_HORIZONTAL_OFFSETS
+                        : CLOUD_HORIZONTAL_OFFSETS;
+                      const horizontalOffsetClass =
+                        horizontalOffsets[(cloudSeed >> 2) % horizontalOffsets.length];
+                      const tiltDeg = CLOUD_TILT_ANGLES[(cloudSeed >> 3) % CLOUD_TILT_ANGLES.length];
                       const driftClass = CLOUD_DRIFT_CLASSES[(cloudSeed + index) % CLOUD_DRIFT_CLASSES.length];
-                      const driftDuration = `${(4.6 + (cloudSeed % 15) * 0.2).toFixed(1)}s`;
-                      const driftDelay = `${-((cloudSeed % 13) * 0.45).toFixed(2)}s`;
-                      const driftStyle = { animationDuration: driftDuration, animationDelay: driftDelay };
+                      const driftDuration = `${(4.2 + (cloudSeed % 7) * 0.2).toFixed(1)}s`;
+                      const driftDelay = `${-((cloudSeed % 13) * 0.42).toFixed(2)}s`;
+                      const driftStyle = {
+                        animationDuration: driftDuration,
+                        animationDelay: driftDelay,
+                        "--tag-tilt": `${tiltDeg}deg`,
+                      } as CSSProperties;
                       const tagTitle = isSingleArticle
                         ? "包含 1 篇文章，点击直达正文"
                         : `包含 ${feedCount} 篇文章`;
@@ -780,11 +952,11 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                               isEmptyTag
                                 ? "me-tag border border-dashed border-hairline bg-surface text-ink-muted opacity-70"
                                 : `${tagTheme.meTagClass} border-0`
-                            } ${offsetClass} ${driftClass} hover:[animation-play-state:paused] hover:[translate:0_-2px] hover:shadow-[0_6px_16px_-6px_rgba(15,23,42,0.18)] dark:hover:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45)] ${
-                              isUltraDenseCloud
+                            } ${offsetClass} ${horizontalOffsetClass} ${driftClass} tag-cloud-tilt hover:[animation-play-state:paused] hover:shadow-[0_8px_20px_-6px_rgba(15,23,42,0.22)] dark:hover:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.48)] ${
+                              isDenseSpacing
                                 ? "!min-h-[1.8rem] !px-3 !py-1 !text-xs"
                                 : "!min-h-[2rem] !px-3.5 !py-1.5 !text-[13px]"
-                            } !font-medium transition-[filter,box-shadow,translate,opacity] duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 select-none cursor-pointer`}
+                            } !font-medium transition-[filter,box-shadow,opacity,scale] duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 select-none cursor-pointer`}
                             style={
                               isEmptyTag
                                 ? driftStyle
@@ -811,8 +983,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                           href={targetHref}
                           data-tag-style="washi"
                           className={`inline-flex items-center gap-2 ${
-                            isUltraDenseCloud ? "px-3 py-1" : "px-3.5 py-1.5"
-                          } rounded-xl border border-hairline/80 bg-surface/85 backdrop-blur-md shadow-[0_3px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_14px_-4px_rgba(0,0,0,0.35)] text-ink hover:border-theme/55 hover:text-theme hover:[translate:0_-2px] hover:shadow-[0_8px_22px_-6px_rgb(var(--theme-rgb)/0.22)] transition-[border-color,box-shadow,color,translate,opacity] duration-200 active:scale-[0.98] select-none cursor-pointer whitespace-nowrap shrink-0 ${offsetClass} ${driftClass} hover:[animation-play-state:paused] ${
+                            isDenseSpacing ? "px-3 py-1" : "px-3.5 py-1.5"
+                          } rounded-xl border border-hairline/80 bg-surface/85 backdrop-blur-md shadow-[0_3px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_14px_-4px_rgba(0,0,0,0.35)] text-ink hover:border-theme/65 hover:text-theme hover:bg-surface hover:shadow-[0_10px_26px_-6px_rgb(var(--theme-rgb)/0.3)] transition-[border-color,box-shadow,color,background-color,opacity,scale] duration-200 active:scale-[0.98] select-none cursor-pointer whitespace-nowrap shrink-0 ${offsetClass} ${horizontalOffsetClass} ${driftClass} tag-cloud-tilt hover:[animation-play-state:paused] ${
                             isEmptyTag ? "opacity-65 border-dashed" : ""
                           }`}
                           style={driftStyle}

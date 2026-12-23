@@ -608,6 +608,7 @@ export function HomeHubPage() {
           src={siteConfig.avatar}
           alt={siteConfig.name}
           fallbackText={siteConfig.name}
+          surfaceTone="light-badge"
           className="w-20 h-20 sm:w-[84px] sm:h-[84px] rounded-full"
         />
         <span
@@ -677,6 +678,7 @@ export function HomeHubPage() {
           src={friend.avatar}
           alt={friend.name}
           fallbackText={friend.name}
+          surfaceTone="light-badge"
           loading="lazy"
           decoding="async"
           className="relative h-full w-full rounded-full"

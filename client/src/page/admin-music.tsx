@@ -8,6 +8,7 @@ import { GALLERY_CONTAINER_CLASS } from "../components/page-header";
 import { R2MediaPickerModal } from "../components/r2-media-picker-modal";
 import { emitToast } from "../utils/toast";
 import {
+  autoMatchLyricForTrack,
   gdMusicService,
   syncOpenListFiles,
   persistTrackToR2,
@@ -23,11 +24,13 @@ import {
 } from "../services/music-api";
 import type { MusicTrack } from "../components/music-player/types";
 import {
+  buildTrackFromR2File,
   cleanDisplayTitle,
   sortSearchResultsByRelevance,
   useAudioUploadQueue,
   AudioUploadCenter,
   CoverEditModal,
+  LyricEditModal,
   MusicSettingsDrawer,
   PlaylistDataGrid,
   GalleryView,
@@ -92,11 +95,13 @@ export function AdminMusicPage() {
   const [editingR2Key, setEditingR2Key] = useState<string | null>(null);
   const [editingR2Name, setEditingR2Name] = useState<string>("");
 
-  // 封面模态与媒体库
+  // 封面、歌词模态与媒体库
   const [autoFetchingAllCovers, setAutoFetchingAllCovers] = useState<boolean>(false);
   const [coverTargetFile, setCoverTargetFile] = useState<R2MusicFileItem | null>(null);
   const [coverInputUrl, setCoverInputUrl] = useState<string>("");
   const [isR2MediaPickerOpen, setIsR2MediaPickerOpen] = useState<boolean>(false);
+  const [lyricTargetTrack, setLyricTargetTrack] = useState<MusicTrack | null>(null);
+  const [autoMatchingLyrics, setAutoMatchingLyrics] = useState<boolean>(false);
 
   // 曲目队列状态
   const [selectedTrackIds, setSelectedTrackIds] = useState<Set<string | number>>(new Set());
@@ -497,46 +502,95 @@ export function AdminMusicPage() {
   };
 
   const handleImportR2ToQueue = (file: R2MusicFileItem) => {
-    const rawTitle = cleanDisplayTitle(file.displayName);
-    const rawArtist = cleanDisplayTitle(file.artist || "");
-    const parts = rawTitle.split("-").map((s: string) => cleanDisplayTitle(s));
-    const artist = rawArtist && rawArtist !== "本地上传" ? rawArtist : (parts.length > 1 ? parts[0] : "音廊");
-    const songName = parts.length > 1 ? parts.slice(1).join("-").trim() : rawTitle;
-    const track: MusicTrack = {
-      id: `r2_${file.key}`,
-      name: songName,
-      artist,
-      album: "音廊精选",
-      url: file.url,
-      pic: file.pic,
-      source: "r2",
-      sourceName: "音廊",
-      group: "音廊曲库",
-    };
-    player.addTrack(track, false);
+    player.addTrack(buildTrackFromR2File(file), false);
   };
 
   const handleImportAllR2ToQueue = () => {
     if (r2Files.length === 0) return;
-    const newTracks: MusicTrack[] = r2Files.map((file) => {
-      const rawTitle = cleanDisplayTitle(file.displayName);
-      const rawArtist = cleanDisplayTitle(file.artist || "");
-      const parts = rawTitle.split("-").map((s: string) => cleanDisplayTitle(s));
-      const artist = rawArtist && rawArtist !== "本地上传" ? rawArtist : (parts.length > 1 ? parts[0] : "音廊");
-      const songName = parts.length > 1 ? parts.slice(1).join("-").trim() : rawTitle;
-      return {
-        id: `r2_${file.key}`,
-        name: songName,
-        artist,
-        album: "音廊精选",
-        url: file.url,
-        pic: file.pic,
-        source: "r2",
-        sourceName: "音廊",
-        group: "音廊曲库",
-      };
-    });
+    const newTracks: MusicTrack[] = r2Files.map((file) => buildTrackFromR2File(file));
     player.setPlaylist([...player.playlist, ...newTracks]);
+  };
+
+  const handleSaveTrackLyric = async (track: MusicTrack, nextLyric: string) => {
+    const existingIdx = player.playlist.findIndex(
+      (t) =>
+        String(t.id) === String(track.id) ||
+        (Boolean(track.url) && t.url === track.url),
+    );
+    const targetId = existingIdx !== -1 ? player.playlist[existingIdx].id : track.id;
+
+    let updatedList: MusicTrack[];
+    if (existingIdx !== -1) {
+      player.updateTrackLyric?.(targetId, nextLyric);
+      updatedList = player.playlist.map((t, idx) =>
+        idx === existingIdx ? { ...t, lyric: nextLyric } : t,
+      );
+    } else if (nextLyric.trim()) {
+      const trackWithLyric: MusicTrack = { ...track, lyric: nextLyric };
+      updatedList = [trackWithLyric, ...player.playlist];
+      player.setPlaylist(updatedList);
+      player.updateTrackLyric?.(targetId, nextLyric);
+    } else {
+      player.updateTrackLyric?.(targetId, nextLyric);
+      updatedList = player.playlist;
+    }
+
+    if (isAdmin) {
+      const saveErr = await persistPlaylistConfig(updatedList);
+      if (saveErr) {
+        emitToast(`歌词已在本地应用，但同步服务端失败: ${saveErr}`, "error");
+      } else {
+        emitToast("歌词已保存并应用", "success");
+      }
+    } else {
+      emitToast("歌词已保存并应用", "success");
+    }
+    setLyricTargetTrack(null);
+  };
+
+  const handleBatchAutoMatchLyrics = async () => {
+    const missing = player.playlist.filter((t) => !t.lyric?.trim());
+    if (missing.length === 0) {
+      emitToast("当前队列曲目均已有歌词", "info");
+      return;
+    }
+
+    setAutoMatchingLyrics(true);
+    let matchedCount = 0;
+    const workingList = [...player.playlist];
+
+    try {
+      for (const target of missing) {
+        const res = await autoMatchLyricForTrack(target);
+        if (res?.lyric) {
+          matchedCount += 1;
+          player.updateTrackLyric?.(target.id, res.lyric);
+          const idx = workingList.findIndex((t) => String(t.id) === String(target.id));
+          if (idx !== -1) {
+            workingList[idx] = { ...workingList[idx], lyric: res.lyric };
+          }
+        }
+      }
+
+      if (matchedCount === 0) {
+        emitToast("暂未匹配到新的可用歌词", "info");
+        return;
+      }
+
+      if (isAdmin) {
+        const saveErr = await persistPlaylistConfig(workingList);
+        if (saveErr) {
+          emitToast(`已匹配 ${matchedCount} 首歌词，但同步服务端失败: ${saveErr}`, "error");
+          return;
+        }
+      }
+      emitToast(`已自动补全 ${matchedCount} 首曲目歌词`, "success");
+    } catch (err) {
+      console.warn("[AdminMusic] Batch auto match lyrics failed:", err);
+      emitToast("批量匹配歌词失败，请稍后重试", "error");
+    } finally {
+      setAutoMatchingLyrics(false);
+    }
   };
 
   const handleBatchImportR2Selected = () => {
@@ -1193,6 +1247,17 @@ export function AdminMusicPage() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              {isAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => setLyricTargetTrack(activeTrack)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-elevated/90 px-2.5 py-1.5 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer backdrop-blur-md whitespace-nowrap"
+                  title={activeTrack.lyric?.trim() ? "编辑当前曲目歌词" : "为当前曲目匹配歌词"}
+                >
+                  <i className="ri-file-music-line text-sm text-theme" aria-hidden="true" />
+                  <span>{activeTrack.lyric?.trim() ? "编辑歌词" : "匹配歌词"}</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={player.prev}
@@ -1334,6 +1399,9 @@ export function AdminMusicPage() {
               onPlay={(t: MusicTrack) => player.play(t)}
               onPause={() => player.pause()}
               onDeleteTrack={handleDeleteTrack}
+              onOpenLyricModal={isAdmin ? (t: MusicTrack) => setLyricTargetTrack(t) : undefined}
+              onBatchAutoMatchLyrics={isAdmin ? handleBatchAutoMatchLyrics : undefined}
+              autoMatchingLyrics={autoMatchingLyrics}
             />
           </div>
         ) : null}
@@ -1428,6 +1496,7 @@ export function AdminMusicPage() {
                 setCoverTargetFile(file);
                 setCoverInputUrl(file.pic || "");
               }}
+              onOpenLyricModal={isAdmin ? (track: MusicTrack) => setLyricTargetTrack(track) : undefined}
               onTriggerUploadClick={() => uploadQueue.audioFilesInputRef.current?.click()}
               onRefreshR2={loadR2Files}
               loadingR2={loadingR2}
@@ -1441,17 +1510,24 @@ export function AdminMusicPage() {
         ) : null}
       </main>
 
-      {/* 封面修改弹窗（仅管理员） */}
+      {/* 封面与歌词编辑弹窗（仅管理员） */}
       {isAdmin ? (
-        <CoverEditModal
-          coverTargetFile={coverTargetFile}
-          coverInputUrl={coverInputUrl}
-          setCoverInputUrl={setCoverInputUrl}
-          onClose={() => setCoverTargetFile(null)}
-          onSave={handleSaveCover}
-          onAutoSniff={handleAutoFetchSingleCover}
-          onOpenMediaPicker={() => setIsR2MediaPickerOpen(true)}
-        />
+        <>
+          <CoverEditModal
+            coverTargetFile={coverTargetFile}
+            coverInputUrl={coverInputUrl}
+            setCoverInputUrl={setCoverInputUrl}
+            onClose={() => setCoverTargetFile(null)}
+            onSave={handleSaveCover}
+            onAutoSniff={handleAutoFetchSingleCover}
+            onOpenMediaPicker={() => setIsR2MediaPickerOpen(true)}
+          />
+          <LyricEditModal
+            targetTrack={lyricTargetTrack}
+            onClose={() => setLyricTargetTrack(null)}
+            onSave={handleSaveTrackLyric}
+          />
+        </>
       ) : null}
 
       {isAdmin && isR2MediaPickerOpen ? (

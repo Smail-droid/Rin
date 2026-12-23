@@ -104,7 +104,7 @@ function Footer() {
                 <link rel="alternate" type="application/atom+xml" title={siteName} href="/atom.xml" />
                 <link rel="alternate" type="application/json" title={siteName} href="/rss.json" />
             </Helmet>
-            <div className="flex flex-col mb-4 space-y-2 justify-center items-center t-primary ani-show">
+            <div className="flex flex-col mb-4 space-y-2 justify-center items-center text-ink ani-show">
                 <div ref={footerHtmlRef} className="text-xs text-ink-muted link-line" />
                 <p className='text-xs text-ink-muted font-normal link-line'>
                     <span onDoubleClick={() => {
@@ -122,25 +122,25 @@ function Footer() {
                     {config.getBoolean('rss') && <>
                         <Spliter />
                         <Popup trigger={
-                            <button className="hover:underline" type="button">
+                            <button className="hover:underline text-ink-muted hover:text-ink transition-colors cursor-pointer" type="button">
                                 RSS
                             </button>
                         }
                             position="top center"
                             arrow={false}
                             closeOnDocumentClick>
-                            <div className="border-card">
-                                <p className='font-bold t-primary'>
+                            <div className="border-card border border-hairline bg-elevated text-ink-muted rounded-xl p-4 shadow-xl">
+                                <p className='font-bold text-ink'>
                                     {t('footer.rss')}
                                 </p>
-                                <p>
-                                    <a href='/rss.xml'>
+                                <p className="text-ink-muted">
+                                    <a href='/rss.xml' className="hover:text-theme transition-colors">
                                         RSS
                                     </a> <Spliter />
-                                    <a href='/atom.xml'>
+                                    <a href='/atom.xml' className="hover:text-theme transition-colors">
                                         Atom
                                     </a> <Spliter />
-                                    <a href='/rss.json'>
+                                    <a href='/rss.json' className="hover:text-theme transition-colors">
                                         JSON
                                     </a>
                                 </p>

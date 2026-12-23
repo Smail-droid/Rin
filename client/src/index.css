@@ -179,7 +179,7 @@ body.no-wallpaper::before {
   line-height: 1.35;
   letter-spacing: 0;
   white-space: nowrap;
-  transition: filter 0.16s ease, transform 0.16s ease, opacity 0.16s ease;
+  transition: filter 0.16s ease, opacity 0.16s ease;
 }
 
 .me-tag:hover {
@@ -659,20 +659,23 @@ select.bg-w {
 
 @keyframes tagCloudDriftA {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  35% { transform: translate3d(8px, -11px, 0) rotate(0.9deg); }
-  70% { transform: translate3d(-6px, 5px, 0) rotate(-0.6deg); }
+  25% { transform: translate3d(13px, -12px, 0) rotate(1.3deg); }
+  50% { transform: translate3d(4px, -17px, 0) rotate(-0.8deg); }
+  75% { transform: translate3d(-12px, -5px, 0) rotate(-1.4deg); }
 }
 
 @keyframes tagCloudDriftB {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  35% { transform: translate3d(-9px, 9px, 0) rotate(-0.9deg); }
-  70% { transform: translate3d(7px, -8px, 0) rotate(0.7deg); }
+  25% { transform: translate3d(-15px, -10px, 0) rotate(-1.4deg); }
+  50% { transform: translate3d(-5px, 14px, 0) rotate(1.1deg); }
+  75% { transform: translate3d(14px, 7px, 0) rotate(1.5deg); }
 }
 
 @keyframes tagCloudDriftC {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  45% { transform: translate3d(6px, 11px, 0) rotate(0.75deg); }
-  80% { transform: translate3d(-8px, -6px, 0) rotate(-0.8deg); }
+  25% { transform: translate3d(11px, 13px, 0) rotate(1.2deg); }
+  50% { transform: translate3d(-14px, 9px, 0) rotate(-1.5deg); }
+  75% { transform: translate3d(-9px, -15px, 0) rotate(0.9deg); }
 }
 
 .animate-bubble-float-a {
@@ -704,18 +707,27 @@ select.bg-w {
 }
 
 .tag-cloud-drift-a {
-  animation: tagCloudDriftA 5.4s ease-in-out infinite;
+  animation: tagCloudDriftA 4.4s ease-in-out infinite;
   will-change: transform;
 }
 
 .tag-cloud-drift-b {
-  animation: tagCloudDriftB 6.6s ease-in-out infinite;
+  animation: tagCloudDriftB 5.2s ease-in-out infinite;
   will-change: transform;
 }
 
 .tag-cloud-drift-c {
-  animation: tagCloudDriftC 6.0s ease-in-out infinite;
+  animation: tagCloudDriftC 4.8s ease-in-out infinite;
   will-change: transform;
+}
+
+.tag-cloud-tilt {
+  rotate: var(--tag-tilt, 0deg);
+  transition: scale 0.18s ease;
+}
+
+.tag-cloud-tilt:hover {
+  scale: 1.06;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -728,6 +740,14 @@ select.bg-w {
   .tag-cloud-drift-b,
   .tag-cloud-drift-c {
     animation: none !important;
+  }
+
+  .tag-cloud-tilt {
+    transition: none;
+  }
+
+  .tag-cloud-tilt:hover {
+    scale: 1;
   }
 }
 

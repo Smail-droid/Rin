@@ -385,7 +385,7 @@ export async function syncOpenListFiles(openlistMusicUrl: string): Promise<Music
     return audioFiles.map((file: any) => {
       const cleanName = file.name.replace(audioExtensions, "");
       const parts = cleanName.split("-").map((s: string) => s.trim());
-      const artist = parts.length > 1 ? parts[0] : "5T云盘原声";
+      const artist = parts.length > 1 ? parts[0] : "音廊原声";
       const songName = parts.length > 1 ? parts.slice(1).join("-") : parts[0];
       const directUrl = `${origin}/d${path}/${encodeURIComponent(file.name)}`;
 
@@ -393,12 +393,12 @@ export async function syncOpenListFiles(openlistMusicUrl: string): Promise<Music
         id: `openlist_${file.name}_${file.size || Date.now()}`,
         name: songName,
         artist,
-        album: "Google One 5T 音频库",
+        album: "OpenList 音频库",
         url: directUrl,
         pic: file.thumb || "",
         source: "openlist",
-        sourceName: "5T云盘",
-        group: "5T云盘",
+        sourceName: "OpenList",
+        group: "OpenList 曲库",
       };
     });
   } catch (e) {
@@ -756,3 +756,214 @@ export async function fetchR2StorageStats(): Promise<R2StorageStats | null> {
 }
 
 export const gdMusicService = new GdMusicService();
+
+const GENERIC_LYRIC_ARTISTS = new Set([
+  "未知歌手",
+  "音廊",
+  "音廊原声",
+  "openlist",
+  "本地上传",
+  "群星",
+  "默认",
+  "随心漫游",
+]);
+
+function cleanLyricQueryToken(raw: string): string {
+  if (!raw) return "";
+  return raw
+    .replace(/\.(mp3|flac|wav|m4a|aac|ogg|opus|wma|webm|ape|alac|aiff)$/i, "")
+    .replace(/_-_/g, " - ")
+    .replace(/^[\s_\-]+|[\s_\-]+$/g, "")
+    .trim();
+}
+
+export function extractLyricSearchTarget(track: {
+  name: string;
+  artist?: string;
+}): { cleanName: string; cleanArtist: string } {
+  let cleanName = cleanLyricQueryToken(track.name || "");
+  let cleanArtist = cleanLyricQueryToken(track.artist || "");
+
+  if (cleanArtist && GENERIC_LYRIC_ARTISTS.has(cleanArtist.toLowerCase())) {
+    cleanArtist = "";
+  }
+
+  if (!cleanArtist && cleanName.includes(" - ")) {
+    const parts = cleanName
+      .split(" - ")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length >= 2) {
+      const possibleArtist = parts[0];
+      if (!GENERIC_LYRIC_ARTISTS.has(possibleArtist.toLowerCase())) {
+        cleanArtist = possibleArtist;
+      }
+      cleanName = parts.slice(1).join(" - ").trim();
+    }
+  } else if (cleanArtist && cleanName.toLowerCase().startsWith(`${cleanArtist.toLowerCase()} - `)) {
+    cleanName = cleanName.slice(cleanArtist.length + 3).trim();
+  }
+
+  return { cleanName, cleanArtist };
+}
+
+export function countLrcTimestampLines(lyric: string): number {
+  if (!lyric || typeof lyric !== "string") return 0;
+  let count = 0;
+  for (const line of lyric.split(/\r?\n/)) {
+    if (/\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/.test(line)) {
+      const text = line.replace(/\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/g, "").trim();
+      if (text) count++;
+    }
+  }
+  return count;
+}
+
+export function isUsableLyric(lyric: string): boolean {
+  if (!lyric || typeof lyric !== "string") return false;
+  const trimmed = lyric.trim();
+  if (!trimmed) return false;
+  const withoutMeta = trimmed.replace(/^\[(ti|ar|al|by|offset|re|ve):[^\]]*\]$/gim, "").trim();
+  if (!withoutMeta) return false;
+  const strippedText = withoutMeta.replace(/\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/g, "").trim();
+  if (!strippedText) return false;
+  if (/^(暂无歌词|没有找到歌词|纯音乐[，,\s]*请欣赏)$/i.test(strippedText)) return false;
+  return /\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]/.test(withoutMeta) || strippedText.length >= 2;
+}
+
+function normalizeForLyricMatch(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/\([^)]*\)|\[[^\]]*\]|（[^）]*）|【[^】]*】/g, "")
+    .replace(/[\s\-_·.,，。'"!?！？/\\]+/g, "")
+    .trim();
+}
+
+function scoreLyricCandidate(
+  item: GdSearchResultItem,
+  targetName: string,
+  targetArtist: string,
+): number {
+  if (!item.lyric_id) return -1;
+  const itemNameRaw = (item.name || "").toLowerCase().trim();
+  const itemArtistRaw = (
+    Array.isArray(item.artist) ? item.artist.join(" / ") : String(item.artist || "")
+  )
+    .toLowerCase()
+    .trim();
+
+  const normItemName = normalizeForLyricMatch(itemNameRaw);
+  const normTargetName = normalizeForLyricMatch(targetName);
+  const normItemArtist = normalizeForLyricMatch(itemArtistRaw);
+  const normTargetArtist = normalizeForLyricMatch(targetArtist);
+
+  let score = 0;
+
+  if (normTargetName && normItemName) {
+    if (normItemName === normTargetName) {
+      score += 60;
+    } else if (normItemName.startsWith(normTargetName) || normTargetName.startsWith(normItemName)) {
+      score += 40;
+    } else if (normItemName.includes(normTargetName) || normTargetName.includes(normItemName)) {
+      score += 25;
+    }
+  } else if (itemNameRaw && targetName.toLowerCase().includes(itemNameRaw)) {
+    score += 20;
+  }
+
+  if (normTargetArtist && normItemArtist) {
+    if (normItemArtist === normTargetArtist) {
+      score += 35;
+    } else if (normItemArtist.includes(normTargetArtist) || normTargetArtist.includes(normItemArtist)) {
+      score += 25;
+    }
+  }
+
+  const variantPenaltyTerms = ["伴奏", "instrumental", "karaoke", "纯音乐", "remix", "dj"];
+  for (const term of variantPenaltyTerms) {
+    if (itemNameRaw.includes(term) && !targetName.toLowerCase().includes(term)) {
+      score -= 25;
+      break;
+    }
+  }
+
+  if (item.source === "netease") score += 5;
+  else if (item.source === "tencent") score += 4;
+  else if (item.source === "joox") score += 2;
+
+  return score;
+}
+
+export interface AutoMatchLyricResult {
+  lyric: string;
+  matchedTitle?: string;
+  matchedArtist?: string;
+  matchedSource?: string;
+}
+
+/**
+ * 为指定曲目自动匹配可用 LRC 歌词（优先直查 gd_ 源，其次全网聚合打分试探）
+ */
+export async function autoMatchLyricForTrack(track: {
+  name: string;
+  artist?: string;
+  id?: string | number;
+  source?: string;
+}): Promise<AutoMatchLyricResult | null> {
+  try {
+    const { cleanName, cleanArtist } = extractLyricSearchTarget(track);
+
+    if (typeof track.id === "string") {
+      const gdMatch = track.id.match(/^gd_([a-z0-9]+)_(.+)$/i);
+      if (gdMatch) {
+        const [, gdSource, rawId] = gdMatch;
+        const directLyric = await gdMusicService.getSongLyric(rawId, gdSource);
+        if (isUsableLyric(directLyric)) {
+          return {
+            lyric: directLyric.trim(),
+            matchedTitle: cleanName || track.name,
+            matchedArtist: cleanArtist || track.artist,
+            matchedSource: gdSource,
+          };
+        }
+      }
+    }
+
+    const query = [cleanName, cleanArtist].filter(Boolean).join(" ").trim();
+    if (!query) return null;
+
+    let candidates = await gdMusicService.search(query, "all", 1, 8);
+    if (candidates.length === 0 && cleanArtist && cleanName) {
+      candidates = await gdMusicService.search(cleanName, "all", 1, 8);
+    }
+
+    const ranked = candidates
+      .filter((item) => Boolean(item.lyric_id))
+      .map((item) => ({
+        item,
+        score: scoreLyricCandidate(item, cleanName || track.name, cleanArtist),
+      }))
+      .sort((a, b) => b.score - a.score);
+
+    for (const { item } of ranked.slice(0, 5)) {
+      if (!item.lyric_id) continue;
+      const lyric = await gdMusicService.getSongLyric(item.lyric_id, item.source);
+      if (isUsableLyric(lyric)) {
+        const matchedArtist = Array.isArray(item.artist)
+          ? item.artist.join(" / ")
+          : String(item.artist || "");
+        return {
+          lyric: lyric.trim(),
+          matchedTitle: item.name,
+          matchedArtist,
+          matchedSource: item.source,
+        };
+      }
+    }
+
+    return null;
+  } catch (err) {
+    console.warn("[music-api] Auto match lyric failed:", err);
+    return null;
+  }
+}

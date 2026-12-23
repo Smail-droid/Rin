@@ -61,13 +61,13 @@ export function LoginPage() {
     };
 
     return (
-        <div className="flex items-center justify-center my-8">
-            <div className="bg-w w-full max-w-md flex flex-col items-center justify-between p-8 space-y-4 t-primary rounded-2xl shadow-lg">
-                <p className="text-2xl font-bold">{t('login.title')}</p>
+        <div className="flex items-center justify-center my-8 px-4">
+            <div className="w-full max-w-md flex flex-col items-center justify-between p-8 space-y-4 rounded-2xl border border-hairline bg-surface text-ink shadow-lg">
+                <p className="text-2xl font-bold text-ink">{t('login.title')}</p>
 
                 {/* Error message */}
                 {error && (
-                    <p className="text-sm text-red-500">{error}</p>
+                    <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>
                 )}
 
                 {/* Password login form */}
@@ -101,8 +101,8 @@ export function LoginPage() {
                 {/* OAuth options */}
                 {authStatus.github && (
                     <div className="flex flex-col justify-center items-center space-y-2 pt-2">
-                        {authStatus.password && <p className="text-xs t-secondary">{t('login.or')}</p>}
-                        {!authStatus.password && <p className="text-xs t-secondary">{t('login.oauth_only')}</p>}
+                        {authStatus.password && <p className="text-xs text-ink-muted">{t('login.or')}</p>}
+                        {!authStatus.password && <p className="text-xs text-ink-muted">{t('login.oauth_only')}</p>}
                         <div className="flex flex-row items-center space-x-4">
                             <Icon label={t('github_login')} name="ri-github-line" onClick={() => {
                                 window.location.href = `${oauth_url}`
@@ -113,7 +113,7 @@ export function LoginPage() {
 
                 {/* No auth methods available */}
                 {!authStatus.github && !authStatus.password && (
-                    <p className="text-sm text-red-500">{t('login.no_methods')}</p>
+                    <p className="text-sm text-rose-600 dark:text-rose-400">{t('login.no_methods')}</p>
                 )}
             </div>
         </div>

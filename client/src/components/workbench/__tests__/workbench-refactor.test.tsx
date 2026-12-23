@@ -3,10 +3,29 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import ReactModal from "react-modal";
 import { Router } from "wouter";
 import { client } from "../../../app/runtime";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../../state/config";
 import { ProfileContext } from "../../../state/profile";
+
+if (typeof globalThis.location === "undefined" && typeof window !== "undefined") {
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    writable: true,
+    value: window.location,
+  });
+}
+if (typeof globalThis.requestAnimationFrame === "undefined") {
+  globalThis.requestAnimationFrame = (cb: FrameRequestCallback) =>
+    Number(setTimeout(() => cb(Date.now()), 0));
+}
+if (typeof globalThis.cancelAnimationFrame === "undefined") {
+  globalThis.cancelAnimationFrame = (id: number) => clearTimeout(id);
+}
+if (typeof document !== "undefined" && typeof ReactModal?.setAppElement === "function") {
+  ReactModal.setAppElement(document.body);
+}
 
 mock.module("react-i18next", () => ({
   useTranslation: () => ({
@@ -328,5 +347,200 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
     ) as HTMLDetailsElement | null;
     expect(headerDetails).not.toBeNull();
     expect(headerDetails?.open).toBe(false);
+  });
+
+  it("stacks AdminOpsHubPage vertically inside Workbench (flex-col, no lg:grid-cols-2) and keeps action buttons nowrap", async () => {
+    activeSpies.push(
+      spyOn(client.config, "getHealth").mockResolvedValue({
+        data: {
+          generatedAt: "2026-12-23T12:00:00Z",
+          summary: { success: 1, warning: 1, danger: 0 },
+          items: [
+            {
+              id: "ai_summary",
+              title: { key: "AI 导读探针" },
+              status: "warning",
+              configured: false,
+              impact: { key: "impact" },
+              summary: { key: "尚未配置 AI API Key" },
+            },
+            {
+              id: "r2_storage",
+              title: { key: "R2 图床存储" },
+              status: "success",
+              configured: true,
+              impact: { key: "impact" },
+              summary: { key: "已就绪" },
+            },
+          ],
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getHealth>>),
+      spyOn(client.config, "getCompatTasks").mockResolvedValue({
+        data: {
+          generatedAt: "2026-12-23T12:00:00Z",
+          aiSummary: { enabled: true, queueConfigured: true, eligible: 3, forceEligible: 5 },
+          blurhash: { eligible: 2 },
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getCompatTasks>>)
+    );
+
+    const { AdminOpsHubPage } = await import("../../../page/admin-ops");
+    const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+    const { container, getByRole, getByText } = render(
+      <Router ssrPath="/">
+        <ClientConfigContext.Provider value={config}>
+          <AdminOpsHubPage embeddedInWorkbench />
+        </ClientConfigContext.Provider>
+      </Router>
+    );
+
+    await waitFor(() => {
+      expect(getByText("AI 导读探针")).toBeDefined();
+    });
+
+    const opsLayout = container.querySelector("[data-ops-layout='vertical']") as HTMLElement | null;
+    expect(opsLayout).not.toBeNull();
+    expect(opsLayout?.className).toContain("flex-col");
+    expect(opsLayout?.className).not.toContain("lg:grid-cols-2");
+    expect(opsLayout?.className).not.toContain("2xl:grid-cols-2");
+
+    // Both panels sit sequentially in vertical layout
+    const headings = Array.from(opsLayout?.querySelectorAll("h3") ?? []).map((el) => el.textContent);
+    expect(headings[0]).toContain("系统健康与运行环境诊断");
+    expect(headings[1]).toContain("增量补偿与离线数据回填控制台");
+
+    // Action buttons stay single-line via whitespace-nowrap
+    for (const label of ["复制 Sitemap", "前往", "增量回填", "重刷", "执行生成"]) {
+      const btn = getByRole("button", { name: new RegExp(label) });
+      expect(btn.className).toContain("whitespace-nowrap");
+    }
+
+    // External SEO links stay single-line too
+    for (const label of ["Google", "Bing", "百度"]) {
+      const link = getByRole("link", { name: new RegExp(label) });
+      expect(link.className).toContain("whitespace-nowrap");
+    }
+
+    // Dispatches Workbench navigation for unconfigured AI item
+    let receivedSection: string | undefined;
+    const onOpenWorkbench = (e: Event) => {
+      receivedSection = (e as CustomEvent<{ section?: string }>).detail?.section;
+    };
+    window.addEventListener("rin:open-workbench", onOpenWorkbench);
+    try {
+      fireEvent.click(getByRole("button", { name: /前往/ }));
+      expect(receivedSection).toBe("ai");
+    } finally {
+      window.removeEventListener("rin:open-workbench", onOpenWorkbench);
+    }
+  });
+
+  it("AdminOpsSection switches cleanly between 健康与 SEO and 任务队列 and renders QueueStatusPage with balanced embedded grid", async () => {
+    activeSpies.push(
+      spyOn(client.config, "getHealth").mockResolvedValue({
+        data: {
+          generatedAt: "2026-12-23T12:00:00Z",
+          summary: { success: 1, warning: 0, danger: 0 },
+          items: [],
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getHealth>>),
+      spyOn(client.config, "getCompatTasks").mockResolvedValue({
+        data: {
+          generatedAt: "2026-12-23T12:00:00Z",
+          aiSummary: { enabled: true, queueConfigured: true, eligible: 0, forceEligible: 0 },
+          blurhash: { eligible: 0 },
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getCompatTasks>>),
+      spyOn(client.config, "getQueueStatus").mockResolvedValue({
+        data: {
+          queueConfigured: true,
+          generatedAt: "2026-12-23T12:00:00Z",
+          summary: { idle: 0, pending: 1, processing: 1, completed: 2, failed: 1 },
+          items: [
+            {
+              id: 101,
+              title: "测试队列文章",
+              aiSummaryStatus: "failed",
+              aiSummaryError: "upstream timeout",
+              updatedAt: "2026-12-23T12:00:00Z",
+              createdAt: "2026-12-23T11:00:00Z",
+            },
+          ],
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getQueueStatus>>)
+    );
+
+    const { AdminOpsSection } = await import("../sections/admin-embedded-sections");
+    const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+    const onChangeSubTab = mock();
+
+    const {
+      container,
+      getByRole,
+      getByText,
+      rerender,
+    } = render(
+      <Router ssrPath="/">
+        <ClientConfigContext.Provider value={config}>
+          <AdminOpsSection opsSubTab="health" onChangeOpsSubTab={onChangeSubTab} />
+        </ClientConfigContext.Provider>
+      </Router>
+    );
+
+    await waitFor(() => {
+      expect(getByText("SEO 引擎与全网收录广播")).toBeDefined();
+    });
+
+    const healthTabBtn = getByRole("button", { name: /健康与 SEO/ });
+    const queueTabBtn = getByRole("button", { name: /任务队列/ });
+    expect(healthTabBtn.className).toContain("whitespace-nowrap");
+    expect(queueTabBtn.className).toContain("whitespace-nowrap");
+
+    fireEvent.click(queueTabBtn);
+    expect(onChangeSubTab).toHaveBeenCalledWith("queue");
+
+    rerender(
+      <Router ssrPath="/">
+        <ClientConfigContext.Provider value={config}>
+          <AdminOpsSection opsSubTab="queue" onChangeOpsSubTab={onChangeSubTab} />
+        </ClientConfigContext.Provider>
+      </Router>
+    );
+
+    await waitFor(() => {
+      expect(getByText("测试队列文章")).toBeDefined();
+    });
+
+    const kpiGrid = container.querySelector("[data-queue-kpi-grid='embedded']") as HTMLElement | null;
+    expect(kpiGrid).not.toBeNull();
+    expect(kpiGrid?.className).toContain("grid-cols-2");
+    expect(kpiGrid?.className).toContain("sm:grid-cols-6");
+    expect(kpiGrid?.className).not.toContain("xl:grid-cols-5");
+
+    const retryBtn = getByRole("button", { name: /重试/ });
+    expect(retryBtn.className).toContain("whitespace-nowrap");
+
+    const statusBadge = getByText("失败");
+    expect(statusBadge.className).toContain("whitespace-nowrap");
+
+    const pipelineLabel = getByText("AI 导读摘要");
+    expect(pipelineLabel.parentElement?.className).toContain("whitespace-nowrap");
+
+    let workbenchSection: string | undefined;
+    const onOpenWorkbench = (e: Event) => {
+      workbenchSection = (e as CustomEvent<{ section?: string }>).detail?.section;
+    };
+    window.addEventListener("rin:open-workbench", onOpenWorkbench);
+    try {
+      fireEvent.click(getByRole("button", { name: /前往「内容总览」/ }));
+      expect(workbenchSection).toBe("dashboard");
+    } finally {
+      window.removeEventListener("rin:open-workbench", onOpenWorkbench);
+    }
   });
 });

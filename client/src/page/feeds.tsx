@@ -47,6 +47,16 @@ type FeedsMap = {
     [key in FeedType]: FeedsData;
 };
 
+const feedsMemoryCache = new Map<string, FeedsData>();
+
+function getFeedsCacheKey(type: FeedType, limit: number): string {
+    return `${type}:${limit}`;
+}
+
+export function clearFeedsMemoryCache() {
+    feedsMemoryCache.clear();
+}
+
 function EmptyFeedsState({ listState, canWrite }: { listState: FeedType; canWrite?: boolean }) {
     const { t } = useTranslation();
     return (
@@ -1112,7 +1122,7 @@ function NextDeckFlipCard({
                     <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-theme/10 text-theme shrink-0 ring-1 ring-theme/20">
                         <i className="ri-gallery-line" />
                     </span>
-                    <span className="font-semibold text-ink whitespace-nowrap shrink-0">图库相册</span>
+                    <span className="font-semibold text-ink whitespace-nowrap shrink-0">影集</span>
                     <span className="truncate text-ink-muted">{deckDesc}</span>
                 </Link>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1221,7 +1231,7 @@ function NextDeckFlipCard({
                         {isDragging ? <i className="ri-inbox-archive-line" /> : <VectorIcon name={siteConfig.atelierDeckIcon} fallback="ri-camera-lens-line" />}
                     </span>
                     <p className={`font-bold text-sm ${deckHasBg ? "text-white" : "text-ink"}`}>
-                        {isDragging ? "松开即刻上传至 R2" : "图库相册"}
+                        {isDragging ? "松开即刻上传至 R2" : "影集"}
                     </p>
                     <p className={`text-xs mt-0.5 line-clamp-2 ${deckHasBg ? "text-white/80" : "text-ink-muted"}`}>
                         {canManage ? "拖入图片极速上传至 R2" : deckDesc}
@@ -1254,7 +1264,7 @@ function NextDeckFlipCard({
                     </div>
                 </div>
             ) : (
-                <Link href={deckUrl} aria-label="漫游图库相册" className="absolute inset-0 z-10" />
+                <Link href={deckUrl} aria-label="漫游影集" className="absolute inset-0 z-10" />
             )}
             <AlertUI />
         </div>
@@ -1268,14 +1278,18 @@ export function FeedsPage() {
     const profile = useContext(ProfileContext);
     const { showAlert, AlertUI } = useAlert();
 
-    const [listState, _setListState] = useState<FeedType>((query.get("type") as FeedType) || "normal");
-    const [status, setStatus] = useState<"loading" | "idle">("loading");
+    const limit = 36;
+    const initialListState = (query.get("type") as FeedType) || "normal";
+    const [listState, _setListState] = useState<FeedType>(initialListState);
+    const [status, setStatus] = useState<"loading" | "idle">(() =>
+        feedsMemoryCache.has(getFeedsCacheKey(initialListState, limit)) ? "idle" : "loading"
+    );
     const [tags, setTags] = useState<{ id: number; name: string }[]>([]);
-    const [feeds, setFeeds] = useState<FeedsMap>({
-        draft: { size: 0, data: [], hasNext: false },
-        unlisted: { size: 0, data: [], hasNext: false },
-        normal: { size: 0, data: [], hasNext: false },
-    });
+    const [feeds, setFeeds] = useState<FeedsMap>(() => ({
+        draft: feedsMemoryCache.get(getFeedsCacheKey("draft", limit)) ?? { size: 0, data: [], hasNext: false },
+        unlisted: feedsMemoryCache.get(getFeedsCacheKey("unlisted", limit)) ?? { size: 0, data: [], hasNext: false },
+        normal: feedsMemoryCache.get(getFeedsCacheKey("normal", limit)) ?? { size: 0, data: [], hasNext: false },
+    }));
 
     // 1. 文章快捷更换封面与权限状态
     const [editingCoverFeed, setEditingCoverFeed] = useState<any | null>(null);
@@ -1378,7 +1392,6 @@ export function FeedsPage() {
         } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     }, [(siteConfig as any).homepageTagsConfig]);
 
-    const limit = 36;
     const shuffleSeed = 0;
 
     const currentFeeds = feeds[listState] ?? { size: 0, data: [], hasNext: false };
@@ -1424,9 +1437,29 @@ export function FeedsPage() {
         if (nextId === currentVariant) return;
         const updates = { "feed.card_variant": nextId };
         try {
+            try {
+                if (typeof localStorage !== "undefined") {
+                    localStorage.setItem("rin_feed_card_variant", nextId);
+                }
+            } catch (err) {
+                console.warn("[FeedsPage] Failed to persist feed.card_variant to localStorage:", err);
+            }
             const cached = sessionStorage.getItem("config");
             const parsed = cached ? JSON.parse(cached) : {};
             sessionStorage.setItem("config", JSON.stringify({ ...parsed, ...updates }));
+            if (!profile?.permission) {
+                try {
+                    const rawOverrides = sessionStorage.getItem("rin_visitor_overrides");
+                    const parsedOverrides = rawOverrides ? JSON.parse(rawOverrides) : {};
+                    const nextOverrides =
+                        parsedOverrides && typeof parsedOverrides === "object" && !Array.isArray(parsedOverrides)
+                            ? { ...parsedOverrides, ...updates }
+                            : updates;
+                    sessionStorage.setItem("rin_visitor_overrides", JSON.stringify(nextOverrides));
+                } catch (err) {
+                    console.warn("[FeedsPage] Failed to persist visitor override:", err);
+                }
+            }
             window.dispatchEvent(new Event("rin:config-updated"));
             if (profile?.permission) {
                 await client.config.update("client", updates);
@@ -1453,7 +1486,9 @@ export function FeedsPage() {
     };
 
     function fetchFeeds(type: FeedType, targetPage = 1, append = false) {
-        if (!append) {
+        const cacheKey = getFeedsCacheKey(type, limit);
+        const hasCached = feedsMemoryCache.has(cacheKey);
+        if (!append && !hasCached) {
             setStatus("loading");
         }
         client.feed
@@ -1464,14 +1499,18 @@ export function FeedsPage() {
             })
             .then(({ data }) => {
                 if (data) {
-                    setFeeds((prev) => ({
-                        ...prev,
-                        [type]: {
+                    setFeeds((prev) => {
+                        const nextTypeData: FeedsData = {
                             size: data.size,
                             data: append ? [...prev[type].data, ...data.data] : data.data,
                             hasNext: data.hasNext,
-                        },
-                    }));
+                        };
+                        feedsMemoryCache.set(cacheKey, nextTypeData);
+                        return {
+                            ...prev,
+                            [type]: nextTypeData,
+                        };
+                    });
                 }
             })
             .finally(() => {
@@ -1669,7 +1708,7 @@ export function FeedsPage() {
             setNoteUrl(siteConfig.atelierSearchUrl || "/search");
             setNoteShow(siteConfig.atelierSearchShow !== false);
         } else if (type === "deck") {
-            setNoteTitle("图库相册");
+            setNoteTitle("影集");
             setNoteDesc(siteConfig.atelierDeckDesc || "");
             setNoteIcon(siteConfig.atelierDeckIcon || "ri-camera-lens-line");
             setNoteStyle("card");
@@ -2265,20 +2304,74 @@ export function FeedsPage() {
 
                 {/* Main Atelier Canvas: Staggered, Organic Columns with Large Posters */}
                 {status === "loading" && currentFeedData.length === 0 ? (
-                    <div
-                        style={{ columnGap: `${gapSize}px` }}
-                        className={`${getColumnsClass(siteConfig.galleryColumns)} space-y-6`}
-                    >
-                        {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                            <div
-                                key={i}
-                                className="break-inside-avoid rounded-2xl border border-hairline bg-surface p-3 animate-pulse"
-                            >
-                                <div className="h-72 w-full rounded-xl bg-elevated mb-2" />
-                                <div className="h-4 w-1/3 rounded bg-elevated" />
+                    currentVariant === "compact" ? (
+                        <div
+                            data-content-zone="true"
+                            data-skeleton-variant="compact"
+                            className="w-full"
+                        >
+                            <div className="w-full max-w-4xl mx-auto divide-y divide-hairline">
+                                {[1, 2, 3, 4, 5, 6].map((i) => (
+                                    <div key={i} className="px-3 sm:px-4 py-5 animate-pulse">
+                                        <div className="h-6 w-2/3 max-w-md rounded bg-elevated" />
+                                        <div className="h-4 w-full max-w-xl rounded bg-elevated mt-2.5" />
+                                        <div className="mt-3.5 flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-1.5">
+                                                <div className="h-5 w-14 rounded-full bg-elevated" />
+                                                <div className="h-5 w-16 rounded-full bg-elevated" />
+                                            </div>
+                                            <div className="h-4 w-24 rounded bg-elevated" />
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
-                        ))}
-                    </div>
+                        </div>
+                    ) : currentVariant === "editorial" ? (
+                        <div
+                            data-content-zone="true"
+                            data-skeleton-variant="editorial"
+                            className="w-full"
+                        >
+                            <div className="w-full max-w-5xl mx-auto divide-y divide-hairline">
+                                {[1, 2, 3, 4, 5].map((i) => (
+                                    <div
+                                        key={i}
+                                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-8 px-3 sm:px-4 py-6 sm:py-7 animate-pulse"
+                                    >
+                                        <div className="flex-1 min-w-0 flex flex-col gap-2.5">
+                                            <div className="h-6 w-3/4 max-w-md rounded bg-elevated" />
+                                            <div className="h-4 w-full rounded bg-elevated" />
+                                            <div className="h-4 w-4/5 rounded bg-elevated" />
+                                            <div className="mt-2 flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-1.5">
+                                                    <div className="h-5 w-14 rounded-full bg-elevated" />
+                                                    <div className="h-5 w-16 rounded-full bg-elevated" />
+                                                </div>
+                                                <div className="h-4 w-24 rounded bg-elevated" />
+                                            </div>
+                                        </div>
+                                        <div className="w-full sm:w-52 md:w-64 shrink-0 aspect-[16/10] rounded-xl bg-elevated" />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        <div
+                            data-skeleton-variant="default"
+                            style={{ columnGap: `${gapSize}px` }}
+                            className={`${getColumnsClass(siteConfig.galleryColumns)} space-y-6`}
+                        >
+                            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                                <div
+                                    key={i}
+                                    className="break-inside-avoid rounded-2xl border border-hairline bg-surface p-3 animate-pulse"
+                                >
+                                    <div className="h-72 w-full rounded-xl bg-elevated mb-2" />
+                                    <div className="h-4 w-1/3 rounded bg-elevated" />
+                                </div>
+                            ))}
+                        </div>
+                    )
                 ) : currentFeedData.length === 0 ? (
                     <EmptyFeedsState listState={listState} canWrite={Boolean(profile?.permission)} />
                 ) : (

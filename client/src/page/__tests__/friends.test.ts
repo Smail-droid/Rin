@@ -57,6 +57,7 @@ if (typeof globalThis.sessionStorage === "undefined") {
 }
 
 const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
+const userEvent = (await import("@testing-library/user-event")).default;
 const { afterEach, describe, it, expect, spyOn } = await import("bun:test");
 const { Router } = await import("wouter");
 const {
@@ -497,5 +498,454 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
         expect(multiLineAndUnclosed.cleanDesc).not.toContain("<!--");
         expect(multiLineAndUnclosed.cleanDesc).not.toContain("-->");
         expect(multiLineAndUnclosed.cleanDesc).not.toContain("{");
+    });
+});
+
+describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions", () => {
+    const originalFetch = globalThis.fetch;
+
+    afterEach(() => {
+        globalThis.fetch = originalFetch;
+    });
+
+    it("fetchFriendPageContext blocks private SSRF URLs and extracts metadata + headings + body snippet safely", async () => {
+        const modPath = "../../../../server/src/services/friends";
+        const { fetchFriendPageContext } = await import(modPath);
+
+        let fetchCalled = false;
+        globalThis.fetch = (async () => {
+            fetchCalled = true;
+            return new Response("ok", { status: 200 });
+        }) as unknown as typeof fetch;
+
+        const privateCtx = await fetchFriendPageContext("http://127.0.0.1:8787/secret");
+        expect(fetchCalled).toBe(false);
+        expect(privateCtx.fetched).toBe(false);
+
+        globalThis.fetch = (async () =>
+            new Response(
+                `<!doctype html><html><head>
+                    <title>Nezha Monitoring &amp; Status</title>
+                    <meta name="description" content="Open-source lightweight server monitor and probe dashboard." />
+                    <link rel="icon" href="/assets/logo.svg" />
+                    <style>.hidden{display:none}</style>
+                </head><body>
+                    <script>window.__SECRET=1;</script>
+                    <h1>Nezha Probe</h1>
+                    <h2>Realtime Server Telemetry</h2>
+                    <p>Monitor CPU, memory, network speedtest across multi-node Linux servers in real time.</p>
+                </body></html>`,
+                { status: 200, headers: { "content-type": "text/html" } },
+            )) as unknown as typeof fetch;
+
+        const publicCtx = await fetchFriendPageContext("https://probe.example.com/status");
+        expect(publicCtx.fetched).toBe(true);
+        expect(publicCtx.title).toBe("Nezha Monitoring & Status");
+        expect(publicCtx.description).toBe("Open-source lightweight server monitor and probe dashboard.");
+        expect(publicCtx.iconUrl).toBe("https://probe.example.com/assets/logo.svg");
+        expect(publicCtx.headings).toEqual(["Nezha Probe", "Realtime Server Telemetry"]);
+        expect(publicCtx.bodySnippet).toContain("Monitor CPU, memory, network speedtest");
+        expect(publicCtx.bodySnippet).not.toContain("__SECRET");
+    });
+
+    it("POST /inspect enforces Simplified Chinese purpose summary (>10 chars up to 36) and clean Chinese fallback on English GitHub sites", async () => {
+        const modPath = "../../../../server/src/services/friends";
+        const fixturesPath = "../../../../server/tests/fixtures";
+        const { FriendService } = await import(modPath);
+        const { setupTestApp, cleanupTestDB } = await import(fixturesPath);
+
+        const ctx = await setupTestApp(FriendService);
+        try {
+            await ctx.serverConfig.set("ai_summary.enabled", "true");
+            await ctx.serverConfig.set("ai_summary.provider", "openai");
+            await ctx.serverConfig.set("ai_summary.model", "gpt-4o-mini");
+            await ctx.serverConfig.set("ai_summary.api_key", "sk-test");
+            await ctx.serverConfig.set("ai_summary.api_url", "https://api.openai.com/v1");
+
+            let aiSystemPrompt = "";
+            globalThis.fetch = (async (input: any, init?: RequestInit) => {
+                const urlStr = typeof input === "string" ? input : input.url;
+                if (urlStr.startsWith("https://github.com/")) {
+                    return new Response(
+                        `<html><head>
+                            <title>GitHub - octocat/hello-probe</title>
+                            <meta name="description" content="Contribute to octocat/hello-probe development by creating an account on GitHub." />
+                        </head><body><h1>hello-probe</h1><p>A lightweight multi-node server probe panel.</p></body></html>`,
+                        { status: 200 },
+                    );
+                }
+                if (urlStr.includes("/chat/completions")) {
+                    const reqBody = JSON.parse(String(init?.body || "{}"));
+                    aiSystemPrompt = reqBody.messages?.[0]?.content || "";
+                    return new Response(
+                        JSON.stringify({
+                            choices: [
+                                {
+                                    message: {
+                                        content: JSON.stringify({
+                                            desc: "开源服务器探针与多节点实时监控面板",
+                                            category: "探针测速",
+                                        }),
+                                    },
+                                },
+                            ],
+                        }),
+                        { status: 200, headers: { "content-type": "application/json" } },
+                    );
+                }
+                return new Response("not found", { status: 404 });
+            }) as unknown as typeof fetch;
+
+            const res = await ctx.app.request(
+                "/inspect",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ url: "https://github.com/octocat/hello-probe" }),
+                },
+                ctx.env,
+            );
+            expect(res.status).toBe(200);
+            const data = (await res.json()) as any;
+            expect(aiSystemPrompt).toContain("简体中文");
+            expect(aiSystemPrompt).toContain("实际作用");
+            // Must NOT be chopped at 10 chars like before
+            expect(data.desc).toBe("开源服务器探针与多节点实时监控面板");
+            expect(data.desc.length).toBeGreaterThan(10);
+            expect(data.category).toBe("探针测速");
+
+            // Now test fallback when AI fails on an English GitHub repo (no raw English promo clutter!)
+            globalThis.fetch = (async (input: any) => {
+                const urlStr = typeof input === "string" ? input : input.url;
+                if (urlStr.startsWith("https://github.com/")) {
+                    return new Response(
+                        `<html><head>
+                            <title>GitHub - acme/awesome-cli</title>
+                            <meta name="description" content="Contribute to acme/awesome-cli development by creating an account on GitHub." />
+                        </head><body><h1>awesome-cli</h1></body></html>`,
+                        { status: 200 },
+                    );
+                }
+                return new Response("AI upstream error", { status: 500 });
+            }) as unknown as typeof fetch;
+
+            const fallbackRes = await ctx.app.request(
+                "/inspect",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ url: "https://github.com/acme/awesome-cli" }),
+                },
+                ctx.env,
+            );
+            expect(fallbackRes.status).toBe(200);
+            const fallbackData = (await fallbackRes.json()) as any;
+            expect(/[\u4e00-\u9fa5]/.test(fallbackData.desc)).toBe(true);
+            expect(fallbackData.desc).not.toContain("Contribute to");
+        } finally {
+            cleanupTestDB(ctx.sqlite);
+        }
+    });
+
+    it("POST /ai-refine-desc re-fetches live page context, handles repeated refinements with previousDesc, and surfaces AI errors", async () => {
+        const modPath = "../../../../server/src/services/friends";
+        const fixturesPath = "../../../../server/tests/fixtures";
+        const { FriendService } = await import(modPath);
+        const { setupTestApp, cleanupTestDB } = await import(fixturesPath);
+
+        const ctx = await setupTestApp(FriendService);
+        try {
+            await ctx.serverConfig.set("ai_summary.enabled", "true");
+            await ctx.serverConfig.set("ai_summary.provider", "openai");
+            await ctx.serverConfig.set("ai_summary.model", "gpt-4o-mini");
+            await ctx.serverConfig.set("ai_summary.api_key", "sk-test");
+            await ctx.serverConfig.set("ai_summary.api_url", "https://api.openai.com/v1");
+
+            const aiPayloads: any[] = [];
+            let aiCallCount = 0;
+
+            globalThis.fetch = (async (input: any, init?: RequestInit) => {
+                const urlStr = typeof input === "string" ? input : input.url;
+                if (urlStr === "https://tool.example.org/") {
+                    return new Response(
+                        `<html><head><title>JSON Lab</title><meta name="description" content="Online JSON formatter and schema validator" /></head>
+                        <body><h1>JSON Lab</h1><p>Format, diff and convert JSON YAML TOML locally in browser.</p></body></html>`,
+                        { status: 200 },
+                    );
+                }
+                if (urlStr.includes("/chat/completions")) {
+                    aiCallCount++;
+                    const parsed = JSON.parse(String(init?.body || "{}"));
+                    aiPayloads.push(parsed);
+                    const reply =
+                        aiCallCount === 1
+                            ? `**简介：** "在线 JSON 格式化与多格式数据转换工具"`
+                            : aiCallCount === 2
+                              ? "在线 JSON 格式化与多格式数据转换工具"
+                              : "支持本地校验与格式转换的开发者在线工具箱";
+                    return new Response(
+                        JSON.stringify({ choices: [{ message: { content: reply } }] }),
+                        { status: 200, headers: { "content-type": "application/json" } },
+                    );
+                }
+                return new Response("Not Found", { status: 404 });
+            }) as unknown as typeof fetch;
+
+            const res1 = await ctx.app.request(
+                "/ai-refine-desc",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        url: "https://tool.example.org/",
+                        title: "JSON Lab",
+                        currentDesc: "Online JSON tool",
+                        attempt: 1,
+                        category: "极客工具",
+                    }),
+                },
+                ctx.env,
+            );
+            expect(res1.status).toBe(200);
+            const data1 = (await res1.json()) as any;
+            expect(data1.source).toBe("ai");
+            expect(data1.desc).toBe("在线 JSON 格式化与多格式数据转换工具");
+            expect(aiPayloads[0].messages[1].content).toContain("实时抓取正文摘要");
+
+            // Second refine attempt with previousDesc -> detects repeat and triggers corrective retry to produce fresh phrasing
+            const res2 = await ctx.app.request(
+                "/ai-refine-desc",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        url: "https://tool.example.org/",
+                        title: "JSON Lab",
+                        currentDesc: data1.desc,
+                        previousDesc: data1.desc,
+                        attempt: 2,
+                        category: "极客工具",
+                    }),
+                },
+                ctx.env,
+            );
+            expect(res2.status).toBe(200);
+            const data2 = (await res2.json()) as any;
+            expect(data2.source).toBe("ai");
+            expect(data2.desc).toBe("支持本地校验与格式转换的开发者在线工具箱");
+            expect(data2.desc).not.toBe(data1.desc);
+            expect(aiPayloads[1].messages[1].content).toContain("上一版旧简介");
+
+            // AI upstream error -> returns HTTP 502 with explicit error message (never silent static string)
+            globalThis.fetch = (async (input: any) => {
+                const urlStr = typeof input === "string" ? input : input.url;
+                if (urlStr === "https://tool.example.org/") {
+                    return new Response("<html><title>JSON Lab</title></html>", { status: 200 });
+                }
+                return new Response("Unauthorized", { status: 401 });
+            }) as unknown as typeof fetch;
+
+            const errRes = await ctx.app.request(
+                "/ai-refine-desc",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        url: "https://tool.example.org/",
+                        title: "JSON Lab",
+                        currentDesc: data2.desc,
+                        previousDesc: data2.desc,
+                        attempt: 3,
+                    }),
+                },
+                ctx.env,
+            );
+            expect(errRes.status).toBe(502);
+            const errBody = (await errRes.json()) as any;
+            expect(errBody.error).toBeDefined();
+        } finally {
+            cleanupTestDB(ctx.sqlite);
+        }
+    });
+
+    it("FriendsPage AddFriendModal & EditFriendModal support 自动嗅探 and repeated AI 重新提炼 with toast feedback", async () => {
+        const friendItem = {
+            id: 9,
+            uid: 1,
+            name: "GitHub Repo",
+            url: "https://github.com/octocat/repo",
+            avatar: "https://github.com/favicon.ico",
+            desc: "[极客工具] 初始描述",
+            accepted: 1,
+            health: "ok",
+            sort_order: 1,
+            createdAt: "2026-01-01T00:00:00Z",
+            updatedAt: "2026-01-01T00:00:00Z",
+        };
+        activeSpies.push(
+            spyOn(client.friend, "list").mockResolvedValue({
+                data: { friend_list: [friendItem] },
+                error: null,
+            } as any),
+        );
+
+        const refineBodies: any[] = [];
+        globalThis.fetch = (async (input: any, init?: RequestInit) => {
+            const urlStr = typeof input === "string" ? input : input.url;
+            if (urlStr === "/api/friend/inspect") {
+                return new Response(
+                    JSON.stringify({
+                        name: "GitHub Octocat",
+                        desc: "面向开发者的代码托管与协作平台",
+                        avatar: "https://github.com/favicon.ico",
+                        category: "极客工具",
+                    }),
+                    { status: 200, headers: { "content-type": "application/json" } },
+                );
+            }
+            if (urlStr === "/api/friend/ai-refine-desc") {
+                const payload = JSON.parse(String(init?.body || "{}"));
+                refineBodies.push(payload);
+                if (payload.attempt === 1) {
+                    return new Response(
+                        JSON.stringify({ success: true, desc: "开源代码托管与团队协作研发平台", source: "ai", attempt: 1 }),
+                        { status: 200, headers: { "content-type": "application/json" } },
+                    );
+                }
+                if (payload.attempt === 2) {
+                    return new Response(
+                        JSON.stringify({ success: true, desc: "提供版本控制与开源项目协作的研发平台", source: "ai", attempt: 2 }),
+                        { status: 200, headers: { "content-type": "application/json" } },
+                    );
+                }
+                return new Response(
+                    JSON.stringify({ error: "AI 服务调用失败" }),
+                    { status: 502, headers: { "content-type": "application/json" } },
+                );
+            }
+            return new Response("Not Found", { status: 404 });
+        }) as unknown as typeof fetch;
+
+        const receivedToasts: Array<{ message: string; tone: string }> = [];
+        const unsubscribe = subscribeToast((payload) => {
+            receivedToasts.push({ message: payload.message, tone: payload.tone });
+        });
+
+        try {
+            const config = new ConfigWrapper({}, defaultClientConfig);
+            const { getByRole, getByLabelText, container } = render(
+                React.createElement(Router, {
+                    ssrPath: "/friends",
+                    children: React.createElement(
+                        ProfileContext.Provider,
+                        { value: { id: 1, name: "admin", avatar: "", permission: true } },
+                        React.createElement(
+                            ClientConfigContext.Provider,
+                            { value: config },
+                            React.createElement(FriendsPage),
+                        ),
+                    ),
+                }),
+            );
+
+            await waitFor(() => {
+                expect(container.querySelector("[data-friend-view='card']")).not.toBeNull();
+            });
+
+            // 1. Open AddFriendModal, test 自动嗅探 + repeated AI 智能精炼 -> AI 重新提炼
+            await act(async () => {
+                fireEvent.click(getByRole("button", { name: /收录星标站点|friends\.add_site/ }));
+            });
+
+            const user = userEvent.setup({ document });
+            const urlInput = document.body.querySelector("input[placeholder='https://example.com']") as HTMLInputElement;
+            await user.clear(urlInput);
+            await user.type(urlInput, "https://github.com/octocat");
+            await act(async () => {
+                fireEvent.click(getByRole("button", { name: "自动嗅探" }));
+            });
+
+            await waitFor(() => {
+                const descTextarea = document.body.querySelector("textarea[placeholder='站点简介（支持完整展示）']") as HTMLTextAreaElement;
+                expect(descTextarea.value).toBe("面向开发者的代码托管与协作平台");
+            });
+
+            // First click: AI 智能精炼
+            await act(async () => {
+                fireEvent.click(getByRole("button", { name: /AI 智能精炼/ }));
+            });
+            await waitFor(() => {
+                const descTextarea = document.body.querySelector("textarea[placeholder='站点简介（支持完整展示）']") as HTMLTextAreaElement;
+                expect(descTextarea.value).toBe("开源代码托管与团队协作研发平台");
+            });
+
+            // Second click: button changes to AI 重新提炼 and sends attempt=2 & previousDesc
+            const reRefineBtn = getByRole("button", { name: /AI 重新提炼/ });
+            await act(async () => {
+                fireEvent.click(reRefineBtn);
+            });
+            await waitFor(() => {
+                const descTextarea = document.body.querySelector("textarea[placeholder='站点简介（支持完整展示）']") as HTMLTextAreaElement;
+                expect(descTextarea.value).toBe("提供版本控制与开源项目协作的研发平台");
+            });
+
+            expect(refineBodies[0].attempt).toBe(1);
+            expect(refineBodies[1].attempt).toBe(2);
+            expect(refineBodies[1].previousDesc).toBe("开源代码托管与团队协作研发平台");
+
+            // Third click triggers 502 error -> emits error toast
+            await act(async () => {
+                fireEvent.click(getByRole("button", { name: /AI 重新提炼/ }));
+            });
+            await waitFor(() => {
+                expect(receivedToasts.some((item) => item.tone === "error" && item.message.includes("AI 服务调用失败"))).toBe(true);
+            });
+
+            // Close Add modal and verify EditFriendModal also supports repeated AI 重新提炼
+            await act(async () => {
+                fireEvent.click(getByRole("button", { name: "关闭弹窗" }));
+            });
+
+            refineBodies.length = 0;
+            // Reset fetch for EditFriendModal
+            globalThis.fetch = (async (input: any, init?: RequestInit) => {
+                const urlStr = typeof input === "string" ? input : input.url;
+                if (urlStr === "/api/friend/ai-refine-desc") {
+                    const payload = JSON.parse(String(init?.body || "{}"));
+                    refineBodies.push(payload);
+                    return new Response(
+                        JSON.stringify({
+                            success: true,
+                            desc: payload.attempt === 1 ? "GitHub 开源仓库精炼简介一" : "GitHub 开源仓库精炼简介二",
+                            source: "ai",
+                            attempt: payload.attempt,
+                        }),
+                        { status: 200, headers: { "content-type": "application/json" } },
+                    );
+                }
+                return new Response("Not Found", { status: 404 });
+            }) as unknown as typeof fetch;
+
+            await act(async () => {
+                fireEvent.click(getByLabelText("编辑友链 GitHub Repo"));
+            });
+            await act(async () => {
+                fireEvent.click(getByRole("button", { name: /AI 智能精炼/ }));
+            });
+            await waitFor(() => {
+                const editTextarea = document.body.querySelector("textarea[placeholder='站点简介（支持完整展示）']") as HTMLTextAreaElement;
+                expect(editTextarea.value).toBe("GitHub 开源仓库精炼简介一");
+            });
+            await act(async () => {
+                fireEvent.click(getByRole("button", { name: /AI 重新提炼/ }));
+            });
+            await waitFor(() => {
+                const editTextarea = document.body.querySelector("textarea[placeholder='站点简介（支持完整展示）']") as HTMLTextAreaElement;
+                expect(editTextarea.value).toBe("GitHub 开源仓库精炼简介二");
+            });
+            expect(refineBodies.map((b) => b.attempt)).toEqual([1, 2]);
+        } finally {
+            unsubscribe();
+        }
     });
 });

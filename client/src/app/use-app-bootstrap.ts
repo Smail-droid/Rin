@@ -175,19 +175,79 @@ function applyDomConfigIncremental(nextConfig: Record<string, unknown>, prev: Ap
   }
 }
 
+function getSafeStorage(kind: "sessionStorage" | "localStorage"): Storage | undefined {
+  try {
+    if (typeof globalThis === "undefined") return undefined;
+    return (globalThis as Record<string, unknown>)[kind] as Storage | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function readStorageJsonRecord(storage: Storage | undefined, key: string): Record<string, unknown> {
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function applyFeedCardVariantFallback(record: Record<string, unknown>): Record<string, unknown> {
+  const currentVariant = record["feed.card_variant"];
+  if (typeof currentVariant === "string" && currentVariant.trim().length > 0) {
+    return record;
+  }
+  const local = getSafeStorage("localStorage");
+  if (!local) return record;
+  try {
+    const savedVariant = local.getItem("rin_feed_card_variant");
+    if (savedVariant && savedVariant.trim().length > 0) {
+      return { ...record, "feed.card_variant": savedVariant.trim() };
+    }
+  } catch {
+    // Ignore storage access errors in restricted environments
+  }
+  return record;
+}
+
+function readInitialClientConfigRecord(): Record<string, unknown> {
+  let merged: Record<string, unknown> = {};
+  const bootstrapped = readBootstrappedClientConfig();
+  if (bootstrapped && typeof bootstrapped === "object" && !Array.isArray(bootstrapped)) {
+    merged = { ...merged, ...bootstrapped };
+  }
+  const session = getSafeStorage("sessionStorage");
+  const sessionConfig = readStorageJsonRecord(session, "config");
+  const visitorOverrides = readStorageJsonRecord(session, "rin_visitor_overrides");
+  merged = { ...merged, ...sessionConfig, ...visitorOverrides };
+  return applyFeedCardVariantFallback(merged);
+}
+
+function readInitialClientConfigWrapper(): ConfigWrapper {
+  return new ConfigWrapper(readInitialClientConfigRecord(), defaultClientConfig);
+}
+
 export function useAppBootstrap() {
   const initializedRef = useRef(false);
   const appliedDomRef = useRef<AppliedDomSnapshot>({});
   const [profile, setProfile] = useState<Profile | undefined | null>(() => {
     try {
-      const cached = sessionStorage.getItem("cached_profile") || localStorage.getItem("cached_profile");
+      const session = getSafeStorage("sessionStorage");
+      const local = getSafeStorage("localStorage");
+      const cached = session?.getItem("cached_profile") || local?.getItem("cached_profile");
       if (cached) {
         return JSON.parse(cached);
       }
     } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return undefined;
   });
-  const [config, setConfig] = useState<ConfigWrapper>(new ConfigWrapper({}, new Map()));
+  const [config, setConfig] = useState<ConfigWrapper>(() => readInitialClientConfigWrapper());
 
   useEffect(() => {
     applyViewportScaling();
@@ -199,7 +259,7 @@ export function useAppBootstrap() {
     const updateClientConfig = (nextConfig: Record<string, unknown>, writeSession = true) => {
       if (writeSession) {
         try {
-          sessionStorage.setItem("config", JSON.stringify(nextConfig));
+          getSafeStorage("sessionStorage")?.setItem("config", JSON.stringify(nextConfig));
         } catch (err) {
           console.warn("[bootstrap] Failed to cache client config:", err);
         }
@@ -217,15 +277,15 @@ export function useAppBootstrap() {
           name: data.username,
         };
         try {
-          sessionStorage.setItem("cached_profile", JSON.stringify(nextProfile));
+          getSafeStorage("sessionStorage")?.setItem("cached_profile", JSON.stringify(nextProfile));
         } catch (err) {
           console.warn("[bootstrap] Failed to cache profile:", err);
         }
         setProfile(nextProfile);
       } else if (error) {
         try {
-          sessionStorage.removeItem("cached_profile");
-          localStorage.removeItem("cached_profile");
+          getSafeStorage("sessionStorage")?.removeItem("cached_profile");
+          getSafeStorage("localStorage")?.removeItem("cached_profile");
         } catch (err) {
           console.warn("[bootstrap] Failed to clear stale profile cache:", err);
         }
@@ -233,16 +293,10 @@ export function useAppBootstrap() {
       }
     });
 
-    const cachedConfig = sessionStorage.getItem("config");
     const bootstrappedConfig = readBootstrappedClientConfig();
-
-    if (bootstrappedConfig) {
-      updateClientConfig(bootstrappedConfig, true);
-    } else if (cachedConfig) {
-      try {
-        const configObject = JSON.parse(cachedConfig) as Record<string, unknown>;
-        updateClientConfig(configObject, false);
-      } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
+    const initialConfig = readInitialClientConfigRecord();
+    if (Object.keys(initialConfig).length > 0) {
+      updateClientConfig(initialConfig, Boolean(bootstrappedConfig));
     }
 
     // 异步向边缘服务端同步最新的 D1 真实配置（以服务端权威配置为主，仅叠加显式会话级访客覆盖）
@@ -250,23 +304,21 @@ export function useAppBootstrap() {
       .get("client")
       .then(({ data }) => {
         if (data && typeof data === "object") {
-          let merged = data as Record<string, unknown>;
-          try {
-            const visitorOverrides = sessionStorage.getItem("rin_visitor_overrides");
-            if (visitorOverrides) {
-              const parsed = JSON.parse(visitorOverrides);
-              if (parsed && typeof parsed === "object") {
-                merged = { ...merged, ...parsed };
-              }
-            }
-          } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
+          const visitorOverrides = readStorageJsonRecord(
+            getSafeStorage("sessionStorage"),
+            "rin_visitor_overrides",
+          );
+          const merged = applyFeedCardVariantFallback({
+            ...(data as Record<string, unknown>),
+            ...visitorOverrides,
+          });
           updateClientConfig(merged, true);
         }
       })
       .catch(() => {});
 
     const handleConfigEvent = () => {
-      const cached = sessionStorage.getItem("config");
+      const cached = getSafeStorage("sessionStorage")?.getItem("config");
       if (cached) {
         try {
           const configObject = JSON.parse(cached) as Record<string, unknown>;

@@ -1,5 +1,6 @@
 import { Suspense, lazy } from "react";
 import { HairlineIcon } from "../../hairline-icons";
+import { SegmentedTabs, type SegmentedTabItem } from "../../segmented-tabs";
 import {
   EmbeddedPanelFallback,
   ToggleSwitch,
@@ -242,46 +243,26 @@ export interface AdminOpsSectionProps {
   onChangeOpsSubTab: (tab: OpsSubTab) => void;
 }
 
+const OPS_SUB_TABS: ReadonlyArray<SegmentedTabItem<OpsSubTab>> = [
+  { id: "health", label: "健康与 SEO", icon: "ri-heart-pulse-line" },
+  { id: "queue", label: "任务队列", icon: "ri-stack-line" },
+];
+
 export function AdminOpsSection({ opsSubTab, onChangeOpsSubTab }: AdminOpsSectionProps) {
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/50 px-3.5 py-2.5">
-        <div
-          role="tablist"
-          aria-label="系统运维模块"
-          className="inline-flex rounded-xl border border-hairline bg-surface p-0.5"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={opsSubTab === "health"}
-            onClick={() => onChangeOpsSubTab("health")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-              opsSubTab === "health"
-                ? "bg-theme text-white shadow-sm"
-                : "text-ink-muted hover:text-ink"
-            }`}
-          >
-            <i className="ri-heart-pulse-line text-xs" />
-            <span>健康与 SEO</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={opsSubTab === "queue"}
-            onClick={() => onChangeOpsSubTab("queue")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-              opsSubTab === "queue"
-                ? "bg-theme text-white shadow-sm"
-                : "text-ink-muted hover:text-ink"
-            }`}
-          >
-            <i className="ri-stack-line text-xs" />
-            <span>任务队列</span>
-          </button>
-        </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-hairline bg-canvas/50 px-3.5 py-2.5">
+        <SegmentedTabs<OpsSubTab>
+          items={OPS_SUB_TABS}
+          value={opsSubTab}
+          onChange={onChangeOpsSubTab}
+          ariaLabel="系统运维模块"
+          tone="theme"
+          size="md"
+          className="self-start sm:self-auto"
+        />
 
-        <span className="whitespace-nowrap text-xs text-ink-muted">
+        <span className="text-xs text-ink-muted leading-relaxed sm:whitespace-nowrap">
           边缘运行诊断 · 离线回填 · 分布式队列
         </span>
       </div>
@@ -289,11 +270,11 @@ export function AdminOpsSection({ opsSubTab, onChangeOpsSubTab }: AdminOpsSectio
       <div className="rin-workbench-embedded">
         {opsSubTab === "health" ? (
           <Suspense fallback={<EmbeddedPanelFallback label="正在加载健康与 SEO 诊断..." />}>
-            <LazyAdminOpsHubPage />
+            <LazyAdminOpsHubPage embeddedInWorkbench />
           </Suspense>
         ) : (
           <Suspense fallback={<EmbeddedPanelFallback label="正在加载异步任务队列..." />}>
-            <LazyQueueStatusPage />
+            <LazyQueueStatusPage embeddedInWorkbench />
           </Suspense>
         )}
       </div>

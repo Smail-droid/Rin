@@ -1,5 +1,5 @@
 import type { MusicTrack } from "../../components/music-player/types";
-import type { GdSearchResultItem } from "../../services/music-api";
+import type { GdSearchResultItem, R2MusicFileItem } from "../../services/music-api";
 
 // 支持的音频格式集合
 export const AUDIO_EXTS = new Set([
@@ -47,9 +47,47 @@ export function formatCleanSourceName(track: MusicTrack): string {
   if (raw.includes("bilibili") || raw.includes("bili")) return "哔哩哔哩";
   if (raw.includes("qq") || raw.includes("tencent")) return "QQ音乐";
   if (raw.includes("joox")) return "JOOX";
-  if (raw.includes("openlist") || raw.includes("5t")) return "5T网盘";
+  if (raw.includes("openlist") || raw.includes("5t")) return "OpenList";
   if (raw.includes("gallery") || raw.includes("preset")) return "精选";
   return "网络源";
+}
+
+/**
+ * 将 R2 音频资产项转换为标准播放队列曲目对象
+ */
+export function buildTrackFromR2File(file: R2MusicFileItem): MusicTrack {
+  const rawTitle = cleanDisplayTitle(file.displayName);
+  const rawArtist = cleanDisplayTitle(file.artist || "");
+  const parts = rawTitle.split("-").map((s: string) => cleanDisplayTitle(s));
+  const artist = rawArtist && rawArtist !== "本地上传" ? rawArtist : (parts.length > 1 ? parts[0] : "音廊");
+  const songName = parts.length > 1 ? parts.slice(1).join("-").trim() : rawTitle;
+  return {
+    id: `r2_${file.key}`,
+    name: songName,
+    artist,
+    album: "音廊精选",
+    url: file.url,
+    pic: file.pic,
+    source: "r2",
+    sourceName: "音廊",
+    group: "音廊曲库",
+  };
+}
+
+/**
+ * 在播放队列中查找与 R2 文件匹配的已收录曲目（兼容转码 URL 与 r2_ key ID）
+ */
+export function findTrackForR2File(
+  file: R2MusicFileItem,
+  playlist: MusicTrack[],
+): MusicTrack | undefined {
+  const encodedKey = encodeURIComponent(file.key);
+  return playlist.find(
+    (t) =>
+      (Boolean(file.url) && t.url === file.url) ||
+      String(t.id) === `r2_${file.key}` ||
+      (Boolean(t.url) && (t.url.includes(file.key) || t.url.includes(encodedKey))),
+  );
 }
 
 // 搜索结果按关键字相关度排序（精准命中歌名/歌手置顶排布）

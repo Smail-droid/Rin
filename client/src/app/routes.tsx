@@ -169,7 +169,7 @@ export function AppRoutes() {
         <FriendsPage />
       </AppRoute>
 
-      <AppRoute path="/hashtags">
+      <AppRoute path="/hashtags" hideFooter>
         <HashtagsPage />
       </AppRoute>
 
