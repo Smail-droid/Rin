@@ -11,6 +11,7 @@ import { R2MediaPickerModal } from "../components/r2-media-picker-modal";
 import { getAuthToken } from "../utils/auth";
 import { emitToast } from "../utils/toast";
 import { fetchR2StorageStats, type R2StorageStats } from "../services/music-api";
+import { formatFileSize, formatLocaleDate, parseUtcDate } from "../utils/format";
 
 type PermissionMode = "public" | "password" | "token";
 
@@ -48,13 +49,6 @@ const PERMISSION_MODES: ReadonlyArray<{
   { id: "password", label: "独立密码锁", icon: "ri-lock-line", desc: "专属密码解锁" },
   { id: "token", label: "口令通行证", icon: "ri-key-2-line", desc: "特约口令查阅" },
 ];
-
-function formatFileSize(bytes: number): string {
-  if (bytes <= 0) return "0 B";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function getErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message) return error.message;
@@ -233,8 +227,8 @@ export function AdminDashboardPage() {
       if ((b.top ?? 0) !== (a.top ?? 0)) return (b.top ?? 0) - (a.top ?? 0);
 
       if (sortField === "createdAt") {
-        const valA = new Date(a.createdAt || 0).getTime();
-        const valB = new Date(b.createdAt || 0).getTime();
+        const valA = parseUtcDate(a.createdAt)?.getTime() ?? 0;
+        const valB = parseUtcDate(b.createdAt)?.getTime() ?? 0;
         return sortDirection === "asc" ? valA - valB : valB - valA;
       }
 
@@ -1140,7 +1134,7 @@ export function AdminDashboardPage() {
 
                       {/* 更新时间 */}
                       <td className="py-2.5 px-3 text-ink-muted font-mono text-xs whitespace-nowrap">
-                        {new Date(feed.updatedAt || feed.createdAt).toLocaleDateString()}
+                        {formatLocaleDate(feed.updatedAt || feed.createdAt)}
                       </td>
 
                       {/* 操作列 (对齐图 3：置顶、编辑弹窗、权限、删除) */}

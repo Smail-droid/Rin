@@ -58,7 +58,7 @@ export const SITE_FOOTER_GROUPS: FormGroupSchema[] = [
   {
     id: "site-footer-features",
     title: "页脚署名与核心开关",
-    description: "自定义页脚版权署名，并快速切换 RSS、访客登录、AI 导读与边缘缓存",
+    description: "自定义页脚版权署名，并按服务缓存与互动友邻分类管理全站功能开关",
     badge: "Footer & Features",
     defaultOpen: true,
     layout: "2-col",
@@ -340,9 +340,9 @@ export function SiteSettingsSection({
       />
 
       {/* Compact Identity Preview Banner */}
-      <section className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-4 py-3">
+      <section className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-hairline bg-surface">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-hairline bg-surface shadow-sm">
             {siteAvatar.trim() ? (
               <img
                 src={siteAvatar.trim()}
@@ -381,7 +381,7 @@ export function SiteSettingsSection({
         idPrefix="wb-site-basic"
       />
 
-      {/* High-Frequency Group 2: Footer Attribution + 4 Core Switches in 2-col Grid (SchemaForm) */}
+      {/* High-Frequency Group 2: Footer Attribution + 2 Semantic Sub-Groups (9 Core Switches) */}
       <SchemaForm
         groups={SITE_FOOTER_GROUPS}
         values={formValues}
@@ -390,148 +390,182 @@ export function SiteSettingsSection({
         idPrefix="wb-site-footer"
         renderGroupExtra={(groupId) =>
           groupId === "site-footer-features" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-ink">开启原生 RSS 订阅源</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    对外提供 /feed 与 /rss.xml 订阅入口
-                  </p>
+            <div className="space-y-4 border-t border-hairline/70 pt-3.5">
+              {/* Sub-Group 1: Core Services & Edge Cache (2x2 Balanced Grid) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-semibold tracking-wide text-ink-muted">
+                    核心服务与缓存
+                  </h4>
+                  <span className="text-xs text-ink-muted/80">订阅、鉴权、AI 与边缘加速</span>
                 </div>
-                <ToggleSwitch
-                  checked={rssEnabled}
-                  onChange={onToggleRss}
-                  label="开启原生 RSS 订阅源"
-                />
-              </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-ink">开放访客登录</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    控制前台登录入口是否对普通访客开放
-                  </p>
-                </div>
-                <ToggleSwitch
-                  checked={loginEnabled}
-                  onChange={onToggleLogin}
-                  label="开放访客登录"
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-ink">发布时自动生成 AI 导读</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    文章发布或队列回填时自动提炼导读摘要
-                  </p>
-                </div>
-                <ToggleSwitch
-                  checked={aiSummaryEnabled}
-                  onChange={onToggleAiSummary}
-                  label="发布时自动生成 AI 导读"
-                />
-              </div>
-
-              <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-semibold text-ink">开启边缘页面渲染缓存</p>
-                    <p className="mt-0.5 text-xs text-ink-muted">
-                      加速文章与首页边缘响应，随时手动刷新
-                    </p>
-                  </div>
-                  <ToggleSwitch
-                    checked={cacheEnabled}
-                    onChange={onToggleCache}
-                    label="开启边缘页面渲染缓存"
-                  />
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={onClearEdgeCache}
-                    disabled={clearingCache}
-                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:border-rose-500/40 hover:text-rose-600 dark:hover:text-rose-400 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
-                  >
-                    <i
-                      className={
-                        clearingCache ? "ri-loader-4-line animate-spin" : "ri-delete-bin-line"
-                      }
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-ink">开启原生 RSS 订阅源</p>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        对外提供 /feed 与 /rss.xml 订阅入口
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={rssEnabled}
+                      onChange={onToggleRss}
+                      label="开启原生 RSS 订阅源"
                     />
-                    <span>{clearingCache ? "清理中..." : "清空缓存"}</span>
-                  </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-ink">开放访客登录</p>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        控制前台登录入口是否对普通访客开放
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={loginEnabled}
+                      onChange={onToggleLogin}
+                      label="开放访客登录"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-ink">发布时自动生成 AI 导读</p>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        文章发布或队列回填时自动提炼导读摘要
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={aiSummaryEnabled}
+                      onChange={onToggleAiSummary}
+                      label="发布时自动生成 AI 导读"
+                    />
+                  </div>
+
+                  <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-ink">开启边缘页面渲染缓存</p>
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                          加速文章与首页边缘响应，随时手动刷新
+                        </p>
+                      </div>
+                      <ToggleSwitch
+                        checked={cacheEnabled}
+                        onChange={onToggleCache}
+                        label="开启边缘页面渲染缓存"
+                      />
+                    </div>
+                    <div className="flex justify-end border-t border-hairline/50 pt-2">
+                      <button
+                        type="button"
+                        onClick={onClearEdgeCache}
+                        disabled={clearingCache}
+                        className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted hover:border-rose-500/40 hover:text-rose-600 dark:hover:text-rose-400 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
+                      >
+                        <i
+                          className={
+                            clearingCache ? "ri-loader-4-line animate-spin" : "ri-delete-bin-line"
+                          }
+                        />
+                        <span>{clearingCache ? "清理中..." : "清空缓存"}</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-ink">开启文章评论</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    允许访客在文章手记与画廊页面发表互动留言
-                  </p>
+              {/* Sub-Group 2: Engagement & Friends (Balanced 2-col Grid + Intentional Schedule Bar) */}
+              <div className="space-y-2.5 border-t border-hairline/60 pt-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-semibold tracking-wide text-ink-muted">
+                    互动评论与友邻
+                  </h4>
+                  <span className="text-xs text-ink-muted/80">留言统计与星邻申请自动化</span>
                 </div>
-                <ToggleSwitch
-                  checked={commentEnabled}
-                  onChange={onToggleComment}
-                  label="开启文章评论"
-                />
-              </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-ink">文章阅读统计</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    记录并展示每篇文章的独立访客与累计阅读次数
-                  </p>
-                </div>
-                <ToggleSwitch
-                  checked={counterEnabled}
-                  onChange={onToggleCounter}
-                  label="文章阅读统计"
-                />
-              </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-ink">开启文章评论</p>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        允许访客在文章手记与画廊页面发表互动留言
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={commentEnabled}
+                      onChange={onToggleComment}
+                      label="开启文章评论"
+                    />
+                  </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-ink">开放友链申请</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    允许友邻在星邻页面自助提交友链收录申请
-                  </p>
-                </div>
-                <ToggleSwitch
-                  checked={friendApplyEnabled}
-                  onChange={onToggleFriendApply}
-                  label="开放友链申请"
-                />
-              </div>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-ink">文章阅读统计</p>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        记录并展示每篇文章的独立访客与累计阅读次数
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={counterEnabled}
+                      onChange={onToggleCounter}
+                      label="文章阅读统计"
+                    />
+                  </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-ink">友链申请自动通过</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    开启后访客提交友链申请将自动审核上线
-                  </p>
-                </div>
-                <ToggleSwitch
-                  checked={friendAutoAccept}
-                  onChange={onToggleFriendAutoAccept}
-                  label="友链申请自动通过"
-                />
-              </div>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-ink">开放友链申请</p>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        允许友邻在星邻页面自助提交友链收录申请
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={friendApplyEnabled}
+                      onChange={onToggleFriendApply}
+                      label="开放友链申请"
+                    />
+                  </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3 sm:col-span-2">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-ink">友链定期巡检</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    由边缘定时任务自动检测友邻站点可达性与头像状态
-                  </p>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/40 px-3.5 py-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-ink">友链申请自动通过</p>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        开启后访客提交友链申请将自动审核上线
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={friendAutoAccept}
+                      onChange={onToggleFriendAutoAccept}
+                      label="友链申请自动通过"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas/55 px-3.5 py-3 sm:col-span-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-theme">
+                        <HairlineIcon name="timeline" size={16} strokeWidth={1.5} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-[13px] font-semibold text-ink">友链定期巡检</p>
+                          <span className="rounded-full bg-theme/10 px-2 py-0.5 font-mono text-xs font-medium text-theme">
+                            CRON
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                          由边缘定时任务自动检测友邻站点可达性与头像状态
+                        </p>
+                      </div>
+                    </div>
+                    <ToggleSwitch
+                      checked={friendCrontab}
+                      onChange={onToggleFriendCrontab}
+                      label="友链定期巡检"
+                    />
+                  </div>
                 </div>
-                <ToggleSwitch
-                  checked={friendCrontab}
-                  onChange={onToggleFriendCrontab}
-                  label="友链定期巡检"
-                />
               </div>
             </div>
           ) : null
@@ -621,17 +655,18 @@ export function SiteSettingsSection({
         </summary>
 
         <div className="space-y-3.5 border-t border-hairline/70 px-4 py-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {PAGE_HEADER_MODE_OPTIONS.map((modeOpt) => {
               const selected = pageHeaderMode === modeOpt.id;
               return (
                 <button
                   key={modeOpt.id}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => onChangePageHeaderMode(modeOpt.id)}
-                  className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition-colors ${
+                  className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
                     selected
-                      ? "border-theme bg-theme/[0.10] text-theme"
+                      ? "border-theme bg-theme/[0.10] text-theme ring-1 ring-theme/20 shadow-sm"
                       : "border-hairline bg-canvas/40 text-ink-muted hover:text-ink"
                   }`}
                 >

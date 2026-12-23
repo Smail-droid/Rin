@@ -7,3 +7,4 @@ export * from "./playlist-datagrid";
 export * from "./gallery-view";
 export * from "./explore-view";
 export * from "./album-wall-view";
+export * from "./music-showcase-view";

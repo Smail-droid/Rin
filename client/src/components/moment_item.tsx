@@ -7,6 +7,7 @@ import { useSiteConfig } from "../hooks/useSiteConfig";
 import { client } from "../app/runtime";
 import { ProfileContext } from "../state/profile";
 import { parseImageUrlMetadata } from "../utils/image-upload";
+import { formatCompactDateTime, parseUtcDate } from "../utils/format";
 import {
   UnifiedCommentComposer,
   UnifiedCommentItem,
@@ -40,38 +41,6 @@ export interface Moment {
     username: string;
     avatar: string;
   };
-}
-
-function parseMomentDate(val: Date | string | number): Date {
-  if (val instanceof Date) return val;
-  if (typeof val === "number") {
-    return new Date(val < 10000000000 ? val * 1000 : val);
-  }
-  if (typeof val === "string") {
-    const trimmed = val.trim();
-    if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}/.test(trimmed)) {
-      const parsed = new Date(trimmed.replace(" ", "T") + "Z");
-      if (!isNaN(parsed.getTime())) return parsed;
-    } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(trimmed)) {
-      const parsed = new Date(trimmed + "Z");
-      if (!isNaN(parsed.getTime())) return parsed;
-    }
-  }
-  const d = new Date(val);
-  return isNaN(d.getTime()) ? new Date() : d;
-}
-
-function formatShortDateTime(val: Date | string | number): string {
-  const d = parseMomentDate(val);
-  const now = new Date();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const hours = String(d.getHours()).padStart(2, "0");
-  const minutes = String(d.getMinutes()).padStart(2, "0");
-  if (d.getFullYear() !== now.getFullYear()) {
-    return `${d.getFullYear()}-${month}-${day}`;
-  }
-  return `${month}-${day} ${hours}:${minutes}`;
 }
 
 function extractImageUrls(markdown: string): string[] {
@@ -182,8 +151,12 @@ export function MomentItem({
     ? commentsList.length
     : Math.max(commentsList.length, moment.commentsCount ?? 0);
 
-  const shortDate = formatShortDateTime(moment.createdAt);
-  const fullDateTooltip = parseMomentDate(moment.createdAt).toLocaleString();
+  const parsedCreatedAt = useMemo(
+    () => parseUtcDate(moment.createdAt) ?? new Date(),
+    [moment.createdAt],
+  );
+  const shortDate = formatCompactDateTime(parsedCreatedAt);
+  const fullDateTooltip = parsedCreatedAt.toLocaleString();
 
   const handleCardClick = (e: React.MouseEvent<HTMLElement>) => {
     if (isInteractiveTarget(e.target)) return;
@@ -248,10 +221,10 @@ export function MomentItem({
   return (
     <article
       onClick={handleCardClick}
-      className={`group rounded-xl border bg-surface transition-colors duration-200 cursor-pointer ${
+      className={`group rounded-2xl border transition-all duration-200 cursor-pointer ${
         expanded
-          ? "border-theme/35 bg-surface px-4 py-4 sm:px-5 sm:py-5"
-          : "border-hairline hover:border-theme/35 hover:bg-elevated/80 px-4 py-3.5 sm:px-5 sm:py-4"
+          ? "border-theme/35 bg-surface px-4 py-4 sm:px-6 sm:py-5 shadow-sm ring-1 ring-theme/10"
+          : "border-hairline/85 bg-surface/90 hover:border-theme/35 hover:bg-surface hover:shadow-sm px-4 py-3.5 sm:px-5 sm:py-4"
       }`}
     >
       {/* 1. 顶部元信息行：作者、时间、图片/留言数与展开箭头 */}
@@ -260,30 +233,30 @@ export function MomentItem({
           <ImageWithFallback
             src={authorAvatar}
             alt={moment.user.username}
-            className="h-6 w-6 rounded-full object-cover border border-hairline shrink-0"
+            className="h-6 w-6 rounded-full object-cover border border-hairline/80 shrink-0"
           />
           <span className="text-xs font-semibold text-ink whitespace-nowrap truncate max-w-[140px] sm:max-w-none">
             {moment.user.username}
           </span>
-          <span className="text-hairline select-none shrink-0">·</span>
+          <span className="text-ink-muted/40 select-none shrink-0">·</span>
           <time
             className="font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums"
             title={fullDateTooltip}
           >
-            {timeago(moment.createdAt)}
+            {timeago(parsedCreatedAt)}
           </time>
           <span
-            className="hidden sm:inline font-mono text-xs text-ink-muted/75 whitespace-nowrap shrink-0 tabular-nums"
+            className="hidden sm:inline font-mono text-xs text-ink-muted/70 whitespace-nowrap shrink-0 tabular-nums"
             title={fullDateTooltip}
           >
             {shortDate}
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 text-ink-muted">
+        <div className="flex items-center gap-3 shrink-0 text-ink-muted">
           {imageUrls.length > 0 ? (
             <span
-              className="inline-flex items-center gap-1 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums"
               title={`包含 ${imageUrls.length} 张图片`}
             >
               <i className="ri-image-line text-xs" />
@@ -292,7 +265,7 @@ export function MomentItem({
           ) : null}
 
           <span
-            className="inline-flex items-center gap-1 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums"
             title={`${commentCount} 条留言`}
           >
             <i className="ri-chat-3-line text-xs" />
@@ -307,7 +280,7 @@ export function MomentItem({
               e.stopPropagation();
               setExpanded((prev) => !prev);
             }}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted hover:text-theme hover:bg-canvas transition-colors cursor-pointer"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:text-theme hover:bg-canvas/80 transition-colors cursor-pointer"
           >
             <i
               className={`ri-arrow-down-s-line text-base transition-transform duration-200 ${
@@ -320,7 +293,7 @@ export function MomentItem({
 
       {/* 2. 折叠态：精炼双行纯文本摘要 + 最多 3 张行内缩略图 */}
       {!expanded ? (
-        <div className="mt-2.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3">
+        <div className="mt-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <p className="text-sm text-ink/90 leading-relaxed line-clamp-2 flex-1 min-w-0 break-words">
             {plainExcerpt || (imageUrls.length > 0 ? `分享了 ${imageUrls.length} 张图片` : "空动态")}
           </p>
@@ -332,11 +305,11 @@ export function MomentItem({
                   key={`${url}-${idx}`}
                   src={url}
                   alt=""
-                  className="h-10 w-10 rounded-md object-cover border border-hairline shrink-0"
+                  className="h-11 w-11 rounded-lg object-cover border border-hairline/80 bg-canvas shrink-0"
                 />
               ))}
               {imageUrls.length > 3 ? (
-                <span className="inline-flex h-10 w-8 items-center justify-center rounded-md border border-hairline bg-canvas font-mono text-xs text-ink-muted whitespace-nowrap shrink-0">
+                <span className="inline-flex h-11 w-9 items-center justify-center rounded-lg border border-hairline/80 bg-canvas font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums">
                   +{imageUrls.length - 3}
                 </span>
               ) : null}
@@ -345,12 +318,12 @@ export function MomentItem({
         </div>
       ) : (
         /* 3. 展开态：完整 Markdown 正文、管理操作与可折叠留言区 */
-        <div className="mt-3 pt-3 border-t border-hairline/75 ani-show-fast">
-          <div className="text-sm leading-relaxed text-ink">
+        <div className="mt-3.5 pt-4 border-t border-hairline/70 ani-show-fast">
+          <div className="text-[15px] leading-relaxed text-ink">
             <Markdown content={moment.content} />
           </div>
 
-          <div className="mt-4 pt-3 border-t border-hairline/75 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mt-4 pt-3 border-t border-hairline/60 flex flex-wrap items-center justify-between gap-2 text-xs">
             <button
               type="button"
               onClick={() => setShowComments((prev) => !prev)}
@@ -399,7 +372,7 @@ export function MomentItem({
               <button
                 type="button"
                 onClick={() => setExpanded(false)}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-ink-muted hover:text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-ink-muted hover:text-ink hover:bg-canvas/70 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <i className="ri-arrow-up-s-line text-sm" />
                 <span>收起</span>
@@ -410,7 +383,7 @@ export function MomentItem({
           {showComments ? (
             <div
               data-no-toggle="true"
-              className="mt-3 pt-3 border-t border-hairline/75 space-y-3 ani-show-fast"
+              className="mt-3.5 pt-3.5 border-t border-hairline/60 rounded-xl bg-canvas/45 p-3 sm:p-3.5 space-y-3 ani-show-fast"
             >
               {commentsList.length > 0 ? (
                 <div className="space-y-2 max-h-72 overflow-y-auto pr-1">

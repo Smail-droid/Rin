@@ -14,8 +14,7 @@ type ScatterViewportMode = "desktop" | "mobile";
 type DriftAnimationClass =
   | "animate-bubble-float-a"
   | "animate-bubble-float-b"
-  | "tag-cloud-drift-a"
-  | "tag-cloud-drift-b";
+  | "animate-bubble-float-c";
 
 interface ScatteredFriendNode {
   friend: FriendItem;
@@ -27,7 +26,7 @@ interface ScatteredFriendNode {
   diameterPx: number;
   /** Organic floating animation class */
   driftClass: DriftAnimationClass;
-  /** Deterministic floating cycle duration in seconds (7.0–13.5s) */
+  /** Deterministic floating cycle duration in seconds (4.8–8.2s) */
   durationSec: number;
   /** Deterministic negative animation delay in seconds for staggered independent rhythm */
   delaySec: number;
@@ -42,23 +41,33 @@ interface ScatteredFriendLayout {
 const DRIFT_CLASSES: readonly DriftAnimationClass[] = [
   "animate-bubble-float-a",
   "animate-bubble-float-b",
-  "tag-cloud-drift-a",
-  "tag-cloud-drift-b",
+  "animate-bubble-float-c",
 ];
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const RELAXATION_ITERATIONS = 32;
 
 /** Whisper-faint deterministic star-field dots for ambient celestial depth */
-const AMBIENT_STAR_DOTS: ReadonlyArray<{ cx: number; cy: number; r: number; accent: boolean }> =
-  Array.from({ length: 42 }, (_, idx) => {
-    const angle = 0.65 + idx * GOLDEN_ANGLE;
-    const radial = 0.24 + Math.sqrt((idx + 0.5) / 42) * 0.72;
-    const cx = Math.round((720 + Math.cos(angle) * 660 * radial) * 10) / 10;
-    const cy = Math.round((450 + Math.sin(angle) * 410 * radial) * 10) / 10;
-    const r = idx % 5 === 0 ? 2.1 : idx % 2 === 0 ? 1.45 : 1.05;
-    return { cx, cy, r, accent: idx % 4 === 0 };
-  });
+const AMBIENT_STAR_DOTS: ReadonlyArray<{
+  cx: number;
+  cy: number;
+  r: number;
+  accent: boolean;
+  twinkle: boolean;
+  durationSec: number;
+  delaySec: number;
+}> = Array.from({ length: 42 }, (_, idx) => {
+  const angle = 0.65 + idx * GOLDEN_ANGLE;
+  const radial = 0.24 + Math.sqrt((idx + 0.5) / 42) * 0.72;
+  const cx = Math.round((720 + Math.cos(angle) * 660 * radial) * 10) / 10;
+  const cy = Math.round((450 + Math.sin(angle) * 410 * radial) * 10) / 10;
+  const r = idx % 5 === 0 ? 2.2 : idx % 2 === 0 ? 1.5 : 1.05;
+  const accent = idx % 4 === 0;
+  const twinkle = idx % 3 === 0 || accent;
+  const durationSec = Math.round((3.4 + (idx % 7) * 0.52) * 100) / 100;
+  const delaySec = Math.round(-((idx * 0.67) % durationSec) * 100) / 100;
+  return { cx, cy, r, accent, twinkle, durationSec, delaySec };
+});
 
 function hashString(input: string): number {
   let h = 2166136261 >>> 0;
@@ -193,8 +202,8 @@ function computeScatteredFriendPositions(
     const diameterPx = Math.max(diameterSpec.min, rawDiameter);
     const radiusPx = diameterPx * 0.5;
 
-    const driftClass = DRIFT_CLASSES[Math.floor(rand() * DRIFT_CLASSES.length) % DRIFT_CLASSES.length];
-    const durationSec = round2(7.0 + rand() * 6.5);
+    const driftClass = DRIFT_CLASSES[index % DRIFT_CLASSES.length];
+    const durationSec = round2(4.8 + rand() * 3.4);
     const delaySec = round2(-rand() * durationSec);
     const seedAngle = 0.42 + index * GOLDEN_ANGLE + (rand() - 0.5) * 0.36;
 
@@ -379,7 +388,8 @@ function getTooltipPositionClasses(
   x: number,
   y: number,
   viewportMode: ScatterViewportMode,
-  isActive: boolean
+  isActive: boolean,
+  reducedMotion: boolean = false
 ): string {
   const placeBelow = y < 22;
   const leftEdge = viewportMode === "desktop" ? 20 : 32;
@@ -393,11 +403,15 @@ function getTooltipPositionClasses(
         ? "right-0"
         : "left-1/2 -translate-x-1/2";
 
-  const motionClass = isActive
-    ? "opacity-100 translate-y-0"
-    : placeBelow
-      ? "opacity-0 -translate-y-1.5"
-      : "opacity-0 translate-y-1.5";
+  const motionClass = reducedMotion
+    ? isActive
+      ? "opacity-100"
+      : "opacity-0"
+    : isActive
+      ? "opacity-100 translate-y-0"
+      : placeBelow
+        ? "opacity-0 -translate-y-1.5"
+        : "opacity-0 translate-y-1.5";
 
   return `${verticalClass} ${horizontalClass} ${motionClass}`;
 }
@@ -413,7 +427,12 @@ export function HomeHubPage() {
     }
     return window.matchMedia("(min-width: 768px)").matches;
   });
-  const [reducedMotion, setReducedMotion] = useState<boolean>(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return false;
+    }
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
   const [activeFriendId, setActiveFriendId] = useState<number | null>(null);
 
   const stageRef = useRef<HTMLElement | null>(null);
@@ -424,8 +443,11 @@ export function HomeHubPage() {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setReducedMotion(mq.matches);
     update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", update);
+      return () => mq.removeEventListener("change", update);
+    }
+    return undefined;
   }, []);
 
   useEffect(() => {
@@ -433,8 +455,11 @@ export function HomeHubPage() {
     const mq = window.matchMedia("(min-width: 768px)");
     const update = () => setIsDesktop(mq.matches);
     update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", update);
+      return () => mq.removeEventListener("change", update);
+    }
+    return undefined;
   }, []);
 
   useEffect(() => {
@@ -534,10 +559,21 @@ export function HomeHubPage() {
 
   const friendBubbleShadow =
     colorMode === "dark"
-      ? "inset 0 1px 1px rgb(var(--rin-ink-rgb) / 0.14), 0 10px 24px -10px rgb(var(--rin-canvas-rgb) / 0.85)"
+      ? "inset 0 1px 1.5px rgb(var(--rin-ink-rgb) / 0.24), 0 0 20px -6px rgb(var(--theme-rgb) / 0.28), 0 12px 26px -12px rgb(var(--rin-canvas-rgb) / 0.88)"
       : colorMode === "dusk"
-        ? "inset 0 1px 1px rgb(var(--rin-elevated-rgb) / 0.88), 0 10px 22px -12px rgb(var(--rin-ink-rgb) / 0.18)"
-        : "inset 0 1px 1px rgb(var(--rin-elevated-rgb) / 0.94), 0 10px 22px -12px rgb(var(--rin-ink-rgb) / 0.14)";
+        ? "inset 0 1px 1.5px rgb(var(--rin-elevated-rgb) / 0.92), 0 0 16px -6px rgb(var(--theme-rgb) / 0.18), 0 12px 24px -12px rgb(var(--rin-ink-rgb) / 0.18)"
+        : "inset 0 1px 1.5px rgb(var(--rin-elevated-rgb) / 0.96), 0 0 18px -6px rgb(var(--theme-rgb) / 0.16), 0 12px 24px -12px rgb(var(--rin-ink-rgb) / 0.15)";
+
+  const rimReflectionStyle = {
+    background:
+      colorMode === "dark"
+        ? "linear-gradient(135deg, rgb(var(--rin-ink-rgb) / 0.22) 0%, transparent 40%, transparent 72%, rgb(var(--theme-secondary-rgb) / 0.2) 100%)"
+        : "linear-gradient(135deg, rgb(var(--rin-elevated-rgb) / 0.45) 0%, transparent 40%, transparent 72%, rgb(var(--theme-secondary-rgb) / 0.18) 100%)",
+    boxShadow:
+      colorMode === "dark"
+        ? "inset 0 1px 1.5px rgb(var(--rin-ink-rgb) / 0.26)"
+        : "inset 0 1px 1.5px rgb(var(--rin-elevated-rgb) / 0.72)",
+  };
 
   const centerIdentity = (
     <div className="relative flex flex-col items-center text-center select-none">
@@ -555,7 +591,9 @@ export function HomeHubPage() {
 
       {/* Tactile optical-ring owner avatar */}
       <div
-        className="relative p-1.5 rounded-full border border-surface/80 ring-1 ring-hairline/70 bg-surface/80 backdrop-blur-md transition-transform duration-500 ease-out hover:scale-[1.03]"
+        className={`relative p-1.5 rounded-full border border-surface/80 ring-1 ring-hairline/70 bg-surface/80 backdrop-blur-md ${
+          reducedMotion ? "" : "transition-transform duration-500 ease-out hover:scale-[1.03]"
+        }`}
         style={{ boxShadow: ownerAvatarShadow }}
       >
         <span
@@ -571,6 +609,11 @@ export function HomeHubPage() {
           alt={siteConfig.name}
           fallbackText={siteConfig.name}
           className="w-20 h-20 sm:w-[84px] sm:h-[84px] rounded-full"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-1.5 rounded-full"
+          style={rimReflectionStyle}
         />
       </div>
 
@@ -591,7 +634,10 @@ export function HomeHubPage() {
     const safeUrl = safeHttpUrl(friend.url);
     const host = getFriendHost(friend.url);
     const parsedMeta = parseFriendCategory(friend.desc, friend.url, friend.name, friend.avatar);
-    const bioText = parsedMeta.cleanDesc.trim();
+    const bioText = parsedMeta.cleanDesc
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/-->/g, "")
+      .trim();
     const isActive = activeFriendId === friend.id;
     const tooltipId = `starlight-friend-tip-${friend.id}`;
 
@@ -602,8 +648,16 @@ export function HomeHubPage() {
           height: `${diameterPx}px`,
           boxShadow: friendBubbleShadow,
         }}
-        className={`relative rounded-full p-[2.5px] border border-surface/80 ring-1 bg-surface/80 backdrop-blur-md shadow-md transition-all duration-300 ease-out hover:scale-110 hover:ring-theme/60 hover:z-40 group-hover:scale-110 group-hover:ring-theme/60 group-focus-visible:scale-110 group-focus-visible:ring-theme/60 ${
-          isActive ? "scale-110 ring-theme/60" : "ring-hairline/70"
+        className={`relative rounded-full p-[2.5px] border border-surface/85 ring-1 bg-surface/85 backdrop-blur-md shadow-md ${
+          reducedMotion
+            ? ""
+            : "transition-all duration-300 ease-out hover:scale-110 group-hover:scale-110 group-focus-visible:scale-110"
+        } hover:ring-theme/60 hover:z-40 group-hover:ring-theme/60 group-focus-visible:ring-theme/60 ${
+          isActive
+            ? reducedMotion
+              ? "ring-theme/60"
+              : "scale-110 ring-theme/60"
+            : "ring-hairline/70"
         }`}
       >
         {/* Subtle theme hover aura */}
@@ -615,8 +669,8 @@ export function HomeHubPage() {
           style={{
             background:
               colorMode === "dark"
-                ? "radial-gradient(circle, rgb(var(--theme-rgb) / 0.34) 0%, transparent 72%)"
-                : "radial-gradient(circle, rgb(var(--theme-rgb) / 0.22) 0%, transparent 72%)",
+                ? "radial-gradient(circle, rgb(var(--theme-rgb) / 0.36) 0%, transparent 72%)"
+                : "radial-gradient(circle, rgb(var(--theme-rgb) / 0.24) 0%, transparent 72%)",
           }}
         />
         <ImageWithFallback
@@ -627,10 +681,16 @@ export function HomeHubPage() {
           decoding="async"
           className="relative h-full w-full rounded-full"
         />
+        {/* Luminous glass rim reflection */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[2.5px] rounded-full"
+          style={rimReflectionStyle}
+        />
       </div>
     );
 
-    const tooltipClasses = getTooltipPositionClasses(x, y, viewportMode, isActive);
+    const tooltipClasses = getTooltipPositionClasses(x, y, viewportMode, isActive, reducedMotion);
 
     return (
       <div
@@ -644,7 +704,8 @@ export function HomeHubPage() {
         }}
       >
         <div
-          className={reducedMotion ? "" : driftClass}
+          data-friend-drift="true"
+          className={reducedMotion ? undefined : driftClass}
           style={
             reducedMotion
               ? undefined
@@ -691,7 +752,8 @@ export function HomeHubPage() {
             <div
               id={tooltipId}
               role="tooltip"
-              className={`pointer-events-none absolute w-max max-w-[224px] rounded-xl border border-hairline/80 bg-elevated/95 backdrop-blur-md px-3 py-2 shadow-lg transition-all duration-200 ${tooltipClasses}`}
+              aria-hidden={!isActive}
+              className={`pointer-events-none absolute w-max max-w-[224px] rounded-xl border border-hairline/80 bg-elevated/95 backdrop-blur-md px-3 py-2 shadow-xl ring-1 ring-inset ring-surface/40 transition-all duration-200 ${tooltipClasses}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-ink whitespace-nowrap max-w-[180px] truncate">
@@ -733,7 +795,7 @@ export function HomeHubPage() {
         ref={stageRef}
         onMouseMove={handleStageMouseMove}
         onMouseLeave={handleStageMouseLeave}
-        aria-label="星廊友邻空间"
+        aria-label="星廊星邻空间"
         className="relative min-h-screen w-full overflow-x-clip bg-canvas text-ink flex flex-col"
         style={
           {
@@ -749,16 +811,16 @@ export function HomeHubPage() {
           style={atmosphericLayerStyle}
         />
 
-        {/* Whisper-faint concentric star-field dots & celestial rings */}
+        {/* Whisper-faint concentric star-field dots & celestial orbital rings */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.06]"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
           style={{
             transform:
               isDesktop && !reducedMotion
                 ? "translate3d(var(--hub-px, 0px), var(--hub-py, 0px), 0)"
                 : undefined,
-            transition: "transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)",
+            transition: reducedMotion ? undefined : "transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         >
           <svg
@@ -766,19 +828,88 @@ export function HomeHubPage() {
             preserveAspectRatio="xMidYMid slice"
             className="h-full w-full"
           >
-            <g fill="none" stroke="rgb(var(--rin-ink-rgb))" strokeWidth="1">
+            <g
+              fill="none"
+              stroke="rgb(var(--rin-ink-rgb))"
+              strokeWidth="1"
+              strokeOpacity={colorMode === "dark" ? 0.1 : 0.07}
+            >
               <circle cx="720" cy="450" r="230" strokeDasharray="2 10" />
               <circle cx="720" cy="450" r="390" strokeDasharray="2 14" />
               <circle cx="720" cy="450" r="560" strokeDasharray="2 18" />
+              <ellipse
+                cx="720"
+                cy="450"
+                rx="490"
+                ry="255"
+                transform="rotate(-14 720 450)"
+                stroke="rgb(var(--theme-rgb))"
+                strokeOpacity={colorMode === "dark" ? 0.14 : 0.09}
+                strokeDasharray="3 16"
+              />
+            </g>
+            <g
+              className={reducedMotion ? undefined : "galaxy-orbit-spin"}
+              style={reducedMotion ? undefined : { transformOrigin: "720px 450px" }}
+            >
+              <circle
+                cx="720"
+                cy="60"
+                r="2.4"
+                fill="rgb(var(--theme-rgb))"
+                fillOpacity={colorMode === "dark" ? 0.35 : 0.25}
+              />
+              <circle
+                cx="1110"
+                cy="450"
+                r="2"
+                fill="rgb(var(--theme-secondary-rgb))"
+                fillOpacity={colorMode === "dark" ? 0.32 : 0.22}
+              />
+              <circle
+                cx="490"
+                cy="740"
+                r="1.8"
+                fill="rgb(var(--rin-ink-rgb))"
+                fillOpacity={colorMode === "dark" ? 0.26 : 0.16}
+              />
             </g>
             {AMBIENT_STAR_DOTS.map((dot, idx) => (
-              <circle
-                key={idx}
-                cx={dot.cx}
-                cy={dot.cy}
-                r={dot.r}
-                fill={dot.accent ? "rgb(var(--theme-rgb))" : "rgb(var(--rin-ink-rgb))"}
-              />
+              <g key={idx}>
+                {idx % 8 === 0 ? (
+                  <circle
+                    cx={dot.cx}
+                    cy={dot.cy}
+                    r={dot.r * 3.1}
+                    fill="rgb(var(--theme-rgb))"
+                    fillOpacity={colorMode === "dark" ? 0.08 : 0.05}
+                  />
+                ) : null}
+                <circle
+                  cx={dot.cx}
+                  cy={dot.cy}
+                  r={dot.r}
+                  fill={dot.accent ? "rgb(var(--theme-rgb))" : "rgb(var(--rin-ink-rgb))"}
+                  fillOpacity={
+                    dot.accent
+                      ? colorMode === "dark"
+                        ? 0.34
+                        : 0.22
+                      : colorMode === "dark"
+                        ? 0.2
+                        : 0.12
+                  }
+                  className={dot.twinkle && !reducedMotion ? "animate-pulse" : undefined}
+                  style={
+                    dot.twinkle && !reducedMotion
+                      ? {
+                          animationDuration: `${dot.durationSec}s`,
+                          animationDelay: `${dot.delaySec}s`,
+                        }
+                      : undefined
+                  }
+                />
+              </g>
             ))}
           </svg>
         </div>

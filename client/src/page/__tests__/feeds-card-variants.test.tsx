@@ -190,10 +190,15 @@ describe("Shared PageHeader & container alignment", () => {
       expect(contentZone.className).toContain("w-full");
       expect(contentZone.className).not.toContain("max-w-4xl");
 
+      const galleryBtn = getByRole("button", { name: /画廊|variant\.gallery/ });
+      const editorialBtn = getByRole("button", { name: /杂志|variant\.editorial/ });
       const layoutBtn = getByRole("button", { name: /列表|variant\.compact/ });
       const aiBtn = getByRole("button", { name: /导读:关|ai_summary\.status_off/ });
       const tagBtn = getByRole("button", { name: /标签管理/ });
+      expect(header.contains(galleryBtn)).toBe(true);
+      expect(header.contains(editorialBtn)).toBe(true);
       expect(header.contains(layoutBtn)).toBe(true);
+      expect(layoutBtn.getAttribute("aria-pressed")).toBe("true");
       expect(header.contains(aiBtn)).toBe(true);
       expect(header.contains(tagBtn)).toBe(true);
 
@@ -201,7 +206,7 @@ describe("Shared PageHeader & container alignment", () => {
       expect(queryByText(/设置首页标签/)).toBeNull();
 
       await act(async () => {
-        fireEvent.click(layoutBtn);
+        fireEvent.click(galleryBtn);
         fireEvent.click(aiBtn);
       });
 
@@ -241,6 +246,9 @@ describe("Shared PageHeader & container alignment", () => {
     });
     expect(timelineRender.container.querySelector("main")?.className).toContain("max-w-[1440px]");
     expect(timelineRender.getByText("CHRONICLE · 2").isConnected).toBe(true);
+    const feedTab = timelineRender.getByRole("button", { name: "手记" });
+    fireEvent.click(feedTab);
+    expect(timelineRender.getByText("CHRONICLE · 1").isConnected).toBe(true);
     timelineRender.unmount();
 
     const momentsRender = render(
@@ -260,5 +268,8 @@ describe("Shared PageHeader & container alignment", () => {
     expect(momentsRender.getByText("MOMENTS · 1").isConnected).toBe(true);
     expect(momentsRender.queryByText(/返回画廊|back_to_gallery/)).toBeNull();
     expect(momentsRender.getByRole("button", { name: /记录新灵感|moments\.new_moment/ }).isConnected).toBe(true);
+    const expandMomentBtn = momentsRender.getByRole("button", { name: "展开动态详情" });
+    fireEvent.click(expandMomentBtn);
+    expect(momentsRender.getByRole("button", { name: "收起动态详情" }).getAttribute("aria-expanded")).toBe("true");
   });
 });

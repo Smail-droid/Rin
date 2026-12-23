@@ -1,39 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@rin/ui";
-import Lightbox from "yet-another-react-lightbox";
-import Zoom from "yet-another-react-lightbox/plugins/zoom";
-import Download from "yet-another-react-lightbox/plugins/download";
-import Counter from "yet-another-react-lightbox/plugins/counter";
-import "yet-another-react-lightbox/styles.css";
 import { client } from "../app/runtime";
 import { useConfirm } from "../components/dialog";
+import { SegmentedTabs, type SegmentedTabItem } from "../components/segmented-tabs";
 import { useSiteConfig } from "../hooks/useSiteConfig";
+import { formatFileSize, formatLocaleDate, parseUtcDate } from "../utils/format";
 import { emitToast } from "../utils/toast";
 import type { StorageFileItem } from "../api/client";
 
-function formatFileSize(bytes: number): string {
-    if (bytes <= 0) return "0 B";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-function formatDate(isoString: string): string {
-    const normalized =
-        isoString.includes("T") || isoString.endsWith("Z")
-            ? isoString
-            : `${isoString.replace(" ", "T")}Z`;
-    const d = new Date(normalized);
-    if (Number.isNaN(d.getTime())) {
-        return isoString.slice(0, 10);
-    }
-    return d.toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-    });
-}
+const LazyGalleryLightbox = lazy(() => import("../components/gallery-lightbox"));
 
 function getErrorMessage(value: unknown, fallback = "未知错误"): string {
     if (typeof value === "string" && value.trim()) {
@@ -344,10 +320,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             })
             .sort((a, b) => {
                 if (sortBy === "newest") {
-                    return new Date(b.uploaded).getTime() - new Date(a.uploaded).getTime();
+                    return (parseUtcDate(b.uploaded)?.getTime() ?? 0) - (parseUtcDate(a.uploaded)?.getTime() ?? 0);
                 }
                 if (sortBy === "oldest") {
-                    return new Date(a.uploaded).getTime() - new Date(b.uploaded).getTime();
+                    return (parseUtcDate(a.uploaded)?.getTime() ?? 0) - (parseUtcDate(b.uploaded)?.getTime() ?? 0);
                 }
                 if (sortBy === "largest") {
                     return b.size - a.size;
@@ -402,15 +378,15 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         return counts;
     }, [files]);
 
-    const typeFilterTabs = useMemo<ReadonlyArray<{ key: FileTypeFilter; label: string; icon: string; count: number }>>(
+    const typeFilterTabs = useMemo<ReadonlyArray<SegmentedTabItem<FileTypeFilter>>>(
         () => [
-            { key: "image", label: "图片", icon: "ri-image-line", count: categoryCounts.image },
-            { key: "document", label: "文档", icon: "ri-file-text-line", count: categoryCounts.document },
-            { key: "video", label: "视频", icon: "ri-movie-line", count: categoryCounts.video },
-            { key: "audio", label: "音频", icon: "ri-music-2-line", count: categoryCounts.audio },
-            { key: "archive", label: "压缩", icon: "ri-folder-zip-line", count: categoryCounts.archive },
-            { key: "other", label: "其他", icon: "ri-file-line", count: categoryCounts.other },
-            { key: "all", label: "全部", icon: "ri-archive-line", count: categoryCounts.all },
+            { id: "image", label: "图片", icon: "ri-image-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.image}</span> },
+            { id: "document", label: "文档", icon: "ri-file-text-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.document}</span> },
+            { id: "video", label: "视频", icon: "ri-movie-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.video}</span> },
+            { id: "audio", label: "音频", icon: "ri-music-2-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.audio}</span> },
+            { id: "archive", label: "压缩", icon: "ri-folder-zip-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.archive}</span> },
+            { id: "other", label: "其他", icon: "ri-file-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.other}</span> },
+            { id: "all", label: "全部", icon: "ri-archive-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.all}</span> },
         ],
         [categoryCounts],
     );
@@ -653,27 +629,17 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         <div className="relative w-full lg:w-[90%] max-w-[1400px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-3 ani-show">
             <ConfirmUI />
 
-            {/* 全功能交互式画廊缩放灯箱 */}
-            <Lightbox
-                open={previewIndex !== null}
-                close={() => setPreviewIndex(null)}
-                index={previewIndex ?? 0}
-                slides={imageSlides}
-                plugins={[Zoom, Download, Counter]}
-                controller={{ closeOnBackdropClick: true }}
-                zoom={{
-                    maxZoomPixelRatio: 8,
-                    zoomInMultiplier: 2,
-                    doubleTapDelay: 300,
-                    doubleClickDelay: 300,
-                    scrollToZoom: true,
-                }}
-                carousel={{ finite: imageSlides.length <= 1 }}
-                render={{
-                    buttonPrev: imageSlides.length <= 1 ? () => null : undefined,
-                    buttonNext: imageSlides.length <= 1 ? () => null : undefined,
-                }}
-            />
+            {/* 全功能交互式画廊缩放灯箱（仅在打开预览时按需异步加载） */}
+            {previewIndex !== null ? (
+                <Suspense fallback={null}>
+                    <LazyGalleryLightbox
+                        open
+                        index={previewIndex}
+                        slides={imageSlides}
+                        onClose={() => setPreviewIndex(null)}
+                    />
+                </Suspense>
+            ) : null}
 
             {/* Hidden file input (允许任意非危险扩展名上传) */}
             {canUpload ? (
@@ -687,7 +653,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             ) : null}
 
             {/* Compact 2-Row Hairline Control Header (<= 115px total height) */}
-            <header className="border-b border-hairline pb-2.5 space-y-2">
+            <header className="border-b border-hairline pb-3 space-y-2.5">
                 {/* Row 1: Eyebrow + Title + Stats + Search + Sort + Upload/Admin Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-col min-w-0">
@@ -825,8 +791,8 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 {/* Row 2: Merged Album Directories + Media Type Filter + Inline Admin Batch Controls */}
                 <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 pt-0.5 text-xs select-none">
                     {/* Album Directories (相册目录) */}
-                    <div className="flex items-center gap-1 overflow-x-auto scrollbar-none min-w-0 max-w-full">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted whitespace-nowrap shrink-0 pr-1">
+                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none min-w-0 max-w-full py-0.5">
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted whitespace-nowrap shrink-0 pr-0.5">
                             <i className="ri-folder-3-line text-theme" />
                             <span>相册</span>
                         </span>
@@ -837,14 +803,14 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 setSelectedDir("all");
                                 setUploadTargetDir("");
                             }}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition whitespace-nowrap shrink-0 cursor-pointer ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap shrink-0 cursor-pointer ${
                                 selectedDir === "all"
-                                    ? "bg-theme text-white"
-                                    : "border border-hairline bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
+                                    ? "bg-theme text-white shadow-sm"
+                                    : "border border-hairline/80 bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
                             }`}
                         >
                             <span>全部</span>
-                            <span className={`font-mono text-xs tabular-nums ${selectedDir === "all" ? "text-white/80" : "text-ink-muted"}`}>
+                            <span className={`font-mono text-xs tabular-nums ${selectedDir === "all" ? "text-white/85" : "text-ink-muted"}`}>
                                 {albumCounts.all}
                             </span>
                         </button>
@@ -855,14 +821,14 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 setSelectedDir("_root_");
                                 setUploadTargetDir("_root_");
                             }}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition whitespace-nowrap shrink-0 cursor-pointer ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap shrink-0 cursor-pointer ${
                                 selectedDir === "_root_"
-                                    ? "bg-theme text-white"
-                                    : "border border-hairline bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
+                                    ? "bg-theme text-white shadow-sm"
+                                    : "border border-hairline/80 bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
                             }`}
                         >
                             <span>默认</span>
-                            <span className={`font-mono text-xs tabular-nums ${selectedDir === "_root_" ? "text-white/80" : "text-ink-muted"}`}>
+                            <span className={`font-mono text-xs tabular-nums ${selectedDir === "_root_" ? "text-white/85" : "text-ink-muted"}`}>
                                 {albumCounts._root_}
                             </span>
                         </button>
@@ -872,10 +838,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             return (
                                 <div
                                     key={dir}
-                                    className={`group/album inline-flex items-center rounded-md transition shrink-0 ${
+                                    className={`group/album inline-flex items-center rounded-lg transition shrink-0 ${
                                         active
-                                            ? "bg-theme text-white"
-                                            : "border border-hairline bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
+                                            ? "bg-theme text-white shadow-sm"
+                                            : "border border-hairline/80 bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
                                     }`}
                                 >
                                     <button
@@ -884,10 +850,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             setSelectedDir(dir);
                                             setUploadTargetDir(dir);
                                         }}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
                                     >
                                         <span>{dir}</span>
-                                        <span className={`font-mono text-xs tabular-nums ${active ? "text-white/80" : "text-ink-muted"}`}>
+                                        <span className={`font-mono text-xs tabular-nums ${active ? "text-white/85" : "text-ink-muted"}`}>
                                             {albumCounts[dir] ?? 0}
                                         </span>
                                     </button>
@@ -898,7 +864,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             onClick={(e) => handleDeleteDirectory(dir, e)}
                                             title={`删除相册「${dir}」`}
                                             aria-label={`删除相册「${dir}」`}
-                                            className={`px-1 py-0.5 rounded-r-md shrink-0 opacity-0 group-hover/album:opacity-100 focus:opacity-100 transition cursor-pointer ${
+                                            className={`px-1 py-1 rounded-r-lg shrink-0 opacity-0 group-hover/album:opacity-100 focus:opacity-100 transition cursor-pointer ${
                                                 active ? "hover:bg-white/20 text-white" : "hover:bg-rose-500/15 text-rose-500"
                                             }`}
                                         >
@@ -911,33 +877,18 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     </div>
 
                     {/* Right Cluster: Media Type Filter + Inline Batch Selection */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0 max-w-full">
-                        <span className="hidden lg:block h-3.5 w-px bg-hairline shrink-0" />
+                    <div className="flex items-center gap-2 overflow-x-auto scrollbar-none shrink-0 max-w-full">
+                        <span className="hidden lg:block h-4 w-px bg-hairline shrink-0" />
 
                         {/* Media Type Filter (图片/文档/视频/音频/压缩/其他/全部) */}
-                        <div className="flex items-center gap-1 shrink-0">
-                            {typeFilterTabs.map((tab) => {
-                                const active = typeFilter === tab.key;
-                                return (
-                                    <button
-                                        key={tab.key}
-                                        type="button"
-                                        onClick={() => setTypeFilter(tab.key)}
-                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition whitespace-nowrap shrink-0 cursor-pointer ${
-                                            active
-                                                ? "bg-theme/15 text-theme border border-theme/40 font-semibold"
-                                                : "text-ink-muted hover:text-ink hover:bg-surface border border-transparent"
-                                        }`}
-                                    >
-                                        <i className={`${tab.icon} text-xs`} />
-                                        <span>{tab.label}</span>
-                                        <span className="font-mono text-xs opacity-75 tabular-nums">
-                                            {tab.count}
-                                        </span>
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        <SegmentedTabs<FileTypeFilter>
+                            ariaLabel="媒体类型筛选"
+                            value={typeFilter}
+                            onChange={setTypeFilter}
+                            tone="surface"
+                            className="max-w-full"
+                            items={typeFilterTabs}
+                        />
 
                         {/* Admin Batch Selection Inline */}
                         {!readOnly ? (
@@ -1058,16 +1009,16 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         return (
                             <div
                                 key={file.key}
-                                className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border bg-surface transition hover:border-theme/40 hover:shadow-sm ${
+                                className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border bg-surface transition-all duration-200 hover:border-theme/45 hover:shadow-md ${
                                     isSelected
                                         ? "border-theme ring-2 ring-theme/20"
-                                        : "border-hairline"
+                                        : "border-hairline/85"
                                 }`}
                             >
                                 {/* Top Overlay Controls: Checkbox, Move, Delete (admin-only) */}
                                 {!readOnly ? (
                                     <>
-                                        <div className="absolute left-2 top-2 z-10">
+                                        <div className="absolute left-3 top-3 z-10">
                                             <input
                                                 type="checkbox"
                                                 checked={isSelected}
@@ -1075,7 +1026,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                                 className="h-3.5 w-3.5 rounded text-theme focus:ring-theme cursor-pointer shadow-sm"
                                             />
                                         </div>
-                                        <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
+                                        <div className="absolute right-3 top-3 z-10 flex items-center gap-1 opacity-85 group-hover:opacity-100 transition-opacity">
                                             <button
                                                 type="button"
                                                 onClick={(e) => {
@@ -1102,7 +1053,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     </>
                                 ) : null}
 
-                                {/* Preview Area (图片点击直接画廊大图预览并翻页，非图片点击在新标签打开直链) */}
+                                {/* Preview Area: Crisp hairline exhibition mat */}
                                 <div
                                     onClick={() => {
                                         if (isImage) {
@@ -1112,21 +1063,26 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             window.open(file.url, "_blank");
                                         }
                                     }}
-                                    className="aspect-[4/3] max-h-44 w-full overflow-hidden bg-canvas/70 flex items-center justify-center relative cursor-pointer group/img border-b border-hairline"
+                                    className="aspect-[4/3] max-h-44 w-full overflow-hidden bg-canvas/75 p-2 flex items-center justify-center relative cursor-pointer group/img border-b border-hairline/80"
                                     title={isImage ? "点击画廊大图全屏预览 (支持左右切换翻页)" : "点击在新标签页打开文件"}
                                 >
                                     {isImage ? (
-                                        <img
-                                            src={file.url}
-                                            alt={fileName}
-                                            loading="lazy"
-                                            className="max-h-full max-w-full object-contain p-1.5 transition duration-300 group-hover/img:scale-105"
-                                            onError={(e) => {
-                                                (e.target as HTMLElement).style.display = "none";
-                                            }}
-                                        />
+                                        <div className="relative h-full w-full flex items-center justify-center overflow-hidden rounded-lg bg-surface/85 ring-1 ring-hairline/70">
+                                            <img
+                                                src={file.url}
+                                                alt={fileName}
+                                                loading="lazy"
+                                                className="max-h-full max-w-full object-contain p-1.5 transition-transform duration-300 ease-out group-hover/img:scale-[1.05]"
+                                                onError={(e) => {
+                                                    (e.target as HTMLElement).style.display = "none";
+                                                }}
+                                            />
+                                            <span className="pointer-events-none absolute bottom-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-md bg-surface/90 border border-hairline text-ink-muted opacity-0 group-hover/img:opacity-100 transition-opacity shadow-sm">
+                                                <i className="ri-zoom-in-line text-xs" />
+                                            </span>
+                                        </div>
                                     ) : (
-                                        <div className="flex flex-col items-center justify-center text-ink-muted p-2 text-center group-hover/img:scale-105 transition-transform">
+                                        <div className="flex h-full w-full flex-col items-center justify-center rounded-lg bg-surface/65 ring-1 ring-hairline/60 text-ink-muted p-2 text-center transition-transform duration-300 ease-out group-hover/img:scale-[1.02]">
                                             {category === "video" ? <i className="ri-movie-2-line text-3xl text-sky-500 mb-1" /> : null}
                                             {category === "audio" ? <i className="ri-music-2-line text-3xl text-emerald-500 mb-1" /> : null}
                                             {category === "archive" ? <i className="ri-folder-zip-line text-3xl text-amber-500 mb-1" /> : null}
@@ -1140,20 +1096,20 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 </div>
 
                                 {/* Crisp Compact Metadata & Copy Footer */}
-                                <div className="p-2.5 flex flex-col gap-1.5">
-                                    {/* Metadata: Filename, size, date */}
-                                    <div>
+                                <div className="p-3 flex flex-col gap-2">
+                                    {/* Balanced Caption Strip: Filename, date, album, size */}
+                                    <div className="space-y-1">
                                         <p
-                                            className="truncate text-xs font-medium text-ink"
+                                            className="truncate text-xs font-semibold text-ink tracking-tight"
                                             title={fileName}
                                         >
                                             {fileName}
                                         </p>
-                                        <div className="mt-0.5 flex items-center justify-between gap-1 text-xs text-ink-muted tabular-nums">
-                                            <div className="flex items-center gap-1 min-w-0">
-                                                <span className="whitespace-nowrap shrink-0">{formatDate(file.uploaded)}</span>
+                                        <div className="flex items-center justify-between gap-1.5 text-xs text-ink-muted tabular-nums">
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                <span className="whitespace-nowrap shrink-0">{formatLocaleDate(file.uploaded)}</span>
                                                 {file.directory ? (
-                                                    <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-theme/10 text-theme font-medium text-xs leading-none truncate max-w-[76px] whitespace-nowrap" title={`所属相册: ${file.directory}`}>
+                                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-theme/10 text-theme font-medium text-xs leading-none truncate max-w-[76px] whitespace-nowrap" title={`所属相册: ${file.directory}`}>
                                                         <i className="ri-folder-line text-xs shrink-0" />
                                                         <span className="truncate">{file.directory}</span>
                                                     </span>
@@ -1171,7 +1127,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             void handleCopy(file);
                                         }}
                                         title="点击一键复制当前格式代码"
-                                        className={`w-full select-none rounded-lg px-2 py-1 text-xs font-mono cursor-pointer transition-all duration-200 truncate ${
+                                        className={`w-full select-none rounded-lg px-2.5 py-1 text-xs font-mono cursor-pointer transition-all duration-200 truncate ${
                                             isCopied
                                                 ? "border border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold"
                                                 : "border border-hairline bg-canvas/60 text-ink-muted hover:text-ink hover:border-theme/40"
@@ -1181,7 +1137,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     </div>
 
                                     {/* 4-Color Format Switcher Buttons */}
-                                    <div className="grid grid-cols-4 gap-1 pt-1.5 border-t border-hairline text-xs">
+                                    <div className="grid grid-cols-4 gap-1 pt-1.5 border-t border-hairline/80 text-xs">
                                         {/* 1. Raw URL (Lime Green) */}
                                         <button
                                             type="button"
@@ -1213,7 +1169,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             title="切换为 HTML 格式"
                                             className={`flex items-center justify-center rounded-md py-0.5 transition text-xs font-bold cursor-pointer ${
                                                 currentFormat === "html"
-                                                    ? "bg-amber-400 text-neutral-900 font-bold shadow-sm"
+                                                    ? "bg-amber-400 text-slate-900 font-bold shadow-sm"
                                                     : "border border-hairline text-ink-muted hover:border-amber-400 hover:text-amber-500"
                                             }`}
                                         >

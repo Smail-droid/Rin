@@ -290,7 +290,7 @@ export function MomentsPage() {
             {profile?.permission && isPublisherOpen ? (
               <div
                 ref={publisherRef}
-                className="mb-6 rounded-2xl border border-hairline bg-surface p-4 sm:p-5 ani-show-fast"
+                className="mb-6 rounded-2xl border border-hairline/85 bg-surface p-4 sm:p-5 shadow-sm ani-show-fast"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline/75 mb-3">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -467,7 +467,7 @@ export function MomentsPage() {
 
             {/* 编排克制的单列编辑部动态流：默认折叠摘要，点击平滑展开 */}
             {moments && moments.length > 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 {moments.map((moment) => (
                   <MomentItem
                     key={moment.id}
@@ -480,7 +480,7 @@ export function MomentsPage() {
                 ))}
               </div>
             ) : (
-              <div className="rounded-2xl border border-hairline bg-surface/60 py-16 text-center text-sm text-ink-muted">
+              <div className="rounded-2xl border border-hairline/80 bg-surface/65 py-16 text-center text-sm text-ink-muted">
                 暂无日常随想记录
               </div>
             )}

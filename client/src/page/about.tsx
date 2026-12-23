@@ -111,7 +111,7 @@ function buildDefaultAboutProfile(siteName: string, siteDesc: string): AboutProf
     ],
     socials: [
       { label: "RSS 订阅", url: "/sub/rss.xml", icon: "ri-rss-line" },
-      { label: "星廊友邻", url: "/friends", icon: "ri-compass-3-line" },
+      { label: "星邻", url: "/friends", icon: "ri-compass-3-line" },
     ],
   };
 }
@@ -396,7 +396,7 @@ export function AboutPage() {
           window.dispatchEvent(new Event("rin:config-updated"));
         } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 
-        emitToast("关于页配置已保存", "success");
+        emitToast("自述配置已保存", "success");
         setEditorOpen(false);
       } catch (err) {
         emitToast(
@@ -454,7 +454,7 @@ export function AboutPage() {
       {
         key: "friends",
         eyebrow: "STARLIGHT",
-        label: "星廊友邻",
+        label: "星邻",
         value: telemetry.friends,
         href: "/friends",
       },
@@ -487,7 +487,7 @@ export function AboutPage() {
                     id="about-editor-title"
                     className="text-sm font-semibold tracking-tight text-ink truncate"
                   >
-                    编辑关于页名片
+                    编辑自述名片
                   </h2>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -716,7 +716,7 @@ export function AboutPage() {
   return (
     <>
       <Helmet>
-        <title>{`关于 · ${siteConfig.name}`}</title>
+        <title>{`自述 · ${siteConfig.name}`}</title>
         <meta name="description" content={aboutProfile.headline || siteConfig.description} />
       </Helmet>
 
@@ -731,7 +731,7 @@ export function AboutPage() {
               <span aria-hidden="true" className="text-hairline shrink-0">
                 /
               </span>
-              <span className="text-xs text-ink-muted whitespace-nowrap shrink-0">空间自白</span>
+              <span className="text-xs text-ink-muted whitespace-nowrap shrink-0">自述</span>
             </div>
 
             {isAdmin ? (
@@ -741,7 +741,7 @@ export function AboutPage() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface hover:border-theme/40 hover:text-theme px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors whitespace-nowrap shrink-0"
               >
                 <i className="ri-edit-line text-xs" aria-hidden="true" />
-                <span>编辑关于页</span>
+                <span>编辑自述</span>
               </button>
             ) : null}
           </div>
@@ -749,14 +749,32 @@ export function AboutPage() {
           {/* 1. Editorial Hero Band */}
           <section className="pb-9 border-b border-hairline">
             <div className="flex flex-col sm:flex-row sm:items-start gap-6 sm:gap-8">
-              <div className="shrink-0">
-                <ImageWithFallback
-                  src={siteConfig.avatar}
-                  alt={aboutProfile.displayName}
-                  fallbackText={aboutProfile.displayName}
-                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-hairline bg-surface shadow-sm shrink-0"
-                  imageClassName="object-cover object-top"
+              <div className="relative shrink-0 self-start">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-2.5 rounded-3xl opacity-75 blur-xl"
+                  style={{
+                    background:
+                      "radial-gradient(circle at 50% 35%, rgb(var(--theme-rgb) / 0.22), rgb(var(--theme-secondary-rgb) / 0.08) 58%, transparent 78%)",
+                  }}
                 />
+                <div className="relative rounded-2xl p-1 border border-hairline/80 bg-surface/85 backdrop-blur-md shadow-md ring-1 ring-inset ring-elevated/70">
+                  <ImageWithFallback
+                    src={siteConfig.avatar}
+                    alt={aboutProfile.displayName}
+                    fallbackText={aboutProfile.displayName}
+                    className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-surface shrink-0"
+                    imageClassName="object-cover object-top"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-1 rounded-xl ring-1 ring-inset ring-ink/5"
+                    style={{
+                      background:
+                        "linear-gradient(180deg, rgb(var(--rin-elevated-rgb) / 0.14) 0%, transparent 28%, transparent 76%, rgb(var(--rin-surface-rgb) / 0.24) 100%)",
+                    }}
+                  />
+                </div>
               </div>
 
               <div className="min-w-0 flex-1">
@@ -826,12 +844,6 @@ export function AboutPage() {
                         >
                           <i className={`${iconClass} text-sm`} aria-hidden="true" />
                           <span>{item.label}</span>
-                          {resolved.external ? (
-                            <i
-                              className="ri-arrow-right-up-line text-xs text-ink-muted"
-                              aria-hidden="true"
-                            />
-                          ) : null}
                         </a>
                       );
                     })}
@@ -843,6 +855,7 @@ export function AboutPage() {
 
           {/* 2. Live Site Telemetry Strip (Hairline-divided, zero chunky cards) */}
           <section
+            data-about-telemetry="true"
             aria-label="站点实时足迹"
             className="grid grid-cols-2 sm:grid-cols-4 border-b border-hairline"
           >
@@ -868,12 +881,8 @@ export function AboutPage() {
                     <span className="text-2xl sm:text-[1.75rem] font-semibold tracking-tight tabular-nums text-ink group-hover:text-theme transition-colors whitespace-nowrap shrink-0">
                       {metric.value}
                     </span>
-                    <span className="text-xs text-ink-muted inline-flex items-center gap-0.5 whitespace-nowrap shrink-0">
-                      <span>{metric.label}</span>
-                      <i
-                        className="ri-arrow-right-up-line text-xs opacity-0 group-hover:opacity-100 transition-opacity text-theme shrink-0"
-                        aria-hidden="true"
-                      />
+                    <span className="text-xs text-ink-muted group-hover:text-ink transition-colors whitespace-nowrap shrink-0">
+                      {metric.label}
                     </span>
                   </div>
                 </Link>
@@ -968,8 +977,8 @@ export function AboutPage() {
                   href="/writing"
                   className="inline-flex items-center gap-1 font-medium text-theme hover:text-theme-hover transition-colors whitespace-nowrap shrink-0"
                 >
+                  <i className="ri-quill-pen-line text-xs" aria-hidden="true" />
                   <span>前往撰写</span>
-                  <i className="ri-arrow-right-up-line text-xs" aria-hidden="true" />
                 </Link>
               </div>
             </section>

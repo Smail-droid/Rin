@@ -1,17 +1,65 @@
 import "../../test/setup";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, mock } from "bun:test";
+import { AdminMusicPage } from "../admin-music";
 import { PlaylistDataGrid } from "../admin-music/playlist-datagrid";
 import { ExploreView } from "../admin-music/explore-view";
 import { AlbumWallView } from "../admin-music/album-wall-view";
+import { MusicShowcaseView } from "../admin-music/music-showcase-view";
+import { MusicPlayerProvider } from "../../components/music-player/music-player-context";
+import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
+import { ProfileContext } from "../../state/profile";
 import { persistTrackToR2 } from "../../services/music-api";
 import type { MusicTrack } from "../../components/music-player/types";
 
 const originalFetch = globalThis.fetch;
+const originalLocalStorage = (globalThis as Record<string, unknown>).localStorage;
+const originalAudioPlay = globalThis.window?.HTMLMediaElement?.prototype?.play;
+const originalAudioPause = globalThis.window?.HTMLMediaElement?.prototype?.pause;
+const originalAudioLoad = globalThis.window?.HTMLMediaElement?.prototype?.load;
+
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.get(key) ?? null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, String(value));
+    },
+  };
+}
 
 afterEach(() => {
   cleanup();
   globalThis.fetch = originalFetch;
+  if (originalLocalStorage === undefined) {
+    delete (globalThis as Record<string, unknown>).localStorage;
+  } else {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      writable: true,
+      value: originalLocalStorage,
+    });
+  }
+  if (globalThis.window?.HTMLMediaElement?.prototype) {
+    if (originalAudioPlay) globalThis.window.HTMLMediaElement.prototype.play = originalAudioPlay;
+    if (originalAudioPause) globalThis.window.HTMLMediaElement.prototype.pause = originalAudioPause;
+    if (originalAudioLoad) globalThis.window.HTMLMediaElement.prototype.load = originalAudioLoad;
+  }
 });
 
 const sampleTracks: MusicTrack[] = [
@@ -146,6 +194,230 @@ describe("Music studio visitor vs admin permission isolation", () => {
 
     fireEvent.click(getByText("按歌手聚合"));
     expect(getByText("周杰伦")).toBeDefined();
+  });
+
+  it("renders visitor PlaylistDataGrid as a clean liner-note tracklist without a table element", () => {
+    const onPlay = mock();
+    const onPause = mock();
+    const { container, queryByRole, getByText, getByTitle } = render(
+      <PlaylistDataGrid
+        isAdmin={false}
+        displayedPlaylist={sampleTracks}
+        fullPlaylist={sampleTracks}
+        currentTrack={null}
+        isPlaying={false}
+        selectedTrackIds={new Set()}
+        onSelectTrack={mock()}
+        onToggleSelectAll={mock()}
+        onInvertSelect={mock()}
+        playlistFilterMode="all"
+        setPlaylistFilterMode={mock()}
+        selectedGroupTag=""
+        setSelectedGroupTag={mock()}
+        customGroups={[{ name: "默认", count: 1 }]}
+        showNewGroupInput={false}
+        setShowNewGroupInput={mock()}
+        newGroupName=""
+        setNewGroupName={mock()}
+        onAssignGroup={mock()}
+        onBatchMoveToTop={mock()}
+        onBatchPersistR2={mock()}
+        onBatchDelete={mock()}
+        onResetPlaylist={mock()}
+        persistR2Status="idle"
+        persistingTrackId={null}
+        onSingleTrackPersist={mock()}
+        onMoveTrackToIndex={mock()}
+        onMoveToTop={mock()}
+        onPlay={onPlay}
+        onPause={onPause}
+        onDeleteTrack={mock()}
+      />,
+    );
+
+    expect(container.querySelector("table")).toBeNull();
+    expect(queryByRole("table")).toBeNull();
+    expect(getByText("01")).toBeDefined();
+    expect(getByText("夜曲")).toBeDefined();
+    expect(getByText("周杰伦")).toBeDefined();
+    expect(getByText("十一月的萧邦")).toBeDefined();
+
+    fireEvent.click(getByTitle("播放"));
+    expect(onPlay).toHaveBeenCalledTimes(1);
+    expect(onPlay).toHaveBeenCalledWith(sampleTracks[0]);
+  });
+
+  it("renders MusicShowcaseView cover grid with artwork and VinylDiscArt fallback, playback, and filters", async () => {
+    const showcaseTracks: MusicTrack[] = [
+      {
+        id: "track-art",
+        name: "七里香",
+        artist: "周杰伦",
+        album: "七里香",
+        url: "https://example.com/api/blob/music/qilixiang.mp3",
+        pic: "https://example.com/covers/qilixiang.jpg",
+        source: "r2",
+        group: "华语",
+      },
+      {
+        id: "track-vinyl",
+        name: "Summer",
+        artist: "久石让",
+        album: "菊次郎的夏天",
+        url: "https://example.com/api/blob/music/summer.mp3",
+        source: "r2",
+        group: "纯音",
+      },
+    ];
+
+    const onPlay = mock();
+    const onPause = mock();
+    const onPlayAll = mock();
+
+    const { container, getByAltText, getByPlaceholderText, getByText, getByLabelText, queryByText, rerender } = render(
+      <MusicShowcaseView
+        tracks={showcaseTracks}
+        currentTrack={null}
+        isPlaying={false}
+        onPlay={onPlay}
+        onPause={onPause}
+        onPlayAll={onPlayAll}
+      />,
+    );
+
+    // Artwork image and SVG vinyl disc fallback both render cleanly
+    const coverImg = getByAltText("七里香") as HTMLImageElement;
+    expect(coverImg.getAttribute("src")).toBe("https://example.com/covers/qilixiang.jpg");
+    expect(container.querySelector("svg")).not.toBeNull();
+
+    // Clicking a cover sleeve plays the track
+    fireEvent.click(getByLabelText("播放 七里香"));
+    expect(onPlay).toHaveBeenCalledTimes(1);
+    expect(onPlay).toHaveBeenCalledWith(showcaseTracks[0]);
+
+    // Quick Play All CTA triggers onPlayAll with visible tracks
+    fireEvent.click(getByText("全部播放"));
+    expect(onPlayAll).toHaveBeenCalledTimes(1);
+    expect(onPlayAll).toHaveBeenCalledWith(showcaseTracks);
+
+    // Group chip filter narrows visible tracks cleanly
+    fireEvent.click(getByText("纯音"));
+    expect(queryByText("七里香")).toBeNull();
+    expect(getByText("Summer")).toBeDefined();
+
+    // Switching to Artist dimension shows artist chips and filters
+    fireEvent.click(getByText("按歌手"));
+    fireEvent.click(getByText("周杰伦"));
+    expect(getByText("七里香")).toBeDefined();
+    expect(queryByText("Summer")).toBeNull();
+
+    // Reset chip and filter by search query
+    fireEvent.click(getByText("全部"));
+    const searchInput = getByPlaceholderText("搜索曲名、歌手或专辑...") as HTMLInputElement;
+    const user = userEvent.setup({ document });
+    await user.type(searchInput, "菊次郎");
+    await waitFor(() => {
+      expect(queryByText("七里香")).toBeNull();
+    });
+    expect(getByText("Summer")).toBeDefined();
+
+    // Clear search via the clear button and verify active playing track triggers onPause
+    fireEvent.click(getByLabelText("清空筛选"));
+    await waitFor(() => {
+      expect(getByText("七里香")).toBeDefined();
+    });
+    rerender(
+      <MusicShowcaseView
+        tracks={showcaseTracks}
+        currentTrack={showcaseTracks[0]}
+        isPlaying={true}
+        onPlay={onPlay}
+        onPause={onPause}
+        onPlayAll={onPlayAll}
+      />,
+    );
+    fireEvent.click(getByLabelText("暂停 七里香"));
+    expect(onPause).toHaveBeenCalledTimes(1);
+  });
+
+  it("lands unauthenticated visitors on MusicShowcaseView by default and hydrates cleanly to admin gallery", async () => {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      writable: true,
+      value: createMemoryStorage(),
+    });
+    if (globalThis.window?.HTMLMediaElement?.prototype) {
+      globalThis.window.HTMLMediaElement.prototype.play = mock(async () => undefined);
+      globalThis.window.HTMLMediaElement.prototype.pause = mock();
+      globalThis.window.HTMLMediaElement.prototype.load = mock();
+    }
+    globalThis.fetch = mock(async () =>
+      new Response(JSON.stringify({ files: [], totalCount: 0, musicBytes: 0 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const configWrapper = new ConfigWrapper(
+      { "music.playlist": JSON.stringify(sampleTracks) },
+      defaultClientConfig,
+    );
+
+    const { container, getByText } = render(
+      <ClientConfigContext.Provider value={configWrapper}>
+        <MusicPlayerProvider>
+          <ProfileContext.Provider value={null}>
+            <AdminMusicPage />
+          </ProfileContext.Provider>
+        </MusicPlayerProvider>
+      </ClientConfigContext.Provider>,
+    );
+
+    // Visitor lands on Cover Showcase ("音乐") with "全部播放" and zero <table>
+    expect(getByText("音乐")).toBeDefined();
+    expect(getByText("专辑")).toBeDefined();
+    expect(getByText("曲目")).toBeDefined();
+    expect(getByText("发现")).toBeDefined();
+    expect(getByText("全部播放")).toBeDefined();
+    expect(container.querySelector("table")).toBeNull();
+
+    // Switching to "曲目" renders visitor clean tracklist (still no <table>)
+    fireEvent.click(getByText("曲目"));
+    expect(getByText("01")).toBeDefined();
+    expect(container.querySelector("table")).toBeNull();
+
+    // Hydrating profile to admin switches untouched tab to admin gallery; first mount a fresh visitor
+    cleanup();
+    const adminRender = render(
+      <ClientConfigContext.Provider value={configWrapper}>
+        <MusicPlayerProvider>
+          <ProfileContext.Provider value={null}>
+            <AdminMusicPage />
+          </ProfileContext.Provider>
+        </MusicPlayerProvider>
+      </ClientConfigContext.Provider>,
+    );
+    expect(adminRender.queryByText("上传音频")).toBeNull();
+
+    await act(async () => {
+      adminRender.rerender(
+        <ClientConfigContext.Provider value={configWrapper}>
+          <MusicPlayerProvider>
+            <ProfileContext.Provider
+              value={{ id: 1, name: "admin", avatar: "", permission: true }}
+            >
+              <AdminMusicPage />
+            </ProfileContext.Provider>
+          </MusicPlayerProvider>
+        </ClientConfigContext.Provider>,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(adminRender.getByText("上传音频")).toBeDefined();
+    expect(adminRender.getByText("队列")).toBeDefined();
+    expect(adminRender.queryByText("曲目")).toBeNull();
   });
 });
 

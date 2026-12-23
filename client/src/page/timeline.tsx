@@ -3,6 +3,8 @@ import { Helmet } from "react-helmet";
 import { Link } from "wouter";
 import { Waiting } from "../components/loading";
 import { PageHeader, GALLERY_CONTAINER_CLASS } from "../components/page-header";
+import { SegmentedTabs } from "../components/segmented-tabs";
+import { formatFullDatePadded, formatMonthDay, parseUtcDate } from "../utils/format";
 import { client } from "../app/runtime";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { siteName } from "../utils/constants";
@@ -19,51 +21,12 @@ interface TimelineUnifiedItem {
 
 type TimelineFilter = "all" | "feed" | "moment";
 
-function parseSafeDate(val: any): Date {
-  if (!val) return new Date();
-  if (val instanceof Date) return val;
-  if (typeof val === "number") {
-    return new Date(val < 10000000000 ? val * 1000 : val);
-  }
-  if (typeof val === "string") {
-    const trimmed = val.trim();
-    if (/^\d+$/.test(trimmed)) {
-      const num = parseInt(trimmed, 10);
-      return new Date(num < 10000000000 ? num * 1000 : num);
-    }
-    // 关键时区防丢算法：SQLite 经常输出形如 "2026-10-31 22:28:26" 缺失时区标识的 UTC 字符串
-    let normalized = trimmed;
-    if (/^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}/.test(normalized)) {
-      normalized = normalized.replace(" ", "T") + "Z";
-    } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(normalized)) {
-      normalized = normalized + "Z";
-    }
-    const parsed = new Date(normalized);
-    return isNaN(parsed.getTime()) ? new Date(val) : parsed;
-  }
-  const d = new Date(val);
-  return isNaN(d.getTime()) ? new Date() : d;
-}
-
 // 获取在时间轴上的有效展示时间（优先取最新更新或发表时间）
 function getEffectiveDate(item: TimelineUnifiedItem): Date {
-  const cDate = parseSafeDate(item.createdAt);
+  const cDate = parseUtcDate(item.createdAt) ?? new Date();
   if (!item.updatedAt) return cDate;
-  const uDate = parseSafeDate(item.updatedAt);
-  return uDate > cDate ? uDate : cDate;
-}
-
-function formatMonthDay(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${month}-${day}`;
-}
-
-function formatFullDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}年${month}月${day}日`;
+  const uDate = parseUtcDate(item.updatedAt);
+  return uDate && uDate > cDate ? uDate : cDate;
 }
 
 function stripMarkdownTitle(raw?: string | null): string {
@@ -242,31 +205,17 @@ export function TimelinePage() {
             bannerUrl={siteConfig.pageHeaderBannerUrl}
             actions={
               <div className="flex flex-wrap items-center gap-2">
-                {/* 分段筛选条：全部 / 手记 / 片刻 */}
-                <div
-                  role="group"
-                  aria-label="纪年内容筛选"
-                  className="inline-flex items-center rounded-lg border border-hairline bg-surface p-0.5 text-xs shrink-0"
-                >
-                  {[
-                    { id: "all" as const, label: "全部" },
-                    { id: "feed" as const, label: "手记" },
-                    { id: "moment" as const, label: "片刻" },
-                  ].map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => setFilterType(option.id)}
-                      className={`rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 ${
-                        filterType === option.id
-                          ? "bg-theme text-white font-medium"
-                          : "text-ink-muted hover:text-ink"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedTabs<TimelineFilter>
+                  ariaLabel="纪年内容筛选"
+                  value={filterType}
+                  onChange={setFilterType}
+                  tone="surface"
+                  items={[
+                    { id: "all", label: "全部" },
+                    { id: "feed", label: "手记" },
+                    { id: "moment", label: "片刻" },
+                  ]}
+                />
 
                 {/* 全部展开 / 全部收起 */}
                 {sortedMonthKeys.length > 0 ? (
@@ -291,35 +240,41 @@ export function TimelinePage() {
 
           {/* 端正清透的编辑部刊物年历索引 */}
           {sortedMonthKeys.length === 0 ? (
-            <div className="w-full rounded-2xl border border-hairline bg-surface/60 py-16 text-center text-sm text-ink-muted">
+            <div className="w-full rounded-2xl border border-hairline/80 bg-surface/65 py-16 text-center text-sm text-ink-muted">
               当前筛选条件下暂无记录
             </div>
           ) : (
-            <div className="space-y-8">
+            <div className="space-y-9 sm:space-y-10">
               {sortedMonthKeys.map((key) => {
                 const group = monthGroups[key];
                 const monthItems = group.items;
                 const isCollapsed = Boolean(collapsedMonths[key]);
 
                 return (
-                  <section key={key} className="space-y-3">
+                  <section key={key} className="space-y-3.5">
                     {/* 横向编辑部月份分割线标题 */}
                     <button
                       type="button"
                       onClick={() => toggleMonthCollapse(key)}
                       aria-expanded={!isCollapsed}
-                      className="group w-full flex items-center gap-3 py-1 text-left cursor-pointer select-none"
+                      className="group w-full flex items-center gap-3.5 py-1.5 text-left cursor-pointer select-none"
                       title={isCollapsed ? "点击展开该月记录" : "点击收起该月记录"}
                     >
-                      <span className="font-mono text-sm sm:text-base font-semibold tracking-tight text-ink group-hover:text-theme transition-colors whitespace-nowrap shrink-0 tabular-nums">
-                        {group.year} · {group.monthStr}月
+                      <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap shrink-0 tabular-nums">
+                        <span className="font-mono text-xs sm:text-sm font-medium text-ink-muted group-hover:text-theme transition-colors">
+                          {group.year}
+                        </span>
+                        <span className="text-ink-muted/50 select-none">/</span>
+                        <span className="text-base sm:text-lg font-semibold tracking-tight text-ink group-hover:text-theme transition-colors">
+                          {group.monthStr} 月
+                        </span>
                       </span>
 
-                      <span className="font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums">
+                      <span className="rounded-md border border-hairline/75 bg-canvas/75 px-2 py-0.5 font-mono text-xs text-ink-muted whitespace-nowrap shrink-0 tabular-nums">
                         {monthItems.length} 篇
                       </span>
 
-                      <span className="flex-1 min-w-[1rem] h-px bg-hairline group-hover:bg-theme/30 transition-colors" />
+                      <span className="flex-1 min-w-[1rem] h-px bg-hairline/80 group-hover:bg-theme/35 transition-colors" />
 
                       <i
                         className={`ri-arrow-down-s-line text-base text-ink-muted group-hover:text-theme transition-transform duration-200 shrink-0 ${
@@ -330,18 +285,18 @@ export function TimelinePage() {
 
                     {/* 端正无倾角（0°）双列/单列发丝线索引条目 */}
                     {!isCollapsed ? (
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3 ani-show-fast">
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-3.5 ani-show-fast">
                         {monthItems.map((item) => {
                           const effectiveDate = getEffectiveDate(item);
                           const shortDate = formatMonthDay(effectiveDate);
-                          const fullDate = formatFullDate(effectiveDate);
+                          const fullDate = formatFullDatePadded(effectiveDate);
                           const isFeed = item.type === "feed";
 
                           return (
                             <Link
                               key={item.id}
                               href={isFeed ? `/feed/${item.id}` : "/moments"}
-                              className="group flex items-center gap-3 min-w-0 rounded-xl border border-hairline bg-surface/75 px-3.5 py-2.5 sm:px-4 sm:py-3 transition-colors hover:border-theme/40 hover:bg-surface"
+                              className="group flex items-center gap-3.5 min-w-0 rounded-xl border border-hairline/85 bg-surface/85 px-4 py-3 sm:px-4 sm:py-3.5 transition-all duration-200 hover:border-theme/40 hover:bg-surface hover:shadow-sm"
                             >
                               <time
                                 className="font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap shrink-0 w-11"
@@ -350,15 +305,21 @@ export function TimelinePage() {
                                 {shortDate}
                               </time>
 
-                              <span className="whitespace-nowrap shrink-0 rounded border border-hairline bg-canvas/60 px-1.5 py-0.5 font-mono text-xs text-ink-muted">
+                              <span
+                                className={`whitespace-nowrap shrink-0 rounded-md border px-2 py-0.5 font-mono text-xs ${
+                                  isFeed
+                                    ? "border-theme/25 bg-theme/[0.08] text-theme"
+                                    : "border-hairline bg-canvas/75 text-ink-muted"
+                                }`}
+                              >
                                 {isFeed ? "手记" : "片刻"}
                               </span>
 
-                              <span className="text-sm font-medium text-ink group-hover:text-theme transition-colors min-w-0 flex-1 break-words line-clamp-2 sm:line-clamp-1">
+                              <span className="text-sm font-medium text-ink group-hover:text-theme transition-colors min-w-0 flex-1 break-words line-clamp-2 sm:line-clamp-1 leading-snug">
                                 {item.title || (isFeed ? t("unlisted") : "生活随笔记录")}
                               </span>
 
-                              <i className="ri-arrow-right-line text-sm text-ink-muted/60 group-hover:text-theme group-hover:translate-x-0.5 transition-all shrink-0" />
+                              <i className="ri-arrow-right-line text-sm text-ink-muted/50 group-hover:text-theme group-hover:translate-x-0.5 transition-all shrink-0" />
                             </Link>
                           );
                         })}

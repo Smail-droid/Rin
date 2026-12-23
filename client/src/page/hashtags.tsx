@@ -8,6 +8,7 @@ import { useAlert, useConfirm } from "../components/dialog";
 import { Waiting } from "../components/loading";
 import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header";
 import { getTagColorTheme } from "../components/hashtag";
+import { SegmentedTabs, type SegmentedTabItem } from "../components/segmented-tabs";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { ProfileContext } from "../state/profile";
 import { siteName } from "../utils/constants";
@@ -25,10 +26,19 @@ type Hashtag = {
 };
 
 type CloudStyle = "washi" | "matte";
+type SortBy = "latest" | "popular";
+type FilterMode = "all" | "linked" | "unlinked";
+type ViewMode = "cloud" | "datagrid";
 
-const CLOUD_STYLE_OPTIONS: Array<{ id: CloudStyle; label: string }> = [
+const CLOUD_STYLE_OPTIONS: Array<SegmentedTabItem<CloudStyle>> = [
   { id: "washi", label: "水晶书签" },
   { id: "matte", label: "哑光色块" },
+];
+
+const FILTER_MODE_OPTIONS: Array<SegmentedTabItem<FilterMode>> = [
+  { id: "all", label: "全部" },
+  { id: "linked", label: "有文章" },
+  { id: "unlinked", label: "空标签" },
 ];
 
 const getTagFeeds = (t: Hashtag): number => t.feeds ?? t.count ?? 0;
@@ -37,12 +47,26 @@ function getErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-const CLOUD_VERTICAL_OFFSETS = ["mt-0", "mt-0.5", "mt-0", "mt-1", "mt-0.5", "mt-0"] as const;
+const CLOUD_VERTICAL_OFFSETS = [
+  "mt-0",
+  "mt-2",
+  "-mt-1",
+  "mt-3",
+  "mt-1",
+  "-mt-1.5",
+] as const;
+
+const CLOUD_DRIFT_CLASSES = [
+  "tag-cloud-drift-a",
+  "tag-cloud-drift-b",
+  "tag-cloud-drift-c",
+] as const;
 
 function getTagCloudSeed(name: string, index: number): number {
   let hash = (index + 1) * 31;
   for (let i = 0; i < name.length; i++) {
-    hash = (hash * 33 + name.charCodeAt(i)) | 0;
+    // Prime multiplier keeps modulo-3 drift variants distributed across adjacent tags.
+    hash = (hash * 31 + name.charCodeAt(i)) | 0;
   }
   return Math.abs(hash);
 }
@@ -58,7 +82,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
   const [hashtags, setHashtags] = useState<Hashtag[]>();
 
   // 视图模式：云图 (cloud) / 表格 (datagrid)
-  const [viewMode, setViewMode] = useState<"cloud" | "datagrid">("cloud");
+  const [viewMode, setViewMode] = useState<ViewMode>("cloud");
 
   // 云图风格：水晶书签 (washi) / 哑光色块 (matte)
   const [cloudStyle, setCloudStyle] = useState<CloudStyle>(() => {
@@ -86,9 +110,9 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
   };
 
   // 排序与筛选状态
-  const [sortBy, setSortBy] = useState<"latest" | "popular">("latest");
+  const [sortBy, setSortBy] = useState<SortBy>("latest");
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterMode, setFilterMode] = useState<"all" | "linked" | "unlinked">("all");
+  const [filterMode, setFilterMode] = useState<FilterMode>("all");
   const [isCleaning, setIsCleaning] = useState(false);
 
   // 新建与编辑状态
@@ -483,7 +507,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
   const startItem = totalItems === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
   const endItem = Math.min(safeCurrentPage * pageSize, totalItems);
 
-  const isDenseCloud = sortedHashtagsForCloud.length > 60;
+  const isUltraDenseCloud = sortedHashtagsForCloud.length > 110;
 
   const toolbarContent = (
     <div
@@ -519,117 +543,69 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
       </div>
 
       {isAdmin ? (
-        <div className="inline-flex items-center h-8 rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs shrink-0">
-          {[
-            { id: "all" as const, label: "全部" },
-            { id: "linked" as const, label: "有文章" },
-            { id: "unlinked" as const, label: "空标签" },
-          ].map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => {
-                setFilterMode(f.id);
-                setCurrentPage(1);
-              }}
-              className={`rounded-md px-2 h-full inline-flex items-center text-xs transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 ${
-                filterMode === f.id
-                  ? "bg-theme text-white font-medium"
-                  : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedTabs<FilterMode>
+          ariaLabel="标签状态筛选"
+          value={filterMode}
+          onChange={(nextFilter) => {
+            setFilterMode(nextFilter);
+            setCurrentPage(1);
+          }}
+          className="h-8"
+          items={FILTER_MODE_OPTIONS}
+        />
       ) : null}
 
       {effectiveViewMode === "cloud" ? (
-        <div className="inline-flex items-center h-8 rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs shrink-0">
-          <button
-            type="button"
-            onClick={() => setSortBy("latest")}
-            className={`rounded-md px-2.5 h-full text-xs transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
-              sortBy === "latest"
-                ? "bg-theme text-white font-medium"
-                : "text-ink-muted hover:text-ink"
-            }`}
-          >
-            <i className="ri-time-line text-xs shrink-0" />
-            <span className="whitespace-nowrap">{t("sort_latest", { defaultValue: "最新" })}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortBy("popular")}
-            className={`rounded-md px-2.5 h-full text-xs transition-colors cursor-pointer select-none whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
-              sortBy === "popular"
-                ? "bg-theme text-white font-medium"
-                : "text-ink-muted hover:text-ink"
-            }`}
-          >
-            <i className="ri-fire-line text-xs shrink-0" />
-            <span className="whitespace-nowrap">{t("sort_popular", { defaultValue: "热门" })}</span>
-          </button>
-        </div>
+        <SegmentedTabs<SortBy>
+          ariaLabel="标签排序方式"
+          value={sortBy}
+          onChange={setSortBy}
+          className="h-8"
+          items={[
+            {
+              id: "latest",
+              label: t("sort_latest", { defaultValue: "最新" }),
+              icon: "ri-time-line",
+            },
+            {
+              id: "popular",
+              label: t("sort_popular", { defaultValue: "热门" }),
+              icon: "ri-fire-line",
+            },
+          ]}
+        />
       ) : null}
 
       {effectiveViewMode === "cloud" ? (
-        <div
-          role="group"
-          aria-label="标签云风格"
-          data-cloud-style-switcher="true"
-          className="inline-flex items-center h-8 rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs shrink-0"
-        >
-          {CLOUD_STYLE_OPTIONS.map((opt) => {
-            const active = cloudStyle === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={active}
-                data-style-option={opt.id}
-                onClick={() => handleCloudStyleChange(opt.id)}
-                className={`rounded-md px-2.5 h-full inline-flex items-center text-xs transition-all cursor-pointer select-none whitespace-nowrap shrink-0 ${
-                  active
-                    ? "bg-surface text-theme font-semibold shadow-sm ring-1 ring-hairline/70"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs<CloudStyle>
+          ariaLabel="标签云风格"
+          value={cloudStyle}
+          onChange={handleCloudStyleChange}
+          className="h-8"
+          items={CLOUD_STYLE_OPTIONS}
+        />
       ) : null}
 
       {isAdmin ? (
         <>
-          <div className="inline-flex items-center h-8 rounded-lg border border-hairline bg-canvas/70 p-0.5 text-xs shrink-0">
-            <button
-              type="button"
-              onClick={() => setViewMode("cloud")}
-              className={`rounded-md px-2.5 h-full text-xs transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                viewMode === "cloud"
-                  ? "bg-theme text-white font-medium"
-                  : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              <i className="ri-bookmark-3-line text-xs shrink-0" />
-              <span className="whitespace-nowrap">{t("hashtags_view_cloud_short", { defaultValue: "云图" })}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("datagrid")}
-              className={`rounded-md px-2.5 h-full text-xs transition-colors cursor-pointer select-none inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                viewMode === "datagrid"
-                  ? "bg-theme text-white font-medium"
-                  : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              <i className="ri-table-line text-xs shrink-0" />
-              <span className="whitespace-nowrap">{t("hashtags_view_table_short", { defaultValue: "表格" })}</span>
-            </button>
-          </div>
+          <SegmentedTabs<ViewMode>
+            ariaLabel="视图模式"
+            value={viewMode}
+            onChange={setViewMode}
+            className="h-8"
+            items={[
+              {
+                id: "cloud",
+                label: t("hashtags_view_cloud_short", { defaultValue: "云图" }),
+                icon: "ri-bookmark-3-line",
+              },
+              {
+                id: "datagrid",
+                label: t("hashtags_view_table_short", { defaultValue: "表格" }),
+                icon: "ri-table-line",
+              },
+            ]}
+          />
 
           <button
             type="button"
@@ -754,22 +730,25 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
           {effectiveViewMode === "cloud" ? (
             <div className={embeddedInAdmin ? "w-full pb-8" : "w-full flex-1 min-h-0 flex flex-col"}>
               {sortedHashtagsForCloud.length === 0 ? (
-                <div className="rounded-2xl border border-hairline bg-surface/60 py-16 text-center text-sm text-ink-muted">
+                <div className="flex-1 min-h-[240px] flex items-center justify-center rounded-2xl border border-hairline bg-surface/60 py-16 text-center text-sm text-ink-muted">
                   暂无匹配的标签
                 </div>
               ) : (
                 <div
                   data-cloud-style={cloudStyle}
                   data-single-screen-cloud="true"
-                  className={`rounded-2xl border border-hairline bg-surface/60 backdrop-blur-sm ${
+                  className={`rounded-2xl border border-hairline bg-surface/60 backdrop-blur-sm flex flex-col ${
                     embeddedInAdmin
-                      ? "px-5 py-6"
-                      : "flex-1 min-h-0 overflow-y-auto scrollbar-none px-4 py-4 sm:px-6 sm:py-5"
+                      ? "min-h-[420px] px-5 py-6"
+                      : "flex-1 min-h-[55dvh] lg:min-h-0 overflow-y-auto overflow-x-hidden scrollbar-none px-5 py-6 sm:px-8 sm:py-7"
                   }`}
                 >
                   <div
-                    className={`flex flex-wrap items-center justify-center ${
-                      isDenseCloud ? "gap-x-2 gap-y-1.5" : "gap-x-3 gap-y-2.5"
+                    data-cloud-canvas="true"
+                    className={`w-full flex-1 min-h-fit flex flex-wrap items-center justify-around content-evenly ${
+                      isUltraDenseCloud
+                        ? "gap-x-3 gap-y-2.5 sm:gap-x-4 sm:gap-y-3"
+                        : "gap-x-4 gap-y-3 sm:gap-x-6 sm:gap-y-4"
                     }`}
                   >
                     {sortedHashtagsForCloud.map((hashtag, index) => {
@@ -782,9 +761,10 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                       const tagTheme = getTagColorTheme(hashtag.name);
                       const cloudSeed = getTagCloudSeed(hashtag.name, index);
                       const offsetClass = CLOUD_VERTICAL_OFFSETS[cloudSeed % CLOUD_VERTICAL_OFFSETS.length];
-                      const driftClass = cloudSeed % 2 === 0 ? "tag-cloud-drift-a" : "tag-cloud-drift-b";
-                      const driftDuration = `${(6.5 + (cloudSeed % 9) * 0.5).toFixed(1)}s`;
-                      const driftDelay = `${-((cloudSeed % 11) * 0.65).toFixed(2)}s`;
+                      const driftClass = CLOUD_DRIFT_CLASSES[(cloudSeed + index) % CLOUD_DRIFT_CLASSES.length];
+                      const driftDuration = `${(4.6 + (cloudSeed % 15) * 0.2).toFixed(1)}s`;
+                      const driftDelay = `${-((cloudSeed % 13) * 0.45).toFixed(2)}s`;
+                      const driftStyle = { animationDuration: driftDuration, animationDelay: driftDelay };
                       const tagTitle = isSingleArticle
                         ? "包含 1 篇文章，点击直达正文"
                         : `包含 ${feedCount} 篇文章`;
@@ -801,40 +781,41 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                                 ? "me-tag border border-dashed border-hairline bg-surface text-ink-muted opacity-70"
                                 : `${tagTheme.meTagClass} border-0`
                             } ${offsetClass} ${driftClass} hover:[animation-play-state:paused] hover:[translate:0_-2px] hover:shadow-[0_6px_16px_-6px_rgba(15,23,42,0.18)] dark:hover:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45)] ${
-                              isDenseCloud ? "!min-h-[1.65rem] !px-2.5 !py-0.5 !text-xs" : "!min-h-[1.9rem] !px-3 !py-1 !text-[13px]"
+                              isUltraDenseCloud
+                                ? "!min-h-[1.8rem] !px-3 !py-1 !text-xs"
+                                : "!min-h-[2rem] !px-3.5 !py-1.5 !text-[13px]"
                             } !font-medium transition-[filter,box-shadow,translate,opacity] duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 select-none cursor-pointer`}
                             style={
                               isEmptyTag
-                                ? { animationDuration: driftDuration, animationDelay: driftDelay }
+                                ? driftStyle
                                 : {
                                     backgroundColor: "var(--me-tag-bg)",
                                     color: "var(--me-tag-fg)",
-                                    animationDuration: driftDuration,
-                                    animationDelay: driftDelay,
+                                    ...driftStyle,
                                   }
                             }
                             title={tagTitle}
                           >
                             <span className="whitespace-nowrap">{hashtag.name}</span>
-                            <span className="opacity-70 font-mono text-xs ml-1 tabular-nums whitespace-nowrap">
+                            <span className="opacity-70 font-mono text-xs ml-1.5 tabular-nums whitespace-nowrap">
                               {feedCount}
                             </span>
                           </Link>
                         );
                       }
 
-                      /* 风格 1（默认）：水晶书签 (原 1bb1525 极简纸面圆角卡 + 左侧彩点 + 淡灰数字 + 自动微微漂移) */
+                      /* 风格 1（默认）：水晶书签 (半透明毛玻璃圆角卡 + 左侧彩点 + 清晰字阶 + 有机漂移) */
                       return (
                         <Link
                           key={hashtag.id || index}
                           href={targetHref}
                           data-tag-style="washi"
-                          className={`inline-flex items-center gap-1.5 ${
-                            isDenseCloud ? "px-2.5 py-1" : "px-3 py-1.5"
-                          } rounded-lg border border-hairline bg-surface text-ink hover:border-theme/45 hover:text-theme transition-colors select-none cursor-pointer whitespace-nowrap shrink-0 ${offsetClass} ${driftClass} hover:[animation-play-state:paused] ${
+                          className={`inline-flex items-center gap-2 ${
+                            isUltraDenseCloud ? "px-3 py-1" : "px-3.5 py-1.5"
+                          } rounded-xl border border-hairline/80 bg-surface/85 backdrop-blur-md shadow-[0_3px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_14px_-4px_rgba(0,0,0,0.35)] text-ink hover:border-theme/55 hover:text-theme hover:[translate:0_-2px] hover:shadow-[0_8px_22px_-6px_rgb(var(--theme-rgb)/0.22)] transition-[border-color,box-shadow,color,translate,opacity] duration-200 active:scale-[0.98] select-none cursor-pointer whitespace-nowrap shrink-0 ${offsetClass} ${driftClass} hover:[animation-play-state:paused] ${
                             isEmptyTag ? "opacity-65 border-dashed" : ""
                           }`}
-                          style={{ animationDuration: driftDuration, animationDelay: driftDelay }}
+                          style={driftStyle}
                           title={tagTitle}
                         >
                           <span
@@ -843,7 +824,7 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                               isEmptyTag ? "bg-hairline" : tagTheme.dotClass
                             }`}
                           />
-                          <span className="text-xs font-medium whitespace-nowrap">
+                          <span className="text-[13px] font-medium whitespace-nowrap">
                             {hashtag.name}
                           </span>
                           <span className="opacity-75 font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap">

@@ -630,13 +630,21 @@ select.bg-w {
 
 /* 星廊气泡轻盈有机呼吸动效与星系自转 */
 @keyframes bubbleFloatA {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -10px, 0); }
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(6px, -14px, 0) scale(1.03); }
+  66% { transform: translate3d(-5px, -6px, 0) scale(0.99); }
 }
 
 @keyframes bubbleFloatB {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(6px, -8px, 0); }
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  35% { transform: translate3d(-9px, -11px, 0) scale(1.025); }
+  70% { transform: translate3d(8px, 6px, 0) scale(0.985); }
+}
+
+@keyframes bubbleFloatC {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  40% { transform: translate3d(10px, 9px, 0) scale(1.02); }
+  75% { transform: translate3d(-6px, -12px, 0) scale(1.01); }
 }
 
 @keyframes galaxyOrbitSpin {
@@ -650,21 +658,36 @@ select.bg-w {
 }
 
 @keyframes tagCloudDriftA {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(4px, -6px, 0); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  35% { transform: translate3d(8px, -11px, 0) rotate(0.9deg); }
+  70% { transform: translate3d(-6px, 5px, 0) rotate(-0.6deg); }
 }
 
 @keyframes tagCloudDriftB {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(-5px, 5px, 0); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  35% { transform: translate3d(-9px, 9px, 0) rotate(-0.9deg); }
+  70% { transform: translate3d(7px, -8px, 0) rotate(0.7deg); }
+}
+
+@keyframes tagCloudDriftC {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  45% { transform: translate3d(6px, 11px, 0) rotate(0.75deg); }
+  80% { transform: translate3d(-8px, -6px, 0) rotate(-0.8deg); }
 }
 
 .animate-bubble-float-a {
-  animation: bubbleFloatA 7s ease-in-out infinite;
+  animation: bubbleFloatA 5.8s ease-in-out infinite;
+  will-change: transform;
 }
 
 .animate-bubble-float-b {
-  animation: bubbleFloatB 9s ease-in-out infinite;
+  animation: bubbleFloatB 7.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-bubble-float-c {
+  animation: bubbleFloatC 6.4s ease-in-out infinite;
+  will-change: transform;
 }
 
 .galaxy-orbit-spin {
@@ -681,18 +704,29 @@ select.bg-w {
 }
 
 .tag-cloud-drift-a {
-  animation: tagCloudDriftA 7.5s ease-in-out infinite;
+  animation: tagCloudDriftA 5.4s ease-in-out infinite;
+  will-change: transform;
 }
 
 .tag-cloud-drift-b {
-  animation: tagCloudDriftB 9s ease-in-out infinite;
+  animation: tagCloudDriftB 6.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.tag-cloud-drift-c {
+  animation: tagCloudDriftC 6.0s ease-in-out infinite;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-bubble-float-a,
+  .animate-bubble-float-b,
+  .animate-bubble-float-c,
   .galaxy-orbit-spin,
   .galaxy-orbit-counter-spin,
   .tag-cloud-drift-a,
-  .tag-cloud-drift-b {
+  .tag-cloud-drift-b,
+  .tag-cloud-drift-c {
     animation: none !important;
   }
 }

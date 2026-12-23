@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { MusicTrack } from "../../components/music-player/types";
 import { VinylDiscArt } from "../../components/music-player/vinyl-disc-art";
+import { SegmentedTabs } from "../../components/segmented-tabs";
 import { formatCleanSourceName } from "./types";
 
 type GroupByMode = "album" | "artist";
@@ -31,19 +32,19 @@ export function resolveTrackAlbumTitle(track: MusicTrack): string {
   return "精选单曲";
 }
 
-function resolveTrackArtist(track: MusicTrack): string {
+export function resolveTrackArtist(track: MusicTrack): string {
   const artist = track.artist?.trim();
   return artist || "未知歌手";
 }
 
-function isSameTrack(a: MusicTrack, b: MusicTrack): boolean {
+export function isSameTrack(a: MusicTrack, b: MusicTrack): boolean {
   if (a.id !== undefined && b.id !== undefined && String(a.id) === String(b.id)) {
     return true;
   }
   return Boolean(a.url && b.url && a.url === b.url);
 }
 
-function formatTrackDuration(track: MusicTrack): string | null {
+export function formatTrackDuration(track: MusicTrack): string | null {
   const raw = (track as MusicTrack & { duration?: number | string }).duration;
   if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
     const mins = Math.floor(raw / 60);
@@ -54,6 +55,45 @@ function formatTrackDuration(track: MusicTrack): string | null {
     return raw.trim();
   }
   return null;
+}
+
+/**
+ * Square cover artwork with graceful fallback to spinning VinylDiscArt on missing or broken image URLs.
+ */
+export function TrackCoverImage({
+  src,
+  alt,
+  isPlaying,
+  imgClassName = "h-full w-full object-cover",
+  discWrapperClassName = "h-full w-full p-3 flex items-center justify-center bg-canvas/70",
+}: {
+  src?: string;
+  alt: string;
+  isPlaying: boolean;
+  imgClassName?: string;
+  discWrapperClassName?: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const trimmed = src?.trim() || "";
+  const showImage = Boolean(trimmed) && failedSrc !== trimmed;
+
+  if (showImage) {
+    return (
+      <img
+        src={trimmed}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailedSrc(trimmed)}
+        className={imgClassName}
+      />
+    );
+  }
+
+  return (
+    <div className={discWrapperClassName}>
+      <VinylDiscArt isPlaying={isPlaying} className="h-full w-full" />
+    </div>
+  );
 }
 
 export function AlbumWallView({
@@ -166,30 +206,15 @@ export function AlbumWallView({
       {/* 聚合模式与筛选条 */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-surface p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => handleGroupModeChange("album")}
-              className={`rounded-lg px-3 py-1 font-medium transition cursor-pointer ${
-                groupBy === "album"
-                  ? "bg-elevated text-theme font-semibold shadow-sm"
-                  : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              按专辑聚合
-            </button>
-            <button
-              type="button"
-              onClick={() => handleGroupModeChange("artist")}
-              className={`rounded-lg px-3 py-1 font-medium transition cursor-pointer ${
-                groupBy === "artist"
-                  ? "bg-elevated text-theme font-semibold shadow-sm"
-                  : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              按歌手聚合
-            </button>
-          </div>
+          <SegmentedTabs
+            ariaLabel="唱片聚合模式"
+            value={groupBy}
+            onChange={handleGroupModeChange}
+            items={[
+              { id: "album", label: "按专辑聚合", icon: "ri-album-line" },
+              { id: "artist", label: "按歌手聚合", icon: "ri-user-voice-line" },
+            ]}
+          />
 
           <span className="font-mono text-xs text-ink-muted">
             {filteredGroups.length} {groupBy === "album" ? "张专辑" : "位歌手"} · {tracks.length} 首曲目
@@ -226,18 +251,13 @@ export function AlbumWallView({
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-hairline">
             <div className="flex items-center gap-4 min-w-0">
-              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl border border-hairline bg-canvas overflow-hidden shrink-0 flex items-center justify-center">
-                {selectedGroup.coverUrl ? (
-                  <img
-                    src={selectedGroup.coverUrl}
-                    alt={selectedGroup.title}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="h-full w-full p-2 flex items-center justify-center">
-                    <VinylDiscArt isPlaying={isSelectedGroupPlaying} className="h-full w-full" />
-                  </div>
-                )}
+              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border border-hairline bg-canvas overflow-hidden shadow-sm shrink-0 flex items-center justify-center">
+                <TrackCoverImage
+                  src={selectedGroup.coverUrl}
+                  alt={selectedGroup.title}
+                  isPlaying={isSelectedGroupPlaying}
+                  discWrapperClassName="h-full w-full p-2 flex items-center justify-center"
+                />
               </div>
               <div className="min-w-0 space-y-1">
                 <span className="inline-flex items-center gap-1 text-xs font-mono uppercase tracking-wider text-theme">
@@ -387,8 +407,10 @@ export function AlbumWallView({
                 }`}
               >
                 <div
-                  className={`relative aspect-square rounded-xl border bg-surface overflow-hidden ${
-                    isGroupCurrent ? "border-theme/70 shadow-sm" : "border-hairline"
+                  className={`relative aspect-square rounded-2xl border bg-surface overflow-hidden shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:shadow-md ${
+                    isGroupCurrent
+                      ? "border-theme ring-2 ring-theme/25 shadow-md"
+                      : "border-hairline group-hover:border-theme/45"
                   }`}
                 >
                   <button
@@ -397,18 +419,15 @@ export function AlbumWallView({
                     aria-label={`查看 ${group.title}`}
                     className="block h-full w-full text-left cursor-pointer focus:outline-none"
                   >
-                    {group.coverUrl ? (
-                      <img
-                        src={group.coverUrl}
-                        alt={group.title}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="h-full w-full p-3 flex items-center justify-center bg-canvas/70">
-                        <VinylDiscArt isPlaying={isGroupPlaying} className="h-full w-full" />
-                      </div>
-                    )}
+                    <TrackCoverImage
+                      src={group.coverUrl}
+                      alt={group.title}
+                      isPlaying={isGroupPlaying}
+                      imgClassName="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                      discWrapperClassName="h-full w-full p-3 flex items-center justify-center bg-canvas/70"
+                    />
                   </button>
+                  <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/10" />
 
                   {isGroupPlaying ? (
                     <div
@@ -454,8 +473,8 @@ export function AlbumWallView({
                   className="mt-2.5 px-0.5 text-left space-y-0.5 cursor-pointer focus:outline-none"
                 >
                   <div
-                    className={`truncate font-semibold text-xs ${
-                      isGroupCurrent ? "text-theme" : "text-ink"
+                    className={`truncate font-semibold text-[13px] leading-snug transition-colors ${
+                      isGroupCurrent ? "text-theme" : "text-ink group-hover:text-theme"
                     }`}
                     title={group.title}
                   >

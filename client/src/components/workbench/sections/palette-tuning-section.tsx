@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import {
   NAVIGATION_ZONE_META,
   getMacThemeDefinition,
@@ -11,6 +10,7 @@ import {
   type NavigationZoneId,
 } from "../../../utils/theme-color";
 import { HairlineIcon } from "../../hairline-icons";
+import { SegmentedTabs, type SegmentedTabItem } from "../../segmented-tabs";
 import { PALETTE_FIELDS, ToggleSwitch } from "../workbench-shared";
 
 export interface PaletteContrastReport {
@@ -40,6 +40,12 @@ export interface PaletteTuningSectionProps {
 
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 
+const SCHEME_TABS: ReadonlyArray<SegmentedTabItem<MacThemeId>> = [
+  { id: "light", label: "素昼基底" },
+  { id: "dusk", label: "暮色基底" },
+  { id: "dark", label: "夜阑基底" },
+];
+
 interface PairedColorControlProps {
   label: string;
   value: string;
@@ -50,24 +56,26 @@ interface PairedColorControlProps {
 function PairedColorControl({ label, value, fallbackHex, onChange }: PairedColorControlProps) {
   const pickerHex = HEX_COLOR_RE.test(value.trim()) ? value.trim() : fallbackHex;
   return (
-    <div className="flex items-center justify-between gap-2.5 rounded-xl border border-hairline bg-surface px-3 py-2">
-      <span className="min-w-0 truncate text-[13px] font-medium text-ink">{label}</span>
-      <div className="flex items-center gap-2 shrink-0">
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-hairline/80 bg-canvas/55 px-2.5 py-1.5">
+      <span className="min-w-0 truncate text-xs font-medium text-ink">{label}</span>
+      <div className="flex shrink-0 items-center gap-1.5">
         <input
           type="text"
           value={value}
           spellCheck={false}
           onChange={(e) => onChange(e.target.value)}
           aria-label={`${label} 十六进制色值`}
-          className="w-[86px] rounded-lg border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-ink outline-none focus:border-theme"
+          className="w-[82px] rounded-md border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink outline-none focus:border-theme"
         />
-        <input
-          type="color"
-          value={pickerHex}
-          onChange={(e) => onChange(e.target.value.toUpperCase())}
-          aria-label={`${label} 色值选择`}
-          className="h-7 w-7 cursor-pointer rounded-lg border border-hairline bg-transparent p-0.5 shrink-0"
-        />
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-hairline bg-surface p-0.5">
+          <input
+            type="color"
+            value={pickerHex}
+            onChange={(e) => onChange(e.target.value.toUpperCase())}
+            aria-label={`${label} 色值选择`}
+            className="color-input-reset h-full w-full cursor-pointer rounded-full"
+          />
+        </span>
       </div>
     </div>
   );
@@ -92,6 +100,14 @@ export function PaletteTuningSection({
   const editingBaseTokens = getMacThemeDefinition(editingScheme).tokens;
   const editingPalette = customPalettes[editingScheme] || {};
 
+  const resolvedCanvas = editingPalette.canvas || editingBaseTokens.canvas;
+  const resolvedSurface = editingPalette.surface || editingBaseTokens.surface;
+  const resolvedSidebar = editingPalette.sidebar || editingBaseTokens.sidebar;
+  const resolvedInk = editingPalette.ink || editingBaseTokens.ink;
+  const resolvedAccent = editingPalette.accent || editingBaseTokens.accent;
+  const resolvedCodeBg = editingPalette.codeBg || editingBaseTokens.codeBg;
+  const resolvedCodeInk = editingPalette.codeInk || editingBaseTokens.codeInk;
+
   return (
     <div className="space-y-4">
       {/* Card A: Sidebar Navigation Color Fine-Tuning */}
@@ -114,7 +130,7 @@ export function PaletteTuningSection({
         </div>
 
         <div
-          className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${
+          className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${
             navColorCustomEnabled ? "" : "opacity-80"
           }`}
         >
@@ -123,21 +139,52 @@ export function PaletteTuningSection({
             const customPair = navColorCustomTokens[zone.id];
             const fgHex = customPair?.fg || basePair.fg;
             const bgHex = customPair?.activeBg || basePair.activeBg;
+            const safeFg = HEX_COLOR_RE.test(fgHex.trim()) ? fgHex.trim() : basePair.fg;
+            const safeBg = HEX_COLOR_RE.test(bgHex.trim()) ? bgHex.trim() : basePair.activeBg;
+
             return (
-              <Fragment key={zone.id}>
-                <PairedColorControl
-                  label={zone.fgLabel}
-                  value={fgHex}
-                  fallbackHex={basePair.fg}
-                  onChange={(nextHex) => onUpdateNavZoneColor(zone.id, "fg", nextHex)}
-                />
-                <PairedColorControl
-                  label={zone.bgLabel}
-                  value={bgHex}
-                  fallbackHex={basePair.activeBg}
-                  onChange={(nextHex) => onUpdateNavZoneColor(zone.id, "activeBg", nextHex)}
-                />
-              </Fragment>
+              <div
+                key={zone.id}
+                className="space-y-2.5 rounded-xl border border-hairline bg-surface p-3"
+              >
+                {/* Live Paired Preview Row */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-ink">{zone.label}</span>
+                  <div aria-hidden="true" className="flex items-center gap-1.5">
+                    <span
+                      className="inline-flex items-center gap-1 rounded-md border border-hairline/70 bg-canvas/60 px-2 py-0.5 text-xs font-medium"
+                      style={{ color: safeFg }}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: safeFg }}
+                      />
+                      <span>常态</span>
+                    </span>
+                    <span
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold text-white shadow-sm"
+                      style={{ backgroundColor: safeBg }}
+                    >
+                      <span>激活</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <PairedColorControl
+                    label={zone.fgLabel}
+                    value={fgHex}
+                    fallbackHex={basePair.fg}
+                    onChange={(nextHex) => onUpdateNavZoneColor(zone.id, "fg", nextHex)}
+                  />
+                  <PairedColorControl
+                    label={zone.bgLabel}
+                    value={bgHex}
+                    fallbackHex={basePair.activeBg}
+                    onChange={(nextHex) => onUpdateNavZoneColor(zone.id, "activeBg", nextHex)}
+                  />
+                </div>
+              </div>
             );
           })}
         </div>
@@ -161,33 +208,18 @@ export function PaletteTuningSection({
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex max-w-full overflow-x-auto rounded-xl border border-hairline bg-surface p-0.5">
-            {(
-              [
-                { id: "light", label: "素昼基底" },
-                { id: "dusk", label: "暮色基底" },
-                { id: "dark", label: "夜阑基底" },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onChangeEditingScheme(tab.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                  editingScheme === tab.id
-                    ? "bg-theme text-white"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <SegmentedTabs
+            items={SCHEME_TABS}
+            value={editingScheme}
+            onChange={onChangeEditingScheme}
+            ariaLabel="选择自定义基底模式"
+            tone="theme"
+          />
 
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap shrink-0 ${
                 contrastReport.bodySafe
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                   : "border-amber-500/35 bg-amber-500/[0.12] text-amber-700 dark:text-amber-300"
@@ -201,7 +233,7 @@ export function PaletteTuningSection({
               <span>正文 {contrastReport.bodyRatio}:1</span>
             </span>
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap shrink-0 ${
                 contrastReport.codeSafe
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                   : "border-amber-500/35 bg-amber-500/[0.12] text-amber-700 dark:text-amber-300"
@@ -215,7 +247,7 @@ export function PaletteTuningSection({
               <span>代码 {contrastReport.codeRatio}:1</span>
             </span>
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap shrink-0 ${
                 contrastReport.accentSafe
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                   : "border-amber-500/35 bg-amber-500/[0.12] text-amber-700 dark:text-amber-300"
@@ -231,18 +263,62 @@ export function PaletteTuningSection({
           </div>
         </div>
 
+        {/* Live Reading & Code Contrast Specimen Strip */}
         <div
-          className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${
+          aria-hidden="true"
+          className="flex flex-col overflow-hidden rounded-xl border border-hairline sm:flex-row"
+          style={{ backgroundColor: resolvedCanvas }}
+        >
+          <div
+            className="flex items-center justify-between gap-2 border-b border-hairline/40 px-3 py-2 sm:w-32 sm:shrink-0 sm:flex-col sm:items-start sm:border-b-0 sm:border-r"
+            style={{ backgroundColor: resolvedSidebar }}
+          >
+            <span
+              className="rounded-md px-2 py-0.5 text-xs font-semibold text-white"
+              style={{ backgroundColor: resolvedAccent }}
+            >
+              星廊导航
+            </span>
+            <span className="text-xs opacity-75" style={{ color: resolvedInk }}>
+              侧栏背景预览
+            </span>
+          </div>
+          <div className="flex flex-1 flex-wrap items-center justify-between gap-3 p-3">
+            <div
+              className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg border border-hairline/50 px-3 py-2"
+              style={{ backgroundColor: resolvedSurface }}
+            >
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold" style={{ color: resolvedInk }}>
+                  正文墨色与卡片表面对比预览
+                </p>
+                <p className="truncate text-xs font-medium" style={{ color: resolvedAccent }}>
+                  主题强调色链接示例
+                </p>
+              </div>
+              <code
+                className="shrink-0 rounded-md px-2 py-1 font-mono text-xs"
+                style={{ backgroundColor: resolvedCodeBg, color: resolvedCodeInk }}
+              >
+                gallery.css
+              </code>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className={`grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
             customPalettesEnabled ? "" : "opacity-65"
           }`}
         >
           {PALETTE_FIELDS.map((field) => {
             const fallbackHex = editingBaseTokens[field.key];
             const currentHex = editingPalette[field.key] || fallbackHex;
+            const spanClass = field.key === "accent" ? "sm:col-span-2" : "";
             return (
               <div
                 key={field.key}
-                className="flex items-center justify-between gap-2.5 rounded-xl border border-hairline bg-surface px-3 py-2"
+                className={`${spanClass} flex items-center justify-between gap-2.5 rounded-xl border border-hairline bg-surface px-3 py-2`}
               >
                 <div className="min-w-0">
                   <span className="block text-[13px] font-medium text-ink">{field.label}</span>
@@ -255,15 +331,17 @@ export function PaletteTuningSection({
                     spellCheck={false}
                     onChange={(e) => onUpdatePaletteColor(field.key, e.target.value)}
                     aria-label={`${field.label}十六进制色值`}
-                    className="w-[86px] rounded-lg border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-ink outline-none focus:border-theme"
+                    className="w-[88px] rounded-lg border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-ink outline-none focus:border-theme"
                   />
-                  <input
-                    type="color"
-                    value={HEX_COLOR_RE.test(currentHex) ? currentHex : fallbackHex}
-                    onChange={(e) => onUpdatePaletteColor(field.key, e.target.value.toUpperCase())}
-                    aria-label={`${field.label}色值选择`}
-                    className="h-7 w-7 cursor-pointer rounded-lg border border-hairline bg-transparent p-0.5 shrink-0"
-                  />
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-hairline bg-canvas p-0.5">
+                    <input
+                      type="color"
+                      value={HEX_COLOR_RE.test(currentHex) ? currentHex : fallbackHex}
+                      onChange={(e) => onUpdatePaletteColor(field.key, e.target.value.toUpperCase())}
+                      aria-label={`${field.label}色值选择`}
+                      className="color-input-reset h-full w-full cursor-pointer rounded-full"
+                    />
+                  </span>
                 </div>
               </div>
             );

@@ -17,6 +17,7 @@ import { MarkdownEditor } from '../components/markdown_editor';
 import { Markdown } from "../components/markdown";
 import { WritingAICopilotDrawer } from "../components/writing-ai-copilot-drawer";
 import { emitToast } from "../utils/toast";
+import { formatFileSize } from "../utils/format";
 
 const EDITOR_HEIGHT_STORAGE_KEY = "rin_editor_height_preset";
 const EDITOR_WIDTH_STORAGE_KEY = "rin_editor_width_mode";
@@ -63,13 +64,6 @@ function getFileIcon(key: string, contentType?: string) {
   if (["exe", "bin", "apk", "dmg", "iso"].includes(ext)) return "ri-cpu-line text-emerald-500";
   if (["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext) || contentType?.startsWith("image/")) return "ri-image-2-line text-theme";
   return "ri-file-3-line text-ink-muted";
-}
-
-function formatFileSize(bytes?: number) {
-  if (!bytes || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(1024));
-  return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
 
 async function publish({

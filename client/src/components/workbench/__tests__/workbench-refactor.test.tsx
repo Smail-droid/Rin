@@ -277,4 +277,56 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
     expect(queryByRole("button", { name: /保存网盘配置/ })).toBeNull();
     expect(document.querySelector("footer")).not.toBeNull();
   });
+
+  it("uses text+url inputMode for partition skin paths and groups all 9 site switches cleanly", async () => {
+    activeSpies.push(
+      spyOn(client.config, "getAll").mockResolvedValue({
+        data: {
+          clientConfig: { "site.name": "画廊随想", "footer.by_text": "80hou" },
+          serverConfig: { webhook_url: "" },
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getAll>>)
+    );
+
+    const { WorkbenchModal } = await import("../workbench-modal");
+    const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+    const { getByLabelText, getByText, getByRole } = render(
+      <Router ssrPath="/">
+        <ProfileContext.Provider value={{ id: 1, name: "admin", avatar: "", permission: true }}>
+          <ClientConfigContext.Provider value={config}>
+            <WorkbenchModal open onClose={mock()} initialSection="skin" />
+          </ClientConfigContext.Provider>
+        </ProfileContext.Provider>
+      </Router>
+    );
+
+    const sidebarUrlInput = getByLabelText("侧边栏背景图 URL") as HTMLInputElement;
+    const mainUrlInput = getByLabelText("主画布背景图 URL") as HTMLInputElement;
+    expect(sidebarUrlInput.type).toBe("text");
+    expect(sidebarUrlInput.getAttribute("inputmode")).toBe("url");
+    expect(mainUrlInput.type).toBe("text");
+    expect(mainUrlInput.getAttribute("inputmode")).toBe("url");
+
+    fireEvent.change(sidebarUrlInput, { target: { value: "/api/blob/images/skin.webp" } });
+    expect(sidebarUrlInput.value).toBe("/api/blob/images/skin.webp");
+
+    // Verify 站点配置 sub-groups and all 9 feature toggles + closed header disclosure
+    fireEvent.click(getByRole("button", { name: /站点配置/ }));
+    await waitFor(() => {
+      expect(getByText("核心服务与缓存")).toBeDefined();
+    });
+    expect(getByText("互动评论与友邻")).toBeDefined();
+    expect(getByText("开启原生 RSS 订阅源")).toBeDefined();
+    expect(getByText("开放访客登录")).toBeDefined();
+    expect(getByText("发布时自动生成 AI 导读")).toBeDefined();
+    expect(getByText("开启边缘页面渲染缓存")).toBeDefined();
+    expect(getByText("友链申请自动通过")).toBeDefined();
+
+    const headerDetails = document.querySelector(
+      "details[data-site-disclosure='header-mode']"
+    ) as HTMLDetailsElement | null;
+    expect(headerDetails).not.toBeNull();
+    expect(headerDetails?.open).toBe(false);
+  });
 });

@@ -170,18 +170,28 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
       { timeout: 5000 },
     );
 
-    // Default active style is 水晶书签 (washi) matching original 1bb1525 clean surface card + dot + drifting animation
+    // Default active style is 水晶书签 (washi) with translucent crystal finish + dot + lively drift animation
     const defaultDesignLink = getByText("DesignSystem").closest("a");
     expect(defaultDesignLink?.getAttribute("data-tag-style")).toBe("washi");
-    expect(defaultDesignLink?.className).toContain("rounded-lg");
-    expect(defaultDesignLink?.className).toContain("border-hairline");
-    expect(defaultDesignLink?.className).toContain("bg-surface");
-    expect(defaultDesignLink?.className).toMatch(/tag-cloud-drift-/);
+    expect(defaultDesignLink?.className).toContain("rounded-xl");
+    expect(defaultDesignLink?.className).toContain("border-hairline/80");
+    expect(defaultDesignLink?.className).toContain("bg-surface/85");
+    expect(defaultDesignLink?.className).toContain("backdrop-blur-md");
+    expect(defaultDesignLink?.className).toMatch(/tag-cloud-drift-[abc]/);
+    expect(defaultDesignLink?.style.animationDuration).toMatch(/^(4\.[6-9]|[56]\.\d|7\.[0-4])s$/);
+    expect(defaultDesignLink?.style.animationDelay).toMatch(/^-/);
     expect(getByText("Cloudflare").isConnected).toBe(true);
 
-    // Single-screen compact cloud wrapper
+    // Single-screen full-canvas cloud wrapper
     const singleScreenCloud = container.querySelector("[data-single-screen-cloud='true']");
     expect(singleScreenCloud).not.toBeNull();
+    const cloudCanvas = singleScreenCloud?.querySelector("[data-cloud-canvas='true']");
+    expect(cloudCanvas).not.toBeNull();
+    expect(cloudCanvas?.className).toContain("flex-1");
+    expect(cloudCanvas?.className).toContain("content-evenly");
+    expect(cloudCanvas?.className).toContain("justify-around");
+    expect(cloudCanvas?.className).toContain("gap-x-4");
+    expect(cloudCanvas?.className).toContain("gap-y-3");
 
     // Switching to 哑光色块 applies me-tag matte styling & persists to localStorage while still drifting
     await act(async () => {
@@ -192,7 +202,90 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     const matteDesignLink = getByText("DesignSystem").closest("a");
     expect(matteDesignLink?.getAttribute("data-tag-style")).toBe("matte");
     expect(matteDesignLink?.className).toContain("me-tag");
-    expect(matteDesignLink?.className).toMatch(/tag-cloud-drift-/);
+    expect(matteDesignLink?.className).toMatch(/tag-cloud-drift-[abc]/);
+  }, 15000);
+
+  it("distributes tags across all 3 drift variants, varied vertical stagger, and adapts cleanly above 110 tags", async () => {
+    const richTags = Array.from({ length: 12 }, (_, idx) => ({
+      id: idx + 10,
+      name: `GalleryTopic-${idx + 1}`,
+      feeds: idx + 1,
+      createdAt: `2026-10-${String(idx + 1).padStart(2, "0")}T00:00:00Z`,
+      updatedAt: `2026-10-${String(idx + 1).padStart(2, "0")}T00:00:00Z`,
+    }));
+
+    activeSpies.push(
+      spyOn(client.tag, "list").mockResolvedValue({ data: richTags, error: null } as any),
+    );
+
+    const { container, getByText } = renderHashtagsPage(false);
+
+    await waitFor(
+      () => {
+        expect(getByText("GalleryTopic-1").isConnected).toBe(true);
+      },
+      { timeout: 4000 },
+    );
+
+    const cloudCanvas = container.querySelector("[data-single-screen-cloud='true'] [data-cloud-canvas='true']");
+    expect(cloudCanvas).not.toBeNull();
+    expect(cloudCanvas?.className).toContain("gap-x-4");
+    expect(cloudCanvas?.className).toContain("sm:gap-x-6");
+
+    const tagLinks = Array.from(cloudCanvas!.querySelectorAll("a[data-tag-style='washi']"));
+    expect(tagLinks.length).toBe(12);
+
+    const driftVariants = new Set<string>();
+    const verticalOffsets = new Set<string>();
+    for (const link of tagLinks) {
+      const driftMatch = link.className.match(/tag-cloud-drift-[abc]/);
+      if (driftMatch) driftVariants.add(driftMatch[0]);
+      const offsetMatch = link.className.match(/(?:^|\s)(-?mt-(?:0|1|1\.5|2|3))(?:\s|$)/);
+      if (offsetMatch) verticalOffsets.add(offsetMatch[1]);
+      expect(link.className).toContain("px-3.5");
+      expect(link.className).toContain("py-1.5");
+    }
+
+    expect(driftVariants.has("tag-cloud-drift-a")).toBe(true);
+    expect(driftVariants.has("tag-cloud-drift-b")).toBe(true);
+    expect(driftVariants.has("tag-cloud-drift-c")).toBe(true);
+    expect(verticalOffsets.size).toBeGreaterThanOrEqual(3);
+
+    cleanup();
+
+    const ultraDenseTags = Array.from({ length: 120 }, (_, idx) => ({
+      id: idx + 100,
+      name: `DenseTopic-${idx + 1}`,
+      feeds: (idx % 5) + 1,
+      createdAt: "2026-10-01T00:00:00Z",
+      updatedAt: "2026-10-01T00:00:00Z",
+    }));
+
+    activeSpies.push(
+      spyOn(client.tag, "list").mockResolvedValue({ data: ultraDenseTags, error: null } as any),
+    );
+
+    const denseRender = renderHashtagsPage(false);
+    await waitFor(
+      () => {
+        expect(denseRender.getByText("DenseTopic-1").isConnected).toBe(true);
+      },
+      { timeout: 4000 },
+    );
+
+    const denseCanvas = denseRender.container.querySelector(
+      "[data-single-screen-cloud='true'] [data-cloud-canvas='true']",
+    );
+    expect(denseCanvas).not.toBeNull();
+    expect(denseCanvas?.className).toContain("content-evenly");
+    expect(denseCanvas?.className).toContain("justify-around");
+    expect(denseCanvas?.className).toContain("gap-x-3");
+    expect(denseCanvas?.className).toContain("sm:gap-x-4");
+    expect(denseCanvas?.className).not.toContain("gap-x-2");
+    const denseTagLink = denseRender.getByText("DenseTopic-1").closest("a");
+    expect(denseTagLink?.className).toContain("px-3");
+    expect(denseTagLink?.className).toContain("py-1");
+    expect(denseTagLink?.className).toMatch(/tag-cloud-drift-[abc]/);
   }, 15000);
 
   it(

@@ -4,7 +4,6 @@ import { client } from "../app/runtime";
 import { ProfileContext } from "../state/profile";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { useMusicPlayer } from "../components/music-player/music-player-context";
-import { VinylDiscArt } from "../components/music-player/vinyl-disc-art";
 import { GALLERY_CONTAINER_CLASS } from "../components/page-header";
 import { R2MediaPickerModal } from "../components/r2-media-picker-modal";
 import { emitToast } from "../utils/toast";
@@ -34,6 +33,8 @@ import {
   GalleryView,
   ExploreView,
   AlbumWallView,
+  MusicShowcaseView,
+  TrackCoverImage,
   resolveTrackAlbumTitle,
 } from "./admin-music/index";
 
@@ -43,9 +44,9 @@ export function AdminMusicPage() {
   const profile = useContext(ProfileContext);
   const isAdmin = Boolean(profile?.permission);
 
-  const [activeTab, setActiveTab] = useState<"albums" | "playlist" | "explore" | "gallery">(() =>
-    isAdmin ? "gallery" : "playlist"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "showcase" | "albums" | "playlist" | "explore" | "gallery"
+  >(() => (isAdmin ? "gallery" : "showcase"));
   const hasUserSelectedTabRef = useRef(false);
 
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -155,7 +156,9 @@ export function AdminMusicPage() {
 
   useEffect(() => {
     if (!isAdmin) {
-      setActiveTab((prev) => (prev === "gallery" ? "playlist" : prev));
+      setActiveTab((prev) =>
+        !hasUserSelectedTabRef.current || prev === "gallery" ? "showcase" : prev
+      );
       return;
     }
     if (!hasUserSelectedTabRef.current) {
@@ -206,9 +209,15 @@ export function AdminMusicPage() {
 
   const displayedPlaylist = useMemo(() => {
     if (playlistFilterMode === "all" || !selectedGroupTag) return player.playlist;
-    if (playlistFilterMode === "group") return player.playlist.filter((t) => (t.group || "默认") === selectedGroupTag);
-    if (playlistFilterMode === "artist") return player.playlist.filter((t) => t.artist === selectedGroupTag);
-    if (playlistFilterMode === "album") return player.playlist.filter((t) => (t.album || "精选集") === selectedGroupTag);
+    if (playlistFilterMode === "group") {
+      return player.playlist.filter((t) => (t.group || "默认") === selectedGroupTag);
+    }
+    if (playlistFilterMode === "artist") {
+      return player.playlist.filter((t) => (t.artist?.trim() || "未知歌手") === selectedGroupTag);
+    }
+    if (playlistFilterMode === "album") {
+      return player.playlist.filter((t) => resolveTrackAlbumTitle(t) === selectedGroupTag);
+    }
     return player.playlist;
   }, [player.playlist, playlistFilterMode, selectedGroupTag]);
 
@@ -862,7 +871,7 @@ export function AdminMusicPage() {
   };
 
   const tabs: Array<{
-    id: "albums" | "playlist" | "explore" | "gallery";
+    id: "showcase" | "albums" | "playlist" | "explore" | "gallery";
     label: string;
     icon: string;
     count?: number;
@@ -874,8 +883,9 @@ export function AdminMusicPage() {
         { id: "explore", label: "发现", icon: "ri-compass-3-line" },
       ]
     : [
-        { id: "playlist", label: "音乐", icon: "ri-music-2-line", count: player.playlist.length },
+        { id: "showcase", label: "音乐", icon: "ri-disc-line", count: player.playlist.length },
         { id: "albums", label: "专辑", icon: "ri-album-line", count: albumCount },
+        { id: "playlist", label: "曲目", icon: "ri-play-list-line", count: player.playlist.length },
         { id: "explore", label: "发现", icon: "ri-compass-3-line" },
       ];
 
@@ -1126,16 +1136,22 @@ export function AdminMusicPage() {
       {activeTrack ? (
         <section
           aria-label="当前播放"
-          className="relative overflow-hidden rounded-2xl border border-hairline bg-surface/90 px-5 py-4 sm:px-6 sm:py-5"
+          className="relative overflow-hidden rounded-2xl border border-hairline bg-surface/95 px-5 py-4 sm:px-6 sm:py-5 shadow-sm"
         >
           {/* Softly blurred artwork ambient backdrop */}
           {activeTrack.pic ? (
-            <img
-              src={activeTrack.pic}
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-[0.14] blur-3xl saturate-150"
-            />
+            <>
+              <img
+                src={activeTrack.pic}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-[0.16] blur-3xl saturate-150"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-surface/90 via-surface/75 to-surface/60"
+              />
+            </>
           ) : (
             <div
               aria-hidden="true"
@@ -1145,25 +1161,23 @@ export function AdminMusicPage() {
 
           <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-4">
-              <div className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl border border-hairline bg-canvas shadow-md">
-                {activeTrack.pic ? (
-                  <img
-                    src={activeTrack.pic}
-                    alt={activeTrack.name}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="h-full w-full p-2">
-                    <VinylDiscArt isPlaying={player.isPlaying} className="h-full w-full" />
-                  </div>
-                )}
+              <div className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-2xl border border-hairline bg-canvas shadow-md">
+                <TrackCoverImage
+                  src={activeTrack.pic}
+                  alt={activeTrack.name}
+                  isPlaying={player.isPlaying}
+                  discWrapperClassName="h-full w-full p-2 flex items-center justify-center"
+                />
               </div>
 
               <div className="min-w-0 space-y-1">
-                <p className="font-mono text-xs uppercase tracking-[0.2em] text-theme">
-                  {player.isPlaying ? "NOW PLAYING" : "PAUSED"}
+                <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-theme">
+                  {player.isPlaying ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-theme animate-pulse" aria-hidden="true" />
+                  ) : null}
+                  <span>{player.isPlaying ? "NOW PLAYING" : "PAUSED"}</span>
                 </p>
-                <h2 className="truncate text-base sm:text-xl font-semibold text-ink">
+                <h2 className="truncate text-base sm:text-xl font-semibold tracking-tight text-ink">
                   {activeTrack.name}
                 </h2>
                 <p className="truncate text-xs sm:text-sm text-ink-muted">
@@ -1183,7 +1197,7 @@ export function AdminMusicPage() {
                 type="button"
                 onClick={player.prev}
                 aria-label="上一曲"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-elevated/80 text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer backdrop-blur-md"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-elevated/85 text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer backdrop-blur-md focus:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"
               >
                 <i className="ri-skip-back-fill text-sm" aria-hidden="true" />
               </button>
@@ -1191,7 +1205,7 @@ export function AdminMusicPage() {
                 type="button"
                 onClick={player.togglePlay}
                 aria-label={player.isPlaying ? "暂停" : "播放"}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-theme text-white shadow-sm hover:bg-theme-hover active:scale-95 transition cursor-pointer"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-theme text-white shadow-sm hover:bg-theme-hover active:scale-95 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-theme/50"
               >
                 <i
                   className={player.isPlaying ? "ri-pause-fill text-lg" : "ri-play-fill text-lg translate-x-0.5"}
@@ -1202,7 +1216,7 @@ export function AdminMusicPage() {
                 type="button"
                 onClick={player.next}
                 aria-label="下一曲"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-elevated/80 text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer backdrop-blur-md"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-elevated/85 text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer backdrop-blur-md focus:outline-none focus-visible:ring-2 focus-visible:ring-theme/40"
               >
                 <i className="ri-skip-forward-fill text-sm" aria-hidden="true" />
               </button>
@@ -1214,7 +1228,7 @@ export function AdminMusicPage() {
       {/* Hairline Horizontal Tab Bar */}
       <nav
         aria-label="音廊视图切换"
-        className="flex items-center gap-1 sm:gap-6 overflow-x-auto no-scrollbar border-b border-hairline"
+        className="flex items-center gap-2 sm:gap-7 overflow-x-auto scrollbar-none border-b border-hairline"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -1250,6 +1264,18 @@ export function AdminMusicPage() {
 
       {/* Spacious Full-Width Stage */}
       <main className="w-full min-w-0">
+        {activeTab === "showcase" ? (
+          <MusicShowcaseView
+            tracks={player.playlist}
+            currentTrack={player.currentTrack}
+            isPlaying={player.isPlaying}
+            onPlay={(t: MusicTrack) => player.play(t)}
+            onPause={() => player.pause()}
+            onPlayAll={(tracks: MusicTrack[]) => {
+              if (tracks[0]) player.play(tracks[0]);
+            }}
+          />
+        ) : null}
         {activeTab === "albums" ? (
           <AlbumWallView
             tracks={player.playlist}
