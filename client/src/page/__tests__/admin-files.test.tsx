@@ -186,6 +186,20 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       expect(writeTextMock).toHaveBeenCalledWith("[img]https://cdn.example.com/travel/sunset.jpg[/img]");
     });
 
+    // All 4 copy format buttons (URL, MD, HTML, BB) sit inside a light frosted translucent bottom dock without heavy dark scrims
+    const copyDock = visitorRender.container.querySelector("[data-gallery-copy-dock='true']");
+    expect(copyDock).not.toBeNull();
+    expect(copyDock?.innerHTML).toContain("bg-surface/55");
+    expect(copyDock?.innerHTML).toContain("backdrop-blur-md");
+    expect(copyDock?.className).not.toContain("from-dark/90");
+    expect(copyDock?.innerHTML).not.toContain("bg-dark/80");
+
+    // Preview action is positioned in the top-right translucent cluster (outside the bottom copy dock)
+    const topActions = visitorRender.container.querySelector("[data-gallery-top-actions='true']");
+    expect(topActions).not.toBeNull();
+    expect(topActions?.querySelector("button[aria-label='放大预览 sunset.jpg']")).not.toBeNull();
+    expect(copyDock?.querySelector("button[aria-label='放大预览 sunset.jpg']")).toBeNull();
+
     // Switching to compact list view displays GalleryListRow items with direct 1-click format buttons instead of <select>
     fireEvent.click(visitorRender.getByLabelText("紧凑列表视图"));
     expect(visitorRender.queryByLabelText("选择 sunset.jpg 复制格式")).toBeNull();
@@ -219,7 +233,7 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
     expect(visitorRender.getByText("sunset.jpg")).toBeDefined();
     expect(visitorRender.getByText("manual.pdf")).toBeDefined();
 
-    // Admin mode exposes selection, move, and delete scrim actions
+    // Admin mode exposes selection, move, and delete in top-right frosted cluster (not inside bottom copy dock)
     cleanup();
     const adminRender = render(
       <Router ssrPath="/admin/files">
@@ -235,7 +249,12 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       expect(adminRender.getByAltText("sunset.jpg")).toBeDefined();
     });
     expect(adminRender.getByLabelText("选择 sunset.jpg")).toBeDefined();
-    expect(adminRender.getByLabelText("移动 sunset.jpg 至相册")).toBeDefined();
-    expect(adminRender.getByLabelText("删除 sunset.jpg")).toBeDefined();
+    const adminTopActions = adminRender.container.querySelector("[data-gallery-top-actions='true']");
+    expect(adminTopActions?.querySelector("button[aria-label='放大预览 sunset.jpg']")).not.toBeNull();
+    expect(adminTopActions?.querySelector("button[aria-label='移动 sunset.jpg 至相册']")).not.toBeNull();
+    expect(adminTopActions?.querySelector("button[aria-label='删除 sunset.jpg']")).not.toBeNull();
+    const adminCopyDock = adminRender.container.querySelector("[data-gallery-copy-dock='true']");
+    expect(adminCopyDock?.querySelector("button[aria-label='移动 sunset.jpg 至相册']")).toBeNull();
+    expect(adminCopyDock?.querySelector("button[aria-label='删除 sunset.jpg']")).toBeNull();
   });
 });

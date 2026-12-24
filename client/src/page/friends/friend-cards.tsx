@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { client } from "../../app/runtime";
 import { ImageWithFallback } from "../../components/image-with-fallback";
 import { ProfileContext } from "../../state/profile";
@@ -342,6 +343,26 @@ export function FriendOrderBadge({
     );
 }
 
+const FRIEND_CATEGORY_VISUALS: Record<string, { icon: string; dot: string; activeBg: string }> = {
+    "博客": { icon: "ri-quill-pen-line", dot: "bg-rose-400", activeBg: "border-rose-400/50 bg-rose-500/10 text-rose-600 dark:text-rose-300" },
+    "主机": { icon: "ri-server-line", dot: "bg-sky-400", activeBg: "border-sky-400/50 bg-sky-500/10 text-sky-600 dark:text-sky-300" },
+    "探针": { icon: "ri-radar-line", dot: "bg-emerald-400", activeBg: "border-emerald-400/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300" },
+    "工具": { icon: "ri-compasses-2-line", dot: "bg-amber-400", activeBg: "border-amber-400/50 bg-amber-500/10 text-amber-600 dark:text-amber-300" },
+    "社区": { icon: "ri-planet-line", dot: "bg-violet-400", activeBg: "border-violet-400/50 bg-violet-500/10 text-violet-600 dark:text-violet-300" },
+    "灵感": { icon: "ri-sparkling-2-line", dot: "bg-teal-400", activeBg: "border-teal-400/50 bg-teal-500/10 text-teal-600 dark:text-teal-300" },
+};
+
+function getFriendCategoryVisual(category: string): { icon: string; dot: string; activeBg: string } {
+    if (FRIEND_CATEGORY_VISUALS[category]) {
+        return FRIEND_CATEGORY_VISUALS[category];
+    }
+    return {
+        icon: "ri-bookmark-3-line",
+        dot: "bg-theme",
+        activeBg: "border-theme/55 bg-theme/10 text-theme",
+    };
+}
+
 function FriendCategoryControl({
     friend,
     category,
@@ -359,40 +380,178 @@ function FriendCategoryControl({
     pill?: boolean;
     variant?: "inline" | "glass";
 }) {
-    const isSelect = Boolean(isAdmin && categories && onMoveCategory);
+    const [open, setOpen] = useState(false);
+    const [coords, setCoords] = useState<{ top: number; right: number }>({ top: 0, right: 16 });
+    const triggerRef = useRef<HTMLButtonElement | null>(null);
+    const popoverRef = useRef<HTMLDivElement | null>(null);
+
+    const isInteractive = Boolean(isAdmin && categories && onMoveCategory);
+    const visual = getFriendCategoryVisual(category);
+    const options = categories && categories.length > 0
+        ? (categories.includes(category) ? categories : [category, ...categories])
+        : [category];
+
+    useEffect(() => {
+        if (!open) return;
+
+        const updatePosition = () => {
+            const btn = triggerRef.current;
+            if (!btn || typeof window === "undefined") return;
+            const rect = btn.getBoundingClientRect();
+            const estimatedHeight = Math.ceil(options.length / 2) * 38 + 44;
+            const openUpward = rect.bottom + estimatedHeight + 12 > window.innerHeight && rect.top > estimatedHeight;
+            setCoords({
+                top: openUpward ? Math.max(8, rect.top - estimatedHeight - 6) : Math.min(window.innerHeight - 80, rect.bottom + 6),
+                right: Math.max(12, window.innerWidth - rect.right),
+            });
+        };
+
+        updatePosition();
+
+        const handlePointerDown = (e: PointerEvent | MouseEvent) => {
+            const target = e.target as Node | null;
+            if (
+                triggerRef.current?.contains(target) ||
+                popoverRef.current?.contains(target)
+            ) {
+                return;
+            }
+            setOpen(false);
+        };
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                e.preventDefault();
+                setOpen(false);
+                triggerRef.current?.focus();
+            }
+        };
+
+        window.addEventListener("resize", updatePosition);
+        window.addEventListener("scroll", updatePosition, true);
+        document.addEventListener("pointerdown", handlePointerDown);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => {
+            window.removeEventListener("resize", updatePosition);
+            window.removeEventListener("scroll", updatePosition, true);
+            document.removeEventListener("pointerdown", handlePointerDown);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [open, options.length]);
+
     const paddingClass =
         variant === "glass"
-            ? (isSelect ? "px-2" : "px-2.5")
-            : (pill ? "px-2.5 py-0.5" : "px-2 py-0.5");
+            ? "px-2.5 h-6"
+            : pill
+            ? "px-2.5 py-0.5"
+            : "px-2 h-6";
     const surfaceStyle =
         variant === "glass"
-            ? "inline-flex items-center h-6 rounded-full border border-hairline/75 bg-surface/85 backdrop-blur-md text-ink-muted shadow-sm"
-            : `inline-flex items-center ${pill ? "rounded-full" : "rounded-md"} border border-hairline bg-canvas text-ink-muted`;
+            ? "inline-flex items-center gap-1 rounded-full border border-hairline/75 bg-surface/85 backdrop-blur-md text-ink shadow-sm"
+            : `inline-flex items-center gap-1 ${pill ? "rounded-full" : "rounded-full"} border border-hairline/80 bg-canvas/85 text-ink shadow-sm`;
 
-    if (isSelect && categories && onMoveCategory) {
-        const options = categories.includes(category) ? categories : [category, ...categories];
+    if (isInteractive && onMoveCategory) {
+        const popover =
+            open && typeof document !== "undefined"
+                ? createPortal(
+                      <div
+                          ref={popoverRef}
+                          data-friend-category-popover="true"
+                          role="listbox"
+                          aria-label={`选择 ${friend.name} 分组`}
+                          style={{ top: `${coords.top}px`, right: `${coords.right}px` }}
+                          onClick={(e) => e.stopPropagation()}
+                          className="fixed z-[9999] w-[204px] rounded-2xl border border-hairline bg-surface/95 p-2 backdrop-blur-xl shadow-xl ani-show"
+                      >
+                          <div className="flex items-center justify-between px-1.5 pb-1.5 mb-1.5 border-b border-hairline/70">
+                              <span className="text-xs font-medium text-ink-muted">切换星域分组</span>
+                              <span className="font-mono text-xs text-ink-muted/75">{options.length}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                              {options.map((catOpt) => {
+                                  const itemVisual = getFriendCategoryVisual(catOpt);
+                                  const isSelected = catOpt === category;
+                                  return (
+                                      <button
+                                          key={catOpt}
+                                          type="button"
+                                          role="option"
+                                          aria-selected={isSelected}
+                                          onClick={(e) => {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                              setOpen(false);
+                                              if (catOpt !== category) {
+                                                  onMoveCategory(friend, catOpt);
+                                              }
+                                          }}
+                                          className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition cursor-pointer ${
+                                              isSelected
+                                                  ? `${itemVisual.activeBg} font-semibold shadow-sm`
+                                                  : "border-hairline/65 bg-canvas/55 text-ink hover:border-theme/45 hover:bg-theme/10 hover:text-theme font-medium"
+                                          }`}
+                                      >
+                                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                                              <i className={`${itemVisual.icon} text-xs shrink-0`} aria-hidden="true" />
+                                              <span className="truncate">{catOpt}</span>
+                                          </span>
+                                          {isSelected ? (
+                                              <i className="ri-check-line text-xs shrink-0" aria-hidden="true" />
+                                          ) : (
+                                              <span className={`h-1.5 w-1.5 rounded-full shrink-0 opacity-75 ${itemVisual.dot}`} aria-hidden="true" />
+                                          )}
+                                      </button>
+                                  );
+                              })}
+                          </div>
+                      </div>,
+                      document.body,
+                  )
+                : null;
+
         return (
-            <select
-                data-friend-category-control="true"
-                value={category}
-                onChange={(e) => onMoveCategory(friend, e.target.value)}
-                className={`text-xs ${paddingClass} ${surfaceStyle} ${variant === "glass" ? "hover:border-theme/50" : "hover:border-theme/45"} font-medium outline-none cursor-pointer hover:text-theme whitespace-nowrap shrink-0 transition-colors`}
-                title="点击直接切换此友链分类"
-            >
-                {options.map((c) => (
-                    <option key={c} value={c} className="bg-surface text-ink">
-                        {c}
-                    </option>
-                ))}
-            </select>
+            <>
+                <button
+                    ref={triggerRef}
+                    type="button"
+                    data-friend-category-control="true"
+                    aria-haspopup="listbox"
+                    aria-expanded={open}
+                    aria-label={`当前分组 ${category}，点击切换 ${friend.name} 分组`}
+                    title="点击展开创意分组面板"
+                    onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setOpen((prev) => !prev);
+                    }}
+                    className={`group/cat text-xs ${paddingClass} ${surfaceStyle} ${
+                        open
+                            ? "border-theme text-theme ring-1 ring-theme/30"
+                            : "hover:border-theme/55 hover:text-theme"
+                    } font-medium cursor-pointer whitespace-nowrap shrink-0 transition-all`}
+                >
+                    <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${visual.dot}`} aria-hidden="true" />
+                    <i className={`${visual.icon} text-xs opacity-75 group-hover/cat:opacity-100 shrink-0`} aria-hidden="true" />
+                    <span>{category}</span>
+                    <i
+                        className={`ri-arrow-down-s-line text-xs text-ink-muted transition-transform duration-150 shrink-0 ${
+                            open ? "rotate-180 text-theme" : ""
+                        }`}
+                        aria-hidden="true"
+                    />
+                </button>
+                {popover}
+            </>
         );
     }
+
     return (
         <span
             data-friend-category-control="true"
             className={`text-xs ${paddingClass} ${surfaceStyle} font-medium whitespace-nowrap shrink-0`}
         >
-            {category}
+            <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${visual.dot}`} aria-hidden="true" />
+            <span>{category}</span>
         </span>
     );
 }

@@ -422,11 +422,20 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
         expect(container.querySelector("[data-friend-view='card']")).not.toBeNull();
       });
 
-      const cardSelect = container.querySelector(
-        "[data-friend-view='card'] [data-friend-top-right='true'] select[data-friend-category-control='true']",
-      ) as HTMLSelectElement;
-      expect(cardSelect).not.toBeNull();
-      fireEvent.change(cardSelect, { target: { value: "主机" } });
+      const cardTrigger = container.querySelector(
+        "[data-friend-view='card'] [data-friend-top-right='true'] button[data-friend-category-control='true']",
+      ) as HTMLButtonElement;
+      expect(cardTrigger).not.toBeNull();
+      expect(container.querySelector("select[data-friend-category-control='true']")).toBeNull();
+      fireEvent.click(cardTrigger);
+
+      const cardPopover = document.body.querySelector("[data-friend-category-popover='true']");
+      expect(cardPopover).not.toBeNull();
+      const hostOption = Array.from(cardPopover?.querySelectorAll("[role='option']") || []).find((el) =>
+        el.textContent?.includes("主机"),
+      ) as HTMLButtonElement;
+      expect(hostOption).not.toBeUndefined();
+      fireEvent.click(hostOption);
 
       await waitFor(() => {
         expect(updateCalls.some((c) => c.id === 31 && String(c.body.desc).includes("[主机]"))).toBe(true);
@@ -434,13 +443,21 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
       expect(toasts.some((t) => t.tone === "success" && t.message.includes("主机"))).toBe(true);
 
       fireEvent.click(getByRole("button", { name: /画廊卡/ }));
-      const polaroidSelect = container.querySelector(
-        "[data-friend-gallery-banner='true'] [data-friend-top-right='true'] select[data-friend-category-control='true']",
-      ) as HTMLSelectElement;
-      expect(polaroidSelect).not.toBeNull();
-      expect(polaroidSelect.className).toContain("bg-surface/85");
-      expect(polaroidSelect.className).toContain("backdrop-blur-md");
-      fireEvent.change(polaroidSelect, { target: { value: "探针" } });
+      const polaroidTrigger = container.querySelector(
+        "[data-friend-gallery-banner='true'] [data-friend-top-right='true'] button[data-friend-category-control='true']",
+      ) as HTMLButtonElement;
+      expect(polaroidTrigger).not.toBeNull();
+      expect(polaroidTrigger.className).toContain("bg-surface/85");
+      expect(polaroidTrigger.className).toContain("backdrop-blur-md");
+      fireEvent.click(polaroidTrigger);
+
+      const polaroidPopover = document.body.querySelector("[data-friend-category-popover='true']");
+      expect(polaroidPopover).not.toBeNull();
+      const probeOption = Array.from(polaroidPopover?.querySelectorAll("[role='option']") || []).find((el) =>
+        el.textContent?.includes("探针"),
+      ) as HTMLButtonElement;
+      expect(probeOption).not.toBeUndefined();
+      fireEvent.click(probeOption);
 
       await waitFor(() => {
         expect(updateCalls.some((c) => c.id === 31 && String(c.body.desc).includes("[探针]"))).toBe(true);

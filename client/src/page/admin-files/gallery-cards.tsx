@@ -276,6 +276,61 @@ export function GalleryExhibitionCard({
                 </label>
             ) : null}
 
+            {/* Top-right translucent frosted actions: preview/zoom, move, delete */}
+            <div
+                data-gallery-top-actions="true"
+                className={`pointer-events-auto absolute right-2.5 top-2.5 z-20 inline-flex items-center gap-0.5 rounded-xl border border-hairline/75 bg-surface/75 p-0.5 backdrop-blur-md shadow-sm transition-opacity duration-200 ${
+                    isCopied
+                        ? "opacity-100"
+                        : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                }`}
+            >
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onPreview(file);
+                    }}
+                    title={isImage ? "放大预览" : "打开文件"}
+                    aria-label={isImage ? `放大预览 ${fileName}` : `打开 ${fileName}`}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-ink-muted hover:bg-theme/15 hover:text-theme transition cursor-pointer"
+                >
+                    <i
+                        className={isImage ? "ri-zoom-in-line text-xs" : "ri-external-link-line text-xs"}
+                        aria-hidden="true"
+                    />
+                </button>
+
+                {!readOnly ? (
+                    <>
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onMove(file.key);
+                            }}
+                            title="移动至相册"
+                            aria-label={`移动 ${fileName} 至相册`}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-ink-muted hover:bg-theme/15 hover:text-theme transition cursor-pointer"
+                        >
+                            <i className="ri-folder-transfer-line text-xs" aria-hidden="true" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onDelete(file);
+                            }}
+                            title="删除文件"
+                            aria-label={`删除 ${fileName}`}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-500 hover:text-white transition cursor-pointer"
+                        >
+                            <i className="ri-delete-bin-line text-xs" aria-hidden="true" />
+                        </button>
+                    </>
+                ) : null}
+            </div>
+
             {/* Clean matted print frame */}
             <div className="relative aspect-[4/3] w-full overflow-hidden p-2.5 sm:p-3 flex items-center justify-center">
                 <button
@@ -298,65 +353,19 @@ export function GalleryExhibitionCard({
                     )}
                 </button>
 
-                {/* Hover/focus dark translucent bottom scrim actions */}
+                {/* Hover/focus translucent glass 4-format copy dock */}
                 <div
-                    className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col gap-1.5 bg-gradient-to-t from-dark/90 via-dark/60 to-transparent px-2 pb-2 pt-8 transition-opacity duration-200 ${
+                    data-gallery-copy-dock="true"
+                    className={`pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex justify-center transition-all duration-200 ${
                         isCopied
-                            ? "opacity-100"
-                            : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                            ? "opacity-100 translate-y-0"
+                            : "opacity-0 translate-y-0.5 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0"
                     }`}
                 >
-                    <div className="pointer-events-auto flex items-center justify-between gap-1">
-                        <button
-                            type="button"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onPreview(file);
-                            }}
-                            title={isImage ? "放大预览" : "打开文件"}
-                            aria-label={isImage ? `放大预览 ${fileName}` : `打开 ${fileName}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-dark/75 text-white backdrop-blur-md hover:bg-theme transition cursor-pointer"
-                        >
-                            <i
-                                className={isImage ? "ri-zoom-in-line text-xs" : "ri-external-link-line text-xs"}
-                                aria-hidden="true"
-                            />
-                        </button>
-
-                        {!readOnly ? (
-                            <div className="flex items-center gap-1">
-                                <button
-                                    type="button"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        onMove(file.key);
-                                    }}
-                                    title="移动至相册"
-                                    aria-label={`移动 ${fileName} 至相册`}
-                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-dark/75 text-white backdrop-blur-md hover:bg-theme transition cursor-pointer"
-                                >
-                                    <i className="ri-folder-transfer-line text-xs" aria-hidden="true" />
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        onDelete(file);
-                                    }}
-                                    title="删除文件"
-                                    aria-label={`删除 ${fileName}`}
-                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-dark/75 text-rose-200 backdrop-blur-md hover:bg-rose-500 hover:text-white transition cursor-pointer"
-                                >
-                                    <i className="ri-delete-bin-line text-xs" aria-hidden="true" />
-                                </button>
-                            </div>
-                        ) : null}
-                    </div>
-
                     <div
                         role="group"
                         aria-label={`复制 ${fileName} 链接格式`}
-                        className="pointer-events-auto grid grid-cols-4 gap-1 rounded-lg bg-dark/80 p-0.5 backdrop-blur-md"
+                        className="pointer-events-auto grid w-full grid-cols-4 gap-1 rounded-xl border border-hairline/70 bg-surface/55 p-1 backdrop-blur-md shadow-sm"
                     >
                         {COPY_FORMATS.map((fmt) => {
                             const isFormatCopied = isCopied && copiedFormat === fmt.id;
@@ -370,10 +379,10 @@ export function GalleryExhibitionCard({
                                     }}
                                     title={`复制 ${fmt.label}`}
                                     aria-label={`复制 ${fileName} ${fmt.shortLabel} 链接`}
-                                    className={`inline-flex h-7 items-center justify-center rounded-md px-1 text-xs font-medium transition cursor-pointer ${
+                                    className={`inline-flex h-7 items-center justify-center rounded-lg px-1 text-xs font-medium transition cursor-pointer ${
                                         isFormatCopied
-                                            ? "bg-emerald-500 text-white"
-                                            : "text-white/90 hover:bg-theme hover:text-white"
+                                            ? "bg-emerald-500/85 text-white shadow-sm"
+                                            : "bg-canvas/35 text-ink hover:bg-surface/85 hover:text-theme"
                                     }`}
                                 >
                                     <i

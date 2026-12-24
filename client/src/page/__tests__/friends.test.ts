@@ -352,7 +352,7 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
         });
 
         try {
-            const { container, getByRole, getByTitle } = renderFriendsPage(true);
+            const { container, getByRole } = renderFriendsPage(true);
 
             await waitFor(() => {
                 expect(container.querySelector("header[data-page-header-mode]")).not.toBeNull();
@@ -374,20 +374,28 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
             const galleryTopRight = banner?.querySelector("[data-friend-top-right='true']");
             expect(galleryTopRight).not.toBeNull();
             expect(galleryTopRight?.querySelector("[data-friend-order-badge='true']")?.textContent).toBe("#1");
-            const galleryCatSelect = galleryTopRight?.querySelector("[data-friend-category-control='true']") as HTMLSelectElement | null;
-            expect(galleryCatSelect).not.toBeNull();
-            expect(galleryCatSelect?.className).toContain("bg-surface/85");
-            expect(galleryCatSelect?.className).toContain("backdrop-blur-md");
+            const galleryCatBtn = galleryTopRight?.querySelector("button[data-friend-category-control='true']") as HTMLButtonElement | null;
+            expect(galleryCatBtn).not.toBeNull();
+            expect(galleryCatBtn?.className).toContain("bg-surface/85");
+            expect(galleryCatBtn?.className).toContain("backdrop-blur-md");
 
             const domainLine = container.querySelector("[data-friend-gallery-domain='true']");
             expect(domainLine).not.toBeNull();
             expect(domainLine?.textContent).toContain("blog.yeqing.example.com");
 
-            // Admin quick category move triggers non-blocking success toast
-            const catSelect = getByTitle("点击直接切换此友链分类") as HTMLSelectElement;
-            expect(galleryTopRight?.contains(catSelect)).toBe(true);
+            // Admin quick category move opens portal Bento palette and triggers non-blocking success toast
+            expect(galleryTopRight?.contains(galleryCatBtn!)).toBe(true);
             await act(async () => {
-                fireEvent.change(catSelect, { target: { value: "工具" } });
+                fireEvent.click(galleryCatBtn!);
+            });
+            const popover = document.body.querySelector("[data-friend-category-popover='true']");
+            expect(popover).not.toBeNull();
+            const toolOption = Array.from(popover?.querySelectorAll("[role='option']") || []).find((el) =>
+                el.textContent?.includes("工具"),
+            ) as HTMLButtonElement;
+            expect(toolOption).not.toBeUndefined();
+            await act(async () => {
+                fireEvent.click(toolOption);
             });
 
             expect(receivedToasts.some((item) => item.tone === "success" && item.message.includes("工具"))).toBe(true);
@@ -449,7 +457,7 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
             });
             expect(container.querySelector("[data-friend-card-footer='true']")).toBeNull();
             const cardTopRight = container.querySelector("[data-friend-top-right='true']");
-            expect(cardTopRight?.querySelector("select[data-friend-category-control='true']")).not.toBeNull();
+            expect(cardTopRight?.querySelector("button[data-friend-category-control='true']")).not.toBeNull();
 
             const orderBtn = container.querySelector("button[data-friend-order-badge='true']") as HTMLButtonElement;
             expect(orderBtn).not.toBeNull();
