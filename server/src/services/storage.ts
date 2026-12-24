@@ -128,7 +128,7 @@ export function StorageService(): Hono {
         ));
         const hash = buf2hex(hashArray);
         const fileName = cleanSuffix ? `${hash}.${cleanSuffix}` : hash;
-        const cleanDir = customDir.replace(/[^a-zA-Z0-9_\-\/]/g, "").replace(/^\/+|\/+$/g, "");
+        const cleanDir = customDir.replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5\/]/g, "").replace(/^\/+|\/+$/g, "");
         const hashkey = cleanDir ? `${cleanDir}/${fileName}` : fileName;
 
         try {
@@ -137,7 +137,7 @@ export function StorageService(): Hono {
             return c.json({
                 success: true,
                 url: result.url,
-                key: hashkey,
+                key: result.key,
                 dir: cleanDir || undefined,
                 name: file.name,
                 size: file.size,
@@ -319,42 +319,67 @@ export function StorageService(): Hono {
         }
     });
 
-    // GET /storage/directories - List all album directories in R2
+    // GET /storage/directories - List all album directories and exact bucket-wide counts
     app.get('/directories', async (c: AppContext) => {
         const env = c.get('env');
         if (!env.R2_BUCKET) {
-            return c.json({ directories: [] });
+            return c.json({ directories: [], counts: { all: 0, _root_: 0 }, totalBytes: 0 });
         }
 
         const baseFolder: string = env.S3_FOLDER ?? 'images/';
         try {
-            const listing = await profileAsync(c, 'storage_list_dirs', () =>
-                env.R2_BUCKET!.list({
-                    prefix: baseFolder,
-                    limit: 1000,
-                })
-            );
-
             const dirSet = new Set<string>();
-            for (const obj of listing.objects) {
-                let relativeKey = obj.key;
-                if (baseFolder && relativeKey.startsWith(baseFolder)) {
-                    relativeKey = relativeKey.slice(baseFolder.length);
-                }
-                relativeKey = relativeKey.replace(/^\/+/, '');
-                const segments = relativeKey.split('/');
-                if (segments.length > 1) {
-                    const dir = segments.slice(0, -1).join('/');
+            const counts: Record<string, number> = { all: 0, _root_: 0 };
+            let totalBytes = 0;
+            let cursor: string | undefined = undefined;
+            let page = 0;
+
+            do {
+                const listing = await profileAsync(c, 'storage_list_dirs', () =>
+                    env.R2_BUCKET!.list({
+                        prefix: baseFolder,
+                        cursor,
+                        limit: 1000,
+                    })
+                );
+
+                for (const obj of listing.objects) {
+                    let relativeKey = obj.key;
+                    if (baseFolder && relativeKey.startsWith(baseFolder)) {
+                        relativeKey = relativeKey.slice(baseFolder.length);
+                    }
+                    relativeKey = relativeKey.replace(/^\/+/, '');
+                    const segments = relativeKey.split('/');
+                    const dir = segments.length > 1 ? segments.slice(0, -1).join('/') : '';
                     if (dir && !dir.includes('..')) {
                         dirSet.add(dir);
+                        if (!(dir in counts)) counts[dir] = 0;
+                    }
+
+                    const isKeepPlaceholder = obj.key.endsWith('/.keep') || obj.key.endsWith('.keep');
+                    if (isKeepPlaceholder) continue;
+
+                    counts.all += 1;
+                    totalBytes += typeof obj.size === 'number' ? obj.size : 0;
+                    if (dir && !dir.includes('..')) {
+                        counts[dir] = (counts[dir] || 0) + 1;
+                    } else {
+                        counts._root_ += 1;
                     }
                 }
-            }
 
-            return c.json({ directories: Array.from(dirSet).sort() });
+                cursor = listing.truncated ? listing.cursor : undefined;
+                page += 1;
+            } while (cursor && page < 5);
+
+            return c.json({
+                directories: Array.from(dirSet).sort(),
+                counts,
+                totalBytes,
+            });
         } catch (e: any) {
             console.error('[StorageService] list directories error:', e?.message);
-            return c.json({ directories: [] });
+            return c.json({ directories: [], counts: { all: 0, _root_: 0 }, totalBytes: 0 });
         }
     });
 

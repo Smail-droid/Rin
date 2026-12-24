@@ -88,8 +88,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const gridContainerRef = useRef<HTMLDivElement>(null);
     const marqueeJustFinishedRef = useRef(false);
 
-    // 相册目录状态 (Album Directories)
+    // 相册目录状态 (Album Directories & Bucket-Wide Counts)
     const [directories, setDirectories] = useState<string[]>([]);
+    const [serverDirectoryCounts, setServerDirectoryCounts] = useState<Record<string, number> | null>(null);
+    const [serverTotalBytes, setServerTotalBytes] = useState<number | null>(null);
     const [selectedDir, setSelectedDir] = useState<string>("all"); // "all" | "_root_" | album name
     const [uploadTargetDir, setUploadTargetDir] = useState<string>(""); // "" means auto/root, or album name
 
@@ -123,6 +125,27 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
     // Fullscreen image preview lightbox
     const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+
+    const adjustServerCounts = useCallback(
+        (deltas: Array<{ dir?: string; countDelta: number; bytesDelta: number }>) => {
+            setServerDirectoryCounts((prev) => {
+                if (!prev) return prev;
+                const next = { ...prev };
+                for (const d of deltas) {
+                    next.all = Math.max(0, (next.all ?? 0) + d.countDelta);
+                    const bucketKey = d.dir ? d.dir : "_root_";
+                    next[bucketKey] = Math.max(0, (next[bucketKey] ?? 0) + d.countDelta);
+                }
+                return next;
+            });
+            setServerTotalBytes((prev) => {
+                if (prev === null) return prev;
+                const totalDelta = deltas.reduce((acc, d) => acc + d.bytesDelta, 0);
+                return Math.max(0, prev + totalDelta);
+            });
+        },
+        [],
+    );
 
     // API guide modal
     const [isApiModalOpen, setIsApiModalOpen] = useState(false);
@@ -161,6 +184,16 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             if (dirsRes.data?.directories) {
                 dirsRes.data.directories.forEach((d) => discovered.add(d));
             }
+            if (!appendCursor) {
+                if (dirsRes.data?.counts) {
+                    setServerDirectoryCounts(dirsRes.data.counts);
+                } else {
+                    setServerDirectoryCounts(null);
+                }
+                setServerTotalBytes(
+                    typeof dirsRes.data?.totalBytes === "number" ? dirsRes.data.totalBytes : null,
+                );
+            }
             if (filesRes.data?.directories) {
                 filesRes.data.directories.forEach((d) => discovered.add(d));
             }
@@ -169,9 +202,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     if (f.directory) discovered.add(f.directory);
                 });
             }
-            if (discovered.size > 0) {
-                setDirectories(Array.from(discovered).sort());
-            }
+            setDirectories(Array.from(discovered).sort());
         } catch (err) {
             console.error("Fetch files failed:", err);
         } finally {
@@ -225,6 +256,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             directory: effectiveDir || undefined,
                         };
                         setFiles((prev) => [newItem, ...prev]);
+                        adjustServerCounts([
+                            { dir: effectiveDir || undefined, countDelta: 1, bytesDelta: file.size },
+                        ]);
                         if (effectiveDir) {
                             setDirectories((prev) =>
                                 prev.includes(effectiveDir) ? prev : [...prev, effectiveDir].sort(),
@@ -263,7 +297,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 emitToast("上传失败，请检查文件格式或网络状态", "error");
             }
         },
-        [uploadTargetDir, selectedDir],
+        [uploadTargetDir, selectedDir, adjustServerCounts],
     );
 
     // Drag and drop handlers
@@ -365,9 +399,24 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             ) {
                 loadedAlbumsRef.current.add(nextDir);
                 try {
-                    const { data } = await client.storage.listFiles({ dir: nextDir, limit: 100 });
-                    if (data?.files?.length) {
-                        setFiles((prev) => mergeUniqueFiles(prev, data.files));
+                    let dirCursor: string | undefined = undefined;
+                    let pageCount = 0;
+                    const collected: StorageFileItem[] = [];
+                    do {
+                        const { data } = await client.storage.listFiles({
+                            dir: nextDir,
+                            cursor: dirCursor,
+                            limit: 100,
+                        });
+                        if (data?.files?.length) {
+                            collected.push(...data.files);
+                        }
+                        dirCursor = data?.truncated && data?.cursor ? data.cursor : undefined;
+                        pageCount += 1;
+                    } while (dirCursor && pageCount < 10);
+
+                    if (collected.length > 0) {
+                        setFiles((prev) => mergeUniqueFiles(prev, collected));
                     }
                 } catch (err) {
                     console.warn("[admin-files] Scoped album preload skipped:", err);
@@ -566,6 +615,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             if (!draggingMarquee && dist >= 10) {
                 draggingMarquee = true;
                 marqueeJustFinishedRef.current = true;
+                window.getSelection()?.removeAllRanges();
             }
             if (draggingMarquee) {
                 computeSelectionFromClientCoords(moveEvent.clientX, moveEvent.clientY);
@@ -590,12 +640,21 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     };
 
     // Statistics
-    const totalCount = files.length;
-    const totalSize = useMemo(() => {
+    const loadedBytes = useMemo(() => {
         return files.reduce((acc, f) => acc + (f.size || 0), 0);
     }, [files]);
 
-    // 相册目录统计
+    const totalCount =
+        hasMore && serverDirectoryCounts
+            ? Math.max(files.length, serverDirectoryCounts.all ?? 0)
+            : files.length;
+
+    const totalSize =
+        hasMore && serverTotalBytes !== null
+            ? Math.max(loadedBytes, serverTotalBytes)
+            : loadedBytes;
+
+    // 相册目录统计（分页未全量加载时优先融合服务端精确全桶计数，避免末尾相册显示 0）
     const albumCounts = useMemo(() => {
         const counts: Record<string, number> = {
             all: files.length,
@@ -611,8 +670,19 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 counts._root_ = (counts._root_ || 0) + 1;
             }
         }
+        if (hasMore && serverDirectoryCounts) {
+            const merged: Record<string, number> = {
+                ...serverDirectoryCounts,
+                all: Math.max(counts.all, serverDirectoryCounts.all ?? 0),
+                _root_: Math.max(counts._root_, serverDirectoryCounts._root_ ?? 0),
+            };
+            for (const dir of directories) {
+                merged[dir] = Math.max(counts[dir] ?? 0, serverDirectoryCounts[dir] ?? 0);
+            }
+            return merged;
+        }
         return counts;
-    }, [files, directories]);
+    }, [files, directories, hasMore, serverDirectoryCounts]);
 
     // 分类统计 (各类型数量分布，为分类 Tab 提供数字 Badge)
     const categoryCounts = useMemo(() => {
@@ -634,14 +704,16 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
     const typeFilterTabs = useMemo<ReadonlyArray<SegmentedTabItem<FileTypeFilter>>>(
         () => {
+            const loadedSuffix = hasMore ? "+" : "";
+            const allTabCount = hasMore ? totalCount : categoryCounts.all;
             const allItems: Array<SegmentedTabItem<FileTypeFilter>> = [
-                { id: "image", label: "图片", icon: "ri-image-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.image}</span> },
-                { id: "document", label: "文档", icon: "ri-file-text-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.document}</span> },
-                { id: "video", label: "视频", icon: "ri-movie-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.video}</span> },
-                { id: "audio", label: "音频", icon: "ri-music-2-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.audio}</span> },
-                { id: "archive", label: "压缩", icon: "ri-folder-zip-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.archive}</span> },
-                { id: "other", label: "其他", icon: "ri-file-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.other}</span> },
-                { id: "all", label: "全部", icon: "ri-archive-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.all}</span> },
+                { id: "image", label: "图片", icon: "ri-image-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.image}{loadedSuffix}</span> },
+                { id: "document", label: "文档", icon: "ri-file-text-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.document}{loadedSuffix}</span> },
+                { id: "video", label: "视频", icon: "ri-movie-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.video}{loadedSuffix}</span> },
+                { id: "audio", label: "音频", icon: "ri-music-2-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.audio}{loadedSuffix}</span> },
+                { id: "archive", label: "压缩", icon: "ri-folder-zip-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.archive}{loadedSuffix}</span> },
+                { id: "other", label: "其他", icon: "ri-file-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.other}{loadedSuffix}</span> },
+                { id: "all", label: "全部", icon: "ri-archive-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{allTabCount}</span> },
             ];
             return allItems.filter(
                 (item) =>
@@ -651,7 +723,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     categoryCounts[item.id] > 0,
             );
         },
-        [categoryCounts, typeFilter],
+        [categoryCounts, typeFilter, hasMore, totalCount],
     );
 
     const imageFilesOnly = useMemo(() => {
@@ -665,6 +737,15 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             download: f.url,
         }));
     }, [imageFilesOnly]);
+
+    useEffect(() => {
+        if (previewIndex === null) return;
+        if (imageFilesOnly.length === 0) {
+            setPreviewIndex(null);
+        } else if (previewIndex >= imageFilesOnly.length) {
+            setPreviewIndex(imageFilesOnly.length - 1);
+        }
+    }, [previewIndex, imageFilesOnly.length]);
 
     // Selection handlers (scoped strictly to current filtered view, with Shift range selection)
     const toggleSelectAll = () => {
@@ -773,6 +854,13 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     const { data, error } = await client.storage.deleteFile(file.key);
                     if (data?.success) {
                         setFiles((prev) => prev.filter((f) => f.key !== file.key));
+                        adjustServerCounts([
+                            {
+                                dir: file.directory,
+                                countDelta: -1,
+                                bytesDelta: -(file.size || 0),
+                            },
+                        ]);
                         setSelectedKeys((prev) => {
                             const next = new Set(prev);
                             next.delete(file.key);
@@ -809,7 +897,17 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     const { data, error } = await client.storage.deleteFiles(keysArray);
                     if (data?.success) {
                         const deletedSet = new Set(keysArray);
+                        const deletedDeltas = files
+                            .filter((f) => deletedSet.has(f.key))
+                            .map((f) => ({
+                                dir: f.directory,
+                                countDelta: -1,
+                                bytesDelta: -(f.size || 0),
+                            }));
                         setFiles((prev) => prev.filter((f) => !deletedSet.has(f.key)));
+                        if (deletedDeltas.length > 0) {
+                            adjustServerCounts(deletedDeltas);
+                        }
                         setSelectedKeys((prev) => {
                             const next = new Set(prev);
                             for (const k of keysArray) next.delete(k);
@@ -876,7 +974,24 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 const { data, error } = await client.storage.deleteDirectory(dirName);
                 if (data?.success) {
                     setDirectories((prev) => prev.filter((d) => d !== dirName));
+                    const removedDeltas = files
+                        .filter((f) => f.directory === dirName)
+                        .map((f) => ({
+                            dir: f.directory,
+                            countDelta: -1,
+                            bytesDelta: -(f.size || 0),
+                        }));
                     setFiles((prev) => prev.filter((f) => f.directory !== dirName));
+                    if (removedDeltas.length > 0) {
+                        adjustServerCounts(removedDeltas);
+                    } else {
+                        setServerDirectoryCounts((prev) => {
+                            if (!prev) return prev;
+                            const next = { ...prev };
+                            delete next[dirName];
+                            return next;
+                        });
+                    }
                     if (selectedDir === dirName) {
                         setSelectedDir("all");
                     }
@@ -910,6 +1025,20 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             const { data, error } = await client.storage.moveFiles(filesToMove, cleanTarget);
             if (data?.success) {
                 const movedMap = new Map(data.items.map((it) => [it.oldKey, it]));
+                const moveDeltas: Array<{ dir?: string; countDelta: number; bytesDelta: number }> = [];
+                for (const f of files) {
+                    if (movedMap.has(f.key)) {
+                        moveDeltas.push({ dir: f.directory, countDelta: -1, bytesDelta: 0 });
+                        moveDeltas.push({
+                            dir: cleanTarget || undefined,
+                            countDelta: 1,
+                            bytesDelta: 0,
+                        });
+                    }
+                }
+                if (moveDeltas.length > 0) {
+                    adjustServerCounts(moveDeltas);
+                }
                 setFiles((prev) =>
                     prev.map((f) => {
                         const moved = movedMap.get(f.key);
@@ -1041,9 +1170,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 />
             ) : null}
 
-            {/* Compact 2-Row Hairline Control Header */}
+            {/* Clean 3-Zone Header: Fixed-Width Masthead + Non-Shifting Filter Toolbar + Linked Wrapping Album Rail */}
             <header className="border-b border-hairline pb-3 space-y-2.5">
-                {/* Row 1: Top-Left Brand + Stats + Media Type Tabs | Top-Right Search + Filters + Actions */}
+                {/* Zone 1: Top-Left Brand + Media Tabs | Top-Right Fixed-Width Primary Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 min-w-0 max-w-full">
                         <div className="flex flex-col min-w-0">
@@ -1076,9 +1205,62 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 max-w-full">
-                        {/* Search input */}
-                        <div className="relative w-36 sm:w-44 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        {/* Primary Upload CTA (fixed width in header so album switching never causes toolbar reflow) */}
+                        {canUpload ? (
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                disabled={isUploading}
+                                title={activeUploadLabel}
+                                aria-label={activeUploadLabel}
+                                className="inline-flex h-7 items-center gap-1 rounded-lg bg-theme px-2.5 text-xs font-semibold text-white hover:bg-theme-hover active:scale-95 transition disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                            >
+                                <i
+                                    className={`text-xs ${
+                                        isUploading ? "ri-loader-4-line animate-spin" : "ri-upload-cloud-line"
+                                    }`}
+                                    aria-hidden="true"
+                                />
+                                <span>{isUploading ? "上传中..." : "上传"}</span>
+                            </button>
+                        ) : null}
+
+                        {/* Direct Upload & Random API Guide */}
+                        {!readOnly ? (
+                            <button
+                                type="button"
+                                onClick={() => setIsApiModalOpen(true)}
+                                aria-label="直传与随机图 API"
+                                title="查看 Typora / PicGo 快捷直传与随机图片 API 接口说明"
+                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-ink-muted hover:border-theme/50 hover:text-theme transition cursor-pointer"
+                            >
+                                <i className="ri-key-2-line text-xs" aria-hidden="true" />
+                            </button>
+                        ) : null}
+
+                        {/* Refresh */}
+                        <button
+                            type="button"
+                            onClick={handleRefresh}
+                            disabled={refreshing}
+                            title={t("admin_files.refresh", "刷新")}
+                            aria-label={t("admin_files.refresh", "刷新")}
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-ink-muted hover:border-theme/50 hover:text-theme transition disabled:opacity-50 cursor-pointer"
+                        >
+                            <i className={`ri-refresh-line text-xs ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+                        </button>
+                    </div>
+                </div>
+
+                {/* Zone 2: Dedicated Non-Shifting Search + Time/Sort/Album Utility Bar + View/SelectAll */}
+                <div
+                    data-gallery-filter-bar="true"
+                    className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs select-none"
+                >
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+                        {/* Search input anchored at bar start */}
+                        <div className="relative w-40 sm:w-48 shrink-0">
                             <i className="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted text-xs pointer-events-none" aria-hidden="true" />
                             <input
                                 type="text"
@@ -1139,6 +1321,33 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             <option value="smallest">{t("admin_files.sort_smallest", "最小文件")}</option>
                         </select>
 
+                        {/* Unified Album Switcher Dropdown (capped fixed width to avoid jitter) */}
+                        {directories.length > 0 ? (
+                            <select
+                                value={selectedDir}
+                                onChange={(e) => {
+                                    void handleSelectAlbum(e.target.value);
+                                }}
+                                title="切换相册目录（并同步上传目标目录）"
+                                aria-label="切换相册目录"
+                                className={`h-7 w-[126px] truncate rounded-lg border px-2 text-xs focus:outline-none focus:border-theme cursor-pointer shrink-0 ${
+                                    selectedDir !== "all"
+                                        ? "border-theme/60 bg-theme/10 font-medium text-theme"
+                                        : "border-hairline bg-surface text-ink"
+                                }`}
+                            >
+                                <option value="all">全部相册 ({albumCounts.all ?? 0})</option>
+                                <option value="_root_">默认图床 ({albumCounts._root_ ?? 0})</option>
+                                {directories.map((d) => (
+                                    <option key={d} value={d}>
+                                        {d} ({albumCounts[d] ?? 0})
+                                    </option>
+                                ))}
+                            </select>
+                        ) : null}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
                         {/* Grid / List exhibition view switcher */}
                         <div
                             role="group"
@@ -1175,131 +1384,61 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             </button>
                         </div>
 
-                        {/* Unified Album Switcher Dropdown (synced both ways with segmented directory rail) */}
-                        {directories.length > 0 ? (
-                            <select
-                                value={selectedDir}
-                                onChange={(e) => {
-                                    void handleSelectAlbum(e.target.value);
-                                }}
-                                title="切换相册目录（并同步上传目标目录）"
-                                aria-label="切换相册目录"
-                                className={`h-7 max-w-[136px] rounded-lg border px-2 text-xs focus:outline-none focus:border-theme cursor-pointer shrink-0 ${
-                                    selectedDir !== "all"
-                                        ? "border-theme/60 bg-theme/10 font-medium text-theme"
-                                        : "border-hairline bg-surface text-ink"
-                                }`}
-                            >
-                                <option value="all">全部相册 ({albumCounts.all ?? 0})</option>
-                                <option value="_root_">默认图床 ({albumCounts._root_ ?? 0})</option>
-                                {directories.map((d) => (
-                                    <option key={d} value={d}>
-                                        {d} ({albumCounts[d] ?? 0})
-                                    </option>
-                                ))}
-                            </select>
-                        ) : null}
-
-                        {/* Direct Upload & Random API Guide (quiet icon utility button) */}
                         {!readOnly ? (
-                            <button
-                                type="button"
-                                onClick={() => setIsApiModalOpen(true)}
-                                aria-label="直传与随机图 API"
-                                title="查看 Typora / PicGo 快捷直传与随机图片 API 接口说明"
-                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-ink-muted hover:border-theme/50 hover:text-theme transition cursor-pointer"
-                            >
-                                <i className="ri-key-2-line text-xs" aria-hidden="true" />
-                            </button>
-                        ) : null}
+                            <>
+                                {recentUploadedVisibleKeys.length > 0 ? (
+                                    <button
+                                        type="button"
+                                        onClick={handleSelectRecentUploads}
+                                        title="一键全选本次新上传的图片"
+                                        className="inline-flex h-7 items-center gap-1 rounded-lg border border-theme/30 bg-theme/10 px-2.5 text-xs font-semibold text-theme hover:bg-theme/20 transition whitespace-nowrap shrink-0 cursor-pointer"
+                                    >
+                                        <i className="ri-sparkling-line text-xs" aria-hidden="true" />
+                                        <span>选中刚上传 ({recentUploadedVisibleKeys.length})</span>
+                                    </button>
+                                ) : null}
 
-                        {/* Upload action */}
-                        {canUpload ? (
-                            <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                disabled={isUploading}
-                                className="inline-flex h-7 items-center gap-1 rounded-lg bg-theme px-2.5 text-xs font-semibold text-white hover:bg-theme-hover active:scale-95 transition disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
-                            >
-                                <i
-                                    className={`text-xs ${
-                                        isUploading ? "ri-loader-4-line animate-spin" : "ri-upload-cloud-line"
-                                    }`}
-                                    aria-hidden="true"
-                                />
-                                <span>{activeUploadLabel}</span>
-                            </button>
+                                <label
+                                    className="inline-flex h-7 items-center gap-1.5 cursor-pointer rounded-lg px-2 text-xs font-medium text-ink-muted hover:bg-ink/[0.04] hover:text-ink transition whitespace-nowrap shrink-0"
+                                    title="全选当前展示图片（支持 Ctrl+A 切换全选、鼠标拖拽框选、Ctrl/Shift 点击多选）"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={
+                                            filteredFiles.length > 0 &&
+                                            selectedFilteredKeys.length === filteredFiles.length
+                                        }
+                                        onChange={toggleSelectAll}
+                                        className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
+                                    />
+                                    <span>{t("admin_files.select_all", "全选")}</span>
+                                    {selectedFilteredKeys.length > 0 ? (
+                                        <span className="font-mono text-theme font-semibold">
+                                            ({selectedFilteredKeys.length})
+                                        </span>
+                                    ) : null}
+                                </label>
+                            </>
                         ) : null}
-
-                        {/* Refresh */}
-                        <button
-                            type="button"
-                            onClick={handleRefresh}
-                            disabled={refreshing}
-                            title={t("admin_files.refresh", "刷新")}
-                            aria-label={t("admin_files.refresh", "刷新")}
-                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-ink-muted hover:border-theme/50 hover:text-theme transition disabled:opacity-50 cursor-pointer"
-                        >
-                            <i className={`ri-refresh-line text-xs ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-                        </button>
                     </div>
                 </div>
 
-                {/* Row 2: Full-Width Wrapping Linked Album Segmented Group + Subtle Select-All */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs select-none">
-                    <GalleryAlbumSegmentedBar
-                        directories={directories}
-                        selectedDir={selectedDir}
-                        albumCounts={albumCounts}
-                        readOnly={readOnly}
-                        hasMore={hasMore}
-                        onSelectDir={(dir) => {
-                            void handleSelectAlbum(dir);
-                        }}
-                        onDeleteDir={handleDeleteDirectory}
-                        onCreateDir={() => {
-                            setNewDirName("");
-                            setIsCreateDirModalOpen(true);
-                        }}
-                    />
-
-                    {!readOnly ? (
-                        <div className="flex items-center gap-2 shrink-0 ml-auto">
-                            {recentUploadedVisibleKeys.length > 0 ? (
-                                <button
-                                    type="button"
-                                    onClick={handleSelectRecentUploads}
-                                    title="一键全选本次新上传的图片"
-                                    className="inline-flex items-center gap-1 rounded-lg border border-theme/30 bg-theme/10 px-2.5 py-1 text-xs font-semibold text-theme hover:bg-theme/20 transition whitespace-nowrap shrink-0 cursor-pointer"
-                                >
-                                    <i className="ri-sparkling-line text-xs" aria-hidden="true" />
-                                    <span>选中刚上传 ({recentUploadedVisibleKeys.length})</span>
-                                </button>
-                            ) : null}
-
-                            <label
-                                className="inline-flex items-center gap-1.5 cursor-pointer rounded-lg px-2 py-1 text-xs font-medium text-ink-muted hover:bg-ink/[0.04] hover:text-ink transition whitespace-nowrap shrink-0"
-                                title="全选当前展示图片（也支持 Ctrl+A 切换全选、鼠标拖拽框选、Ctrl/Shift 点击多选）"
-                            >
-                                <input
-                                    type="checkbox"
-                                    checked={
-                                        filteredFiles.length > 0 &&
-                                        selectedFilteredKeys.length === filteredFiles.length
-                                    }
-                                    onChange={toggleSelectAll}
-                                    className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
-                                />
-                                <span>{t("admin_files.select_all", "全选")}</span>
-                                {selectedFilteredKeys.length > 0 ? (
-                                    <span className="font-mono text-theme font-semibold">
-                                        ({selectedFilteredKeys.length})
-                                    </span>
-                                ) : null}
-                            </label>
-                        </div>
-                    ) : null}
-                </div>
+                {/* Zone 3: Full-Width Wrapping Linked Album Segmented Rail */}
+                <GalleryAlbumSegmentedBar
+                    directories={directories}
+                    selectedDir={selectedDir}
+                    albumCounts={albumCounts}
+                    readOnly={readOnly}
+                    hasMore={hasMore}
+                    onSelectDir={(dir) => {
+                        void handleSelectAlbum(dir);
+                    }}
+                    onDeleteDir={handleDeleteDirectory}
+                    onCreateDir={() => {
+                        setNewDirName("");
+                        setIsCreateDirModalOpen(true);
+                    }}
+                />
             </header>
 
             {/* Sticky Batch Action Bar: Batch Format Copy (URL / MD / HTML / BB) + Move + Delete */}

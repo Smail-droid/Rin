@@ -466,7 +466,7 @@ export function GalleryAlbumSegmentedBar({
             data-gallery-album-segmented="true"
             role="group"
             aria-label="相册目录联动分组"
-            className="flex flex-wrap items-center gap-1 rounded-xl border border-hairline/70 bg-ink/[0.05] p-1 w-full lg:w-auto lg:flex-1 min-w-0"
+            className="flex flex-wrap items-center gap-1 rounded-xl border border-hairline/70 bg-ink/[0.05] p-1 w-full min-w-0"
         >
             <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink-muted whitespace-nowrap shrink-0">
                 <i className="ri-folder-3-line text-theme" aria-hidden="true" />

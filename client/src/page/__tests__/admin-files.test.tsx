@@ -567,7 +567,18 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       };
     };
     client.storage.listDirectories = async () => ({
-      data: { directories: manyDirs },
+      data: {
+        directories: manyDirs,
+        counts: {
+          all: 50,
+          _root_: 10,
+          "album-01": 1,
+          "album-02": 1,
+          "album-09": 12,
+          "album-10": 5,
+        },
+        totalBytes: 5120000,
+      },
     });
 
     const OrigIO = globalThis.IntersectionObserver;
@@ -597,7 +608,7 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
         expect(getByAltTextSafe(container, "one.jpg")).not.toBeNull();
       });
 
-      // Top-left media tabs sit beside the page title (not inside Row 2 album rail) & hide zero-count minor tabs
+      // Top-left media tabs sit beside the page title, search bar stays anchored in dedicated filter strip, and server counts populate tail albums immediately
       const topMediaTabs = container.querySelector("[data-gallery-media-tabs='true']");
       expect(topMediaTabs).not.toBeNull();
       expect(topMediaTabs?.closest("header")).not.toBeNull();
@@ -605,8 +616,12 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       expect(topMediaTabs?.textContent).toContain("全部");
       expect(topMediaTabs?.textContent).not.toContain("音频");
       expect(queryByText("框选多选")).toBeNull();
+      expect(getByText(/50 项/)).toBeDefined();
 
-      // Linked album segmented bar uses wrapping (not overflow-hidden clip) and includes inline create-album trigger
+      const filterBar = container.querySelector("[data-gallery-filter-bar='true']");
+      expect(filterBar?.querySelector("input[placeholder='搜索文件名...']")).not.toBeNull();
+
+      // Linked album segmented bar uses wrapping (not overflow-hidden clip), displays bucket-wide server counts for unpaged tail albums, and includes inline create-album trigger
       const segmentedBar = container.querySelector("[data-gallery-album-segmented='true']");
       expect(segmentedBar?.className).toContain("flex-wrap");
       expect(segmentedBar?.querySelector("button[aria-label='新建相册目录']")).not.toBeNull();
@@ -614,8 +629,10 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       fireEvent.click(getByRole("button", { name: /展开全部 \(\+2\)/ }));
       expect(getByText("album-09")).toBeDefined();
       expect(getByText("album-10")).toBeDefined();
+      expect(getByRole("button", { name: /^album-09\b/ }).textContent).toContain("12");
+      expect(getByRole("button", { name: /^album-10\b/ }).textContent).toContain("5");
 
-      // Top album dropdown genuinely switches the active album AND preloads scoped album files when bucket is truncated
+      // Top album dropdown genuinely switches the active album without mutating top masthead upload button width
       const albumSelect = getByLabelText("切换相册目录") as HTMLSelectElement;
       fireEvent.change(albumSelect, { target: { value: "album-09" } });
       await waitFor(() => {
@@ -623,6 +640,8 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
         expect(getByAltTextSafe(container, "nine.jpg")).not.toBeNull();
         expect(queryByText("one.jpg")).toBeNull();
       });
+      const uploadBtn = container.querySelector("button[aria-label='上传至「album-09」']");
+      expect(uploadBtn?.textContent?.trim()).toBe("上传");
       const activeSegmentedPill = segmentedBar?.querySelector("button[aria-pressed='true']");
       expect(activeSegmentedPill?.textContent).toContain("album-09");
 

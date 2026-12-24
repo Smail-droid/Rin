@@ -798,8 +798,14 @@ class StorageAPI {
   }
 
   // GET /api/storage/directories
-  async listDirectories(): Promise<ApiResponse<{ directories: string[] }>> {
-    return this.http.get<{ directories: string[] }>("/api/storage/directories");
+  async listDirectories(): Promise<
+    ApiResponse<{ directories: string[]; counts?: Record<string, number>; totalBytes?: number }>
+  > {
+    return this.http.get<{
+      directories: string[];
+      counts?: Record<string, number>;
+      totalBytes?: number;
+    }>("/api/storage/directories");
   }
 
   // POST /api/storage/directory

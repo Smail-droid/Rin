@@ -573,5 +573,47 @@ describe('StorageService', () => {
             expect(putMap.has('images/wallpapers/sample.png')).toBe(true);
             expect(deletedKeys).toContain('images/sample.png');
         });
+
+        it('returns accurate directory counts (skipping .keep placeholders) from GET /directories and preserves full prefixed key on POST /upload', async () => {
+            const customEnv = createMockEnv({
+                R2_BUCKET: {
+                    list: async () => ({
+                        objects: [
+                            { key: 'images/root1.jpg', size: 1000 },
+                            { key: 'images/trip/a.jpg', size: 2000 },
+                            { key: 'images/trip/b.jpg', size: 3000 },
+                            { key: 'images/emptyAlbum/.keep', size: 0 },
+                        ],
+                        truncated: false,
+                    }),
+                    put: async (key: string) => ({ key } as any),
+                } as unknown as R2Bucket,
+                S3_FOLDER: 'images/',
+            });
+
+            const adminApp = createAppWithEnv(customEnv, 1, true);
+            const dirsRes = await adminApp.request('/directories', { method: 'GET' }, customEnv);
+            expect(dirsRes.status).toBe(200);
+            const dirsData = await dirsRes.json() as {
+                directories: string[];
+                counts: Record<string, number>;
+                totalBytes: number;
+            };
+            expect(dirsData.directories).toEqual(['emptyAlbum', 'trip']);
+            expect(dirsData.counts).toEqual({ all: 3, _root_: 1, trip: 2, emptyAlbum: 0 });
+            expect(dirsData.totalBytes).toBe(6000);
+
+            const form = new FormData();
+            form.append('file', new File([new Uint8Array([1, 2, 3, 4])], 'demo.png', { type: 'image/png' }));
+            const uploadRes = await adminApp.request(
+                '/upload?dir=%E5%A3%81%E7%BA%B8',
+                { method: 'POST', body: form },
+                customEnv,
+            );
+            expect(uploadRes.status).toBe(200);
+            const uploadData = await uploadRes.json() as { key: string; dir?: string };
+            expect(uploadData.dir).toBe('壁纸');
+            expect(uploadData.key.startsWith('images/壁纸/')).toBe(true);
+        });
     });
 });
