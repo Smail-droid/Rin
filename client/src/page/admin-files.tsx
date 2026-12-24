@@ -81,7 +81,6 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const [sortBy, setSortBy] = useState<SortOption>("newest");
     const [viewMode, setViewMode] = useState<GalleryViewMode>("grid");
     const [recentUploadedKeys, setRecentUploadedKeys] = useState<Set<string>>(() => new Set());
-    const [selectionMode, setSelectionMode] = useState(false);
     const [marqueeRect, setMarqueeRect] = useState<BoxRect | null>(null);
     const lastSelectedKeyRef = useRef<string | null>(null);
     const loadedAlbumsRef = useRef<Set<string>>(new Set());
@@ -466,7 +465,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         [filteredFiles, recentUploadedKeys],
     );
 
-    // Desktop shortcuts inside gallery: Ctrl/Cmd+A selects visible items; Escape clears selection/mode
+    // Desktop shortcuts inside gallery: Ctrl/Cmd+A toggles select-all / deselect-all; Escape clears selection
     useEffect(() => {
         if (
             readOnly ||
@@ -485,13 +484,19 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
                 if (filteredFiles.length > 0) {
                     e.preventDefault();
-                    setSelectedKeys(new Set(filteredFiles.map((f) => f.key)));
+                    setSelectedKeys((prev) => {
+                        const allVisibleSelected = filteredFiles.every((f) => prev.has(f.key));
+                        const next = new Set(prev);
+                        if (allVisibleSelected) {
+                            for (const f of filteredFiles) next.delete(f.key);
+                        } else {
+                            for (const f of filteredFiles) next.add(f.key);
+                        }
+                        return next;
+                    });
                 }
             } else if (e.key === "Escape") {
-                if (selectedKeys.size > 0 || selectionMode) {
-                    setSelectedKeys(new Set());
-                    setSelectionMode(false);
-                }
+                setSelectedKeys((prev) => (prev.size > 0 ? new Set() : prev));
             }
         };
         window.addEventListener("keydown", onKeyDown);
@@ -503,8 +508,6 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         isCreateDirModalOpen,
         isApiModalOpen,
         filteredFiles,
-        selectedKeys.size,
-        selectionMode,
     ]);
 
     // Desktop left-button marquee lasso drag selection across the print grid
@@ -630,16 +633,25 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     }, [files]);
 
     const typeFilterTabs = useMemo<ReadonlyArray<SegmentedTabItem<FileTypeFilter>>>(
-        () => [
-            { id: "image", label: "图片", icon: "ri-image-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.image}</span> },
-            { id: "document", label: "文档", icon: "ri-file-text-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.document}</span> },
-            { id: "video", label: "视频", icon: "ri-movie-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.video}</span> },
-            { id: "audio", label: "音频", icon: "ri-music-2-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.audio}</span> },
-            { id: "archive", label: "压缩", icon: "ri-folder-zip-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.archive}</span> },
-            { id: "other", label: "其他", icon: "ri-file-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.other}</span> },
-            { id: "all", label: "全部", icon: "ri-archive-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.all}</span> },
-        ],
-        [categoryCounts],
+        () => {
+            const allItems: Array<SegmentedTabItem<FileTypeFilter>> = [
+                { id: "image", label: "图片", icon: "ri-image-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.image}</span> },
+                { id: "document", label: "文档", icon: "ri-file-text-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.document}</span> },
+                { id: "video", label: "视频", icon: "ri-movie-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.video}</span> },
+                { id: "audio", label: "音频", icon: "ri-music-2-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.audio}</span> },
+                { id: "archive", label: "压缩", icon: "ri-folder-zip-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.archive}</span> },
+                { id: "other", label: "其他", icon: "ri-file-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.other}</span> },
+                { id: "all", label: "全部", icon: "ri-archive-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.all}</span> },
+            ];
+            return allItems.filter(
+                (item) =>
+                    item.id === "image" ||
+                    item.id === "all" ||
+                    item.id === typeFilter ||
+                    categoryCounts[item.id] > 0,
+            );
+        },
+        [categoryCounts, typeFilter],
     );
 
     const imageFilesOnly = useMemo(() => {
@@ -1031,23 +1043,36 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
             {/* Compact 2-Row Hairline Control Header */}
             <header className="border-b border-hairline pb-3 space-y-2.5">
-                {/* Row 1: Eyebrow + Title + Stats + Search + Sort + Format + Layout + Upload/Admin Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-col min-w-0">
-                        <span
-                            data-gallery-eyebrow="true"
-                            className="text-xs font-mono uppercase tracking-[0.2em] text-ink-muted leading-none"
-                        >
-                            ALBUMS · VISUAL ARCHIVE
-                        </span>
-                        <div className="flex items-baseline gap-2 mt-0.5">
-                            <h1 className="flex items-center gap-1.5 text-base sm:text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0">
-                                <i className="ri-folder-image-line text-theme" aria-hidden="true" />
-                                <span>影集</span>
-                            </h1>
-                            <span className="text-xs font-mono text-ink-muted tabular-nums whitespace-nowrap shrink-0">
-                                {totalCount} 项 · {formatFileSize(totalSize)}
+                {/* Row 1: Top-Left Brand + Stats + Media Type Tabs | Top-Right Search + Filters + Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 min-w-0 max-w-full">
+                        <div className="flex flex-col min-w-0">
+                            <span
+                                data-gallery-eyebrow="true"
+                                className="text-xs font-mono uppercase tracking-[0.2em] text-ink-muted leading-none"
+                            >
+                                ALBUMS · VISUAL ARCHIVE
                             </span>
+                            <div className="flex items-baseline gap-2 mt-0.5">
+                                <h1 className="flex items-center gap-1.5 text-base sm:text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0">
+                                    <i className="ri-folder-image-line text-theme" aria-hidden="true" />
+                                    <span>影集</span>
+                                </h1>
+                                <span className="text-xs font-mono text-ink-muted tabular-nums whitespace-nowrap shrink-0">
+                                    {totalCount} 项 · {formatFileSize(totalSize)}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div data-gallery-media-tabs="true" className="max-w-full">
+                            <SegmentedTabs<FileTypeFilter>
+                                ariaLabel="媒体类型筛选"
+                                value={typeFilter}
+                                onChange={setTypeFilter}
+                                tone="surface"
+                                className="max-w-full"
+                                items={typeFilterTabs}
+                            />
                         </div>
                     </div>
 
@@ -1175,32 +1200,16 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             </select>
                         ) : null}
 
-                        {/* Create Album */}
-                        {!readOnly ? (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setNewDirName("");
-                                    setIsCreateDirModalOpen(true);
-                                }}
-                                className="inline-flex h-7 items-center gap-1 rounded-lg border border-hairline bg-surface px-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer whitespace-nowrap shrink-0"
-                                title="新建相册目录"
-                            >
-                                <i className="ri-folder-add-line text-theme text-xs" aria-hidden="true" />
-                                <span className="hidden sm:inline">新建相册</span>
-                            </button>
-                        ) : null}
-
-                        {/* Direct Upload & Random API Guide */}
+                        {/* Direct Upload & Random API Guide (quiet icon utility button) */}
                         {!readOnly ? (
                             <button
                                 type="button"
                                 onClick={() => setIsApiModalOpen(true)}
-                                className="inline-flex h-7 items-center gap-1 rounded-lg border border-hairline bg-surface px-2 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme transition cursor-pointer whitespace-nowrap shrink-0"
+                                aria-label="直传与随机图 API"
                                 title="查看 Typora / PicGo 快捷直传与随机图片 API 接口说明"
+                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-ink-muted hover:border-theme/50 hover:text-theme transition cursor-pointer"
                             >
-                                <i className="ri-key-2-line text-theme text-xs" aria-hidden="true" />
-                                <span className="hidden md:inline">直传API</span>
+                                <i className="ri-key-2-line text-xs" aria-hidden="true" />
                             </button>
                         ) : null}
 
@@ -1229,89 +1238,67 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             disabled={refreshing}
                             title={t("admin_files.refresh", "刷新")}
                             aria-label={t("admin_files.refresh", "刷新")}
-                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-ink hover:border-theme/50 hover:text-theme transition disabled:opacity-50 cursor-pointer"
+                            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface text-ink-muted hover:border-theme/50 hover:text-theme transition disabled:opacity-50 cursor-pointer"
                         >
                             <i className={`ri-refresh-line text-xs ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
                         </button>
                     </div>
                 </div>
 
-                {/* Row 2: Linked Wrapping Album Segmented Group + Media Type Switcher + Desktop Selection Tools */}
-                <div className="flex flex-col gap-2 pt-0.5 text-xs select-none">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <GalleryAlbumSegmentedBar
-                            directories={directories}
-                            selectedDir={selectedDir}
-                            albumCounts={albumCounts}
-                            readOnly={readOnly}
-                            hasMore={hasMore}
-                            onSelectDir={(dir) => {
-                                void handleSelectAlbum(dir);
-                            }}
-                            onDeleteDir={handleDeleteDirectory}
-                        />
+                {/* Row 2: Full-Width Wrapping Linked Album Segmented Group + Subtle Select-All */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs select-none">
+                    <GalleryAlbumSegmentedBar
+                        directories={directories}
+                        selectedDir={selectedDir}
+                        albumCounts={albumCounts}
+                        readOnly={readOnly}
+                        hasMore={hasMore}
+                        onSelectDir={(dir) => {
+                            void handleSelectAlbum(dir);
+                        }}
+                        onDeleteDir={handleDeleteDirectory}
+                        onCreateDir={() => {
+                            setNewDirName("");
+                            setIsCreateDirModalOpen(true);
+                        }}
+                    />
 
-                        {/* Right Cluster: Media Type Filter + Desktop Multi-select + Select All */}
-                        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
-                            <SegmentedTabs<FileTypeFilter>
-                                ariaLabel="媒体类型筛选"
-                                value={typeFilter}
-                                onChange={setTypeFilter}
-                                tone="surface"
-                                className="max-w-full"
-                                items={typeFilterTabs}
-                            />
-
-                            {!readOnly ? (
-                                <div className="inline-flex items-center gap-1.5 rounded-lg border border-hairline/70 bg-ink/[0.04] px-2 py-1 shrink-0">
-                                    <button
-                                        type="button"
-                                        onClick={() => setSelectionMode((prev) => !prev)}
-                                        aria-pressed={selectionMode}
-                                        title="开启后点击任意卡片即可多选；网格内支持鼠标拖拽框选、Shift 连选、Ctrl 复选与 Ctrl+A 全选"
-                                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 ${
-                                            selectionMode
-                                                ? "bg-theme text-white shadow-sm font-semibold"
-                                                : "bg-surface text-ink-muted hover:text-ink border border-hairline/60"
-                                        }`}
-                                    >
-                                        <i className="ri-checkbox-multiple-line text-xs" aria-hidden="true" />
-                                        <span>{selectionMode ? "多选中" : "框选多选"}</span>
-                                    </button>
-
-                                    <label className="inline-flex items-center gap-1 cursor-pointer text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap shrink-0 pl-0.5">
-                                        <input
-                                            type="checkbox"
-                                            checked={
-                                                filteredFiles.length > 0 &&
-                                                selectedFilteredKeys.length === filteredFiles.length
-                                            }
-                                            onChange={toggleSelectAll}
-                                            className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
-                                        />
-                                        <span>{t("admin_files.select_all", "全选")}</span>
-                                        {selectedFilteredKeys.length > 0 ? (
-                                            <span className="font-mono text-theme font-semibold">
-                                                ({selectedFilteredKeys.length})
-                                            </span>
-                                        ) : null}
-                                    </label>
-
-                                    {recentUploadedVisibleKeys.length > 0 ? (
-                                        <button
-                                            type="button"
-                                            onClick={handleSelectRecentUploads}
-                                            title="一键全选本次新上传的图片"
-                                            className="inline-flex items-center gap-1 rounded-md border border-theme/30 bg-theme/10 px-2 py-0.5 text-xs font-semibold text-theme hover:bg-theme/20 transition whitespace-nowrap shrink-0 cursor-pointer"
-                                        >
-                                            <i className="ri-sparkling-line text-xs" aria-hidden="true" />
-                                            <span>选中刚上传 ({recentUploadedVisibleKeys.length})</span>
-                                        </button>
-                                    ) : null}
-                                </div>
+                    {!readOnly ? (
+                        <div className="flex items-center gap-2 shrink-0 ml-auto">
+                            {recentUploadedVisibleKeys.length > 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={handleSelectRecentUploads}
+                                    title="一键全选本次新上传的图片"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-theme/30 bg-theme/10 px-2.5 py-1 text-xs font-semibold text-theme hover:bg-theme/20 transition whitespace-nowrap shrink-0 cursor-pointer"
+                                >
+                                    <i className="ri-sparkling-line text-xs" aria-hidden="true" />
+                                    <span>选中刚上传 ({recentUploadedVisibleKeys.length})</span>
+                                </button>
                             ) : null}
+
+                            <label
+                                className="inline-flex items-center gap-1.5 cursor-pointer rounded-lg px-2 py-1 text-xs font-medium text-ink-muted hover:bg-ink/[0.04] hover:text-ink transition whitespace-nowrap shrink-0"
+                                title="全选当前展示图片（也支持 Ctrl+A 切换全选、鼠标拖拽框选、Ctrl/Shift 点击多选）"
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={
+                                        filteredFiles.length > 0 &&
+                                        selectedFilteredKeys.length === filteredFiles.length
+                                    }
+                                    onChange={toggleSelectAll}
+                                    className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
+                                />
+                                <span>{t("admin_files.select_all", "全选")}</span>
+                                {selectedFilteredKeys.length > 0 ? (
+                                    <span className="font-mono text-theme font-semibold">
+                                        ({selectedFilteredKeys.length})
+                                    </span>
+                                ) : null}
+                            </label>
                         </div>
-                    </div>
+                    ) : null}
                 </div>
             </header>
 
@@ -1400,7 +1387,6 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     readOnly={readOnly}
                                     isSelected={selectedKeys.has(file.key)}
                                     selectionActive={selectedFilteredKeys.length > 0}
-                                    selectionMode={selectionMode}
                                     isCopied={copiedState?.key === file.key}
                                     copiedFormat={copiedState?.key === file.key ? copiedState.format : null}
                                     onToggleSelect={toggleSelectKey}
@@ -1458,7 +1444,6 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             readOnly={readOnly}
                             isSelected={selectedKeys.has(file.key)}
                             selectionActive={selectedFilteredKeys.length > 0}
-                            selectionMode={selectionMode}
                             isCopied={copiedState?.key === file.key}
                             copiedFormat={copiedState?.key === file.key ? copiedState.format : null}
                             onToggleSelect={toggleSelectKey}

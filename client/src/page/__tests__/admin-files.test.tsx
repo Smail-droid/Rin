@@ -597,9 +597,19 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
         expect(getByAltTextSafe(container, "one.jpg")).not.toBeNull();
       });
 
-      // Linked album segmented bar uses wrapping (not overflow-hidden clip) and reveals hidden trailing albums cleanly
+      // Top-left media tabs sit beside the page title (not inside Row 2 album rail) & hide zero-count minor tabs
+      const topMediaTabs = container.querySelector("[data-gallery-media-tabs='true']");
+      expect(topMediaTabs).not.toBeNull();
+      expect(topMediaTabs?.closest("header")).not.toBeNull();
+      expect(topMediaTabs?.textContent).toContain("图片");
+      expect(topMediaTabs?.textContent).toContain("全部");
+      expect(topMediaTabs?.textContent).not.toContain("音频");
+      expect(queryByText("框选多选")).toBeNull();
+
+      // Linked album segmented bar uses wrapping (not overflow-hidden clip) and includes inline create-album trigger
       const segmentedBar = container.querySelector("[data-gallery-album-segmented='true']");
       expect(segmentedBar?.className).toContain("flex-wrap");
+      expect(segmentedBar?.querySelector("button[aria-label='新建相册目录']")).not.toBeNull();
       expect(queryByText("album-10")).toBeNull();
       fireEvent.click(getByRole("button", { name: /展开全部 \(\+2\)/ }));
       expect(getByText("album-09")).toBeDefined();
@@ -630,24 +640,23 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
         expect(listCalls.some((c) => c.cursor === "next-page")).toBe(true);
       });
 
-      // Desktop explorer interactions: Ctrl+Click directly on card preview, Selection Mode toggle, Ctrl+A & Escape
+      // Desktop explorer interactions without mode toggle: Ctrl+Click & Shift+Click work directly on cards
       fireEvent.click(getByLabelText("预览 one.jpg"), { ctrlKey: true });
       await waitFor(() => {
         expect(getByText("已选 1 项")).toBeDefined();
       });
 
-      fireEvent.click(getByRole("button", { name: /框选多选/ }));
-      fireEvent.click(getByLabelText("预览 two.jpg"));
+      fireEvent.click(getByLabelText("预览 two.jpg"), { shiftKey: true });
       await waitFor(() => {
         expect(getByText("已选 2 项")).toBeDefined();
       });
 
-      // Ctrl+A selects all 3 visible images; Escape clears selection cleanly
+      // Ctrl+A selects all 3 visible images; pressing Ctrl+A again toggles and clears all selection
       fireEvent.keyDown(window, { key: "a", ctrlKey: true });
       await waitFor(() => {
         expect(getByText("已选 3 项")).toBeDefined();
       });
-      fireEvent.keyDown(window, { key: "Escape" });
+      fireEvent.keyDown(window, { key: "a", ctrlKey: true });
       await waitFor(() => {
         expect(queryByText(/已选 \d+ 项/)).toBeNull();
       });

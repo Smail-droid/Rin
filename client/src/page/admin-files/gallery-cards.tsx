@@ -432,6 +432,7 @@ export interface GalleryAlbumSegmentedBarProps {
     hasMore?: boolean;
     onSelectDir: (dir: string) => void;
     onDeleteDir: (dir: string, e?: React.MouseEvent) => void;
+    onCreateDir?: () => void;
 }
 
 const DEFAULT_VISIBLE_ALBUMS = 8;
@@ -448,6 +449,7 @@ export function GalleryAlbumSegmentedBar({
     hasMore = false,
     onSelectDir,
     onDeleteDir,
+    onCreateDir,
 }: GalleryAlbumSegmentedBarProps) {
     const [expanded, setExpanded] = useState(false);
 
@@ -560,6 +562,19 @@ export function GalleryAlbumSegmentedBar({
                     <span>{expanded ? "收起相册" : `展开全部 (+${hiddenCount})`}</span>
                 </button>
             ) : null}
+
+            {!readOnly && onCreateDir ? (
+                <button
+                    type="button"
+                    onClick={onCreateDir}
+                    title="新建相册目录"
+                    aria-label="新建相册目录"
+                    className="inline-flex items-center gap-1 rounded-lg border border-dashed border-hairline bg-surface/70 px-2 py-1 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-theme transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                    <i className="ri-folder-add-line text-xs" aria-hidden="true" />
+                    <span>新建相册</span>
+                </button>
+            ) : null}
         </div>
     );
 }
@@ -569,7 +584,6 @@ export interface GalleryCardProps {
     readOnly: boolean;
     isSelected: boolean;
     selectionActive?: boolean;
-    selectionMode?: boolean;
     isCopied: boolean;
     copiedFormat?: CopyFormat | null;
     onToggleSelect: (key: string, shiftKey?: boolean) => void;
@@ -588,7 +602,6 @@ export function GalleryExhibitionCard({
     readOnly,
     isSelected,
     selectionActive = false,
-    selectionMode = false,
     isCopied,
     copiedFormat = null,
     onToggleSelect,
@@ -603,7 +616,7 @@ export function GalleryExhibitionCard({
     const category = getFileCategory(file.contentType, file.key);
     const isImage = category === "image";
     const ext = file.key.split(".").pop() || "FILE";
-    const multiSelectHint = !readOnly && (selectionMode || selectionActive);
+    const multiSelectHint = !readOnly && selectionActive;
 
     return (
         <article
@@ -706,7 +719,7 @@ export function GalleryExhibitionCard({
                 <button
                     type="button"
                     onClick={(e) => {
-                        if (!readOnly && (selectionMode || e.ctrlKey || e.metaKey || e.shiftKey)) {
+                        if (!readOnly && (e.ctrlKey || e.metaKey || e.shiftKey)) {
                             e.preventDefault();
                             onToggleSelect(file.key, e.shiftKey);
                             return;
@@ -714,12 +727,10 @@ export function GalleryExhibitionCard({
                         onPreview(file);
                     }}
                     title={
-                        !readOnly && selectionMode
-                            ? "多选模式：点击选中或取消（按住 Shift 可连续范围选中）"
-                            : !readOnly
+                        !readOnly
                             ? isImage
-                                ? "点击预览（按住 Ctrl/Shift 点击可快速多选）"
-                                : "点击打开（按住 Ctrl/Shift 点击可快速多选）"
+                                ? "点击预览（拖拽框选，按住 Ctrl/Shift 点击多选）"
+                                : "点击打开（拖拽框选，按住 Ctrl/Shift 点击多选）"
                             : isImage
                             ? "点击画廊大图全屏预览"
                             : "点击在新标签页打开文件"
@@ -814,7 +825,6 @@ export function GalleryListRow({
     file,
     readOnly,
     isSelected,
-    selectionMode = false,
     isCopied,
     copiedFormat = null,
     onToggleSelect,
@@ -837,7 +847,7 @@ export function GalleryListRow({
                 if (readOnly) return;
                 const targetEl = e.target as HTMLElement | null;
                 if (targetEl?.closest("button, input, label, a")) return;
-                if (selectionMode || e.ctrlKey || e.metaKey || e.shiftKey) {
+                if (e.ctrlKey || e.metaKey || e.shiftKey) {
                     onToggleSelect(file.key, e.shiftKey);
                 }
             }}
@@ -869,7 +879,7 @@ export function GalleryListRow({
                 <button
                     type="button"
                     onClick={(e) => {
-                        if (!readOnly && (selectionMode || e.ctrlKey || e.metaKey || e.shiftKey)) {
+                        if (!readOnly && (e.ctrlKey || e.metaKey || e.shiftKey)) {
                             e.preventDefault();
                             onToggleSelect(file.key, e.shiftKey);
                             return;
@@ -877,9 +887,7 @@ export function GalleryListRow({
                         onPreview(file);
                     }}
                     title={
-                        !readOnly && selectionMode
-                            ? "多选模式：点击勾选或取消（按住 Shift 连选范围）"
-                            : isImage
+                        isImage
                             ? "点击放大预览（Ctrl/Shift 点击可多选）"
                             : "点击在新标签页打开文件"
                     }
