@@ -2,8 +2,8 @@ import { getApp } from "./app-instance";
 
 const ROOT_FEED_PATTERN = /^\/(rss\.xml|atom\.xml|rss\.json|feed\.json|feed\.xml)$/;
 const APP_PUBLIC_ROUTE_PATTERN = /^\/(favicon|favicon\.ico)(?:\/|$)/;
-// 由 Worker 直接处理的元数据路由（sitemap / robots），需在静态资源分支之前路由到 Hono 应用
-const APP_META_ROUTE_PATTERN = /^\/(sitemap\.xml|robots\.txt)$/;
+// 由 Worker 直接处理的元数据路由（sitemap / robots / IndexNow 密钥验证），需在静态资源分支之前路由到 Hono 应用
+const APP_META_ROUTE_PATTERN = /^\/(sitemap\.xml|robots\.txt|[a-f0-9]{16,64}\.txt)$/i;
 
 function isApiRequest(pathname: string) {
   return pathname.startsWith("/api/");
@@ -23,7 +23,7 @@ function isAppPublicRoute(pathname: string) {
   return APP_PUBLIC_ROUTE_PATTERN.test(pathname);
 }
 
-function isMetaRoute(pathname: string) {
+export function isMetaRoute(pathname: string) {
   return APP_META_ROUTE_PATTERN.test(pathname);
 }
 
@@ -88,7 +88,7 @@ export async function handleFetch(
   }
 
   if (isMetaRoute(pathname)) {
-    return getApp().fetch(request, env);
+    return getApp().fetch(request, env, executionContext);
   }
 
   if (isStaticAssetRequest(pathname)) {

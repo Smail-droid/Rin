@@ -26,6 +26,7 @@ import {
     ensureIndexNowKey,
     executeSeoPush,
     invalidateSitemapAndRssCache,
+    runSeoDiagnostics,
 } from "./seo";
 import { profileAsync } from "../core/server-timing";
 import { hasMirrorStorageConfigured, isLocalMirroredMediaUrl, mirrorExternalImageUrl } from "../utils/media-mirror";
@@ -453,6 +454,21 @@ export function ConfigService(): Hono {
         );
 
         return c.json({ success: true, summary });
+    }));
+
+    // POST /config/seo/diagnose - 体检规范域名、Sitemap、Robots、RSS/WebSub 与 IndexNow 路由状态
+    app.post('/seo/diagnose', adminOnly(async (c: AppContext) => {
+        const env = c.get('env');
+        const db = c.get('db');
+        const serverConfig = c.get('serverConfig');
+
+        return c.json(
+            await wrapTime(
+                c,
+                'seo_diagnose',
+                runSeoDiagnostics({ env, db, serverConfig, requestUrl: c.req.url }),
+            ),
+        );
     }));
 
     app.get('/queue-status', adminOnly(async (c: AppContext) => {

@@ -8,7 +8,8 @@ import { FeedService } from "../feed";
 import { RSSService } from "../rss";
 import { SitemapService } from "../sitemap";
 import { StorageService } from "../storage";
-import { SEO_INDEXNOW_KEY } from "../seo";
+import { SEO_INDEXNOW_COOLDOWN_KEY, SEO_INDEXNOW_KEY } from "../seo";
+import { isMetaRoute } from "../../runtime/fetch-handler";
 
 function createTestR2WithDelete() {
   const objects = new Map<string, { body: Uint8Array | ArrayBuffer | string; contentType?: string }>();
@@ -342,6 +343,133 @@ describe("SEO automation engine (IndexNow, WebSub, Baidu push, cache sync)", () 
     } finally {
       cleanupTestDB(storageCtx.sqlite);
       cleanupTestDB(configCtx.sqlite);
+    }
+  });
+
+  it("routes IndexNow /{key}.txt through isMetaRoute, avoids unconfigured Baidu autofill defaults, handles Bing 429 fallback/cooldown, and provides /seo/diagnose", async () => {
+    expect(isMetaRoute("/3cdf54aec3856721ac6b2d7dc310c5a0.txt")).toBe(true);
+    expect(isMetaRoute("/sitemap.xml")).toBe(true);
+    expect(isMetaRoute("/robots.txt")).toBe(true);
+    expect(isMetaRoute("/assets/notes.txt")).toBe(false);
+    expect(isMetaRoute("/favicon.png")).toBe(false);
+
+    const env = createMockEnv({ FRONTEND_URL: "blog.gallery.example/" });
+    const ctx = await setupTestApp(ConfigService, env);
+    try {
+      ctx.sqlite.exec(`INSERT INTO users (id, username, openid, permission) VALUES (1, 'admin', 'gh_1', 1)`);
+      ctx.sqlite.exec(`INSERT INTO feeds (id, alias, title, content, uid, draft, listed) VALUES (1, 'seo-diag', 'SEO Diag', 'Body', 1, 0, 1)`);
+
+      const initialRes = await ctx.app.request(
+        "https://blog.gallery.example/seo",
+        { method: "GET", headers: { Authorization: "Bearer mock_token_1" } },
+        env,
+      );
+      expect(initialRes.status).toBe(200);
+      const initial = (await initialRes.json()) as {
+        baseUrl: string;
+        baiduSite: string;
+        baiduTokenConfigured: boolean;
+        directBingPingUrl?: string;
+        indexnowKey: string;
+      };
+      expect(initial.baseUrl).toBe("https://blog.gallery.example");
+      expect(initial.baiduSite).toBe("");
+      expect(initial.baiduTokenConfigured).toBe(false);
+      expect(initial.directBingPingUrl).toContain("https://www.bing.com/indexnow?");
+      expect(initial.directBingPingUrl).toContain(initial.indexnowKey);
+
+      // 1) api.indexnow.org 429 -> fallback to www.bing.com/indexnow succeeds
+      const calls: string[] = [];
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const u = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        calls.push(u);
+        if (u.includes("api.indexnow.org")) {
+          return new Response("Rate limited", { status: 429, headers: { "Retry-After": "120" } });
+        }
+        if (u.includes("www.bing.com/indexnow")) {
+          return new Response("", { status: 202 });
+        }
+        if (u.includes("pubsubhubbub.appspot.com")) {
+          return new Response("", { status: 204 });
+        }
+        return new Response("Not found", { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const fallbackPushRes = await ctx.app.request(
+        "https://blog.gallery.example/seo/push",
+        {
+          method: "POST",
+          headers: { Authorization: "Bearer mock_token_1", "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "all" }),
+        },
+        env,
+      );
+      expect(fallbackPushRes.status).toBe(200);
+      const fallbackPush = (await fallbackPushRes.json()) as {
+        summary: { engines: { indexnow: { ok: boolean; status: number; endpoint?: string } } };
+      };
+      expect(fallbackPush.summary.engines.indexnow.ok).toBe(true);
+      expect(fallbackPush.summary.engines.indexnow.endpoint).toBe("https://www.bing.com/indexnow");
+      expect(calls.some((u) => u.includes("api.indexnow.org"))).toBe(true);
+      expect(calls.some((u) => u.includes("www.bing.com/indexnow"))).toBe(true);
+
+      // 2) Both endpoints return 429 -> records cooldown and returns fallbackUrl
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const u = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        if (u.includes("indexnow")) {
+          return new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "300" } });
+        }
+        return new Response("", { status: 204 });
+      }) as unknown as typeof fetch;
+
+      const throttledRes = await ctx.app.request(
+        "https://blog.gallery.example/seo/push",
+        {
+          method: "POST",
+          headers: { Authorization: "Bearer mock_token_1", "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "all" }),
+        },
+        env,
+      );
+      const throttled = (await throttledRes.json()) as {
+        summary: { engines: { indexnow: { ok: boolean; status: number; fallbackUrl?: string; message: string } } };
+      };
+      expect(throttled.summary.engines.indexnow.ok).toBe(false);
+      expect(throttled.summary.engines.indexnow.status).toBe(429);
+      expect(throttled.summary.engines.indexnow.fallbackUrl).toContain("https://www.bing.com/indexnow?");
+      expect(throttled.summary.engines.indexnow.message).toContain("429");
+      const savedCooldown = Number((await ctx.serverConfig.get(SEO_INDEXNOW_COOLDOWN_KEY)) || 0);
+      expect(savedCooldown).toBeGreaterThan(Date.now());
+
+      // 3) Diagnostics endpoint returns 5 checks + GSC hints + cooldown telemetry
+      const diagRes = await ctx.app.request(
+        "https://blog.gallery.example/seo/diagnose",
+        { method: "POST", headers: { Authorization: "Bearer mock_token_1" } },
+        env,
+      );
+      expect(diagRes.status).toBe(200);
+      const diag = (await diagRes.json()) as {
+        baseUrl: string;
+        frontendUrlConfigured: boolean;
+        hostMatchesFrontendUrl: boolean;
+        indexnowCooldownUntil: string | null;
+        checks: Array<{ id: string; status: string }>;
+        gscHints: string[];
+      };
+      expect(diag.baseUrl).toBe("https://blog.gallery.example");
+      expect(diag.frontendUrlConfigured).toBe(true);
+      expect(diag.hostMatchesFrontendUrl).toBe(true);
+      expect(diag.indexnowCooldownUntil).not.toBeNull();
+      expect(diag.checks.map((c) => c.id)).toEqual([
+        "frontend_url",
+        "sitemap",
+        "robots",
+        "rss",
+        "indexnow_key",
+      ]);
+      expect(diag.gscHints.length).toBeGreaterThanOrEqual(3);
+    } finally {
+      cleanupTestDB(ctx.sqlite);
     }
   });
 });

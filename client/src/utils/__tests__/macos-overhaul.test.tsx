@@ -10,10 +10,26 @@ import {
 import { resolveColorMode, setThemeMode, getCurrentColorMode } from "../darkModeUtils";
 import { DEFAULT_SIDEBAR_NAV_ITEMS, parseSidebarNavItems } from "../../hooks/useSiteConfig";
 import { getTagColorTheme, TAG_COLOR_PALETTES } from "../../components/hashtag";
-import { WorkbenchOrb } from "../../components/workbench/workbench-orb";
+import { WorkbenchHost, WorkbenchOrb } from "../../components/workbench";
+import { InSituAestheticStudio } from "../../components/in-situ/aesthetic-studio";
+import { ProfileContext } from "../../state/profile";
+import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
+import { Router } from "wouter";
+
+const ORIGINAL_INNER_WIDTH = window.innerWidth;
+
+function setViewportWidth(width: number) {
+  Object.defineProperty(window, "innerWidth", {
+    configurable: true,
+    writable: true,
+    value: width,
+  });
+  window.dispatchEvent(new Event("resize"));
+}
 
 afterEach(() => {
   cleanup();
+  setViewportWidth(ORIGINAL_INNER_WIDTH);
 });
 
 describe("macOS Three-Mode Theme, Sidebar & Matte Tag Contracts", () => {
@@ -84,6 +100,52 @@ describe("macOS Three-Mode Theme, Sidebar & Matte Tag Contracts", () => {
     fireEvent.pointerDown(orb, { clientX: 200, clientY: 300, pointerId: 2, pointerType: "touch", button: 0 });
     fireEvent.pointerMove(orb, { clientX: 240, clientY: 340, pointerId: 2, pointerType: "touch" });
     fireEvent.pointerUp(orb, { clientX: 240, clientY: 340, pointerId: 2, pointerType: "touch" });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides WorkbenchOrb, blocks WorkbenchHost opening, and omits particle canvas for mobile visitors (< 1024px) while preserving mobile admin access", () => {
+    setViewportWidth(375);
+    const visitorConfig = new ConfigWrapper(
+      { "theme.ambience": "rain", "theme.ambience_intensity": "subtle" },
+      defaultClientConfig,
+    );
+
+    const onOpen = mock();
+    const visitorView = render(
+      <Router ssrPath="/moments">
+        <ClientConfigContext.Provider value={visitorConfig}>
+          <ProfileContext.Provider value={null}>
+            <WorkbenchHost />
+            <InSituAestheticStudio />
+          </ProfileContext.Provider>
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+
+    expect(visitorView.queryByRole("button", { name: "打开工作台" })).toBeNull();
+    expect(document.querySelector("canvas[data-ambience-mode]")).toBeNull();
+
+    // Dispatching global open event on mobile as visitor stays blocked
+    window.dispatchEvent(new CustomEvent("rin:open-workbench", { detail: { section: "appearance" } }));
+    expect(document.getElementById("rin-workbench-modal")).toBeNull();
+    visitorView.unmount();
+
+    // Mobile admin still sees orb & ambience controls
+    const adminView = render(
+      <Router ssrPath="/moments">
+        <ClientConfigContext.Provider value={visitorConfig}>
+          <ProfileContext.Provider value={{ id: 1, name: "admin", avatar: "", permission: true }}>
+            <WorkbenchOrb onOpen={onOpen} />
+            <InSituAestheticStudio />
+          </ProfileContext.Provider>
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+
+    const adminOrb = adminView.getByRole("button", { name: "打开工作台" });
+    expect(adminOrb).toBeDefined();
+    expect(document.querySelector("canvas[data-ambience-mode='rain']")).not.toBeNull();
+    fireEvent.click(adminOrb);
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 });

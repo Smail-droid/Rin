@@ -7,7 +7,12 @@ import { useSiteConfig } from "../hooks/useSiteConfig";
 import { useApiResource } from "../hooks/use-api-resource";
 import { enrichMarkdownImageMetadata } from "../utils/image-upload";
 import { emitToast } from "../utils/toast";
-import type { ConfigHealthResponse, SeoEngineResult, SeoStatusPayload } from "../api/client";
+import type {
+  ConfigHealthResponse,
+  SeoDiagnosticsPayload,
+  SeoEngineResult,
+  SeoStatusPayload,
+} from "../api/client";
 
 function getFixTarget(id: string): { section: "site" | "ai"; label: string } {
   if (id.includes("ai")) return { section: "ai", label: "前往配置" };
@@ -126,6 +131,8 @@ export function AdminOpsHubPage({
   const [seoStatus, setSeoStatus] = useState<SeoStatusPayload | null>(null);
   const [seoLoading, setSeoLoading] = useState(false);
   const [seoPushing, setSeoPushing] = useState(false);
+  const [seoDiagnosing, setSeoDiagnosing] = useState(false);
+  const [seoDiagnostics, setSeoDiagnostics] = useState<SeoDiagnosticsPayload | null>(null);
   const [seoSavingConfig, setSeoSavingConfig] = useState(false);
   const [baiduSiteDraft, setBaiduSiteDraft] = useState("");
   const [baiduTokenDraft, setBaiduTokenDraft] = useState("");
@@ -217,6 +224,30 @@ export function AdminOpsHubPage({
       }
     } finally {
       setSeoSavingConfig(false);
+    }
+  };
+
+  const handleRunSeoDiagnostics = async () => {
+    if (typeof client.config.diagnoseSeoEndpoints !== "function") return;
+    setSeoDiagnosing(true);
+    try {
+      const { data, error } = await client.config.diagnoseSeoEndpoints();
+      if (error) {
+        showAlert(String(error.value));
+        return;
+      }
+      if (data) {
+        setSeoDiagnostics(data);
+        const warnCount = data.checks.filter((item) => !item.ok).length;
+        emitToast(
+          warnCount > 0
+            ? `SEO 体检完成：发现 ${warnCount} 项需关注配置`
+            : "SEO 体检通过：Sitemap、Robots 与密钥路由均已就绪",
+          warnCount > 0 ? "info" : "success",
+        );
+      }
+    } finally {
+      setSeoDiagnosing(false);
     }
   };
 
@@ -340,6 +371,19 @@ export function AdminOpsHubPage({
             </button>
             <button
               type="button"
+              onClick={handleRunSeoDiagnostics}
+              disabled={seoDiagnosing || seoLoading}
+              className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas/50 px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-theme hover:text-theme disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="检查规范域名、Sitemap/Robots、WebSub 与 IndexNow 路由"
+            >
+              <i
+                className={seoDiagnosing ? "ri-loader-4-line animate-spin text-theme text-xs" : "ri-stethoscope-line text-theme text-xs"}
+                aria-hidden="true"
+              />
+              <span>{seoDiagnosing ? "体检中..." : "收录体检"}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => copyToClipboard(sitemapUrl, "Sitemap 地址")}
               className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-canvas/50 px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-theme hover:text-theme transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
@@ -380,46 +424,136 @@ export function AdminOpsHubPage({
         </div>
 
         {/* 3 引擎自动化通道实时状态条 */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-          <div className={`rounded-xl border px-3 py-2 text-xs ${renderEngineBadgeTone(seoStatus?.lastPush?.engines.indexnow)}`}>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <div className={`rounded-xl border px-3 py-2.5 text-xs ${renderEngineBadgeTone(seoStatus?.lastPush?.engines.indexnow)}`}>
             <div className="flex items-center justify-between gap-2 font-semibold">
               <span>Bing / Yandex (IndexNow)</span>
-              <span className="font-mono">{seoStatus?.lastPush?.engines.indexnow ? (seoStatus.lastPush.engines.indexnow.ok ? "已送达" : seoStatus.lastPush.engines.indexnow.skipped ? "待公网" : `HTTP ${seoStatus.lastPush.engines.indexnow.status}`) : "全自动"}</span>
+              <span className="font-mono whitespace-nowrap shrink-0">
+                {seoStatus?.lastPush?.engines.indexnow
+                  ? seoStatus.lastPush.engines.indexnow.ok
+                    ? "已送达"
+                    : seoStatus.lastPush.engines.indexnow.status === 429
+                    ? "限流 429"
+                    : seoStatus.lastPush.engines.indexnow.skipped
+                    ? "待公网"
+                    : `HTTP ${seoStatus.lastPush.engines.indexnow.status}`
+                  : seoStatus?.indexnowCooldownUntil
+                  ? "冷却中 429"
+                  : "全自动"}
+              </span>
             </div>
-            <p className="mt-0.5 opacity-90 truncate" title={seoStatus?.lastPush?.engines.indexnow.message || "已托管验证文件，发文自动通知必应/Yandex/Naver"}>
-              {seoStatus?.lastPush?.engines.indexnow.message || "已托管密钥文件，发文即触发秒级主动推送"}
+            <p className="mt-1 opacity-90 leading-relaxed line-clamp-2" title={seoStatus?.lastPush?.engines.indexnow.message || "已托管验证文件，发文自动通知必应/Yandex/Naver"}>
+              {seoStatus?.lastPush?.engines.indexnow.message || "已托管 /{key}.txt 直通路由，发文即触发双端主动推送"}
             </p>
+            {(seoStatus?.lastPush?.engines.indexnow.status === 429 || seoStatus?.indexnowCooldownUntil) &&
+            (seoStatus?.lastPush?.engines.indexnow.fallbackUrl || seoStatus?.directBingPingUrl) ? (
+              <div className="mt-1.5 pt-1.5 border-t border-current/15 flex items-center justify-between gap-2">
+                <span className="opacity-80">走本机 IP 绕过 CF 限流</span>
+                <a
+                  href={seoStatus?.lastPush?.engines.indexnow.fallbackUrl || seoStatus?.directBingPingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-md bg-surface/80 px-2 py-0.5 font-semibold text-theme hover:underline whitespace-nowrap shrink-0"
+                >
+                  <span>本机直 Ping Bing</span>
+                  <i className="ri-external-link-line text-xs" aria-hidden="true" />
+                </a>
+              </div>
+            ) : null}
           </div>
 
-          <div className={`rounded-xl border px-3 py-2 text-xs ${renderEngineBadgeTone(seoStatus?.lastPush?.engines.websub)}`}>
+          <div className={`rounded-xl border px-3 py-2.5 text-xs ${renderEngineBadgeTone(seoStatus?.lastPush?.engines.websub)}`}>
             <div className="flex items-center justify-between gap-2 font-semibold">
               <span>Google (WebSub + Sitemap)</span>
-              <span className="font-mono">{seoStatus?.lastPush?.engines.websub ? (seoStatus.lastPush.engines.websub.ok ? "已广播" : seoStatus.lastPush.engines.websub.skipped ? "待公网" : `HTTP ${seoStatus.lastPush.engines.websub.status}`) : "RSS 枢纽"}</span>
+              <span className="font-mono whitespace-nowrap shrink-0">
+                {seoStatus?.lastPush?.engines.websub
+                  ? seoStatus.lastPush.engines.websub.ok
+                    ? "已广播"
+                    : seoStatus.lastPush.engines.websub.skipped
+                    ? "待公网"
+                    : `HTTP ${seoStatus.lastPush.engines.websub.status}`
+                  : "RSS 枢纽"}
+              </span>
             </div>
-            <p className="mt-0.5 opacity-90 truncate" title={seoStatus?.lastPush?.engines.websub.message || "已内建 WebSub 实时枢纽，GSC 绑定一次长期自动收录"}>
-              {seoStatus?.lastPush?.engines.websub.message || "WebSub 实时通知 + GSC 首次绑定即长期自动巡检"}
+            <p className="mt-1 opacity-90 leading-relaxed line-clamp-2" title={seoStatus?.lastPush?.engines.websub.message || "WebSub 实时通知，需确保 Cloudflare 未拦截 Googlebot"}>
+              {seoStatus?.lastPush?.engines.websub.message || "WebSub 实时通知；需确保 Cloudflare 放行 Googlebot 访问站点地图"}
             </p>
           </div>
 
-          <div className={`rounded-xl border px-3 py-2 text-xs ${renderEngineBadgeTone(seoStatus?.lastPush?.engines.baidu)}`}>
+          <div className={`rounded-xl border px-3 py-2.5 text-xs ${renderEngineBadgeTone(seoStatus?.lastPush?.engines.baidu)}`}>
             <div className="flex items-center justify-between gap-2 font-semibold">
               <span>百度站长 API 直推</span>
-              <span className="font-mono">{seoStatus?.baiduTokenConfigured ? (seoStatus?.lastPush?.engines.baidu.ok ? "已推送" : "Token 已配") : "未配置"}</span>
+              <span className="font-mono whitespace-nowrap shrink-0">
+                {seoStatus?.baiduTokenConfigured
+                  ? seoStatus?.lastPush?.engines.baidu.ok
+                    ? "已推送"
+                    : "Token 已配"
+                  : "未配置（按需）"}
+              </span>
             </div>
-            <p className="mt-0.5 opacity-90 truncate" title={seoStatus?.lastPush?.engines.baidu.message || "填入百度推送 Token 后随发文自动提交"}>
-              {seoStatus?.lastPush?.engines.baidu.message || (seoStatus?.baiduTokenConfigured ? "发文时自动直推 data.zz.baidu.com" : "下方展开填入 16 位 Token 即可开启全自动直推")}
+            <p className="mt-1 opacity-90 leading-relaxed line-clamp-2" title={seoStatus?.lastPush?.engines.baidu.message || "未输入 Token 前保持关闭，不会自动填充或无效提交"}>
+              {seoStatus?.lastPush?.engines.baidu.message ||
+                (seoStatus?.baiduTokenConfigured
+                  ? "发文时自动直推 data.zz.baidu.com"
+                  : "未填 Token 前不会自动触发；展开下方可按需配置")}
             </p>
           </div>
         </div>
+
+        {/* 收录链路体检结果卡 */}
+        {seoDiagnostics ? (
+          <div className="rounded-xl border border-hairline bg-canvas/55 p-3 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-semibold text-ink">
+                <i className="ri-pulse-line text-theme" aria-hidden="true" />
+                <span>爬虫入口与规范域名体检</span>
+                <span className="font-mono text-ink-muted">({seoDiagnostics.baseUrl || "未解析"})</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSeoDiagnostics(null)}
+                className="text-xs text-ink-muted hover:text-ink cursor-pointer"
+              >
+                收起
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {seoDiagnostics.checks.map((item) => (
+                <div
+                  key={item.id}
+                  className={`rounded-lg border px-2.5 py-2 space-y-1 ${
+                    item.status === "pass"
+                      ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                      : item.status === "warn"
+                      ? "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                      : "border-rose-500/25 bg-rose-500/10 text-rose-800 dark:text-rose-200"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5 font-semibold">
+                    <span>{item.label}</span>
+                    <span className="font-mono">{item.ok ? "通过" : "待查"}</span>
+                  </div>
+                  <p className="opacity-90 leading-relaxed">{item.detail}</p>
+                </div>
+              ))}
+            </div>
+            <div className="rounded-lg border border-hairline bg-surface px-3 py-2 space-y-1 text-ink-muted leading-relaxed">
+              <p className="font-semibold text-ink">Google Search Console「无法抓取」专项排查建议：</p>
+              {seoDiagnostics.gscHints.map((hint, idx) => (
+                <p key={idx}>• {hint}</p>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {/* 可折叠：IndexNow 密钥 · 百度 Token 配置 · 搜索引擎自动收录指南 */}
         <details className="rounded-xl border border-hairline bg-canvas/45 px-3.5 py-2.5 text-xs">
           <summary className="cursor-pointer font-semibold text-ink flex items-center justify-between gap-2 select-none">
             <span className="inline-flex items-center gap-1.5">
               <i className="ri-compass-3-line text-theme" aria-hidden="true" />
-              <span>自动收录配置与搜索引擎引导指南（IndexNow 密钥 / 百度 Token / Google 原理）</span>
+              <span>自动收录配置与故障排查指南（IndexNow / 百度 / Google 无法抓取解析）</span>
             </span>
-            <span className="font-mono text-xs text-ink-muted">
+            <span className="font-mono text-ink-muted">
               {seoStatus?.lastPush
                 ? `上次推送：${new Date(seoStatus.lastPush.timestamp).toLocaleString()} (${seoStatus.lastPush.urlCount} 条)`
                 : "展开配置与指南"}
@@ -427,7 +561,7 @@ export function AdminOpsHubPage({
           </summary>
 
           <div className="mt-3 pt-3 border-t border-hairline/75 space-y-3">
-            {/* 1. IndexNow Key Management */}
+            {/* 1 & 2: IndexNow & Baidu */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               <div className="rounded-xl border border-hairline bg-surface p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -463,14 +597,13 @@ export function AdminOpsHubPage({
                   </button>
                 </div>
                 <p className="text-ink-muted leading-relaxed">
-                  边缘 Worker 已自动托管此验证文件，无需向 GitHub 或 R2 手动上传。发表/更新文章或点击「立即推送全站」时会自动推送至 Bing、Yandex、Naver 与 Seznam。
+                  边缘 Worker 已优先直通 <span className="font-mono text-ink">/{seoStatus?.indexnowKey || "<key>"}.txt</span> 纯文本。若遇到 <span className="font-mono text-ink">429</span>，是因为 Cloudflare 共享出口 IP 聚合触发限流；服务端会自动切换 <span className="font-mono text-ink">www.bing.com/indexnow</span> 并启用短时冷却。
                 </p>
               </div>
 
-              {/* 2. Baidu Push Config */}
               <div className="rounded-xl border border-hairline bg-surface p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-ink">2. 百度普通收录 API 自动推送（可选）</span>
+                  <span className="font-semibold text-ink">2. 百度普通收录 API 直推（可选）</span>
                   {seoStatus?.baiduTokenConfigured ? (
                     <button
                       type="button"
@@ -485,14 +618,30 @@ export function AdminOpsHubPage({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="text"
+                    name="seo-baidu-domain"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-bwignore="true"
+                    data-form-type="other"
                     value={baiduSiteDraft}
                     onChange={(e) => setBaiduSiteDraft(e.target.value)}
-                    placeholder={siteUrl}
+                    placeholder={`留空默认使用 ${siteUrl}`}
                     aria-label="百度站长站点域名"
                     className="rin-field font-mono"
                   />
                   <input
-                    type="password"
+                    type="text"
+                    name="seo-baidu-push-key"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-bwignore="true"
+                    data-form-type="other"
                     value={baiduTokenDraft}
                     onChange={(e) => setBaiduTokenDraft(e.target.value)}
                     placeholder={seoStatus?.baiduTokenConfigured ? "已配置（留空保持不变）" : "粘贴百度 16 位推送 token"}
@@ -501,7 +650,7 @@ export function AdminOpsHubPage({
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-muted">在百度搜索资源平台「普通收录 → API 提交」获取准入密钥</span>
+                  <span className="text-ink-muted">未填 Token 时保持空白不触发；仅在需要百度主动推送时手动粘贴保存</span>
                   <button
                     type="button"
                     onClick={() => handleSaveBaiduConfig(false)}
@@ -514,15 +663,26 @@ export function AdminOpsHubPage({
               </div>
             </div>
 
-            {/* 3. Honest Search Engine Automation Guide */}
-            <div className="rounded-xl border border-hairline bg-surface p-3 space-y-1.5 text-ink-muted leading-relaxed">
-              <p className="font-semibold text-ink">3. 为什么以前 CMS 会“自动 ping Google”而现在不同？（全自动最佳实践）</p>
-              <p>
-                • <strong className="text-ink">Google 搜索（一次性绑定后全自动）</strong>：Google 已于 2023 年正式下线匿名 <span className="font-mono text-ink">/ping?sitemap</span> 接口（老插件继续发 ping 实际均返回 404）。本博客已通过 <span className="font-mono text-ink">/robots.txt</span> 暴露 <span className="font-mono text-ink">Sitemap</span> 精准 <span className="font-mono text-ink">lastmod</span> 时间戳，并在 <span className="font-mono text-ink">/rss.xml</span> 嵌入 Google WebSub 枢纽且每次发文自动广播。你只需首次点击上方「Google」按钮完成一次站点验证并提交 <span className="font-mono text-ink">sitemap.xml</span>，此后无需再手工提交。
-              </p>
-              <p>
-                • <strong className="text-ink">Bing / Yandex（真·零操作全自动）</strong>：已全面内置 IndexNow 协议，发表或修改文章自动瞬时通知收录；也可将域名接入 Cloudflare 并开启 Crawler Hints 进一步加速边缘感知。
-              </p>
+            {/* 3. Elegant Search Engine Diagnosis & FAQ */}
+            <div className="rounded-xl border border-hairline bg-surface p-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-ink-muted leading-relaxed">
+              <div className="space-y-1.5">
+                <p className="font-semibold text-ink">为什么 Google 会显示「无法抓取」？还影响自动推送吗？</p>
+                <p>
+                  • <strong className="text-ink">常见根因</strong>：Cloudflare 开启「机器人对抗（Bot Fight Mode）」或 WAF 质询拦截了 Googlebot；或站点 <span className="font-mono text-ink">FRONTEND_URL</span> 与 GSC 绑定域名不一致；也可能是 GSC 缓存了历史失败状态（删除旧记录重交或改交 <span className="font-mono text-ink">/rss.xml</span> 可刷新）。
+                </p>
+                <p>
+                  • <strong className="text-ink">自动推送有效性</strong>：Bing / Yandex（IndexNow）与百度直推完全独立且正常生效；Google WebSub 虽仍广播通知，但需在 Cloudflare 放行已验证爬虫（Known Bots）后，Googlebot 才能回访抓取。
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <p className="font-semibold text-ink">为什么 Bing 偶发 HTTP 429？如何彻底缓解？</p>
+                <p>
+                  • <strong className="text-ink">共享出口 IP 限流</strong>：Cloudflare Workers 使用全球共享出口 IP，IndexNow 网关按出口 IP 限频，偶发 429 属于同节点并发邻近流量波及。
+                </p>
+                <p>
+                  • <strong className="text-ink">三重兜底策略</strong>：系统已启用 <span className="font-mono text-ink">api.indexnow.org → bing.com/indexnow</span> 自动回退与 429 冷却退避；建议同时在 Cloudflare 域名面板「Caching → 抓取工具提示（Crawler Hints）」开启边缘自动告知，遇到 429 时也可点卡片内「本机直 Ping Bing」即时完成提交。
+                </p>
+              </div>
             </div>
           </div>
         </details>

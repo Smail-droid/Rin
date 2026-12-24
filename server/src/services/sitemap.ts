@@ -4,7 +4,7 @@ import type { AppContext, DB } from "../core/hono-types";
 import { feedHashtags, feeds, friends, hashtags, moments } from "../db/schema";
 import { path_join } from "../utils/path";
 import { getStorageObject, putStorageObjectAtKey } from "../utils/storage";
-import { SEO_INDEXNOW_KEY } from "./seo";
+import { resolveSeoBaseUrl, SEO_INDEXNOW_KEY } from "./seo";
 
 const SITEMAP_CACHE_FOLDER = "cache/";
 const SITEMAP_CONTENT_TYPE = "application/xml; charset=utf-8";
@@ -28,17 +28,9 @@ function formatLastMod(value: Date | number | null | undefined): string | null {
   return date.toISOString().slice(0, 10);
 }
 
-// 站点根地址：优先使用显式 FRONTEND_URL，其次回退到请求来源；cron 场景无请求时留空
+// 站点根地址：复用 resolveSeoBaseUrl 确保协议完整；未设置 FRONTEND_URL 时回退请求 origin
 function getBaseUrl(env: Env, requestUrl?: string): string {
-  if (env.FRONTEND_URL?.trim()) return env.FRONTEND_URL.trim().replace(/\/+$/, "");
-  if (requestUrl) {
-    try {
-      return new URL(requestUrl).origin;
-    } catch {
-      // 解析失败则回退到空字符串
-    }
-  }
-  return "";
+  return resolveSeoBaseUrl(env, requestUrl);
 }
 
 function hasConfiguredBaseUrl(env: Env): boolean {
@@ -67,11 +59,14 @@ async function generateSitemapXml(env: Env, db: DB, requestUrl?: string): Promis
   ]);
 
   const urls: string[] = [];
+  const seenLocs = new Set<string>();
 
   const addUrl = (loc: string, lastmod?: Date | null) => {
     const lastmodStr = formatLastMod(lastmod);
     // 首页只输出站点根地址，不带末尾斜杠
     const fullUrl = loc === "/" ? baseUrl : baseUrl + loc;
+    if (seenLocs.has(fullUrl)) return;
+    seenLocs.add(fullUrl);
     urls.push(
       `    <url>\n      <loc>${escapeXml(fullUrl)}</loc>${
         lastmodStr ? `\n      <lastmod>${lastmodStr}</lastmod>` : ""

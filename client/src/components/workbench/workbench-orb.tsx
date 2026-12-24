@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useIsMobileViewport } from "../../hooks/useMobileViewport";
 import { useSiteConfig } from "../../hooks/useSiteConfig";
+import { ProfileContext } from "../../state/profile";
 import { HairlineIcon } from "../hairline-icons";
 
 const ORB_POS_STORAGE_KEY = "rin_workbench_orb_pos";
@@ -57,6 +59,9 @@ function readInitialVisibility(configVisible: boolean): boolean {
 }
 
 export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void }) {
+  const profile = useContext(ProfileContext);
+  const isAdmin = Boolean(profile?.permission);
+  const isMobileViewport = useIsMobileViewport();
   const siteConfig = useSiteConfig();
   const [visible, setVisible] = useState<boolean>(() =>
     readInitialVisibility(siteConfig.workbenchOrbVisible)
@@ -227,7 +232,9 @@ export function WorkbenchOrb({ onOpen }: { onOpen: (section?: string) => void })
     [triggerOpenOnce]
   );
 
-  if (!visible || typeof document === "undefined") {
+  const hiddenForMobileVisitor = !isAdmin && isMobileViewport;
+
+  if (!visible || hiddenForMobileVisitor || typeof document === "undefined") {
     return null;
   }
 

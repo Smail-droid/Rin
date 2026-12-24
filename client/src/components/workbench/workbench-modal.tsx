@@ -198,7 +198,7 @@ export function WorkbenchModal({
         </aside>
 
         {/* Right Column: Main Content Pane */}
-        <div className="flex min-w-0 flex-1 flex-col bg-surface">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
           <header className="flex min-h-[54px] shrink-0 items-center justify-between gap-3 border-b border-hairline/80 bg-surface/95 px-4 py-2.5 backdrop-blur-md sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline/80 bg-canvas/70 text-theme sm:flex">

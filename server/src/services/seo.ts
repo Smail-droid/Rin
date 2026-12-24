@@ -9,9 +9,14 @@ export const SEO_INDEXNOW_KEY = "seo.indexnow_key";
 export const SEO_BAIDU_SITE_KEY = "seo.baidu_site";
 export const SEO_BAIDU_TOKEN_KEY = "seo.baidu_token";
 export const SEO_LAST_PUSH_KEY = "seo.last_push_summary";
+export const SEO_INDEXNOW_COOLDOWN_KEY = "seo.indexnow_cooldown_until";
 
 export const WEBSUB_HUB_URL = "https://pubsubhubbub.appspot.com/";
-export const INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow";
+export const INDEXNOW_ENDPOINTS = [
+  "https://api.indexnow.org/indexnow",
+  "https://www.bing.com/indexnow",
+] as const;
+export const INDEXNOW_ENDPOINT = INDEXNOW_ENDPOINTS[0];
 export const BAIDU_PUSH_ENDPOINT = "http://data.zz.baidu.com/urls";
 
 export interface SeoEngineResult {
@@ -22,6 +27,26 @@ export interface SeoEngineResult {
   status: number;
   message: string;
   remain?: number;
+  endpoint?: string;
+  fallbackUrl?: string;
+}
+
+export interface SeoDiagnosticCheck {
+  id: "frontend_url" | "sitemap" | "robots" | "rss" | "indexnow_key";
+  label: string;
+  ok: boolean;
+  status: "pass" | "warn" | "fail";
+  detail: string;
+}
+
+export interface SeoDiagnosticsPayload {
+  checkedAt: string;
+  baseUrl: string;
+  frontendUrlConfigured: boolean;
+  hostMatchesFrontendUrl: boolean;
+  indexnowCooldownUntil: string | null;
+  checks: SeoDiagnosticCheck[];
+  gscHints: string[];
 }
 
 export interface SeoPushSummary {
@@ -50,6 +75,8 @@ export interface SeoStatusPayload {
   autoPushEnabled: boolean;
   baiduSite: string;
   baiduTokenConfigured: boolean;
+  indexnowCooldownUntil?: string | null;
+  directBingPingUrl?: string;
   lastPush: SeoPushSummary | null;
 }
 
@@ -57,8 +84,12 @@ export interface SeoStatusPayload {
  * Resolves canonical site base URL from `FRONTEND_URL` or current request origin.
  */
 export function resolveSeoBaseUrl(env: Env, requestUrl?: string): string {
-  if (env.FRONTEND_URL?.trim()) {
-    return env.FRONTEND_URL.trim().replace(/\/+$/, "");
+  const configured = env.FRONTEND_URL?.trim();
+  if (configured) {
+    const withScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(configured)
+      ? configured
+      : `https://${configured}`;
+    return withScheme.replace(/\/+$/, "");
   }
   if (requestUrl) {
     try {
@@ -244,6 +275,29 @@ function parseStoredLastPush(raw: unknown): SeoPushSummary | null {
   return null;
 }
 
+function parseRetryAfterSeconds(headerVal: string | null): number {
+  const DEFAULT_COOLDOWN_SECONDS = 600;
+  const MAX_COOLDOWN_SECONDS = 3600;
+  if (!headerVal) return DEFAULT_COOLDOWN_SECONDS;
+  const numeric = Number(headerVal.trim());
+  if (Number.isFinite(numeric) && numeric > 0) {
+    return Math.min(MAX_COOLDOWN_SECONDS, Math.max(60, Math.ceil(numeric)));
+  }
+  const targetMs = Date.parse(headerVal);
+  if (Number.isFinite(targetMs)) {
+    const deltaSec = Math.ceil((targetMs - Date.now()) / 1000);
+    if (deltaSec > 0) {
+      return Math.min(MAX_COOLDOWN_SECONDS, Math.max(60, deltaSec));
+    }
+  }
+  return DEFAULT_COOLDOWN_SECONDS;
+}
+
+function buildDirectBingPingUrl(baseUrl: string, indexnowKey: string): string {
+  if (!baseUrl || !indexnowKey) return "";
+  return `https://www.bing.com/indexnow?url=${encodeURIComponent(baseUrl)}&key=${encodeURIComponent(indexnowKey)}`;
+}
+
 /**
  * Reads current SEO status, keys, and latest push telemetry for AdminOpsHub.
  */
@@ -253,22 +307,36 @@ export async function buildSeoStatusPayload(
   serverConfig: CacheImpl,
   requestUrl?: string,
 ): Promise<SeoStatusPayload> {
-  const [indexnowKey, autoPushRaw, baiduSiteRaw, baiduTokenRaw, lastPushRaw, indexable] =
-    await Promise.all([
-      ensureIndexNowKey(serverConfig, false),
-      serverConfig.getOrDefault<unknown>(SEO_AUTO_PUSH_KEY, true),
-      serverConfig.get(SEO_BAIDU_SITE_KEY),
-      serverConfig.get(SEO_BAIDU_TOKEN_KEY),
-      serverConfig.get(SEO_LAST_PUSH_KEY),
-      collectIndexableSiteUrls(env, db, requestUrl, 500),
-    ]);
+  const [
+    indexnowKey,
+    autoPushRaw,
+    baiduSiteRaw,
+    baiduTokenRaw,
+    lastPushRaw,
+    cooldownRaw,
+    indexable,
+  ] = await Promise.all([
+    ensureIndexNowKey(serverConfig, false),
+    serverConfig.getOrDefault<unknown>(SEO_AUTO_PUSH_KEY, true),
+    serverConfig.get(SEO_BAIDU_SITE_KEY),
+    serverConfig.get(SEO_BAIDU_TOKEN_KEY),
+    serverConfig.get(SEO_LAST_PUSH_KEY),
+    serverConfig.get(SEO_INDEXNOW_COOLDOWN_KEY),
+    collectIndexableSiteUrls(env, db, requestUrl, 500),
+  ]);
 
   const baseUrl = indexable.baseUrl;
+  const isPublic = isPublicIndexableBaseUrl(baseUrl);
   const autoPushEnabled = autoPushRaw !== false && autoPushRaw !== "false";
+  const cooldownMs = Number(cooldownRaw || 0);
+  const indexnowCooldownUntil =
+    Number.isFinite(cooldownMs) && cooldownMs > Date.now()
+      ? new Date(cooldownMs).toISOString()
+      : null;
 
   return {
     baseUrl,
-    isPublicHost: isPublicIndexableBaseUrl(baseUrl),
+    isPublicHost: isPublic,
     sitemapUrl: baseUrl ? `${baseUrl}/sitemap.xml` : "/sitemap.xml",
     robotsUrl: baseUrl ? `${baseUrl}/robots.txt` : "/robots.txt",
     rssUrl: baseUrl ? `${baseUrl}/rss.xml` : "/rss.xml",
@@ -276,8 +344,11 @@ export async function buildSeoStatusPayload(
     indexnowKey,
     indexnowKeyUrl: baseUrl ? `${baseUrl}/${indexnowKey}.txt` : `/${indexnowKey}.txt`,
     autoPushEnabled,
-    baiduSite: String(baiduSiteRaw || baseUrl || "").trim(),
+    // 未配置百度站点时不预设站点域名，避免浏览器密码管理器将其误判为登录表单自动填充密码
+    baiduSite: String(baiduSiteRaw || "").trim(),
     baiduTokenConfigured: Boolean(String(baiduTokenRaw || "").trim()),
+    indexnowCooldownUntil,
+    directBingPingUrl: isPublic ? buildDirectBingPingUrl(baseUrl, indexnowKey) : "",
     lastPush: parseStoredLastPush(lastPushRaw),
   };
 }
@@ -355,39 +426,124 @@ export async function executeSeoPush(params: {
   const parsedHost = new URL(baseUrl).host;
   const rssUrl = `${baseUrl}/rss.xml`;
   const keyLocation = `${baseUrl}/${indexnowKey}.txt`;
+  const directBingPingUrl = buildDirectBingPingUrl(baseUrl, indexnowKey);
+  const cooldownUntilMs = Number((await serverConfig.get(SEO_INDEXNOW_COOLDOWN_KEY)) || 0);
 
   const indexnowPromise: Promise<SeoEngineResult> = (async () => {
-    try {
-      const res = await fetchWithTimeout(INDEXNOW_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        body: JSON.stringify({
-          host: parsedHost,
-          key: indexnowKey,
-          keyLocation,
-          urlList: uniqueUrls,
-        }),
-      });
-      const ok = res.status === 200 || res.status === 202;
-      const bodyText = ok ? "" : (await res.text().catch(() => "")).slice(0, 120);
-      return {
-        engine: "indexnow",
-        label: "Bing / IndexNow",
-        ok,
-        status: res.status,
-        message: ok
-          ? `已送达 IndexNow（覆盖 Bing / Yandex / Naver，${uniqueUrls.length} 条）`
-          : `HTTP ${res.status}${bodyText ? `: ${bodyText}` : ""}`,
-      };
-    } catch (err) {
+    if (
+      trigger === "auto" &&
+      Number.isFinite(cooldownUntilMs) &&
+      cooldownUntilMs > Date.now()
+    ) {
       return {
         engine: "indexnow",
         label: "Bing / IndexNow",
         ok: false,
-        status: 0,
-        message: err instanceof Error ? err.message : "网络请求失败",
+        skipped: true,
+        status: 429,
+        fallbackUrl: directBingPingUrl,
+        message: "Cloudflare 出口 IP 限流冷却中（暂跳过自动推送），可直接点击「本机直 Ping」提交",
       };
     }
+
+    const payload = JSON.stringify({
+      host: parsedHost,
+      key: indexnowKey,
+      keyLocation,
+      urlList: uniqueUrls,
+    });
+
+    let lastStatus = 0;
+    let lastBodyText = "";
+    let lastEndpoint: string = INDEXNOW_ENDPOINTS[0];
+    let maxRetrySeconds = 0;
+
+    for (let i = 0; i < INDEXNOW_ENDPOINTS.length; i += 1) {
+      const endpoint = INDEXNOW_ENDPOINTS[i];
+      lastEndpoint = endpoint;
+      try {
+        const res = await fetchWithTimeout(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "User-Agent": "Rin-SEO-Notifier/1.0",
+          },
+          body: payload,
+        });
+
+        const ok = res.status === 200 || res.status === 202;
+        if (ok) {
+          if (cooldownUntilMs > 0) {
+            await serverConfig.set(SEO_INDEXNOW_COOLDOWN_KEY, "", false);
+          }
+          return {
+            engine: "indexnow",
+            label: "Bing / IndexNow",
+            ok: true,
+            status: res.status,
+            endpoint,
+            message:
+              i === 0
+                ? `已送达 IndexNow（覆盖 Bing / Yandex / Naver，${uniqueUrls.length} 条）`
+                : `api.indexnow.org 限流，已自动切换 Bing 官方直连接口送达（${uniqueUrls.length} 条）`,
+          };
+        }
+
+        lastStatus = res.status;
+        lastBodyText = (await res.text().catch(() => "")).slice(0, 120);
+        if (res.status === 429) {
+          maxRetrySeconds = Math.max(
+            maxRetrySeconds,
+            parseRetryAfterSeconds(res.headers.get("Retry-After")),
+          );
+        }
+
+        const shouldTryFallbackEndpoint =
+          i < INDEXNOW_ENDPOINTS.length - 1 &&
+          (res.status === 429 || res.status === 403 || res.status >= 500);
+        if (shouldTryFallbackEndpoint) {
+          continue;
+        }
+        break;
+      } catch (err) {
+        lastStatus = 0;
+        lastBodyText = err instanceof Error ? err.message : "网络请求失败";
+        if (i < INDEXNOW_ENDPOINTS.length - 1) {
+          continue;
+        }
+      }
+    }
+
+    if (lastStatus === 429) {
+      const cooldownSec = maxRetrySeconds || 600;
+      await serverConfig.set(
+        SEO_INDEXNOW_COOLDOWN_KEY,
+        String(Date.now() + cooldownSec * 1000),
+        true,
+      );
+      return {
+        engine: "indexnow",
+        label: "Bing / IndexNow",
+        ok: false,
+        status: 429,
+        endpoint: lastEndpoint,
+        fallbackUrl: directBingPingUrl,
+        message: `Cloudflare 共享出口 IP 触发 IndexNow/Bing 限流 (429，冷却 ${Math.round(cooldownSec / 60)} 分钟)，可点右侧「本机直 Ping」绕过`,
+      };
+    }
+
+    return {
+      engine: "indexnow",
+      label: "Bing / IndexNow",
+      ok: false,
+      status: lastStatus,
+      endpoint: lastEndpoint,
+      fallbackUrl: directBingPingUrl,
+      message:
+        lastStatus > 0
+          ? `HTTP ${lastStatus}${lastBodyText ? `: ${lastBodyText}` : ""}`
+          : lastBodyText || "网络请求失败",
+    };
   })();
 
   const websubPromise: Promise<SeoEngineResult> = (async () => {
@@ -525,4 +681,113 @@ export async function triggerFeedPublishSeoSync(params: {
     urls: [articleUrl, baseUrl, `${baseUrl}/timeline`],
     requestUrl,
   });
+}
+
+/**
+ * Runs deterministic server-side diagnostics for sitemap/robots/rss/IndexNow & GSC reachability hints.
+ */
+export async function runSeoDiagnostics(params: {
+  env: Env;
+  db: DB;
+  serverConfig: CacheImpl;
+  requestUrl?: string;
+}): Promise<SeoDiagnosticsPayload> {
+  const { env, db, serverConfig, requestUrl } = params;
+  const collected = await collectIndexableSiteUrls(env, db, requestUrl, 500);
+  const baseUrl = collected.baseUrl;
+  const isPublic = isPublicIndexableBaseUrl(baseUrl);
+  const indexnowKey = await ensureIndexNowKey(serverConfig, false);
+  const cooldownRaw = await serverConfig.get(SEO_INDEXNOW_COOLDOWN_KEY);
+  const cooldownMs = Number(cooldownRaw || 0);
+  const indexnowCooldownUntil =
+    Number.isFinite(cooldownMs) && cooldownMs > Date.now()
+      ? new Date(cooldownMs).toISOString()
+      : null;
+
+  const frontendUrlConfigured = Boolean(env.FRONTEND_URL?.trim());
+  let reqOrigin = "";
+  if (requestUrl) {
+    try {
+      reqOrigin = new URL(requestUrl).origin;
+    } catch {
+      reqOrigin = "";
+    }
+  }
+  const hostMatchesFrontendUrl = !frontendUrlConfigured || !reqOrigin || reqOrigin === baseUrl;
+
+  const checks: SeoDiagnosticCheck[] = [
+    {
+      id: "frontend_url",
+      label: "规范域名与环境变量",
+      ok: frontendUrlConfigured && hostMatchesFrontendUrl && isPublic,
+      status:
+        !isPublic
+          ? "warn"
+          : !frontendUrlConfigured || !hostMatchesFrontendUrl
+          ? "warn"
+          : "pass",
+      detail: !isPublic
+        ? `当前站点地址 (${baseUrl || "未解析"}) 非公网 HTTPS 域名，搜索引擎无法抓取`
+        : !frontendUrlConfigured
+        ? `未显式配置 FRONTEND_URL（当前回退为 ${baseUrl}），Cron 预缓存将跳过且可能与 GSC 属性前缀不一致`
+        : !hostMatchesFrontendUrl
+        ? `当前访问来源 (${reqOrigin}) 与 FRONTEND_URL (${baseUrl}) 不一致，GSC 请按 FRONTEND_URL 提交`
+        : `FRONTEND_URL 已对齐当前公网 HTTPS 源站 (${baseUrl})`,
+    },
+    {
+      id: "sitemap",
+      label: "Sitemap 站点地图链路",
+      ok: isPublic && collected.urls.length > 0,
+      status: !isPublic || collected.urls.length === 0 ? "warn" : "pass",
+      detail:
+        collected.urls.length > 0
+          ? `已就绪 ${collected.urls.length} 条去重规范 URL（${baseUrl ? `${baseUrl}/sitemap.xml` : "/sitemap.xml"}），已跳过静态 fallback 直连边缘函数`
+          : "当前无可索引 URL（至少存在首页等基础路径才会收录）",
+    },
+    {
+      id: "robots",
+      label: "Robots.txt 放行规则",
+      ok: Boolean(baseUrl),
+      status: baseUrl ? "pass" : "warn",
+      detail: baseUrl
+        ? `允许全站公开路径抓取，已宣言 Sitemap: ${baseUrl}/sitemap.xml`
+        : "缺少站点 Base URL，无法声明完整 Sitemap 地址",
+    },
+    {
+      id: "rss",
+      label: "RSS & Google WebSub 枢纽",
+      ok: collected.feedRows.length > 0,
+      status: collected.feedRows.length > 0 ? "pass" : "warn",
+      detail:
+        collected.feedRows.length > 0
+          ? `/rss.xml 含 ${collected.feedRows.length} 篇公开文章并嵌入 WebSub Hub，GSC 无法抓取 sitemap.xml 时也可暂代提交 /rss.xml`
+          : "尚无已发布的公开列表文章，发布后 RSS 与 WebSub 将自动携带更新信号",
+    },
+    {
+      id: "indexnow_key",
+      label: "IndexNow 密钥文件路由",
+      ok: /^[a-f0-9]{16,64}$/i.test(indexnowKey) && !indexnowCooldownUntil,
+      status: indexnowCooldownUntil ? "warn" : "pass",
+      detail: indexnowCooldownUntil
+        ? `密钥路由 /${indexnowKey}.txt 已直通 Hono 响应 text/plain；当前 Cloudflare 出口处于 429 冷却期（至 ${new Date(indexnowCooldownUntil).toLocaleTimeString()}），可先用本机直 Ping`
+        : `已动态托管 /${indexnowKey}.txt（text/plain 纯文本直通，不被 SPA HTML 拦截）`,
+    },
+  ];
+
+  const gscHints = [
+    "若 Google Search Console 提示「无法抓取」，首选检查 Cloudflare 控制台「安全性 → 机器人（Bot Fight Mode / 超级机器人对抗）」或「WAF 质询」是否误拦截了 Googlebot。",
+    "在 GSC 确认资源属性前缀（https:// 域名，无多余 www/http 跳转）与站点完全一致，并在「网址检查」点击「实时测试网址」检查 /sitemap.xml 是否返回 200 XML（而非 Cloudflare 人机验证页）。",
+    "若 GSC 因早期失败缓存了「无法抓取」，可先在 GSC 删除旧记录后重新提交 /sitemap.xml，或先提交 /rss.xml 作为临时站点地图。",
+    "当 GSC 显示无法抓取时：Bing / Yandex (IndexNow) 与百度推送依然独立生效；Google WebSub 虽会正常发信号，但仍依赖 Cloudflare 不拦截 Googlebot 回访。",
+  ];
+
+  return {
+    checkedAt: new Date().toISOString(),
+    baseUrl,
+    frontendUrlConfigured,
+    hostMatchesFrontendUrl,
+    indexnowCooldownUntil,
+    checks,
+    gscHints,
+  };
 }

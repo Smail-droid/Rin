@@ -1,4 +1,6 @@
-import { Fragment, createElement, useCallback, useEffect, useState } from "react";
+import { Fragment, createElement, useCallback, useContext, useEffect, useState } from "react";
+import { useIsMobileViewport } from "../../hooks/useMobileViewport";
+import { ProfileContext } from "../../state/profile";
 import { WorkbenchModal, type WorkbenchSectionId } from "./workbench-modal";
 import { WorkbenchOrb } from "./workbench-orb";
 
@@ -12,21 +14,35 @@ export interface WorkbenchOpenEventDetail {
 }
 
 export function WorkbenchHost() {
+  const profile = useContext(ProfileContext);
+  const isAdmin = Boolean(profile?.permission);
+  const isMobileViewport = useIsMobileViewport();
+  const hiddenForMobileVisitor = !isAdmin && isMobileViewport;
   const [open, setOpen] = useState(false);
   const [initialSection, setInitialSection] = useState<string | undefined>(undefined);
   const [initialSubTab, setInitialSubTab] = useState<string | undefined>(undefined);
   const [openNonce, setOpenNonce] = useState(0);
 
-  const handleOpen = useCallback((section?: WorkbenchSectionId | string, subTab?: string) => {
-    setInitialSection(section);
-    setInitialSubTab(subTab);
-    setOpenNonce((n) => n + 1);
-    setOpen(true);
-  }, []);
+  const handleOpen = useCallback(
+    (section?: WorkbenchSectionId | string, subTab?: string) => {
+      if (hiddenForMobileVisitor) return;
+      setInitialSection(section);
+      setInitialSubTab(subTab);
+      setOpenNonce((n) => n + 1);
+      setOpen(true);
+    },
+    [hiddenForMobileVisitor]
+  );
 
   const handleClose = useCallback(() => {
     setOpen(false);
   }, []);
+
+  useEffect(() => {
+    if (hiddenForMobileVisitor && open) {
+      setOpen(false);
+    }
+  }, [hiddenForMobileVisitor, open]);
 
   useEffect(() => {
     const onOpenWorkbench = (e: Event) => {
@@ -52,6 +68,10 @@ export function WorkbenchHost() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, handleClose]);
+
+  if (hiddenForMobileVisitor) {
+    return null;
+  }
 
   return createElement(
     Fragment,

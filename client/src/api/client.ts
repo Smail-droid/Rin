@@ -130,6 +130,26 @@ export interface SeoEngineResult {
   status: number;
   message: string;
   remain?: number;
+  endpoint?: string;
+  fallbackUrl?: string;
+}
+
+export interface SeoDiagnosticCheck {
+  id: "frontend_url" | "sitemap" | "robots" | "rss" | "indexnow_key";
+  label: string;
+  ok: boolean;
+  status: "pass" | "warn" | "fail";
+  detail: string;
+}
+
+export interface SeoDiagnosticsPayload {
+  checkedAt: string;
+  baseUrl: string;
+  frontendUrlConfigured: boolean;
+  hostMatchesFrontendUrl: boolean;
+  indexnowCooldownUntil: string | null;
+  checks: SeoDiagnosticCheck[];
+  gscHints: string[];
 }
 
 export interface SeoPushSummary {
@@ -158,6 +178,8 @@ export interface SeoStatusPayload {
   autoPushEnabled: boolean;
   baiduSite: string;
   baiduTokenConfigured: boolean;
+  indexnowCooldownUntil?: string | null;
+  directBingPingUrl?: string;
   lastPush: SeoPushSummary | null;
 }
 
@@ -651,6 +673,11 @@ class ConfigAPI {
     urls?: string[];
   }): Promise<ApiResponse<{ success: boolean; summary: SeoPushSummary }>> {
     return this.http.post<{ success: boolean; summary: SeoPushSummary }>("/api/config/seo/push", body || {});
+  }
+
+  // POST /api/config/seo/diagnose
+  async diagnoseSeoEndpoints(): Promise<ApiResponse<SeoDiagnosticsPayload>> {
+    return this.http.post<SeoDiagnosticsPayload>("/api/config/seo/diagnose", {});
   }
 
   // GET /api/config/queue-status

@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
+import { useIsMobileViewport } from "../../hooks/useMobileViewport";
 import { useSiteConfig } from "../../hooks/useSiteConfig";
+import { ProfileContext } from "../../state/profile";
 import {
   AmbientEffectsCanvas,
   normalizeAmbienceIntensity,
@@ -17,6 +19,10 @@ import {
  */
 export function InSituAestheticStudio() {
   const [location] = useLocation();
+  const profile = useContext(ProfileContext);
+  const isAdmin = Boolean(profile?.permission);
+  const isMobileViewport = useIsMobileViewport();
+  const hiddenForMobileVisitor = !isAdmin && isMobileViewport;
   const siteConfig = useSiteConfig();
   const isAdminRoute = location.startsWith("/admin");
 
@@ -64,7 +70,12 @@ export function InSituAestheticStudio() {
     return () => window.removeEventListener("rin:ambience-updated", handleAmbienceChange);
   }, []);
 
-  if (isAdminRoute || ambienceMode === "none" || ambienceIntensity === "off") {
+  if (
+    isAdminRoute ||
+    hiddenForMobileVisitor ||
+    ambienceMode === "none" ||
+    ambienceIntensity === "off"
+  ) {
     return null;
   }
 

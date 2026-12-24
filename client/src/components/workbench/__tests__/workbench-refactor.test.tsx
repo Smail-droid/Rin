@@ -669,6 +669,9 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
     });
 
     const tokenInput = getByLabelText("百度推送 Token") as HTMLInputElement;
+    expect(tokenInput.type).toBe("text");
+    expect(tokenInput.getAttribute("autocomplete")).toBe("off");
+    expect(tokenInput.getAttribute("data-lpignore")).toBe("true");
     fireEvent.change(tokenInput, { target: { value: "token_baidu_123456" } });
     fireEvent.click(getByRole("button", { name: "保存配置" }));
     await waitFor(() => {
@@ -676,6 +679,112 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
         baiduSite: "https://gallery.example.com",
         baiduToken: "token_baidu_123456",
       });
+    });
+  });
+
+  it("AdminOpsHubPage runs SEO endpoint diagnostics and renders Bing 429 browser direct ping fallback without autofilling empty Baidu fields", async () => {
+    const diagnoseSpy = spyOn(client.config, "diagnoseSeoEndpoints").mockResolvedValue({
+      data: {
+        checkedAt: "2026-12-24T12:10:00Z",
+        baseUrl: "https://gallery.example.com",
+        frontendUrlConfigured: true,
+        hostMatchesFrontendUrl: true,
+        indexnowCooldownUntil: "2026-12-24T12:20:00Z",
+        checks: [
+          {
+            id: "frontend_url",
+            label: "规范域名与环境变量",
+            ok: true,
+            status: "pass",
+            detail: "FRONTEND_URL 已对齐当前公网 HTTPS 源站 (https://gallery.example.com)",
+          },
+          {
+            id: "indexnow_key",
+            label: "IndexNow 密钥文件路由",
+            ok: false,
+            status: "warn",
+            detail: "当前 Cloudflare 出口处于 429 冷却期，可先用本机直 Ping",
+          },
+        ],
+        gscHints: ["检查 Cloudflare 机器人对抗设置是否误拦截 Googlebot。"],
+      },
+      error: null,
+    } as unknown as Awaited<ReturnType<typeof client.config.diagnoseSeoEndpoints>>);
+
+    activeSpies.push(
+      spyOn(client.config, "getHealth").mockResolvedValue({
+        data: { generatedAt: "2026-12-24T12:00:00Z", summary: { success: 1, warning: 0, danger: 0 }, items: [] },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getHealth>>),
+      spyOn(client.config, "getCompatTasks").mockResolvedValue({
+        data: { generatedAt: "2026-12-24T12:00:00Z", aiSummary: { enabled: true, queueConfigured: true, eligible: 0, forceEligible: 0 }, blurhash: { eligible: 0 } },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getCompatTasks>>),
+      spyOn(client.config, "getSeoStatus").mockResolvedValue({
+        data: {
+          baseUrl: "https://gallery.example.com",
+          isPublicHost: true,
+          sitemapUrl: "https://gallery.example.com/sitemap.xml",
+          robotsUrl: "https://gallery.example.com/robots.txt",
+          rssUrl: "https://gallery.example.com/rss.xml",
+          indexableCount: 139,
+          indexnowKey: "0123456789abcdef0123456789abcdef",
+          indexnowKeyUrl: "https://gallery.example.com/0123456789abcdef0123456789abcdef.txt",
+          autoPushEnabled: true,
+          baiduSite: "",
+          baiduTokenConfigured: false,
+          indexnowCooldownUntil: "2026-12-24T12:20:00Z",
+          directBingPingUrl: "https://www.bing.com/indexnow?url=https%3A%2F%2Fgallery.example.com&key=0123456789abcdef0123456789abcdef",
+          lastPush: {
+            timestamp: "2026-12-24T12:05:00Z",
+            trigger: "manual",
+            mode: "all",
+            baseUrl: "https://gallery.example.com",
+            urlCount: 139,
+            sampleUrls: ["https://gallery.example.com"],
+            engines: {
+              indexnow: {
+                engine: "indexnow",
+                label: "Bing / IndexNow",
+                ok: false,
+                status: 429,
+                fallbackUrl: "https://www.bing.com/indexnow?url=https%3A%2F%2Fgallery.example.com&key=0123456789abcdef0123456789abcdef",
+                message: "Cloudflare 共享出口 IP 触发 IndexNow/Bing 限流 (429)",
+              },
+              websub: { engine: "websub", label: "Google WebSub", ok: true, status: 204, message: "已广播" },
+              baidu: { engine: "baidu", label: "百度搜索", ok: false, skipped: true, status: 0, message: "未配置百度推送 Token（可选）" },
+            },
+          },
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getSeoStatus>>),
+      diagnoseSpy,
+    );
+
+    const { AdminOpsHubPage } = await import("../../../page/admin-ops");
+    const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+    const { getByLabelText, getByRole, getByText } = render(
+      <Router ssrPath="/">
+        <ClientConfigContext.Provider value={config}>
+          <AdminOpsHubPage embeddedInWorkbench />
+        </ClientConfigContext.Provider>
+      </Router>
+    );
+
+    await waitFor(() => {
+      expect(getByText("限流 429")).toBeDefined();
+    });
+
+    const baiduSiteInput = getByLabelText("百度站长站点域名") as HTMLInputElement;
+    expect(baiduSiteInput.value).toBe("");
+    const directPingLink = getByRole("link", { name: /本机直 Ping Bing/ });
+    expect(directPingLink.getAttribute("href")).toContain("https://www.bing.com/indexnow?");
+
+    fireEvent.click(getByRole("button", { name: /收录体检/ }));
+    await waitFor(() => {
+      expect(diagnoseSpy).toHaveBeenCalledTimes(1);
+      expect(getByText("爬虫入口与规范域名体检")).toBeDefined();
+      expect(getByText(/检查 Cloudflare 机器人对抗设置是否误拦截 Googlebot/)).toBeDefined();
     });
   });
 });
