@@ -1,10 +1,11 @@
-import { useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import type { StorageFileItem } from "../../api/client";
-import { formatFileSize, formatLocaleDate } from "../../utils/format";
+import { formatFileSize, formatLocaleDate, parseUtcDate } from "../../utils/format";
 
 export type FileCategory = "image" | "document" | "video" | "audio" | "archive" | "other";
 export type FileTypeFilter = FileCategory | "all";
 export type SortOption = "newest" | "oldest" | "largest" | "smallest";
+export type UploadWindowFilter = "all" | "1h" | "3h" | "6h" | "today" | "7d";
 export type CopyFormat = "url" | "html" | "markdown" | "bbcode";
 export type GalleryViewMode = "grid" | "list";
 
@@ -13,6 +14,19 @@ export const SORT_OPTIONS: ReadonlyArray<SortOption> = [
     "oldest",
     "largest",
     "smallest",
+];
+
+export const UPLOAD_WINDOW_OPTIONS: ReadonlyArray<{
+    id: UploadWindowFilter;
+    label: string;
+    shortLabel: string;
+}> = [
+    { id: "all", label: "全部时间", shortLabel: "全部" },
+    { id: "1h", label: "最近 1 小时", shortLabel: "近 1h" },
+    { id: "3h", label: "最近 3 小时", shortLabel: "近 3h" },
+    { id: "6h", label: "最近 6 小时", shortLabel: "近 6h" },
+    { id: "today", label: "今日上传", shortLabel: "今日" },
+    { id: "7d", label: "最近 7 天", shortLabel: "近 7 天" },
 ];
 
 export const COPY_FORMATS: ReadonlyArray<{
@@ -32,6 +46,44 @@ export const COPY_FORMATS: ReadonlyArray<{
  */
 export function isSortOption(value: string): value is SortOption {
     return (SORT_OPTIONS as ReadonlyArray<string>).includes(value);
+}
+
+/**
+ * Type guard validating upload time window values from select elements.
+ */
+export function isUploadWindowFilter(value: string): value is UploadWindowFilter {
+    return UPLOAD_WINDOW_OPTIONS.some((opt) => opt.id === value);
+}
+
+/**
+ * Evaluates whether a file timestamp falls inside the selected recent-upload window.
+ */
+export function matchesUploadWindow(
+    uploadedRaw: string | null | undefined,
+    windowFilter: UploadWindowFilter,
+    nowMs = Date.now(),
+): boolean {
+    if (windowFilter === "all") return true;
+    const uploadedDate = parseUtcDate(uploadedRaw);
+    if (!uploadedDate) return false;
+    const uploadedMs = uploadedDate.getTime();
+    if (!Number.isFinite(uploadedMs)) return false;
+
+    switch (windowFilter) {
+        case "1h":
+            return uploadedMs >= nowMs - 1 * 3600_000;
+        case "3h":
+            return uploadedMs >= nowMs - 3 * 3600_000;
+        case "6h":
+            return uploadedMs >= nowMs - 6 * 3600_000;
+        case "7d":
+            return uploadedMs >= nowMs - 7 * 24 * 3600_000;
+        case "today": {
+            const startOfToday = new Date(nowMs);
+            startOfToday.setHours(0, 0, 0, 0);
+            return uploadedMs >= startOfToday.getTime();
+        }
+    }
 }
 
 /**
@@ -98,6 +150,16 @@ export function getCodeForFormat(file: StorageFileItem, format: CopyFormat): str
         case "bbcode":
             return `[img]${rawUrl}[/img]`;
     }
+}
+
+/**
+ * Generates newline-joined embed codes or raw URLs for a batch of selected files.
+ */
+export function getBatchCodeForFormat(
+    files: ReadonlyArray<StorageFileItem>,
+    format: CopyFormat,
+): string {
+    return files.map((file) => getCodeForFormat(file, format)).join("\n");
 }
 
 function MediaTypeGlyph({ category, ext }: { category: FileCategory; ext: string }) {
@@ -213,13 +275,129 @@ export function GalleryUploadTile({
     );
 }
 
+export interface GalleryBatchActionBarProps {
+    selectedCount: number;
+    copiedFormat: CopyFormat | null;
+    onCopyBatch: (format: CopyFormat) => void;
+    onInvertSelection: () => void;
+    onClearSelection: () => void;
+    onMoveSelected: () => void;
+    onDeleteSelected: () => void;
+}
+
+/**
+ * Floating sticky batch workbench bar appearing when assets are selected,
+ * uniting batch format copy (URL/MD/HTML/BBCode), album move, and deletion.
+ */
+export function GalleryBatchActionBar({
+    selectedCount,
+    copiedFormat,
+    onCopyBatch,
+    onInvertSelection,
+    onClearSelection,
+    onMoveSelected,
+    onDeleteSelected,
+}: GalleryBatchActionBarProps) {
+    if (selectedCount <= 0) return null;
+
+    return (
+        <div
+            data-gallery-batch-bar="true"
+            role="region"
+            aria-label="批量操作栏"
+            className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-theme/30 bg-surface/90 px-3 py-2 backdrop-blur-md shadow-md ani-show-fast select-none"
+        >
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <span className="h-2 w-2 rounded-full bg-theme" />
+                    <span className="font-mono tabular-nums">已选 {selectedCount} 项</span>
+                </span>
+                <button
+                    type="button"
+                    onClick={onInvertSelection}
+                    className="rounded-lg border border-hairline bg-canvas/70 px-2 py-1 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                    反选
+                </button>
+                <button
+                    type="button"
+                    onClick={onClearSelection}
+                    className="rounded-lg border border-hairline bg-canvas/70 px-2 py-1 text-xs font-medium text-ink-muted hover:border-theme/50 hover:text-ink transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                    取消选择
+                </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+                <div
+                    role="group"
+                    aria-label="批量复制所选格式"
+                    className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-canvas/60 p-0.5"
+                >
+                    <span className="hidden sm:inline px-1.5 text-xs font-medium text-ink-muted">
+                        批量复制
+                    </span>
+                    {COPY_FORMATS.map((fmt) => {
+                        const isFormatCopied = copiedFormat === fmt.id;
+                        return (
+                            <button
+                                key={fmt.id}
+                                type="button"
+                                onClick={() => onCopyBatch(fmt.id)}
+                                title={`批量复制 ${selectedCount} 项为 ${fmt.label}`}
+                                aria-label={`批量复制 ${fmt.shortLabel} 格式`}
+                                className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 ${
+                                    isFormatCopied
+                                        ? "bg-emerald-500 text-white shadow-sm"
+                                        : "bg-surface text-ink hover:bg-theme/10 hover:text-theme"
+                                }`}
+                            >
+                                <i
+                                    className={isFormatCopied ? "ri-check-line text-xs" : `${fmt.icon} text-xs`}
+                                    aria-hidden="true"
+                                />
+                                <span className="font-mono">
+                                    {isFormatCopied ? "已复制" : fmt.shortLabel}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <span className="hidden sm:block h-4 w-px bg-hairline shrink-0" />
+
+                <button
+                    type="button"
+                    onClick={onMoveSelected}
+                    aria-label="批量移动至相册"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg bg-theme/10 px-2.5 text-xs font-semibold text-theme hover:bg-theme/20 transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                    <i className="ri-folder-transfer-line text-xs" aria-hidden="true" />
+                    <span>移动 ({selectedCount})</span>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={onDeleteSelected}
+                    aria-label="批量删除所选文件"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg bg-rose-500/10 px-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                    <i className="ri-delete-bin-line text-xs" aria-hidden="true" />
+                    <span>删除</span>
+                </button>
+            </div>
+        </div>
+    );
+}
+
 export interface GalleryCardProps {
     file: StorageFileItem;
     readOnly: boolean;
     isSelected: boolean;
+    selectionActive?: boolean;
     isCopied: boolean;
     copiedFormat?: CopyFormat | null;
-    onToggleSelect: (key: string) => void;
+    onToggleSelect: (key: string, shiftKey?: boolean) => void;
     onPreview: (file: StorageFileItem) => void;
     onCopy: (file: StorageFileItem, format?: CopyFormat) => void;
     onMove: (key: string) => void;
@@ -234,6 +412,7 @@ export function GalleryExhibitionCard({
     file,
     readOnly,
     isSelected,
+    selectionActive = false,
     isCopied,
     copiedFormat = null,
     onToggleSelect,
@@ -243,6 +422,7 @@ export function GalleryExhibitionCard({
     onDelete,
 }: GalleryCardProps) {
     const [imageFailed, setImageFailed] = useState(false);
+    const shiftKeyRef = useRef(false);
     const fileName = file.key.split("/").pop() || file.key;
     const category = getFileCategory(file.contentType, file.key);
     const isImage = category === "image";
@@ -256,20 +436,32 @@ export function GalleryExhibitionCard({
                     : "ring-1 ring-hairline/55 hover:ring-theme/35"
             }`}
         >
-            {/* Admin multi-select checkbox: visible when selected, otherwise revealed cleanly on hover/focus */}
+            {/* Admin multi-select checkbox: visible when selected or in active multi-select mode, with Shift range support */}
             {!readOnly ? (
                 <label
                     className={`absolute left-2.5 top-2.5 z-20 flex h-6 w-6 items-center justify-center rounded-lg border border-hairline bg-surface/85 backdrop-blur-md shadow-sm transition-opacity duration-200 cursor-pointer ${
                         isSelected
                             ? "opacity-100 ring-1 ring-theme/40"
-                            : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                            : selectionActive
+                            ? "opacity-90"
+                            : "opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                     }`}
-                    title="选择此文件"
+                    title="勾选此文件（按住 Shift 可连续范围多选）"
                 >
                     <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={() => onToggleSelect(file.key)}
+                        onMouseDown={(e) => {
+                            shiftKeyRef.current = e.shiftKey;
+                        }}
+                        onClick={(e) => {
+                            shiftKeyRef.current = e.shiftKey;
+                        }}
+                        onChange={() => {
+                            const useRange = shiftKeyRef.current;
+                            shiftKeyRef.current = false;
+                            onToggleSelect(file.key, useRange);
+                        }}
                         aria-label={`选择 ${fileName}`}
                         className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
                     />
@@ -436,6 +628,7 @@ export function GalleryListRow({
     onDelete,
 }: GalleryCardProps) {
     const [imageFailed, setImageFailed] = useState(false);
+    const shiftKeyRef = useRef(false);
     const fileName = file.key.split("/").pop() || file.key;
     const category = getFileCategory(file.contentType, file.key);
     const isImage = category === "image";
@@ -452,7 +645,17 @@ export function GalleryListRow({
                     <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={() => onToggleSelect(file.key)}
+                        onMouseDown={(e) => {
+                            shiftKeyRef.current = e.shiftKey;
+                        }}
+                        onClick={(e) => {
+                            shiftKeyRef.current = e.shiftKey;
+                        }}
+                        onChange={() => {
+                            const useRange = shiftKeyRef.current;
+                            shiftKeyRef.current = false;
+                            onToggleSelect(file.key, useRange);
+                        }}
                         aria-label={`选择 ${fileName}`}
                         className="h-3.5 w-3.5 rounded accent-theme shrink-0 cursor-pointer"
                     />

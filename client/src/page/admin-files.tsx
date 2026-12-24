@@ -9,20 +9,27 @@ import { formatFileSize, parseUtcDate } from "../utils/format";
 import { emitToast } from "../utils/toast";
 import type { StorageFileItem } from "../api/client";
 import {
+    COPY_FORMATS,
+    GalleryBatchActionBar,
     GalleryEmptyState,
     GalleryExhibitionCard,
     GalleryListRow,
     GalleryUploadTile,
+    UPLOAD_WINDOW_OPTIONS,
     copyToClipboard,
+    getBatchCodeForFormat,
     getCodeForFormat,
     getErrorMessage,
     getFileCategory,
     isSortOption,
+    isUploadWindowFilter,
+    matchesUploadWindow,
     type CopyFormat,
     type FileCategory,
     type FileTypeFilter,
     type GalleryViewMode,
     type SortOption,
+    type UploadWindowFilter,
 } from "./admin-files/gallery-cards";
 
 export type { FileCategory };
@@ -51,8 +58,11 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     // Filters, sorting, and exhibition layout mode
     const [searchQuery, setSearchQuery] = useState("");
     const [typeFilter, setTypeFilter] = useState<FileTypeFilter>("image");
+    const [uploadWindow, setUploadWindow] = useState<UploadWindowFilter>("all");
     const [sortBy, setSortBy] = useState<SortOption>("newest");
     const [viewMode, setViewMode] = useState<GalleryViewMode>("grid");
+    const [recentUploadedKeys, setRecentUploadedKeys] = useState<Set<string>>(() => new Set());
+    const lastSelectedKeyRef = useRef<string | null>(null);
 
     // 相册目录状态 (Album Directories)
     const [directories, setDirectories] = useState<string[]>([]);
@@ -72,12 +82,17 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
     // Copied target highlight state (key + exact format button)
     const [copiedState, setCopiedState] = useState<{ key: string; format: CopyFormat } | null>(null);
+    const [batchCopiedFormat, setBatchCopiedFormat] = useState<CopyFormat | null>(null);
     const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const batchCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
         return () => {
             if (copyTimerRef.current) {
                 clearTimeout(copyTimerRef.current);
+            }
+            if (batchCopyTimerRef.current) {
+                clearTimeout(batchCopyTimerRef.current);
             }
         };
     }, []);
@@ -155,6 +170,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             let successCount = 0;
             let failedCount = 0;
             let lastUrl = "";
+            const uploadedKeysThisBatch: string[] = [];
 
             const effectiveDir =
                 uploadTargetDir === "_root_"
@@ -172,8 +188,11 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     if (data && data.url) {
                         lastUrl = data.url;
                         successCount++;
+                        const resolvedKey =
+                            data.key || (effectiveDir ? `${effectiveDir}/${file.name}` : file.name);
+                        uploadedKeysThisBatch.push(resolvedKey);
                         const newItem: StorageFileItem = {
-                            key: data.key || (effectiveDir ? `${effectiveDir}/${file.name}` : file.name),
+                            key: resolvedKey,
                             size: file.size,
                             uploaded: new Date().toISOString(),
                             contentType: file.type || "application/octet-stream",
@@ -197,6 +216,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             }
 
             setIsUploading(false);
+
+            if (uploadedKeysThisBatch.length > 0) {
+                setRecentUploadedKeys((prev) => new Set([...prev, ...uploadedKeysThisBatch]));
+            }
 
             if (successCount > 0) {
                 const albumDesc = effectiveDir ? ` 至「${effectiveDir}」相册` : "";
@@ -285,26 +308,52 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         fetchFiles(false, cursor);
     };
 
-    // Filter & Sort
-    const filteredFiles = useMemo(() => {
-        return files
-            .filter((file) => {
-                const fileName = file.key.split("/").pop() || file.key;
-                const matchesSearch =
-                    searchQuery.trim() === "" ||
-                    fileName.toLowerCase().includes(searchQuery.toLowerCase());
-                const category = getFileCategory(file.contentType, file.key);
-                const matchesType = typeFilter === "all" || category === typeFilter;
+    // Base scoped files (search + media type + album), used to compute accurate recent time-window counts
+    const baseScopedFiles = useMemo(() => {
+        const trimmedSearch = searchQuery.trim().toLowerCase();
+        return files.filter((file) => {
+            const fileName = file.key.split("/").pop() || file.key;
+            const matchesSearch =
+                trimmedSearch === "" || fileName.toLowerCase().includes(trimmedSearch);
+            const category = getFileCategory(file.contentType, file.key);
+            const matchesType = typeFilter === "all" || category === typeFilter;
 
-                let matchesAlbum = true;
-                if (selectedDir === "_root_") {
-                    matchesAlbum = !file.directory;
-                } else if (selectedDir !== "all") {
-                    matchesAlbum = file.directory === selectedDir;
+            let matchesAlbum = true;
+            if (selectedDir === "_root_") {
+                matchesAlbum = !file.directory;
+            } else if (selectedDir !== "all") {
+                matchesAlbum = file.directory === selectedDir;
+            }
+
+            return matchesSearch && matchesType && matchesAlbum;
+        });
+    }, [files, searchQuery, typeFilter, selectedDir]);
+
+    const uploadWindowCounts = useMemo(() => {
+        const nowMs = Date.now();
+        const counts: Record<UploadWindowFilter, number> = {
+            all: baseScopedFiles.length,
+            "1h": 0,
+            "3h": 0,
+            "6h": 0,
+            today: 0,
+            "7d": 0,
+        };
+        for (const file of baseScopedFiles) {
+            for (const opt of UPLOAD_WINDOW_OPTIONS) {
+                if (opt.id !== "all" && matchesUploadWindow(file.uploaded, opt.id, nowMs)) {
+                    counts[opt.id] += 1;
                 }
+            }
+        }
+        return counts;
+    }, [baseScopedFiles]);
 
-                return matchesSearch && matchesType && matchesAlbum;
-            })
+    // Filter by upload time window & Sort
+    const filteredFiles = useMemo(() => {
+        const nowMs = Date.now();
+        return baseScopedFiles
+            .filter((file) => matchesUploadWindow(file.uploaded, uploadWindow, nowMs))
             .sort((a, b) => {
                 if (sortBy === "newest") {
                     return (parseUtcDate(b.uploaded)?.getTime() ?? 0) - (parseUtcDate(a.uploaded)?.getTime() ?? 0);
@@ -320,7 +369,20 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 }
                 return 0;
             });
-    }, [files, searchQuery, typeFilter, selectedDir, sortBy]);
+    }, [baseScopedFiles, uploadWindow, sortBy]);
+
+    const selectedFilteredFiles = useMemo(
+        () => filteredFiles.filter((file) => selectedKeys.has(file.key)),
+        [filteredFiles, selectedKeys],
+    );
+    const selectedFilteredKeys = useMemo(
+        () => selectedFilteredFiles.map((file) => file.key),
+        [selectedFilteredFiles],
+    );
+    const recentUploadedVisibleKeys = useMemo(
+        () => filteredFiles.filter((file) => recentUploadedKeys.has(file.key)).map((file) => file.key),
+        [filteredFiles, recentUploadedKeys],
+    );
 
     // Statistics
     const totalCount = files.length;
@@ -390,25 +452,100 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         }));
     }, [imageFilesOnly]);
 
-    // Selection handlers
+    // Selection handlers (scoped strictly to current filtered view, with Shift range selection)
     const toggleSelectAll = () => {
-        if (selectedKeys.size === filteredFiles.length && filteredFiles.length > 0) {
-            setSelectedKeys(new Set());
+        const visibleKeys = filteredFiles.map((f) => f.key);
+        const allVisibleSelected =
+            visibleKeys.length > 0 && visibleKeys.every((key) => selectedKeys.has(key));
+        if (allVisibleSelected) {
+            setSelectedKeys((prev) => {
+                const next = new Set(prev);
+                for (const key of visibleKeys) next.delete(key);
+                return next;
+            });
         } else {
-            setSelectedKeys(new Set(filteredFiles.map((f) => f.key)));
+            setSelectedKeys((prev) => {
+                const next = new Set(prev);
+                for (const key of visibleKeys) next.add(key);
+                return next;
+            });
         }
     };
 
-    const toggleSelectKey = (key: string) => {
+    const toggleSelectKey = useCallback(
+        (key: string, shiftKey = false) => {
+            const anchorKey = lastSelectedKeyRef.current;
+            setSelectedKeys((prev) => {
+                const next = new Set(prev);
+                if (shiftKey && anchorKey && anchorKey !== key) {
+                    const orderedKeys = filteredFiles.map((f) => f.key);
+                    const anchorIdx = orderedKeys.indexOf(anchorKey);
+                    const currentIdx = orderedKeys.indexOf(key);
+                    if (anchorIdx !== -1 && currentIdx !== -1) {
+                        const [start, end] =
+                            anchorIdx <= currentIdx
+                                ? [anchorIdx, currentIdx]
+                                : [currentIdx, anchorIdx];
+                        const shouldSelect = !prev.has(key);
+                        for (let i = start; i <= end; i += 1) {
+                            if (shouldSelect) {
+                                next.add(orderedKeys[i]);
+                            } else {
+                                next.delete(orderedKeys[i]);
+                            }
+                        }
+                        return next;
+                    }
+                }
+                if (next.has(key)) {
+                    next.delete(key);
+                } else {
+                    next.add(key);
+                }
+                return next;
+            });
+            lastSelectedKeyRef.current = key;
+        },
+        [filteredFiles],
+    );
+
+    const handleInvertSelection = () => {
         setSelectedKeys((prev) => {
             const next = new Set(prev);
-            if (next.has(key)) {
-                next.delete(key);
-            } else {
-                next.add(key);
+            for (const f of filteredFiles) {
+                if (next.has(f.key)) {
+                    next.delete(f.key);
+                } else {
+                    next.add(f.key);
+                }
             }
             return next;
         });
+    };
+
+    const handleSelectRecentUploads = () => {
+        if (recentUploadedVisibleKeys.length === 0) return;
+        setSelectedKeys(new Set(recentUploadedVisibleKeys));
+        emitToast(`已选中本次上传的 ${recentUploadedVisibleKeys.length} 个文件`, "info");
+    };
+
+    const handleBatchCopy = async (format: CopyFormat) => {
+        if (selectedFilteredFiles.length === 0) return;
+        const code = getBatchCodeForFormat(selectedFilteredFiles, format);
+        const copied = await copyToClipboard(code);
+        if (!copied) {
+            emitToast("批量复制失败，请检查浏览器剪贴板权限", "error");
+            return;
+        }
+        if (batchCopyTimerRef.current) {
+            clearTimeout(batchCopyTimerRef.current);
+        }
+        setBatchCopiedFormat(format);
+        const fmtLabel = COPY_FORMATS.find((item) => item.id === format)?.shortLabel || format.toUpperCase();
+        emitToast(`已批量复制 ${selectedFilteredFiles.length} 个文件的 ${fmtLabel} 格式`, "success");
+        batchCopyTimerRef.current = setTimeout(() => {
+            setBatchCopiedFormat((curr) => (curr === format ? null : curr));
+        }, 1600);
     };
 
     // Delete single file (non-blocking confirm modal)
@@ -427,6 +564,12 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             next.delete(file.key);
                             return next;
                         });
+                        setRecentUploadedKeys((prev) => {
+                            if (!prev.has(file.key)) return prev;
+                            const next = new Set(prev);
+                            next.delete(file.key);
+                            return next;
+                        });
                         emitToast(t("admin_files.deleted", "文件已删除"), "success");
                     } else if (error) {
                         emitToast(`删除失败: ${getErrorMessage(error.value)}`, "error");
@@ -440,7 +583,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
     // Delete batch (non-blocking confirm modal)
     const handleDeleteBatch = () => {
-        const keysArray = Array.from(selectedKeys);
+        const keysArray = selectedFilteredKeys;
         const count = keysArray.length;
         if (count === 0) return;
 
@@ -453,7 +596,16 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     if (data?.success) {
                         const deletedSet = new Set(keysArray);
                         setFiles((prev) => prev.filter((f) => !deletedSet.has(f.key)));
-                        setSelectedKeys(new Set());
+                        setSelectedKeys((prev) => {
+                            const next = new Set(prev);
+                            for (const k of keysArray) next.delete(k);
+                            return next;
+                        });
+                        setRecentUploadedKeys((prev) => {
+                            const next = new Set(prev);
+                            for (const k of keysArray) next.delete(k);
+                            return next;
+                        });
                         emitToast(
                             t("admin_files.batch_deleted", `已成功删除 ${data.deleted} 个文件`),
                             "success",
@@ -564,6 +716,16 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 }
 
                 setSelectedKeys(new Set());
+                setRecentUploadedKeys((prev) => {
+                    const next = new Set(prev);
+                    for (const it of data.items) {
+                        if (next.has(it.oldKey)) {
+                            next.delete(it.oldKey);
+                            next.add(it.newKey);
+                        }
+                    }
+                    return next;
+                });
                 setIsMoveModalOpen(false);
                 setFilesToMove([]);
                 emitToast(
@@ -612,10 +774,14 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         setSearchQuery("");
         setTypeFilter("all");
         setSelectedDir("all");
+        setUploadWindow("all");
     };
 
     const hasActiveFilters = Boolean(
-        searchQuery.trim() || typeFilter !== "all" || selectedDir !== "all",
+        searchQuery.trim() ||
+            typeFilter !== "all" ||
+            selectedDir !== "all" ||
+            uploadWindow !== "all",
     );
 
     const activeUploadLabel = isUploading
@@ -706,6 +872,29 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             ) : null}
                         </div>
 
+                        {/* Recent Upload Time Window Filter */}
+                        <select
+                            value={uploadWindow}
+                            onChange={(e) => {
+                                if (isUploadWindowFilter(e.target.value)) {
+                                    setUploadWindow(e.target.value);
+                                }
+                            }}
+                            aria-label="上传时间筛选"
+                            title="按最新上传时段筛选（支持最近 1/3/6 小时或今日上传，配合全选更高效）"
+                            className={`h-7 rounded-lg border px-2 text-xs focus:outline-none focus:border-theme cursor-pointer shrink-0 ${
+                                uploadWindow !== "all"
+                                    ? "border-theme/60 bg-theme/10 font-medium text-theme"
+                                    : "border-hairline bg-surface text-ink"
+                            }`}
+                        >
+                            {UPLOAD_WINDOW_OPTIONS.map((opt) => (
+                                <option key={opt.id} value={opt.id}>
+                                    {opt.label} ({uploadWindowCounts[opt.id]})
+                                </option>
+                            ))}
+                        </select>
+
                         {/* Sort selector */}
                         <select
                             value={sortBy}
@@ -717,8 +906,8 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             aria-label="排序方式"
                             className="h-7 rounded-lg border border-hairline bg-surface px-2 text-xs text-ink focus:outline-none focus:border-theme cursor-pointer shrink-0"
                         >
-                            <option value="newest">{t("admin_files.sort_newest", "最新上传")}</option>
-                            <option value="oldest">{t("admin_files.sort_oldest", "最早上传")}</option>
+                            <option value="newest">{t("admin_files.sort_newest", "最新优先")}</option>
+                            <option value="oldest">{t("admin_files.sort_oldest", "最早优先")}</option>
                             <option value="largest">{t("admin_files.sort_largest", "最大文件")}</option>
                             <option value="smallest">{t("admin_files.sort_smallest", "最小文件")}</option>
                         </select>
@@ -957,41 +1146,49 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 <label className="inline-flex items-center gap-1 cursor-pointer text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap shrink-0">
                                     <input
                                         type="checkbox"
-                                        checked={filteredFiles.length > 0 && selectedKeys.size === filteredFiles.length}
+                                        checked={
+                                            filteredFiles.length > 0 &&
+                                            selectedFilteredKeys.length === filteredFiles.length
+                                        }
                                         onChange={toggleSelectAll}
                                         className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
                                     />
                                     <span>{t("admin_files.select_all", "全选")}</span>
-                                    {selectedKeys.size > 0 ? (
-                                        <span className="font-mono text-theme font-semibold">({selectedKeys.size})</span>
+                                    {selectedFilteredKeys.length > 0 ? (
+                                        <span className="font-mono text-theme font-semibold">
+                                            ({selectedFilteredKeys.length})
+                                        </span>
                                     ) : null}
                                 </label>
-
-                                {selectedKeys.size > 0 ? (
-                                    <div className="flex items-center gap-1 shrink-0">
-                                        <button
-                                            type="button"
-                                            onClick={() => openMoveModal(Array.from(selectedKeys))}
-                                            className="inline-flex items-center gap-1 rounded-md bg-theme/10 px-2 py-0.5 text-xs font-semibold text-theme transition hover:bg-theme/20 whitespace-nowrap shrink-0 cursor-pointer"
-                                        >
-                                            <i className="ri-folder-transfer-line text-xs" aria-hidden="true" />
-                                            <span>移动</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={handleDeleteBatch}
-                                            className="inline-flex items-center gap-1 rounded-md bg-rose-500/10 px-2 py-0.5 text-xs font-semibold text-rose-600 dark:text-rose-400 transition hover:bg-rose-500/20 whitespace-nowrap shrink-0 cursor-pointer"
-                                        >
-                                            <i className="ri-delete-bin-line text-xs" aria-hidden="true" />
-                                            <span>删除</span>
-                                        </button>
-                                    </div>
+                                {recentUploadedVisibleKeys.length > 0 ? (
+                                    <button
+                                        type="button"
+                                        onClick={handleSelectRecentUploads}
+                                        title="一键全选本次新上传的图片"
+                                        className="inline-flex items-center gap-1 rounded-md border border-theme/30 bg-theme/10 px-2 py-0.5 text-xs font-semibold text-theme hover:bg-theme/20 transition whitespace-nowrap shrink-0 cursor-pointer"
+                                    >
+                                        <i className="ri-sparkling-line text-xs" aria-hidden="true" />
+                                        <span>选中刚上传 ({recentUploadedVisibleKeys.length})</span>
+                                    </button>
                                 ) : null}
                             </>
                         ) : null}
                     </div>
                 </div>
             </header>
+
+            {/* Sticky Batch Action Bar: Batch Format Copy (URL / MD / HTML / BB) + Move + Delete */}
+            {!readOnly ? (
+                <GalleryBatchActionBar
+                    selectedCount={selectedFilteredKeys.length}
+                    copiedFormat={batchCopiedFormat}
+                    onCopyBatch={handleBatchCopy}
+                    onInvertSelection={handleInvertSelection}
+                    onClearSelection={() => setSelectedKeys(new Set())}
+                    onMoveSelected={() => openMoveModal(selectedFilteredKeys)}
+                    onDeleteSelected={handleDeleteBatch}
+                />
+            ) : null}
 
             {/* Exhibition Print Wall Grid or Compact List View */}
             {loading ? (
@@ -1064,6 +1261,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     file={file}
                                     readOnly={readOnly}
                                     isSelected={selectedKeys.has(file.key)}
+                                    selectionActive={selectedFilteredKeys.length > 0}
                                     isCopied={copiedState?.key === file.key}
                                     copiedFormat={copiedState?.key === file.key ? copiedState.format : null}
                                     onToggleSelect={toggleSelectKey}
@@ -1096,6 +1294,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             file={file}
                             readOnly={readOnly}
                             isSelected={selectedKeys.has(file.key)}
+                            selectionActive={selectedFilteredKeys.length > 0}
                             isCopied={copiedState?.key === file.key}
                             copiedFormat={copiedState?.key === file.key ? copiedState.format : null}
                             onToggleSelect={toggleSelectKey}
@@ -1223,9 +1422,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
                         <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
                             {/* 默认根目录 */}
-                            <div
+                            <button
+                                type="button"
                                 onClick={() => setMoveTargetDir("_root_")}
-                                className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition select-none ${
+                                className={`flex w-full items-center justify-between p-2.5 rounded-xl border text-xs text-left cursor-pointer transition select-none ${
                                     moveTargetDir === "_root_"
                                         ? "border-theme bg-theme/10 font-semibold text-theme"
                                         : "border-hairline hover:border-theme/40 text-ink"
@@ -1238,14 +1438,15 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 {moveTargetDir === "_root_" ? (
                                     <i className="ri-check-line text-theme font-bold" aria-hidden="true" />
                                 ) : null}
-                            </div>
+                            </button>
 
                             {/* 各自定义相册 */}
                             {directories.map((dir) => (
-                                <div
+                                <button
                                     key={dir}
+                                    type="button"
                                     onClick={() => setMoveTargetDir(dir)}
-                                    className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition select-none ${
+                                    className={`flex w-full items-center justify-between p-2.5 rounded-xl border text-xs text-left cursor-pointer transition select-none ${
                                         moveTargetDir === dir
                                             ? "border-theme bg-theme/10 font-semibold text-theme"
                                             : "border-hairline hover:border-theme/40 text-ink"
@@ -1263,7 +1464,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                             <i className="ri-check-line text-theme font-bold" aria-hidden="true" />
                                         ) : null}
                                     </div>
-                                </div>
+                                </button>
                             ))}
 
                             {/* 新建并移入 */}
