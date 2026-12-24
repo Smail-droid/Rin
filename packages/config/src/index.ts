@@ -95,7 +95,10 @@ export const DEFAULT_PROMPT_SUMMARY = DEFAULT_AI_SYSTEM_PROMPT;
 
 export const DEFAULT_PIPELINE_STAGES = ["tech", "format", "summary"] as const;
 
-export const SENSITIVE_SERVER_CONFIG_FIELDS = [`${AI_CONFIG_PREFIX}api_key`] as const;
+export const SENSITIVE_SERVER_CONFIG_FIELDS = [
+  `${AI_CONFIG_PREFIX}api_key`,
+  "seo.baidu_token",
+] as const;
 
 export const AI_CONFIG_KEYS = [
   `${AI_CONFIG_PREFIX}enabled`,

@@ -468,4 +468,111 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
       client.friend.update = origUpdate;
     }
   });
+
+  it("shows batch R2 mirror action for external friend avatars and allows quick R2 mirroring in AddFriendModal", async () => {
+    const { ProfileContext } = await import("../../state/profile");
+    const { subscribeToast } = await import("../../utils/toast");
+
+    const origFetch = globalThis.fetch;
+    const apiCalls: Array<{ url: string; body: any }> = [];
+    const toasts: Array<{ message: string; tone: string }> = [];
+    const unsubscribe = subscribeToast((payload) => {
+      toasts.push({ message: payload.message, tone: payload.tone });
+    });
+
+    client.friend.list = async () => ({
+      data: {
+        friend_list: [
+          {
+            id: 41,
+            name: "External Forum Site",
+            desc: "[博客] 外链论坛头像站点",
+            avatar: "https://www.nodeseek.com/avatar/39375.png",
+            url: "https://ext.example.com",
+            accepted: 1,
+            health: "",
+            sort_order: 1,
+            uid: 1,
+            createdAt: "2026-01-01",
+            updatedAt: "2026-01-01",
+          },
+          {
+            id: 42,
+            name: "Already R2 Site",
+            desc: "[博客] 已托管站",
+            avatar: "/api/blob/avatars/ns_1_abcdef.png",
+            url: "https://r2.example.com",
+            accepted: 1,
+            health: "",
+            sort_order: 2,
+            uid: 1,
+            createdAt: "2026-01-01",
+            updatedAt: "2026-01-01",
+          },
+        ],
+        apply_list: null,
+      },
+    });
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      apiCalls.push({ url: u, body });
+
+      if (u.includes("/api/friend/mirror-avatars")) {
+        return new Response(
+          JSON.stringify({ success: true, total: 1, migrated: 1, alreadyLocal: 0, failed: 0, failedItems: [] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (u.includes("/api/storage/mirror")) {
+        return new Response(
+          JSON.stringify({ success: true, url: "/api/blob/avatars/friend_123456.png", mirrored: true }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    }) as unknown as typeof fetch;
+
+    try {
+      const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+      const { getByLabelText, getByPlaceholderText, getByRole, getByText } = render(
+        <Router ssrPath="/friends">
+          <ProfileContext.Provider value={{ id: 1, name: "admin", avatar: "", permission: true }}>
+            <ClientConfigContext.Provider value={config}>
+              <FriendsPage />
+            </ClientConfigContext.Provider>
+          </ProfileContext.Provider>
+        </Router>,
+      );
+
+      await waitFor(() => {
+        expect(getByRole("button", { name: /外链头像转 R2 \(1\)/ })).toBeDefined();
+      });
+
+      fireEvent.click(getByRole("button", { name: /外链头像转 R2 \(1\)/ }));
+      await waitFor(() => {
+        expect(apiCalls.some((c) => c.url.includes("/api/friend/mirror-avatars"))).toBe(true);
+        expect(toasts.some((t) => t.tone === "success" && t.message.includes("转存 1 枚"))).toBe(true);
+      });
+
+      fireEvent.click(getByRole("button", { name: /收录星标站点/ }));
+      const avatarInput = getByPlaceholderText("https://example.com/avatar.png 或 /api/blob/avatars/...") as HTMLInputElement;
+      fireEvent.change(avatarInput, { target: { value: "https://forum.example.com/pic.png" } });
+      expect(avatarInput.type).toBe("text");
+
+      const quickMirrorBtn = getByRole("button", { name: /立即转存 R2/ });
+      fireEvent.click(quickMirrorBtn);
+      await waitFor(() => {
+        expect(apiCalls.some((c) => c.url.includes("/api/storage/mirror"))).toBe(true);
+        expect(avatarInput.value).toBe("/api/blob/avatars/friend_123456.png");
+        expect(getByText("R2 已托管")).toBeDefined();
+      });
+
+      expect(getByLabelText("关闭弹窗")).toBeDefined();
+    } finally {
+      unsubscribe();
+      globalThis.fetch = origFetch;
+    }
+  });
 });

@@ -2,6 +2,13 @@ import { Hono } from "hono";
 import type { AppContext } from "../core/hono-types";
 import { profileAsync } from "../core/server-timing";
 import { getStorageObject, getStoragePublicUrl, putStorageObject } from "../utils/storage";
+import {
+    decodeBase64ImageDataUrl,
+    hasMirrorStorageConfigured,
+    isLocalMirroredMediaUrl,
+    mirrorExternalImageUrl,
+    storeMediaBufferToR2,
+} from "../utils/media-mirror";
 
 const MAX_UPLOAD_SIZE = 100 * 1024 * 1024; // 100MB (Cloudflare Worker Request Body Limit)
 const DANGEROUS_EXTENSIONS = new Set([
@@ -624,6 +631,68 @@ export function StorageService(): Hono {
             console.error('[StorageService] delete batch error:', error?.message);
             return c.text(`Batch delete failed: ${error?.message}`, 500);
         }
+    });
+
+    // POST /storage/mirror - Mirror an external avatar/icon URL or base64 data URL into R2 (Admin only)
+    app.post('/mirror', async (c: AppContext) => {
+        const admin = c.get('admin');
+        const env = c.get('env');
+
+        if (!admin) {
+            return c.json({ success: false, error: '仅管理员可执行外链转存 R2' }, 403);
+        }
+
+        if (!hasMirrorStorageConfigured(env)) {
+            return c.json({ success: false, error: '尚未配置 R2 / S3 存储桶' }, 400);
+        }
+
+        const body = await c.req.json<{
+            url?: string;
+            dataUrl?: string;
+            prefix?: string;
+            folder?: string;
+        }>().catch(() => ({ url: "", dataUrl: "", prefix: "avatar", folder: "avatars" }));
+
+        const prefix = (body?.prefix || "avatar").trim() || "avatar";
+        const folder = (body?.folder || "avatars").trim() || "avatars";
+
+        if (body?.dataUrl && typeof body.dataUrl === "string") {
+            const decoded = decodeBase64ImageDataUrl(body.dataUrl);
+            if (!decoded) {
+                return c.json({ success: false, error: '无效的 Base64 图片数据' }, 400);
+            }
+            const stored = await storeMediaBufferToR2(env, decoded.buffer, decoded.contentType, decoded.ext, prefix, folder);
+            return c.json({ success: true, url: stored.url, key: stored.key, mirrored: true });
+        }
+
+        const rawUrl = (body?.url || "").trim();
+        if (!rawUrl) {
+            return c.json({ success: false, error: '请提供需要转存的头像或图片链接' }, 400);
+        }
+
+        if (isLocalMirroredMediaUrl(rawUrl, env)) {
+            return c.json({ success: true, url: rawUrl, mirrored: false });
+        }
+
+        const result = await mirrorExternalImageUrl(env, rawUrl, {
+            keyPrefix: prefix,
+            folder,
+            timeoutMs: 4500,
+        });
+
+        if (!result.mirrored) {
+            return c.json(
+                { success: false, error: `外链拉取或转存失败 (${result.reason || 'unknown'})`, url: rawUrl },
+                502,
+            );
+        }
+
+        return c.json({
+            success: true,
+            url: result.url,
+            key: result.key,
+            mirrored: true,
+        });
     });
 
     return app;

@@ -18,7 +18,17 @@ import {
 } from "./config-helpers";
 import { buildHealthCheckResponse } from "./config-health";
 import { buildQueueStatusResponse, cancelQueueStatusTask, deleteQueueStatusTask, retryQueueStatusTask } from "./config-queue-status";
+import {
+    SEO_AUTO_PUSH_KEY,
+    SEO_BAIDU_SITE_KEY,
+    SEO_BAIDU_TOKEN_KEY,
+    buildSeoStatusPayload,
+    ensureIndexNowKey,
+    executeSeoPush,
+    invalidateSitemapAndRssCache,
+} from "./seo";
 import { profileAsync } from "../core/server-timing";
+import { hasMirrorStorageConfigured, isLocalMirroredMediaUrl, mirrorExternalImageUrl } from "../utils/media-mirror";
 import {
     applyBlurhashCompatUpdate,
     buildCompatTasksResponse,
@@ -51,6 +61,64 @@ function resolveApiUrlOverride(
         return storedApiUrl.trim();
     }
     return "";
+}
+
+const AUTO_MIRROR_CLIENT_MEDIA_KEYS = [
+    "site.avatar",
+    "workbench.orbCustomUrl",
+    "page.header.banner_url",
+] as const;
+
+async function mirrorClientConfigMediaFields(
+    env: Env | undefined,
+    updates: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+    if (!hasMirrorStorageConfigured(env) || !updates || Object.keys(updates).length === 0) {
+        return updates;
+    }
+
+    const next = { ...updates };
+    for (const key of AUTO_MIRROR_CLIENT_MEDIA_KEYS) {
+        const val = next[key];
+        if (typeof val === "string" && val.trim() && !isLocalMirroredMediaUrl(val, env)) {
+            const res = await mirrorExternalImageUrl(env, val.trim(), {
+                keyPrefix: key.replace(/[^a-z0-9]/gi, "_"),
+                folder: "avatars",
+                timeoutMs: 2500,
+            });
+            if (res.mirrored && res.url) {
+                next[key] = res.url;
+            }
+        }
+    }
+
+    const rawAbout = next["about.profile_config"];
+    if (typeof rawAbout === "string" && rawAbout.trim()) {
+        try {
+            const parsed = JSON.parse(rawAbout) as Record<string, unknown>;
+            if (
+                parsed &&
+                typeof parsed === "object" &&
+                typeof parsed.customAvatar === "string" &&
+                parsed.customAvatar.trim() &&
+                !isLocalMirroredMediaUrl(parsed.customAvatar, env)
+            ) {
+                const res = await mirrorExternalImageUrl(env, parsed.customAvatar.trim(), {
+                    keyPrefix: "about_avatar",
+                    folder: "avatars",
+                    timeoutMs: 2500,
+                });
+                if (res.mirrored && res.url) {
+                    parsed.customAvatar = res.url;
+                    next["about.profile_config"] = JSON.stringify(parsed);
+                }
+            }
+        } catch {
+            // Ignore malformed JSON string so config validation handles it normally
+        }
+    }
+
+    return next;
 }
 
 export function ConfigService(): Hono {
@@ -309,6 +377,84 @@ export function ConfigService(): Hono {
         return c.json(await wrapTime(c, 'health_check', buildHealthCheckResponse(clientConfig, serverConfig, env)));
     }));
 
+    // GET /config/seo - 查询全网 SEO 自动推送状态、IndexNow 密钥与百度推送配置
+    app.get('/seo', adminOnly(async (c: AppContext) => {
+        const env = c.get('env');
+        const db = c.get('db');
+        const serverConfig = c.get('serverConfig');
+
+        return c.json(await wrapTime(c, 'seo_status', buildSeoStatusPayload(env, db, serverConfig, c.req.url)));
+    }));
+
+    // POST /config/seo - 更新自动化推送开关、重置 IndexNow 密钥或设置百度推送 Token
+    app.post('/seo', adminOnly(async (c: AppContext) => {
+        const env = c.get('env');
+        const db = c.get('db');
+        const serverConfig = c.get('serverConfig');
+        const body: {
+            autoPushEnabled?: boolean;
+            regenerateIndexNowKey?: boolean;
+            baiduSite?: string;
+            baiduToken?: string;
+            clearBaiduToken?: boolean;
+        } = await c.req.json<{
+            autoPushEnabled?: boolean;
+            regenerateIndexNowKey?: boolean;
+            baiduSite?: string;
+            baiduToken?: string;
+            clearBaiduToken?: boolean;
+        }>().catch(() => ({}));
+
+        if (typeof body.autoPushEnabled === "boolean") {
+            await serverConfig.set(SEO_AUTO_PUSH_KEY, body.autoPushEnabled, false);
+        }
+        if (body.regenerateIndexNowKey) {
+            await ensureIndexNowKey(serverConfig, true);
+        }
+        if (typeof body.baiduSite === "string") {
+            await serverConfig.set(SEO_BAIDU_SITE_KEY, body.baiduSite.trim(), false);
+        }
+        if (body.clearBaiduToken) {
+            await serverConfig.set(SEO_BAIDU_TOKEN_KEY, "", false);
+        } else if (typeof body.baiduToken === "string" && body.baiduToken.trim() && body.baiduToken.trim() !== MASKED_API_KEY) {
+            await serverConfig.set(SEO_BAIDU_TOKEN_KEY, body.baiduToken.trim(), false);
+        }
+        await serverConfig.save();
+
+        return c.json(await buildSeoStatusPayload(env, db, serverConfig, c.req.url));
+    }));
+
+    // POST /config/seo/push - 一键推送全站或指定 URL 至 IndexNow (Bing/Yandex/Naver)、Google WebSub 与百度
+    app.post('/seo/push', adminOnly(async (c: AppContext) => {
+        const env = c.get('env');
+        const db = c.get('db');
+        const serverConfig = c.get('serverConfig');
+        const body: {
+            mode?: "recent" | "all";
+            urls?: string[];
+        } = await c.req.json<{
+            mode?: "recent" | "all";
+            urls?: string[];
+        }>().catch(() => ({}));
+
+        await invalidateSitemapAndRssCache(env);
+        const summary = await wrapTime(
+            c,
+            'seo_manual_push',
+            executeSeoPush({
+                env,
+                db,
+                serverConfig,
+                trigger: "manual",
+                mode: body?.mode === "recent" ? "recent" : "all",
+                urls: Array.isArray(body?.urls) ? body.urls : undefined,
+                requestUrl: c.req.url,
+            }),
+        );
+
+        return c.json({ success: true, summary });
+    }));
+
     app.get('/queue-status', adminOnly(async (c: AppContext) => {
         const db = c.get('db');
         const env = c.get('env');
@@ -458,8 +604,9 @@ export function ConfigService(): Hono {
         const nextClientConfig = body.clientConfig ?? {};
         const nextServerConfig = body.serverConfig ?? {};
 
-        const { regularConfig: regularClientConfig } = splitConfigPayload(nextClientConfig);
+        const { regularConfig: rawRegularClientConfig } = splitConfigPayload(nextClientConfig);
         const { regularConfig: regularServerConfig, aiConfigUpdates } = splitConfigPayload(nextServerConfig);
+        const regularClientConfig = await mirrorClientConfigMediaFields(env, rawRegularClientConfig);
 
         await Promise.all([
             persistRegularConfig(clientConfig, regularClientConfig),
@@ -484,8 +631,12 @@ export function ConfigService(): Hono {
         const serverConfig = c.get('serverConfig');
         const clientConfig = c.get('clientConfig');
         const body = await c.req.json();
-        const { regularConfig, aiConfigUpdates } = splitConfigPayload(body);
-        
+        const { regularConfig: rawRegularConfig, aiConfigUpdates } = splitConfigPayload(body);
+        const env = c.get('env');
+        const regularConfig = type === 'client'
+            ? await mirrorClientConfigMediaFields(env, rawRegularConfig)
+            : rawRegularConfig;
+
         const config = type === 'server' ? serverConfig : clientConfig;
         await persistRegularConfig(config, regularConfig);
         

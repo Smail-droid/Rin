@@ -23,7 +23,9 @@ import {
     type FriendViewStyle,
     buildSyncedFriendUpdate,
     extractFriendNodeSeekUid,
+    fetchClientAvatarBase64,
     formatFriendDesc,
+    isR2MediaPath,
     normalizeCategory,
     parseFriendCategory,
     postFriendApiJson,
@@ -110,6 +112,7 @@ export function FriendsPage() {
     const [editingFriend, setEditingFriend] = useState<FriendItem | null>(null);
     const [isBatchRefreshing, setIsBatchRefreshing] = useState(false);
     const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
+    const [isMirroringAllAvatars, setIsMirroringAllAvatars] = useState(false);
 
     const initialLoadRef = useRef(false);
     const { showAlert, AlertUI } = useAlert();
@@ -201,6 +204,81 @@ export function FriendsPage() {
             emitToast(`已删除友链${name ? `「${name}」` : ""}`, "success");
             reloadFriends();
         });
+    };
+
+    const externalAvatarFriendIds = useMemo(() => {
+        return allFriends
+            .filter((f) => {
+                const parsed = parseFriendCategory(f.desc, f.url, f.name, f.avatar);
+                return (
+                    Boolean(f.avatar && !isR2MediaPath(f.avatar)) ||
+                    Boolean(parsed.nsAvatar && !isR2MediaPath(parsed.nsAvatar)) ||
+                    Boolean(parsed.siteAvatar && !isR2MediaPath(parsed.siteAvatar))
+                );
+            })
+            .map((f) => f.id);
+    }, [allFriends]);
+
+    const handleMirrorAllAvatarsToR2 = async () => {
+        if (isMirroringAllAvatars || externalAvatarFriendIds.length === 0) return;
+        setIsMirroringAllAvatars(true);
+        try {
+            const firstPass = await postFriendApiJson<{
+                success?: boolean;
+                migrated?: number;
+                failed?: number;
+                failedItems?: Array<{ id: number; name: string; avatar: string; nsUid?: string }>;
+                error?: string;
+            }>("/api/friend/mirror-avatars", { friendIds: externalAvatarFriendIds });
+
+            if (!firstPass.ok) {
+                showAlert(firstPass.data?.error || `镜像头像失败 (${firstPass.status})`);
+                return;
+            }
+
+            let totalMigrated = firstPass.data?.migrated || 0;
+            let remainingFailed = firstPass.data?.failedItems || [];
+
+            // Retry NodeSeek items via browser avatar fetch if Cloudflare edge request was blocked
+            const nsRetryItems = remainingFailed.filter((item) => item.nsUid);
+            if (nsRetryItems.length > 0) {
+                const clientImages: Record<string, string> = {};
+                await Promise.all(
+                    nsRetryItems.map(async (item) => {
+                        if (!item.nsUid) return;
+                        const b64 = await fetchClientAvatarBase64(item.nsUid);
+                        if (b64) clientImages[String(item.id)] = b64;
+                    }),
+                );
+                if (Object.keys(clientImages).length > 0) {
+                    const secondPass = await postFriendApiJson<{
+                        migrated?: number;
+                        failedItems?: Array<{ id: number; name: string; avatar: string; nsUid?: string }>;
+                    }>("/api/friend/mirror-avatars", {
+                        friendIds: nsRetryItems.map((item) => item.id),
+                        clientImages,
+                    });
+                    if (secondPass.ok) {
+                        totalMigrated += secondPass.data?.migrated || 0;
+                        const nonNsFailed = remainingFailed.filter((item) => !item.nsUid);
+                        remainingFailed = [...nonNsFailed, ...(secondPass.data?.failedItems || [])];
+                    }
+                }
+            }
+
+            reloadFriends();
+            if (remainingFailed.length > 0 && totalMigrated === 0) {
+                emitToast(`仍有 ${remainingFailed.length} 个外链头像源站拒绝访问`, "info");
+            } else if (remainingFailed.length > 0) {
+                emitToast(`已转存 ${totalMigrated} 枚头像至 R2（${remainingFailed.length} 枚源站不可达）`, "info");
+            } else {
+                emitToast(`已成功转存 ${totalMigrated} 枚外链头像至 R2 并更新链接`, "success");
+            }
+        } catch (err: any) {
+            showAlert(err?.message || "批量转存头像异常");
+        } finally {
+            setIsMirroringAllAvatars(false);
+        }
     };
 
     const handleBatchRefreshAll = async () => {
@@ -313,6 +391,27 @@ export function FriendsPage() {
                 bannerUrl={siteConfig.pageHeaderBannerUrl}
                 actions={
                     <>
+                        {isAdmin && externalAvatarFriendIds.length > 0 ? (
+                            <button
+                                type="button"
+                                onClick={handleMirrorAllAvatarsToR2}
+                                disabled={isMirroringAllAvatars}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:border-theme/45 hover:text-theme transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                                title="将所有外链/论坛头像批量转存至 R2 存储并替换链接"
+                            >
+                                <i
+                                    className={`text-sm shrink-0 ${
+                                        isMirroringAllAvatars ? "ri-loader-4-line animate-spin text-theme" : "ri-upload-cloud-2-line text-theme"
+                                    }`}
+                                    aria-hidden="true"
+                                />
+                                <span>
+                                    {isMirroringAllAvatars
+                                        ? "转存 R2 中..."
+                                        : `外链头像转 R2 (${externalAvatarFriendIds.length})`}
+                                </span>
+                            </button>
+                        ) : null}
                         {isAdmin ? (
                             <button
                                 type="button"

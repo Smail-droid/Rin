@@ -4,6 +4,7 @@ import type { AppContext, DB } from "../core/hono-types";
 import { feedHashtags, feeds, friends, hashtags, moments } from "../db/schema";
 import { path_join } from "../utils/path";
 import { getStorageObject, putStorageObjectAtKey } from "../utils/storage";
+import { SEO_INDEXNOW_KEY } from "./seo";
 
 const SITEMAP_CACHE_FOLDER = "cache/";
 const SITEMAP_CONTENT_TYPE = "application/xml; charset=utf-8";
@@ -204,6 +205,25 @@ export function SitemapService(): Hono {
     }
 
     return c.body(robots, 200, {
+      "Content-Type": ROBOTS_CONTENT_TYPE,
+      "Cache-Control": "public, max-age=3600",
+    });
+  });
+
+  // IndexNow 动态密钥验证文件: /{32位hex密钥}.txt
+  app.get("/:indexnowFile{[a-f0-9]{16,64}\\.txt}", async (c: AppContext) => {
+    const file = c.req.param("indexnowFile") || "";
+    const candidateKey = file.replace(/\.txt$/i, "").toLowerCase();
+    const serverConfig = c.get("serverConfig");
+    const configuredKey = String((await serverConfig?.get(SEO_INDEXNOW_KEY)) || "")
+      .trim()
+      .toLowerCase();
+
+    if (!configuredKey || candidateKey !== configuredKey) {
+      return c.text("Not found", 404);
+    }
+
+    return c.body(configuredKey, 200, {
       "Content-Type": ROBOTS_CONTENT_TYPE,
       "Cache-Control": "public, max-age=3600",
     });

@@ -379,7 +379,24 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
           blurhash: { eligible: 2 },
         },
         error: null,
-      } as unknown as Awaited<ReturnType<typeof client.config.getCompatTasks>>)
+      } as unknown as Awaited<ReturnType<typeof client.config.getCompatTasks>>),
+      spyOn(client.config, "getSeoStatus").mockResolvedValue({
+        data: {
+          baseUrl: "https://gallery.example.com",
+          isPublicHost: true,
+          sitemapUrl: "https://gallery.example.com/sitemap.xml",
+          robotsUrl: "https://gallery.example.com/robots.txt",
+          rssUrl: "https://gallery.example.com/rss.xml",
+          indexableCount: 42,
+          indexnowKey: "0123456789abcdef0123456789abcdef",
+          indexnowKeyUrl: "https://gallery.example.com/0123456789abcdef0123456789abcdef.txt",
+          autoPushEnabled: true,
+          baiduSite: "https://gallery.example.com",
+          baiduTokenConfigured: false,
+          lastPush: null,
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getSeoStatus>>)
     );
 
     const { AdminOpsHubPage } = await import("../../../page/admin-ops");
@@ -468,7 +485,24 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
           ],
         },
         error: null,
-      } as unknown as Awaited<ReturnType<typeof client.config.getQueueStatus>>)
+      } as unknown as Awaited<ReturnType<typeof client.config.getQueueStatus>>),
+      spyOn(client.config, "getSeoStatus").mockResolvedValue({
+        data: {
+          baseUrl: "https://gallery.example.com",
+          isPublicHost: true,
+          sitemapUrl: "https://gallery.example.com/sitemap.xml",
+          robotsUrl: "https://gallery.example.com/robots.txt",
+          rssUrl: "https://gallery.example.com/rss.xml",
+          indexableCount: 42,
+          indexnowKey: "0123456789abcdef0123456789abcdef",
+          indexnowKeyUrl: "https://gallery.example.com/0123456789abcdef0123456789abcdef.txt",
+          autoPushEnabled: true,
+          baiduSite: "https://gallery.example.com",
+          baiduTokenConfigured: false,
+          lastPush: null,
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getSeoStatus>>)
     );
 
     const { AdminOpsSection } = await import("../sections/admin-embedded-sections");
@@ -538,5 +572,110 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
     } finally {
       window.removeEventListener("rin:open-workbench", onOpenWorkbench);
     }
+  });
+
+  it("AdminOpsHubPage supports toggling SEO auto-push, immediate multi-engine push, and saving Baidu token", async () => {
+    const pushSpy = spyOn(client.config, "pushSeoUrls").mockResolvedValue({
+      data: {
+        success: true,
+        summary: {
+          timestamp: "2026-12-24T12:00:00Z",
+          trigger: "manual",
+          mode: "all",
+          baseUrl: "https://gallery.example.com",
+          urlCount: 42,
+          sampleUrls: ["https://gallery.example.com"],
+          engines: {
+            indexnow: { engine: "indexnow", label: "Bing / IndexNow", ok: true, status: 202, message: "已送达 IndexNow（42 条）" },
+            websub: { engine: "websub", label: "Google WebSub", ok: true, status: 204, message: "已向 Google WebSub 枢纽广播" },
+            baidu: { engine: "baidu", label: "百度搜索", ok: true, status: 200, remain: 99, message: "成功推送 42 条，今日剩余配额 99" },
+          },
+        },
+      },
+      error: null,
+    } as unknown as Awaited<ReturnType<typeof client.config.pushSeoUrls>>);
+
+    const updateSeoSpy = spyOn(client.config, "updateSeoConfig").mockResolvedValue({
+      data: {
+        baseUrl: "https://gallery.example.com",
+        isPublicHost: true,
+        sitemapUrl: "https://gallery.example.com/sitemap.xml",
+        robotsUrl: "https://gallery.example.com/robots.txt",
+        rssUrl: "https://gallery.example.com/rss.xml",
+        indexableCount: 42,
+        indexnowKey: "0123456789abcdef0123456789abcdef",
+        indexnowKeyUrl: "https://gallery.example.com/0123456789abcdef0123456789abcdef.txt",
+        autoPushEnabled: false,
+        baiduSite: "https://gallery.example.com",
+        baiduTokenConfigured: true,
+        lastPush: null,
+      },
+      error: null,
+    } as unknown as Awaited<ReturnType<typeof client.config.updateSeoConfig>>);
+
+    activeSpies.push(
+      spyOn(client.config, "getHealth").mockResolvedValue({
+        data: { generatedAt: "2026-12-24T12:00:00Z", summary: { success: 1, warning: 0, danger: 0 }, items: [] },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getHealth>>),
+      spyOn(client.config, "getCompatTasks").mockResolvedValue({
+        data: { generatedAt: "2026-12-24T12:00:00Z", aiSummary: { enabled: true, queueConfigured: true, eligible: 0, forceEligible: 0 }, blurhash: { eligible: 0 } },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getCompatTasks>>),
+      spyOn(client.config, "getSeoStatus").mockResolvedValue({
+        data: {
+          baseUrl: "https://gallery.example.com",
+          isPublicHost: true,
+          sitemapUrl: "https://gallery.example.com/sitemap.xml",
+          robotsUrl: "https://gallery.example.com/robots.txt",
+          rssUrl: "https://gallery.example.com/rss.xml",
+          indexableCount: 42,
+          indexnowKey: "0123456789abcdef0123456789abcdef",
+          indexnowKeyUrl: "https://gallery.example.com/0123456789abcdef0123456789abcdef.txt",
+          autoPushEnabled: true,
+          baiduSite: "https://gallery.example.com",
+          baiduTokenConfigured: false,
+          lastPush: null,
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getSeoStatus>>),
+      pushSpy,
+      updateSeoSpy,
+    );
+
+    const { AdminOpsHubPage } = await import("../../../page/admin-ops");
+    const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+    const { getByLabelText, getByRole, getByText } = render(
+      <Router ssrPath="/">
+        <ClientConfigContext.Provider value={config}>
+          <AdminOpsHubPage embeddedInWorkbench />
+        </ClientConfigContext.Provider>
+      </Router>
+    );
+
+    await waitFor(() => {
+      expect(getByText("42 URL")).toBeDefined();
+    });
+
+    fireEvent.click(getByRole("button", { name: /立即推送全站/ }));
+    await waitFor(() => {
+      expect(pushSpy).toHaveBeenCalledWith({ mode: "all" });
+      expect(getByText("已送达 IndexNow（42 条）")).toBeDefined();
+    });
+
+    fireEvent.click(getByLabelText("发布文章时自动推送搜索引擎"));
+    await waitFor(() => {
+      expect(updateSeoSpy).toHaveBeenCalledWith({ autoPushEnabled: false });
+    });
+
+    const tokenInput = getByLabelText("百度推送 Token") as HTMLInputElement;
+    fireEvent.change(tokenInput, { target: { value: "token_baidu_123456" } });
+    fireEvent.click(getByRole("button", { name: "保存配置" }));
+    await waitFor(() => {
+      expect(updateSeoSpy).toHaveBeenCalledWith({
+        baiduSite: "https://gallery.example.com",
+        baiduToken: "token_baidu_123456",
+      });
+    });
   });
 });

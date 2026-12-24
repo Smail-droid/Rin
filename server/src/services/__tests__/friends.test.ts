@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'bun:test';
 import { FriendService } from '../friends';
 import { Hono } from "hono";
 import type { Variables } from "../../core/hono-types";
-import { setupTestApp, cleanupTestDB } from '../../../tests/fixtures';
+import { setupTestApp, cleanupTestDB, createMockEnv } from '../../../tests/fixtures';
 import type { Database } from 'bun:sqlite';
 
 describe('FriendService', () => {
@@ -375,6 +375,122 @@ describe('FriendService', () => {
             }, env);
 
             expect(res.status).toBe(400);
+        });
+    });
+
+    describe('R2 avatar mirroring across /inspect, create/update, and batch /mirror-avatars', () => {
+        const originalFetch = globalThis.fetch;
+
+        afterEach(() => {
+            globalThis.fetch = originalFetch;
+        });
+
+        it('automatically mirrors external forum avatars & embedded meta avatars into R2 on create, inspect, and batch migration', async () => {
+            const storedKeys: string[] = [];
+            const r2Env = createMockEnv({
+                R2_BUCKET: {
+                    put: async (key: string) => {
+                        storedKeys.push(key);
+                        return null;
+                    },
+                    get: async () => null,
+                    head: async () => null,
+                } as unknown as R2Bucket,
+            });
+            const r2Ctx = await setupTestApp(FriendService, r2Env);
+            r2Ctx.sqlite.exec(`INSERT INTO users (id, username, openid, avatar, permission) VALUES (1, 'admin', 'gh_admin', 'admin.png', 1)`);
+
+            const validPng = new Uint8Array(48);
+            validPng[0] = 0x89;
+            validPng[1] = 0x50;
+            validPng[2] = 0x4e;
+            validPng[3] = 0x47;
+
+            const validIco = new Uint8Array(48);
+            validIco[0] = 0x00;
+            validIco[1] = 0x00;
+            validIco[2] = 0x01;
+            validIco[3] = 0x00;
+
+            globalThis.fetch = (async (input: RequestInfo | URL) => {
+                const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+                if (u.includes('nodeseek.com/avatar/')) {
+                    return new Response(validPng, { status: 200, headers: { 'Content-Type': 'image/png' } });
+                }
+                if (u.includes('blog.external.example/favicon.ico')) {
+                    return new Response(validIco, { status: 200, headers: { 'Content-Type': 'image/x-icon' } });
+                }
+                if (u.includes('blog.external.example')) {
+                    return new Response(
+                        '<html><head><title>External Blog</title><link rel="icon" href="/favicon.ico"></head><body><p>Hello blog</p></body></html>',
+                        { status: 200, headers: { 'Content-Type': 'text/html' } },
+                    );
+                }
+                return new Response('not found', { status: 404 });
+            }) as unknown as typeof fetch;
+
+            try {
+                // 1. /inspect scrapes ICO favicon and mirrors it directly into R2
+                const inspectRes = await r2Ctx.app.request('/inspect', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: 'https://blog.external.example' }),
+                }, r2Env);
+                expect(inspectRes.status).toBe(200);
+                const inspectData = (await inspectRes.json()) as { avatar: string };
+                expect(inspectData.avatar).toMatch(/^\/api\/blob\/avatars\/site_[a-f0-9]+\.ico$/);
+
+                // 2. POST / automatically mirrors external main avatar + embedded nsAvatar/siteAvatar inside desc
+                const createRes = await r2Ctx.app.request('/', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer mock_token_1',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        name: 'Forum Friend',
+                        url: 'https://blog.external.example',
+                        avatar: 'https://www.nodeseek.com/avatar/39375.png',
+                        desc: '<!--space:https://www.nodeseek.com/space/39375|avatarMode:dual|nsAvatar:https://www.nodeseek.com/avatar/39375.png|siteAvatar:https://blog.external.example/favicon.ico--> [博客] 全站镜像友邻',
+                    }),
+                }, r2Env);
+                expect(createRes.status).toBe(200);
+
+                const savedRow = r2Ctx.sqlite.prepare('SELECT avatar, desc FROM friends WHERE name = ?').get('Forum Friend') as {
+                    avatar: string;
+                    desc: string;
+                };
+                expect(savedRow.avatar).toMatch(/^\/api\/blob\/avatars\/ns_39375_[a-f0-9]+\.png$/);
+                expect(savedRow.desc).not.toContain('https://www.nodeseek.com/avatar/39375.png');
+                expect(savedRow.desc).not.toContain('https://blog.external.example/favicon.ico');
+                expect(savedRow.desc).toContain('nsAvatar:/api/blob/avatars/');
+                expect(savedRow.desc).toContain('siteAvatar:/api/blob/avatars/');
+                expect(storedKeys.length).toBeGreaterThanOrEqual(2);
+
+                // 3. Batch /mirror-avatars upgrades pre-existing legacy external records
+                r2Ctx.sqlite.exec(`
+                    INSERT INTO friends (id, name, desc, avatar, url, uid, accepted) VALUES
+                    (88, 'Legacy Forum Friend', '<!--space:https://www.nodeseek.com/space/10086--> [博客] 老友链', 'https://www.nodeseek.com/avatar/10086.png', 'https://legacy.example.com', 1, 1)
+                `);
+                const batchRes = await r2Ctx.app.request('/mirror-avatars', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer mock_token_1',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({}),
+                }, r2Env);
+                expect(batchRes.status).toBe(200);
+                const batchData = (await batchRes.json()) as { migrated: number; alreadyLocal: number; failed: number };
+                expect(batchData.migrated).toBe(1);
+                expect(batchData.alreadyLocal).toBe(1);
+                expect(batchData.failed).toBe(0);
+
+                const migratedRow = r2Ctx.sqlite.prepare('SELECT avatar FROM friends WHERE id = 88').get() as { avatar: string };
+                expect(migratedRow.avatar).toMatch(/^\/api\/blob\/avatars\/ns_10086_[a-f0-9]+\.png$/);
+            } finally {
+                cleanupTestDB(r2Ctx.sqlite);
+            }
         });
     });
 });

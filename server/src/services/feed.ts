@@ -24,7 +24,22 @@ import { stripMarkdown } from "../utils/markdown";
 import { syncFeedAISummaryQueueState } from "./feed-ai-summary";
 import { bindTagToPost } from "./tag";
 import { clearFeedCache, clearFeedCollectionCaches } from "./clear-feed-cache";
+import { invalidateSitemapAndRssCache, triggerFeedPublishSeoSync } from "./seo";
 export { clearFeedCache } from "./clear-feed-cache";
+
+function dispatchBackgroundSeoTask(
+    c: { executionCtx?: { waitUntil: (promise: Promise<unknown>) => void } },
+    task: Promise<unknown>,
+) {
+    const safeTask = task.catch((err) => {
+        console.warn("[feed] Background SEO sync failed:", err instanceof Error ? err.message : String(err));
+    });
+    try {
+        c.executionCtx?.waitUntil(safeTask);
+    } catch {
+        void safeTask;
+    }
+}
 
 // Lazy-loaded modules for WordPress import
 let XMLParser: any;
@@ -222,6 +237,20 @@ export function FeedService(): Hono<{
             resetSummary: true,
         }));
         await profileAsync(c, 'feed_create_cache_invalidate', () => clearFeedCollectionCaches(cache));
+
+        if (!draft && (listed || alias === "about")) {
+            dispatchBackgroundSeoTask(
+                c,
+                triggerFeedPublishSeoSync({
+                    env,
+                    db,
+                    serverConfig,
+                    feedId: result.insertedId,
+                    alias,
+                    requestUrl: c.req.url,
+                }),
+            );
+        }
 
         return c.json(result);
     }, {
@@ -746,6 +775,25 @@ export function FeedService(): Hono<{
         }
 
         await profileAsync(c, 'feed_update_cache_invalidate', () => clearFeedCache(cache, id_num, feed.alias, alias || null));
+
+        const finalAlias = alias !== undefined ? alias : feed.alias;
+        const finalListed = listed !== undefined ? Boolean(listed) : feed.listed === 1;
+        if (!isDraft && (finalListed || finalAlias === "about")) {
+            dispatchBackgroundSeoTask(
+                c,
+                triggerFeedPublishSeoSync({
+                    env,
+                    db,
+                    serverConfig,
+                    feedId: id_num,
+                    alias: finalAlias,
+                    requestUrl: c.req.url,
+                }),
+            );
+        } else if (feed.draft === 0) {
+            dispatchBackgroundSeoTask(c, invalidateSitemapAndRssCache(env));
+        }
+
         return c.text('Updated');
     }), { message: 'Permission denied', status: 403 }));
 
@@ -833,6 +881,9 @@ export function FeedService(): Hono<{
 
         await profileAsync(c, 'feed_delete_db', () => deleteFeedById(db, id_num));
         await profileAsync(c, 'feed_delete_cache_invalidate', () => clearFeedCache(cache, id_num, feed.alias, null));
+        if (feed.draft === 0) {
+            dispatchBackgroundSeoTask(c, invalidateSitemapAndRssCache(c.get('env')));
+        }
         return c.text('Deleted');
     }, { message: 'Permission denied', status: 403 }));
 

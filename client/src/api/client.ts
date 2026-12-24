@@ -122,6 +122,62 @@ export interface CompatTasksResponse {
   };
 }
 
+export interface SeoEngineResult {
+  engine: "indexnow" | "websub" | "baidu";
+  label: string;
+  ok: boolean;
+  skipped?: boolean;
+  status: number;
+  message: string;
+  remain?: number;
+}
+
+export interface SeoPushSummary {
+  timestamp: string;
+  trigger: "auto" | "manual";
+  mode: "recent" | "all";
+  baseUrl: string;
+  urlCount: number;
+  sampleUrls: string[];
+  engines: {
+    indexnow: SeoEngineResult;
+    websub: SeoEngineResult;
+    baidu: SeoEngineResult;
+  };
+}
+
+export interface SeoStatusPayload {
+  baseUrl: string;
+  isPublicHost: boolean;
+  sitemapUrl: string;
+  robotsUrl: string;
+  rssUrl: string;
+  indexableCount: number;
+  indexnowKey: string;
+  indexnowKeyUrl: string;
+  autoPushEnabled: boolean;
+  baiduSite: string;
+  baiduTokenConfigured: boolean;
+  lastPush: SeoPushSummary | null;
+}
+
+export interface MirrorMediaResponse {
+  success: boolean;
+  url: string;
+  key?: string;
+  mirrored: boolean;
+  error?: string;
+}
+
+export interface MirrorFriendAvatarsResponse {
+  success: boolean;
+  total: number;
+  migrated: number;
+  alreadyLocal: number;
+  failed: number;
+  failedItems: Array<{ id: number; name: string; avatar: string; nsUid?: string }>;
+}
+
 export interface CompatAISummaryActionResponse {
   queued: number;
   skipped: number;
@@ -463,6 +519,14 @@ class FriendAPI {
   async delete(id: number): Promise<ApiResponse<void>> {
     return this.http.delete<void>(`/api/friend/${id}`);
   }
+
+  // POST /api/friend/mirror-avatars
+  async mirrorAvatars(body?: {
+    friendIds?: number[];
+    clientImages?: Record<string, string>;
+  }): Promise<ApiResponse<MirrorFriendAvatarsResponse>> {
+    return this.http.post<MirrorFriendAvatarsResponse>("/api/friend/mirror-avatars", body || {});
+  }
 }
 
 /**
@@ -563,6 +627,30 @@ class ConfigAPI {
   // GET /api/config/health
   async getHealth(): Promise<ApiResponse<ConfigHealthResponse>> {
     return this.http.get<ConfigHealthResponse>("/api/config/health");
+  }
+
+  // GET /api/config/seo
+  async getSeoStatus(): Promise<ApiResponse<SeoStatusPayload>> {
+    return this.http.get<SeoStatusPayload>("/api/config/seo");
+  }
+
+  // POST /api/config/seo
+  async updateSeoConfig(body: {
+    autoPushEnabled?: boolean;
+    regenerateIndexNowKey?: boolean;
+    baiduSite?: string;
+    baiduToken?: string;
+    clearBaiduToken?: boolean;
+  }): Promise<ApiResponse<SeoStatusPayload>> {
+    return this.http.post<SeoStatusPayload>("/api/config/seo", body);
+  }
+
+  // POST /api/config/seo/push
+  async pushSeoUrls(body?: {
+    mode?: "recent" | "all";
+    urls?: string[];
+  }): Promise<ApiResponse<{ success: boolean; summary: SeoPushSummary }>> {
+    return this.http.post<{ success: boolean; summary: SeoPushSummary }>("/api/config/seo/push", body || {});
   }
 
   // GET /api/config/queue-status
@@ -710,6 +798,16 @@ class StorageAPI {
   // DELETE /api/storage/files
   async deleteFiles(keys: string[]): Promise<ApiResponse<{ success: boolean; deleted: number }>> {
     return this.http.delete<{ success: boolean; deleted: number }>("/api/storage/files", { keys });
+  }
+
+  // POST /api/storage/mirror
+  async mirrorMedia(body: {
+    url?: string;
+    dataUrl?: string;
+    prefix?: string;
+    folder?: string;
+  }): Promise<ApiResponse<MirrorMediaResponse>> {
+    return this.http.post<MirrorMediaResponse>("/api/storage/mirror", body);
   }
 }
 

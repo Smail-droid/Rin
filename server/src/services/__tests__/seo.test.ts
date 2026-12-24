@@ -1,0 +1,347 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import type { Hono } from "hono";
+import type { Database } from "bun:sqlite";
+import type { Variables } from "../../core/hono-types";
+import { cleanupTestDB, createMockEnv, setupTestApp } from "../../../tests/fixtures";
+import { ConfigService } from "../config";
+import { FeedService } from "../feed";
+import { RSSService } from "../rss";
+import { SitemapService } from "../sitemap";
+import { StorageService } from "../storage";
+import { SEO_INDEXNOW_KEY } from "../seo";
+
+function createTestR2WithDelete() {
+  const objects = new Map<string, { body: Uint8Array | ArrayBuffer | string; contentType?: string }>();
+  const deletedKeys: string[] = [];
+
+  const bucket = {
+    get: async (key: string) => {
+      const item = objects.get(key);
+      if (!item) return null;
+      return {
+        key,
+        size: typeof item.body === "string" ? item.body.length : item.body.byteLength,
+        uploaded: new Date(),
+        writeHttpMetadata: (h: Headers) => {
+          if (item.contentType) h.set("Content-Type", item.contentType);
+        },
+        text: async () =>
+          typeof item.body === "string"
+            ? item.body
+            : new TextDecoder().decode(item.body),
+        arrayBuffer: async () =>
+          typeof item.body === "string"
+            ? new TextEncoder().encode(item.body).buffer
+            : item.body,
+      };
+    },
+    head: async () => null,
+    put: async (key: string, body: ArrayBuffer | Uint8Array | string, opts?: { httpMetadata?: { contentType?: string } }) => {
+      objects.set(key, { body, contentType: opts?.httpMetadata?.contentType });
+      return null;
+    },
+    delete: async (keys: string | string[]) => {
+      const list = Array.isArray(keys) ? keys : [keys];
+      for (const k of list) {
+        objects.delete(k);
+        deletedKeys.push(k);
+      }
+    },
+  } as unknown as R2Bucket;
+
+  return { bucket, objects, deletedKeys };
+}
+
+describe("SEO automation engine (IndexNow, WebSub, Baidu push, cache sync)", () => {
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it("provisions IndexNow key, serves /{key}.txt dynamically, and emits WebSub hub links in RSS/Atom", async () => {
+    const r2 = createTestR2WithDelete();
+    const env = createMockEnv({ FRONTEND_URL: "https://gallery.example.com", R2_BUCKET: r2.bucket });
+    const sitemapCtx = await setupTestApp(SitemapService, env);
+    const configCtx = await setupTestApp(ConfigService, env);
+    const rssCtx = await setupTestApp(RSSService, env);
+
+    // Share sqlite between config, sitemap, and rss so IndexNow key & feeds are shared
+    try {
+      rssCtx.sqlite.exec(`INSERT INTO users (id, username, openid) VALUES (1, 'master', 'gh_1')`);
+      rssCtx.sqlite.exec(`INSERT INTO feeds (id, alias, title, content, uid, draft, listed) VALUES (1, 'hello', 'Hello Gallery', '# Body', 1, 0, 1)`);
+
+      const rssRes = await rssCtx.app.request("https://gallery.example.com/rss.xml", { method: "GET" }, env);
+      expect(rssRes.status).toBe(200);
+      const rssXml = await rssRes.text();
+      expect(rssXml).toContain('rel="hub"');
+      expect(rssXml).toContain("https://pubsubhubbub.appspot.com/");
+
+      const atomRes = await rssCtx.app.request("https://gallery.example.com/atom.xml", { method: "GET" }, env);
+      expect(atomRes.status).toBe(200);
+      const atomXml = await atomRes.text();
+      expect(atomXml).toContain('rel="hub"');
+      expect(atomXml).toContain("https://pubsubhubbub.appspot.com/");
+
+      configCtx.sqlite.exec(`INSERT INTO users (id, username, openid, permission) VALUES (1, 'admin', 'gh_1', 1)`);
+      const seoRes = await configCtx.app.request(
+        "https://gallery.example.com/seo",
+        { method: "GET", headers: { Authorization: "Bearer mock_token_1" } },
+        env,
+      );
+      expect(seoRes.status).toBe(200);
+      const seoData = (await seoRes.json()) as { indexnowKey: string; indexnowKeyUrl: string };
+      expect(seoData.indexnowKey).toMatch(/^[a-f0-9]{32}$/);
+      expect(seoData.indexnowKeyUrl).toBe(`https://gallery.example.com/${seoData.indexnowKey}.txt`);
+
+      await sitemapCtx.serverConfig.set(SEO_INDEXNOW_KEY, seoData.indexnowKey, true);
+      const keyTxtRes = await sitemapCtx.app.request(
+        `https://gallery.example.com/${seoData.indexnowKey}.txt`,
+        { method: "GET" },
+        env,
+      );
+      expect(keyTxtRes.status).toBe(200);
+      expect(await keyTxtRes.text()).toBe(seoData.indexnowKey);
+
+      const wrongKeyRes = await sitemapCtx.app.request(
+        "https://gallery.example.com/0123456789abcdef0123456789abcdef.txt",
+        { method: "GET" },
+        env,
+      );
+      expect(wrongKeyRes.status).toBe(404);
+    } finally {
+      cleanupTestDB(sitemapCtx.sqlite);
+      cleanupTestDB(configCtx.sqlite);
+      cleanupTestDB(rssCtx.sqlite);
+    }
+  });
+
+  it("masks Baidu token in GET/POST responses and dispatches manual push to IndexNow, WebSub, and Baidu", async () => {
+    const env = createMockEnv({ FRONTEND_URL: "https://gallery.example.com" });
+    const ctx = await setupTestApp(ConfigService, env);
+    try {
+      ctx.sqlite.exec(`INSERT INTO users (id, username, openid, permission) VALUES (1, 'admin', 'gh_1', 1)`);
+      ctx.sqlite.exec(`INSERT INTO feeds (id, alias, title, content, uid, draft, listed) VALUES (1, 'first-post', 'First', 'Body', 1, 0, 1)`);
+
+      const saveRes = await ctx.app.request(
+        "https://gallery.example.com/seo",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer mock_token_1",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            autoPushEnabled: true,
+            baiduSite: "https://gallery.example.com",
+            baiduToken: "secret_baidu_token_16",
+          }),
+        },
+        env,
+      );
+      expect(saveRes.status).toBe(200);
+      const saved = (await saveRes.json()) as any;
+      expect(saved.baiduTokenConfigured).toBe(true);
+      expect(JSON.stringify(saved)).not.toContain("secret_baidu_token_16");
+
+      const serverCfgRes = await ctx.app.request(
+        "https://gallery.example.com/server",
+        { method: "GET", headers: { Authorization: "Bearer mock_token_1" } },
+        env,
+      );
+      const serverCfg = (await serverCfgRes.json()) as Record<string, unknown>;
+      expect(serverCfg["seo.baidu_token"]).toBe("••••••••");
+
+      const calls: Array<{ url: string; method: string; body: string }> = [];
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const u = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        calls.push({ url: u, method: init?.method || "GET", body: String(init?.body || "") });
+        if (u.includes("api.indexnow.org")) {
+          return new Response("", { status: 202 });
+        }
+        if (u.includes("pubsubhubbub.appspot.com")) {
+          return new Response("", { status: 204 });
+        }
+        if (u.includes("data.zz.baidu.com")) {
+          expect(u).toContain("token=secret_baidu_token_16");
+          return new Response(JSON.stringify({ success: 6, remain: 994 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response("Not found", { status: 404 });
+      }) as unknown as typeof fetch;
+
+      const pushRes = await ctx.app.request(
+        "https://gallery.example.com/seo/push",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer mock_token_1",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ mode: "all" }),
+        },
+        env,
+      );
+      expect(pushRes.status).toBe(200);
+      const pushed = (await pushRes.json()) as any;
+      expect(pushed.success).toBe(true);
+      expect(pushed.summary.engines.indexnow.ok).toBe(true);
+      expect(pushed.summary.engines.websub.ok).toBe(true);
+      expect(pushed.summary.engines.baidu.ok).toBe(true);
+      expect(pushed.summary.engines.baidu.remain).toBe(994);
+
+      const indexnowCall = calls.find((c) => c.url.includes("api.indexnow.org"));
+      expect(indexnowCall).toBeDefined();
+      const parsedBody = JSON.parse(indexnowCall!.body);
+      expect(parsedBody.host).toBe("gallery.example.com");
+      expect(parsedBody.urlList).toContain("https://gallery.example.com/first-post");
+    } finally {
+      cleanupTestDB(ctx.sqlite);
+    }
+  });
+
+  it("invalidates cached sitemap/rss and auto-pushes public article URLs upon Feed creation", async () => {
+    const r2 = createTestR2WithDelete();
+    const env = createMockEnv({
+      FRONTEND_URL: "https://gallery.example.com",
+      R2_BUCKET: r2.bucket,
+    });
+    const ctx = await setupTestApp(FeedService as unknown as () => Hono<{ Bindings: Env; Variables: Variables }>, env);
+
+    const pushCalls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const u = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      pushCalls.push(u);
+      if (u.includes("api.indexnow.org")) return new Response("", { status: 200 });
+      if (u.includes("pubsubhubbub.appspot.com")) return new Response("", { status: 204 });
+      return new Response("ok", { status: 200 });
+    }) as unknown as typeof fetch;
+
+    try {
+      ctx.sqlite.exec(`INSERT INTO users (id, username, openid, permission) VALUES (1, 'admin', 'gh_1', 1)`);
+
+      const createRes = await ctx.app.request(
+        "https://gallery.example.com/",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer mock_token_1",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            title: "Auto SEO Post",
+            content: "Publishing directly triggers IndexNow + WebSub",
+            alias: "auto-seo-post",
+            listed: true,
+            draft: false,
+            tags: [],
+          }),
+        },
+        env,
+      );
+      expect(createRes.status).toBe(200);
+
+      // Give background dispatch microtasks a moment to settle
+      await new Promise((resolve) => setTimeout(resolve, 40));
+
+      expect(r2.deletedKeys).toContain("cache/sitemap.xml");
+      expect(r2.deletedKeys).toContain("cache/rss.xml");
+      expect(pushCalls.some((u) => u.includes("api.indexnow.org"))).toBe(true);
+      expect(pushCalls.some((u) => u.includes("pubsubhubbub.appspot.com"))).toBe(true);
+    } finally {
+      cleanupTestDB(ctx.sqlite);
+    }
+  });
+
+  it("supports POST /storage/mirror and auto-mirrors site/about external avatars on POST /config", async () => {
+    const r2 = createTestR2WithDelete();
+    const env = createMockEnv({ R2_BUCKET: r2.bucket });
+    const storageCtx = await setupTestApp(StorageService, env);
+    const configCtx = await setupTestApp(ConfigService, env);
+
+    // Valid minimal 36-byte PNG header buffer
+    const pngBytes = new Uint8Array(40);
+    pngBytes[0] = 0x89;
+    pngBytes[1] = 0x50;
+    pngBytes[2] = 0x4e;
+    pngBytes[3] = 0x47;
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const u = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (u.includes("avatar-forum.example/user.png")) {
+        return new Response(pngBytes, { status: 200, headers: { "Content-Type": "image/png" } });
+      }
+      return new Response("<html>not an image</html>", { status: 200, headers: { "Content-Type": "text/html" } });
+    }) as unknown as typeof fetch;
+
+    try {
+      storageCtx.sqlite.exec(`INSERT INTO users (id, username, openid, permission) VALUES (1, 'admin', 'gh_1', 1)`);
+      configCtx.sqlite.exec(`INSERT INTO users (id, username, openid, permission) VALUES (1, 'admin', 'gh_1', 1)`);
+
+      const mirrorRes = await storageCtx.app.request(
+        "/mirror",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer mock_token_1",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ url: "https://avatar-forum.example/user.png", prefix: "forum" }),
+        },
+        env,
+      );
+      expect(mirrorRes.status).toBe(200);
+      const mirrorData = (await mirrorRes.json()) as { success: boolean; url: string; mirrored: boolean };
+      expect(mirrorData.success).toBe(true);
+      expect(mirrorData.mirrored).toBe(true);
+      expect(mirrorData.url).toMatch(/^\/api\/blob\/avatars\/forum_[a-f0-9]+\.png$/);
+
+      // HTML payload must be rejected as non-image
+      const htmlRejectRes = await storageCtx.app.request(
+        "/mirror",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer mock_token_1",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ url: "https://avatar-forum.example/challenge.png" }),
+        },
+        env,
+      );
+      expect(htmlRejectRes.status).toBe(502);
+
+      // Config POST auto-mirrors external site.avatar and about.profile_config.customAvatar
+      const cfgSaveRes = await configCtx.app.request(
+        "/",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer mock_token_1",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            clientConfig: {
+              "site.avatar": "https://avatar-forum.example/user.png",
+              "about.profile_config": JSON.stringify({
+                avatarMode: "custom",
+                customAvatar: "https://avatar-forum.example/user.png",
+              }),
+            },
+          }),
+        },
+        env,
+      );
+      expect(cfgSaveRes.status).toBe(200);
+      const cfgData = (await cfgSaveRes.json()) as { clientConfig: Record<string, unknown> };
+      expect(String(cfgData.clientConfig["site.avatar"])).toMatch(/^\/api\/blob\/avatars\//);
+      const savedAbout = JSON.parse(String(cfgData.clientConfig["about.profile_config"]));
+      expect(savedAbout.customAvatar).toMatch(/^\/api\/blob\/avatars\//);
+    } finally {
+      cleanupTestDB(storageCtx.sqlite);
+      cleanupTestDB(configCtx.sqlite);
+    }
+  });
+});

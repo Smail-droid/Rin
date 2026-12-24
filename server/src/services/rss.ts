@@ -37,6 +37,27 @@ async function initRSSModules() {
     }
 }
 
+const WEBSUB_HUB_URL = "https://pubsubhubbub.appspot.com/";
+
+function injectWebSubHubLink(xml: string, format: "rss2" | "atom"): string {
+    if (!xml || xml.includes('rel="hub"')) return xml;
+    if (format === "rss2") {
+        const hubTag = `<atom:link href="${WEBSUB_HUB_URL}" rel="hub"/>`;
+        if (xml.includes("</channel>")) {
+            return xml.replace("</channel>", `    ${hubTag}\n    </channel>`);
+        }
+        return xml;
+    }
+    const atomHubTag = `<link rel="hub" href="${WEBSUB_HUB_URL}"/>`;
+    if (xml.includes("</subtitle>")) {
+        return xml.replace("</subtitle>", `</subtitle>\n    ${atomHubTag}`);
+    }
+    if (xml.includes("<entry>")) {
+        return xml.replace("<entry>", `${atomHubTag}\n    <entry>`);
+    }
+    return xml;
+}
+
 function getConfiguredFrontendUrl(env: Env): string | null {
     const frontendUrl = env.FRONTEND_URL?.trim().replace(/\/+$/, '');
     return frontendUrl || null;
@@ -120,17 +141,17 @@ async function handleFeed(c: AppContext, fileName: string) {
         let content: string;
         switch (fileName) {
             case 'rss.xml':
-                content = await profileAsync(c, 'rss_render_rss2', () => Promise.resolve(feed.rss2()));
+                content = await profileAsync(c, 'rss_render_rss2', () => Promise.resolve(injectWebSubHubLink(feed.rss2(), 'rss2')));
                 break;
             case 'atom.xml':
-                content = await profileAsync(c, 'rss_render_atom', () => Promise.resolve(feed.atom1()));
+                content = await profileAsync(c, 'rss_render_atom', () => Promise.resolve(injectWebSubHubLink(feed.atom1(), 'atom')));
                 break;
             case 'rss.json':
             case 'feed.json':
                 content = await profileAsync(c, 'rss_render_json', () => Promise.resolve(feed.json1()));
                 break;
             default:
-                content = await profileAsync(c, 'rss_render_default', () => Promise.resolve(feed.rss2()));
+                content = await profileAsync(c, 'rss_render_default', () => Promise.resolve(injectWebSubHubLink(feed.rss2(), 'rss2')));
         }
         
         return c.text(content, 200, {
@@ -295,7 +316,7 @@ export async function rssCrontab(env: Env, db: DB) {
         }
     }
 
-    await save("rss.xml", feed.rss2());
-    await save("atom.xml", feed.atom1());
+    await save("rss.xml", injectWebSubHubLink(feed.rss2(), "rss2"));
+    await save("atom.xml", injectWebSubHubLink(feed.atom1(), "atom"));
     await save("rss.json", feed.json1());
 }

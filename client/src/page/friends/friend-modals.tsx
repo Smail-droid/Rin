@@ -13,6 +13,7 @@ import {
     fetchClientAvatarBase64,
     fetchClientSideNsDetail,
     formatFriendDesc,
+    isR2MediaPath,
     normalizeCategory,
     openNodeSeekInfoAndListenForCopy,
     parseFriendCategory,
@@ -34,6 +35,50 @@ interface RefineDescResult {
     source?: string;
     warning?: string;
     error?: string;
+}
+
+interface MirrorMediaResponse {
+    success?: boolean;
+    url?: string;
+    mirrored?: boolean;
+    error?: string;
+}
+
+function isValidAvatarInput(value: string): boolean {
+    const trimmed = value.trim();
+    if (!trimmed) return false;
+    if (trimmed.startsWith("//")) return false;
+    return /^https?:\/\/.+/i.test(trimmed) || trimmed.startsWith("/") || trimmed.startsWith("data:image/");
+}
+
+async function runQuickMirrorToR2(
+    targetUrl: string,
+    onMirrored: (nextUrl: string) => void,
+    setBusy: (busy: boolean) => void,
+) {
+    const trimmed = targetUrl.trim();
+    if (!trimmed || isR2MediaPath(trimmed)) return;
+    setBusy(true);
+    try {
+        const uid = extractNodeSeekUid(trimmed);
+        const clientDataUrl = uid ? await fetchClientAvatarBase64(uid) : null;
+        const { ok, status, data } = await postFriendApiJson<MirrorMediaResponse>("/api/storage/mirror", {
+            url: trimmed,
+            ...(clientDataUrl ? { dataUrl: clientDataUrl } : {}),
+            prefix: uid ? `ns_${uid}` : "friend",
+            folder: "avatars",
+        });
+        if (!ok || !data?.url) {
+            emitToast(data?.error || `转存 R2 失败 (${status})`, "error");
+            return;
+        }
+        onMirrored(data.url);
+        emitToast("已自动转存至 R2 存储并替换链接", "success");
+    } catch (err: any) {
+        emitToast(err?.message ? `转存 R2 异常：${err.message}` : "转存 R2 失败", "error");
+    } finally {
+        setBusy(false);
+    }
 }
 
 async function runSiteSniff(
@@ -161,6 +206,7 @@ export function AddFriendModal({
     const [isExtractingAvatar, setIsExtractingAvatar] = useState(false);
     const [extractBtnFeedback, setExtractBtnFeedback] = useState("");
     const [isRefiningDesc, setIsRefiningDesc] = useState(false);
+    const [isMirroringAvatar, setIsMirroringAvatar] = useState(false);
     const [refineAttempt, setRefineAttempt] = useState(0);
 
     const [siteFaviconUrl, setSiteFaviconUrl] = useState("");
@@ -272,7 +318,9 @@ export function AddFriendModal({
         const uid = extractNodeSeekUid(trimmed);
         if (uid) {
             setFormSpaceUrl(`https://www.nodeseek.com/space/${uid}#/general`);
-            setNsAvatarUrl(`https://www.nodeseek.com/avatar/${uid}.png`);
+            if (!isR2MediaPath(nsAvatarUrl)) {
+                setNsAvatarUrl(`https://www.nodeseek.com/avatar/${uid}.png`);
+            }
 
             if (extractDebounceTimer.current) clearTimeout(extractDebounceTimer.current);
             extractDebounceTimer.current = setTimeout(() => {
@@ -352,6 +400,10 @@ export function AddFriendModal({
         setSubmitError("");
         if (!formName.trim() || !formUrl.trim()) {
             setSubmitError("请完整填写名称与站点链接");
+            return;
+        }
+        if (formAvatar.trim() && !isValidAvatarInput(formAvatar)) {
+            setSubmitError("头像链接需为 http(s):// 或站内 /api/blob/... 路径");
             return;
         }
 
@@ -548,14 +600,35 @@ export function AddFriendModal({
                 </div>
 
                 <div>
-                    <label className="block text-ink-muted mb-1">头像图标 URL (必填)</label>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <label className="text-ink-muted">头像图标 URL (必填，提交自动转存 R2)</label>
+                        {formAvatar.trim() ? (
+                            isR2MediaPath(formAvatar) ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
+                                    <i className="ri-shield-check-line text-xs" aria-hidden="true" />
+                                    <span>R2 已托管</span>
+                                </span>
+                            ) : isAdmin ? (
+                                <button
+                                    type="button"
+                                    onClick={() => runQuickMirrorToR2(formAvatar, (nextUrl) => setFormAvatar(nextUrl), setIsMirroringAvatar)}
+                                    disabled={isMirroringAvatar}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-theme/10 hover:bg-theme/20 px-2 py-0.5 text-xs font-medium text-theme transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                                >
+                                    <i className={`text-xs ${isMirroringAvatar ? "ri-loader-4-line animate-spin" : "ri-upload-cloud-2-line"}`} aria-hidden="true" />
+                                    <span>{isMirroringAvatar ? "转存中..." : "立即转存 R2"}</span>
+                                </button>
+                            ) : null
+                        ) : null}
+                    </div>
                     <div className="flex items-center gap-2 min-w-0">
                         <input
-                            type="url"
+                            type="text"
+                            inputMode="url"
                             required
                             value={formAvatar}
                             onChange={(e) => setFormAvatar(e.target.value)}
-                            placeholder="https://example.com/avatar.png"
+                            placeholder="https://example.com/avatar.png 或 /api/blob/avatars/..."
                             className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-canvas text-ink border border-hairline focus:outline-none focus:border-theme/55 text-xs placeholder:text-ink-muted/65"
                         />
                         {formAvatar ? (
@@ -654,6 +727,7 @@ export function EditFriendModal({
     const [isSaving, setIsSaving] = useState(false);
     const [isSniffing, setIsSniffing] = useState(false);
     const [isRefiningDesc, setIsRefiningDesc] = useState(false);
+    const [isMirroringAvatar, setIsMirroringAvatar] = useState(false);
     const [refineAttempt, setRefineAttempt] = useState(0);
 
     const refineAttemptRef = useRef(0);
@@ -852,10 +926,31 @@ export function EditFriendModal({
                 </div>
 
                 <div>
-                    <label className="block text-ink-muted mb-1">头像链接</label>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <label className="text-ink-muted">头像链接（保存外链时自动转存 R2）</label>
+                        {avatar.trim() ? (
+                            isR2MediaPath(avatar) ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
+                                    <i className="ri-shield-check-line text-xs" aria-hidden="true" />
+                                    <span>R2 已托管</span>
+                                </span>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => runQuickMirrorToR2(avatar, (nextUrl) => setAvatar(nextUrl), setIsMirroringAvatar)}
+                                    disabled={isMirroringAvatar}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-theme/10 hover:bg-theme/20 px-2 py-0.5 text-xs font-medium text-theme transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                                >
+                                    <i className={`text-xs ${isMirroringAvatar ? "ri-loader-4-line animate-spin" : "ri-upload-cloud-2-line"}`} aria-hidden="true" />
+                                    <span>{isMirroringAvatar ? "转存中..." : "立即转存 R2"}</span>
+                                </button>
+                            )
+                        ) : null}
+                    </div>
                     <div className="flex items-center gap-2 min-w-0">
                         <input
-                            type="url"
+                            type="text"
+                            inputMode="url"
                             required
                             value={avatar}
                             onChange={(e) => setAvatar(e.target.value)}

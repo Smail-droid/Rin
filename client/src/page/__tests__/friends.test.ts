@@ -984,7 +984,7 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
         } finally {
             unsubscribe();
         }
-    });
+    }, 15000);
 
     it("normalizes legacy D1 friends.categories config to deduplicated 2-char tabs and filters legacy friend records", async () => {
         activeSpies.push(

@@ -313,6 +313,19 @@ export function parseNodeSeekPastedText(text: string): ParsedNodeSeekText {
 }
 
 /**
+ * Checks whether an avatar URL already points to local R2 `/api/blob/` storage or an inline data image.
+ */
+export function isR2MediaPath(url?: string | null): boolean {
+    if (!url || typeof url !== "string") return false;
+    const trimmed = url.trim();
+    return (
+        trimmed.startsWith("/api/blob/") ||
+        /^https?:\/\/[^/]+\/api\/blob\//i.test(trimmed) ||
+        trimmed.startsWith("data:image/")
+    );
+}
+
+/**
  * Fetches a NodeSeek user avatar directly in the browser and converts it to a base64 data URL for R2 storage.
  */
 export async function fetchClientAvatarBase64(uid: string): Promise<string | null> {
@@ -527,11 +540,12 @@ export function buildSyncedFriendUpdate({
     }
 
     const serverAvatarUrl = serverData?.avatarUrl || "";
-    const isR2 = serverAvatarUrl.includes("/api/blob/");
+    const isR2 = Boolean(serverData?.mirrored) || isR2MediaPath(serverAvatarUrl);
+    const existingR2Avatar = isR2MediaPath(friend.avatar) ? friend.avatar : (isR2MediaPath(parsed.nsAvatar) ? parsed.nsAvatar : "");
     const finalAvatar = fallbackAvatarUrl || (
         isR2
             ? serverAvatarUrl
-            : (uid ? `https://www.nodeseek.com/avatar/${uid}.png` : sanitizeAvatarUrl(friend.avatar))
+            : (existingR2Avatar || (uid ? `https://www.nodeseek.com/avatar/${uid}.png` : sanitizeAvatarUrl(friend.avatar)))
     );
 
     const formatted = formatFriendDesc(parsed.category, nextDesc, {

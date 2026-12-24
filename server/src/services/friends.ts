@@ -7,6 +7,13 @@ import { resolveWebhookConfig } from './config-helpers';
 import { isValidHttpUrl, isValidSafeMediaUrl, isSafePublicUrl } from '../utils/security';
 import { profileAsync } from '../core/server-timing';
 import { executeAIChat } from '../utils/ai';
+import {
+    hasMirrorStorageConfigured,
+    isLocalMirroredMediaUrl,
+    mirrorExternalImageUrl,
+    storeMediaBufferToR2,
+    validateAndDetectImageBuffer,
+} from '../utils/media-mirror';
 
 export interface FriendPageContext {
     url: string;
@@ -336,6 +343,147 @@ export async function fetchFriendPageContext(rawUrl: string): Promise<FriendPage
     }
 }
 
+const METADATA_COMMENT_RE = /<!--([\s\S]*?)-->/;
+
+function rewriteFriendDescMetaAvatarFields(
+    desc: string,
+    updates: { nsAvatar?: string; siteAvatar?: string },
+): string {
+    if (!desc) return desc;
+    const match = desc.match(METADATA_COMMENT_RE);
+    if (!match || !match[1]) return desc;
+
+    const segments = match[1].split("|");
+    let changed = false;
+    const nextSegments = segments.map((seg) => {
+        if (updates.nsAvatar && seg.startsWith("nsAvatar:")) {
+            const cur = seg.slice("nsAvatar:".length);
+            if (cur !== updates.nsAvatar) {
+                changed = true;
+                return `nsAvatar:${updates.nsAvatar}`;
+            }
+        }
+        if (updates.siteAvatar && seg.startsWith("siteAvatar:")) {
+            const cur = seg.slice("siteAvatar:".length);
+            if (cur !== updates.siteAvatar) {
+                changed = true;
+                return `siteAvatar:${updates.siteAvatar}`;
+            }
+        }
+        return seg;
+    });
+
+    if (!changed) return desc;
+    return desc.replace(METADATA_COMMENT_RE, `<!--${nextSegments.join("|")}-->`);
+}
+
+function extractFriendMetaAvatarUrls(desc?: string | null): {
+    nsAvatar?: string;
+    siteAvatar?: string;
+    nsUid?: string;
+} {
+    if (!desc) return {};
+    const match = desc.match(METADATA_COMMENT_RE);
+    const meta = match?.[1] || "";
+    const out: { nsAvatar?: string; siteAvatar?: string; nsUid?: string } = {};
+    for (const seg of meta.split("|")) {
+        if (seg.startsWith("nsAvatar:")) out.nsAvatar = seg.slice("nsAvatar:".length).trim();
+        else if (seg.startsWith("siteAvatar:")) out.siteAvatar = seg.slice("siteAvatar:".length).trim();
+        else if (seg.startsWith("space:")) {
+            const m = seg.match(/space\/(\d+)/i);
+            if (m?.[1]) out.nsUid = m[1];
+        }
+    }
+    return out;
+}
+
+async function mirrorFriendAvatarAndMeta(
+    env: Env | undefined,
+    params: {
+        avatar?: string;
+        desc?: string | null;
+        name?: string;
+        url?: string;
+        clientAvatarBase64?: string;
+    },
+): Promise<{ avatar?: string; desc?: string | null; mirroredCount: number; failedUrls: string[] }> {
+    const failedUrls: string[] = [];
+    if (!hasMirrorStorageConfigured(env)) {
+        return { avatar: params.avatar, desc: params.desc, mirroredCount: 0, failedUrls };
+    }
+
+    const originalAvatar = (params.avatar || "").trim();
+    const metaUrls = extractFriendMetaAvatarUrls(params.desc);
+    const inferredUid =
+        metaUrls.nsUid ||
+        originalAvatar.match(/nodeseek\.com\/avatar\/(\d+)/i)?.[1] ||
+        params.url?.match(/nodeseek\.com\/space\/(\d+)/i)?.[1] ||
+        "";
+
+    const nsKeyPrefix = inferredUid ? `ns_${inferredUid}` : "friend";
+    const urlMirrorCache = new Map<string, string>();
+    let mirroredCount = 0;
+
+    const mirrorOnce = async (
+        targetUrl: string | undefined,
+        keyPrefix: string,
+        useClientBase64: boolean,
+    ): Promise<string | undefined> => {
+        if (!targetUrl) return targetUrl;
+        const trimmed = targetUrl.trim();
+        if (!trimmed || isLocalMirroredMediaUrl(trimmed, env)) {
+            return trimmed;
+        }
+        const cached = urlMirrorCache.get(trimmed);
+        if (cached) return cached;
+
+        const res = await mirrorExternalImageUrl(env, trimmed, {
+            keyPrefix,
+            folder: "avatars",
+            referer: inferredUid ? `https://www.nodeseek.com/space/${inferredUid}` : undefined,
+            clientBase64: useClientBase64 ? params.clientAvatarBase64 : undefined,
+            timeoutMs: 3200,
+        });
+        if (res.mirrored && res.url) {
+            mirroredCount += 1;
+            urlMirrorCache.set(trimmed, res.url);
+            return res.url;
+        }
+        failedUrls.push(trimmed);
+        return trimmed;
+    };
+
+    const nextAvatar = originalAvatar
+        ? await mirrorOnce(
+              originalAvatar,
+              originalAvatar.includes("nodeseek") ? nsKeyPrefix : "friend",
+              Boolean(params.clientAvatarBase64),
+          )
+        : params.avatar;
+
+    const nextNsAvatar = metaUrls.nsAvatar
+        ? await mirrorOnce(metaUrls.nsAvatar, nsKeyPrefix, Boolean(params.clientAvatarBase64))
+        : undefined;
+    const nextSiteAvatar = metaUrls.siteAvatar
+        ? await mirrorOnce(metaUrls.siteAvatar, "site", false)
+        : undefined;
+
+    const nextDesc =
+        typeof params.desc === "string"
+            ? rewriteFriendDescMetaAvatarFields(params.desc, {
+                  nsAvatar: nextNsAvatar,
+                  siteAvatar: nextSiteAvatar,
+              })
+            : params.desc;
+
+    return {
+        avatar: nextAvatar,
+        desc: nextDesc,
+        mirroredCount,
+        failedUrls,
+    };
+}
+
 export function FriendService(): Hono {
     const app = new Hono();
 
@@ -406,8 +554,21 @@ export function FriendService(): Hono {
         const firstUser = await profileAsync(c, 'friend_apply_find_user', () => db.query.users.findFirst());
         const targetUid = firstUser ? firstUser.id : 1;
 
+        const acceptedAvatar = await mirrorFriendAvatarAndMeta(env, {
+            avatar,
+            desc: finalDesc,
+            name,
+            url,
+            clientAvatarBase64: typeof body?.clientAvatarBase64 === "string" ? body.clientAvatarBase64 : undefined,
+        });
+
         await profileAsync(c, 'friend_guest_apply_insert', () => db.insert(friends).values({
-            name, desc: finalDesc, avatar, url, uid: targetUid, accepted: 0
+            name,
+            desc: typeof acceptedAvatar.desc === "string" ? acceptedAvatar.desc : finalDesc,
+            avatar: acceptedAvatar.avatar || avatar,
+            url,
+            uid: targetUid,
+            accepted: 0,
         }));
 
         const {
@@ -450,10 +611,18 @@ export function FriendService(): Hono {
         }
 
         try {
+            const env = c.get('env');
             const pageCtx = await fetchFriendPageContext(rawUrl);
             const siteTitle = pageCtx.title;
             const scrapedDesc = pageCtx.description;
-            const siteAvatar = pageCtx.iconUrl;
+            const rawSiteAvatar = pageCtx.iconUrl;
+            const mirroredAvatar = await mirrorExternalImageUrl(env, rawSiteAvatar, {
+                keyPrefix: "site",
+                folder: "avatars",
+                referer: pageCtx.origin,
+                timeoutMs: 3000,
+            });
+            const siteAvatar = mirroredAvatar.url || rawSiteAvatar;
 
             // 智能分类与简体中文简介提炼
             let suggestedCategory = "博客";
@@ -699,35 +868,30 @@ export function FriendService(): Hono {
             };
 
             const fetchImageWithFallback = async (primaryUrl: string): Promise<{ buffer: ArrayBuffer | null; ct: string; ext: string }> => {
-                const urls = [
-                    primaryUrl,
-                    `https://corsproxy.io/?url=${encodeURIComponent(primaryUrl)}`,
-                ];
-                for (const url of urls) {
-                    try {
-                        const ctrl = new AbortController();
-                        const tid = setTimeout(() => ctrl.abort(), 3500);
-                        const imgRes = await fetch(url, {
-                            headers: {
-                                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-                                "Referer": "https://www.nodeseek.com/",
-                                "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-                            },
-                            signal: ctrl.signal,
-                        });
-                        clearTimeout(tid);
-                        if (imgRes.ok) {
-                            const ct = imgRes.headers.get("content-type") || "";
-                            if (ct.includes("text/html") && !ct.includes("svg")) continue;
+                try {
+                    const ctrl = new AbortController();
+                    const tid = setTimeout(() => ctrl.abort(), 3500);
+                    const imgRes = await fetch(primaryUrl, {
+                        headers: {
+                            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                            "Referer": nsUid ? `https://www.nodeseek.com/space/${nsUid}` : `${new URL(primaryUrl).origin}/`,
+                            "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/x-icon,image/*,*/*;q=0.8",
+                        },
+                        signal: ctrl.signal,
+                    });
+                    clearTimeout(tid);
+                    if (imgRes.ok) {
+                        const ct = imgRes.headers.get("content-type") || "";
+                        if (!(ct.includes("text/html") && !ct.includes("svg"))) {
                             const buf = await imgRes.arrayBuffer();
-                            const checked = isValidImageBuffer(buf, ct);
+                            const checked = validateAndDetectImageBuffer(buf, ct);
                             if (checked.valid) {
                                 return { buffer: buf, ct: checked.contentType, ext: checked.ext };
                             }
                         }
-                    } catch (err) {
-                        console.warn("[friends] Avatar image fetch attempt failed:", err instanceof Error ? err.message : String(err));
                     }
+                } catch (err) {
+                    console.warn("[friends] Avatar image fetch attempt failed:", err instanceof Error ? err.message : String(err));
                 }
                 return { buffer: null, ct: "image/png", ext: "png" };
             };
@@ -742,14 +906,21 @@ export function FriendService(): Hono {
             }
 
             let finalAvatarUrl = avatarFetchUrl;
-            if (imageBuffer && imageBuffer.byteLength > 100 && env?.R2_BUCKET) {
-                const safeKey = nsUid ? `avatars/ns_${nsUid}.${fileExt}` : `avatars/site_${crypto.randomUUID().replace(/-/g, "").slice(0, 8)}.${fileExt}`;
+            let mirroredToR2 = false;
+            if (imageBuffer && imageBuffer.byteLength >= 32 && hasMirrorStorageConfigured(env)) {
                 try {
-                    await env.R2_BUCKET.put(safeKey, imageBuffer, {
-                        httpMetadata: { contentType },
-                    });
-                    finalAvatarUrl = `${origin}/api/blob/${safeKey}?t=${Date.now()}`;
-                } catch {
+                    const stored = await storeMediaBufferToR2(
+                        env,
+                        imageBuffer,
+                        contentType,
+                        fileExt,
+                        nsUid ? `ns_${nsUid}` : "site",
+                        "avatars",
+                    );
+                    finalAvatarUrl = stored.url;
+                    mirroredToR2 = true;
+                } catch (err) {
+                    console.warn("[friends] Failed to store extracted avatar in R2:", err instanceof Error ? err.message : String(err));
                     finalAvatarUrl = avatarFetchUrl;
                 }
             }
@@ -757,6 +928,7 @@ export function FriendService(): Hono {
             return c.json({
                 success: true,
                 avatarUrl: finalAvatarUrl,
+                mirrored: mirroredToR2,
                 inferredName,
                 nsDetail,
                 spaceUrl: nsUid ? (rawUrl.includes("space") ? rawUrl : `https://www.nodeseek.com/space/${nsUid}#/general`) : undefined,
@@ -937,9 +1109,22 @@ export function FriendService(): Hono {
             }
         }
 
+        const mirroredOnCreate = await mirrorFriendAvatarAndMeta(env, {
+            avatar,
+            desc: finalDesc,
+            name,
+            url,
+            clientAvatarBase64: typeof body?.clientAvatarBase64 === "string" ? body.clientAvatarBase64 : undefined,
+        });
+
         const accepted = admin ? 1 : 0;
         await profileAsync(c, 'friend_create_insert', () => db.insert(friends).values({
-            name, desc: finalDesc, avatar, url, uid: uid, accepted
+            name,
+            desc: typeof mirroredOnCreate.desc === "string" ? mirroredOnCreate.desc : finalDesc,
+            avatar: mirroredOnCreate.avatar || avatar,
+            url,
+            uid: uid,
+            accepted,
         }));
 
         if (!admin) {
@@ -1029,6 +1214,22 @@ export function FriendService(): Hono {
         if (admin && accepted !== undefined) updateData.accepted = accepted;
         if (admin && sort_order !== undefined) updateData.sort_order = sort_order;
 
+        if (avatar !== undefined || desc !== undefined) {
+            const mirroredOnUpdate = await mirrorFriendAvatarAndMeta(env, {
+                avatar: avatar ?? friend.avatar,
+                desc: desc ?? friend.desc,
+                name: name ?? friend.name,
+                url: url ?? friend.url,
+                clientAvatarBase64: typeof body?.clientAvatarBase64 === "string" ? body.clientAvatarBase64 : undefined,
+            });
+            if (avatar !== undefined && mirroredOnUpdate.avatar) {
+                updateData.avatar = mirroredOnUpdate.avatar;
+            }
+            if (desc !== undefined && mirroredOnUpdate.desc !== undefined) {
+                updateData.desc = mirroredOnUpdate.desc;
+            }
+        }
+
         await profileAsync(c, 'friend_update_exec', () => db.update(friends).set(updateData).where(eq(friends.id, id_num)));
 
         // 若管理员审批通过，触发 Webhook 提醒
@@ -1063,6 +1264,95 @@ export function FriendService(): Hono {
         }
 
         return c.text('OK');
+    });
+
+    // POST /friend/mirror-avatars - 管理员一键将全站外链头像与论坛角标自动镜像至 R2
+    app.post('/mirror-avatars', async (c: AppContext) => {
+        const admin = c.get('admin');
+        const db = c.get('db');
+        const env = c.get('env');
+
+        if (!admin) {
+            return c.json({ success: false, error: '仅管理员可执行批量镜像' }, 403);
+        }
+        if (!hasMirrorStorageConfigured(env)) {
+            return c.json({ success: false, error: '尚未配置 R2 / S3 存储桶' }, 400);
+        }
+
+        const body = await c.req.json<{
+            friendIds?: number[];
+            clientImages?: Record<string, string>;
+        }>().catch(() => ({ friendIds: undefined, clientImages: undefined }));
+
+        const allFriends = await db.query.friends.findMany();
+        const targetIds = Array.isArray(body?.friendIds) && body.friendIds.length > 0
+            ? new Set(body.friendIds.map(Number))
+            : null;
+        const clientImages = body?.clientImages || {};
+
+        let migrated = 0;
+        let alreadyLocal = 0;
+        const failedItems: Array<{ id: number; name: string; avatar: string; nsUid?: string }> = [];
+
+        for (const f of allFriends) {
+            if (targetIds && !targetIds.has(f.id)) continue;
+
+            const meta = extractFriendMetaAvatarUrls(f.desc);
+            const hasExternalMain = Boolean(f.avatar && !isLocalMirroredMediaUrl(f.avatar, env));
+            const hasExternalNs = Boolean(meta.nsAvatar && !isLocalMirroredMediaUrl(meta.nsAvatar, env));
+            const hasExternalSite = Boolean(meta.siteAvatar && !isLocalMirroredMediaUrl(meta.siteAvatar, env));
+
+            if (!hasExternalMain && !hasExternalNs && !hasExternalSite) {
+                alreadyLocal += 1;
+                continue;
+            }
+
+            const clientB64 = clientImages[String(f.id)] || (meta.nsUid ? clientImages[meta.nsUid] : undefined);
+            const res = await mirrorFriendAvatarAndMeta(env, {
+                avatar: f.avatar,
+                desc: f.desc,
+                name: f.name,
+                url: f.url,
+                clientAvatarBase64: clientB64,
+            });
+
+            const avatarChanged = Boolean(res.avatar && res.avatar !== f.avatar);
+            const descChanged = typeof res.desc === "string" && res.desc !== (f.desc || "");
+            if (avatarChanged || descChanged) {
+                await db
+                    .update(friends)
+                    .set({
+                        ...(avatarChanged && res.avatar ? { avatar: res.avatar } : {}),
+                        ...(descChanged ? { desc: res.desc ?? "" } : {}),
+                    })
+                    .where(eq(friends.id, f.id));
+                migrated += 1;
+            }
+
+            const nextMeta = extractFriendMetaAvatarUrls(descChanged ? (res.desc || "") : f.desc);
+            const stillExternal =
+                !isLocalMirroredMediaUrl(avatarChanged ? res.avatar : f.avatar, env) ||
+                Boolean(nextMeta.nsAvatar && !isLocalMirroredMediaUrl(nextMeta.nsAvatar, env)) ||
+                Boolean(nextMeta.siteAvatar && !isLocalMirroredMediaUrl(nextMeta.siteAvatar, env));
+
+            if (stillExternal) {
+                failedItems.push({
+                    id: f.id,
+                    name: f.name,
+                    avatar: avatarChanged && res.avatar ? res.avatar : f.avatar,
+                    nsUid: meta.nsUid,
+                });
+            }
+        }
+
+        return c.json({
+            success: true,
+            total: targetIds ? targetIds.size : allFriends.length,
+            migrated,
+            alreadyLocal,
+            failed: failedItems.length,
+            failedItems,
+        });
     });
 
     // DELETE /friend/:id - 删除友链
@@ -1127,11 +1417,27 @@ export async function friendCrontab(
                 headers: { 'User-Agent': ua }
             }));
 
+            const avatarMirrorUpdate = hasMirrorStorageConfigured(env)
+                ? await mirrorFriendAvatarAndMeta(env, {
+                      avatar: friend.avatar,
+                      desc: friend.desc,
+                      name: friend.name,
+                      url: friend.url,
+                  })
+                : null;
+            const mirroredPatch: Record<string, unknown> = {};
+            if (avatarMirrorUpdate?.avatar && avatarMirrorUpdate.avatar !== friend.avatar) {
+                mirroredPatch.avatar = avatarMirrorUpdate.avatar;
+            }
+            if (typeof avatarMirrorUpdate?.desc === "string" && avatarMirrorUpdate.desc !== (friend.desc || "")) {
+                mirroredPatch.desc = avatarMirrorUpdate.desc;
+            }
+
             if (response.ok) {
-                ctx.waitUntil(db.update(friends).set({ health: "" }).where(eq(friends.id, friend.id)));
+                ctx.waitUntil(db.update(friends).set({ health: "", ...mirroredPatch }).where(eq(friends.id, friend.id)));
                 health++;
             } else {
-                ctx.waitUntil(db.update(friends).set({ health: `${response.status}` }).where(eq(friends.id, friend.id)));
+                ctx.waitUntil(db.update(friends).set({ health: `${response.status}`, ...mirroredPatch }).where(eq(friends.id, friend.id)));
                 unhealthy++;
             }
         } catch (e: any) {
