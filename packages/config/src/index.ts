@@ -53,7 +53,7 @@ export const CLIENT_CONFIG_DEFAULTS = new Map(
     "gallery.homepage_tags_config": "",
     "comment.enabled": true,
     "login.enabled": true,
-    "friends.categories": JSON.stringify(["友邻博客", "主机算力", "探针测速", "极客工具", "技术社区", "漫游灵感"]),
+    "friends.categories": JSON.stringify(["博客", "主机", "探针", "工具", "社区", "灵感"]),
     "site.name": "Rin",
     "site.description": "A lightweight personal blogging system",
     "site.avatar": "",

@@ -146,25 +146,67 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
     expect(visitorRender.queryByLabelText("移动 sunset.jpg 至相册")).toBeNull();
     expect(visitorRender.queryByLabelText("选择 sunset.jpg")).toBeNull();
 
-    // Copy URL defaults to direct URL and switches format cleanly
-    fireEvent.click(visitorRender.getByLabelText("复制 sunset.jpg URL 链接"));
+    // All 4 copy format buttons (URL, MD, HTML, BB) are directly visible & 1-click copyable without cycling <> or toolbar <select>
+    expect(visitorRender.queryByLabelText("默认复制格式")).toBeNull();
+    expect(visitorRender.queryByLabelText("切换 sunset.jpg 复制格式")).toBeNull();
+
+    const urlBtn = visitorRender.getByLabelText("复制 sunset.jpg URL 链接");
+    const mdBtn = visitorRender.getByLabelText("复制 sunset.jpg MD 链接");
+    const htmlBtn = visitorRender.getByLabelText("复制 sunset.jpg HTML 链接");
+    const bbBtn = visitorRender.getByLabelText("复制 sunset.jpg BB 链接");
+
+    expect(urlBtn.querySelector("i.ri-link")).not.toBeNull();
+    expect(mdBtn.querySelector("i.ri-markdown-line")).not.toBeNull();
+    expect(htmlBtn.querySelector("i.ri-code-s-slash-line")).not.toBeNull();
+    expect(bbBtn.querySelector("i.ri-brackets-line")).not.toBeNull();
+
+    fireEvent.click(urlBtn);
     await waitFor(() => {
       expect(writeTextMock).toHaveBeenCalledWith("https://cdn.example.com/travel/sunset.jpg");
     });
 
-    fireEvent.change(visitorRender.getByLabelText("默认复制格式"), {
-      target: { value: "markdown" },
-    });
-    fireEvent.click(visitorRender.getByLabelText("复制 sunset.jpg MD 链接"));
+    fireEvent.click(mdBtn);
     await waitFor(() => {
       expect(writeTextMock).toHaveBeenCalledWith(
         "![sunset.jpg](https://cdn.example.com/travel/sunset.jpg)",
       );
+      expect(mdBtn.className).toContain("bg-emerald-500");
+      expect(mdBtn.querySelector("i.ri-check-line")).not.toBeNull();
     });
 
-    // Switching to compact list view displays GalleryListRow items
+    fireEvent.click(htmlBtn);
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledWith(
+        '<img src="https://cdn.example.com/travel/sunset.jpg" alt="sunset.jpg">',
+      );
+    });
+
+    fireEvent.click(bbBtn);
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledWith("[img]https://cdn.example.com/travel/sunset.jpg[/img]");
+    });
+
+    // Switching to compact list view displays GalleryListRow items with direct 1-click format buttons instead of <select>
     fireEvent.click(visitorRender.getByLabelText("紧凑列表视图"));
-    expect(visitorRender.getByLabelText("选择 sunset.jpg 复制格式")).toBeDefined();
+    expect(visitorRender.queryByLabelText("选择 sunset.jpg 复制格式")).toBeNull();
+
+    const listUrlBtn = visitorRender.getByLabelText("复制 sunset.jpg URL 链接");
+    const listMdBtn = visitorRender.getByLabelText("复制 sunset.jpg MD 链接");
+    const listHtmlBtn = visitorRender.getByLabelText("复制 sunset.jpg HTML 链接");
+    const listBbBtn = visitorRender.getByLabelText("复制 sunset.jpg BB 链接");
+    expect(listUrlBtn.textContent).toContain("URL");
+    expect(listMdBtn.textContent).toContain("MD");
+    expect(listHtmlBtn.textContent).toContain("HTML");
+    expect(listBbBtn.textContent).toContain("✓");
+
+    fireEvent.click(listMdBtn);
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledWith(
+        "![sunset.jpg](https://cdn.example.com/travel/sunset.jpg)",
+      );
+      expect(listMdBtn.textContent).toContain("✓");
+      expect(listBbBtn.textContent).toContain("BB");
+    });
 
     // SegmentedTabs switches to 文档 category and finds manual.pdf
     fireEvent.click(visitorRender.getByText("文档"));

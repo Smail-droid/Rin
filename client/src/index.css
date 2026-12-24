@@ -654,23 +654,23 @@ select.bg-w {
 
 @keyframes tagCloudDriftA {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  25% { transform: translate3d(14px, -14px, 0) rotate(1.4deg); }
-  50% { transform: translate3d(5px, -18px, 0) rotate(-0.9deg); }
-  75% { transform: translate3d(-14px, -6px, 0) rotate(-1.6deg); }
+  25% { transform: translate3d(6px, -6px, 0) rotate(0.55deg); }
+  50% { transform: translate3d(2px, -8px, 0) rotate(-0.35deg); }
+  75% { transform: translate3d(-6px, -3px, 0) rotate(-0.6deg); }
 }
 
 @keyframes tagCloudDriftB {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  25% { transform: translate3d(-16px, -11px, 0) rotate(-1.5deg); }
-  50% { transform: translate3d(-6px, 16px, 0) rotate(1.2deg); }
-  75% { transform: translate3d(15px, 8px, 0) rotate(1.6deg); }
+  25% { transform: translate3d(-7px, -5px, 0) rotate(-0.55deg); }
+  50% { transform: translate3d(-3px, 7px, 0) rotate(0.45deg); }
+  75% { transform: translate3d(6px, 4px, 0) rotate(0.6deg); }
 }
 
 @keyframes tagCloudDriftC {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  25% { transform: translate3d(13px, 14px, 0) rotate(1.3deg); }
-  50% { transform: translate3d(-16px, 10px, 0) rotate(-1.6deg); }
-  75% { transform: translate3d(-10px, -17px, 0) rotate(1.0deg); }
+  25% { transform: translate3d(6px, 6px, 0) rotate(0.5deg); }
+  50% { transform: translate3d(-7px, 4px, 0) rotate(-0.6deg); }
+  75% { transform: translate3d(-4px, -7px, 0) rotate(0.4deg); }
 }
 
 .animate-bubble-float-a {
@@ -702,17 +702,17 @@ select.bg-w {
 }
 
 .tag-cloud-drift-a {
-  animation: tagCloudDriftA 4.2s ease-in-out infinite;
+  animation: tagCloudDriftA 11s ease-in-out infinite;
   will-change: transform;
 }
 
 .tag-cloud-drift-b {
-  animation: tagCloudDriftB 5.0s ease-in-out infinite;
+  animation: tagCloudDriftB 13s ease-in-out infinite;
   will-change: transform;
 }
 
 .tag-cloud-drift-c {
-  animation: tagCloudDriftC 4.6s ease-in-out infinite;
+  animation: tagCloudDriftC 12s ease-in-out infinite;
   will-change: transform;
 }
 
@@ -733,11 +733,18 @@ select.bg-w {
 
   .animate-bubble-float-a,
   .animate-bubble-float-b,
-  .animate-bubble-float-c,
+  .animate-bubble-float-c {
+    animation-duration: 9.5s !important;
+  }
+
   .tag-cloud-drift-a,
   .tag-cloud-drift-b,
   .tag-cloud-drift-c {
-    animation-duration: 9.5s !important;
+    animation-duration: 18s !important;
+  }
+
+  html.theme-transitioning body {
+    transition: none;
   }
 
   .tag-cloud-tilt {
@@ -937,13 +944,9 @@ select.bg-w {
   100% { transform: translateX(-250px) scale(1.25); opacity: 0; filter: blur(10px); }
 }
 
-/* 全站主题日夜切换平滑过渡 */
-html.theme-transitioning,
-html.theme-transitioning *,
-html.theme-transitioning *::before,
-html.theme-transitioning *::after {
-  transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease !important;
-  transition-delay: 0s !important;
+/* 全站主题日夜切换：原子替换语义变量，仅保留画布底色极轻柔过渡，消除全节点重绘卡顿与闪烁 */
+html.theme-transitioning body {
+  transition: background-color 140ms ease-out;
 }
 
 /* 🌸 音乐微卡片平滑走马灯动画 */

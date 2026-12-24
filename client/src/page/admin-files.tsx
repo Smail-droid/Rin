@@ -9,7 +9,6 @@ import { formatFileSize, parseUtcDate } from "../utils/format";
 import { emitToast } from "../utils/toast";
 import type { StorageFileItem } from "../api/client";
 import {
-    COPY_FORMATS,
     GalleryEmptyState,
     GalleryExhibitionCard,
     GalleryListRow,
@@ -54,7 +53,6 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const [typeFilter, setTypeFilter] = useState<FileTypeFilter>("image");
     const [sortBy, setSortBy] = useState<SortOption>("newest");
     const [viewMode, setViewMode] = useState<GalleryViewMode>("grid");
-    const [defaultCopyFormat, setDefaultCopyFormat] = useState<CopyFormat>("url");
 
     // 相册目录状态 (Album Directories)
     const [directories, setDirectories] = useState<string[]>([]);
@@ -72,9 +70,17 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const [isMoving, setIsMoving] = useState(false);
     const [customMoveDirName, setCustomMoveDirName] = useState("");
 
-    // Per-card format selection override & copied key highlight
-    const [cardFormats, setCardFormats] = useState<Record<string, CopyFormat>>({});
-    const [copiedKey, setCopiedKey] = useState<string | null>(null);
+    // Copied target highlight state (key + exact format button)
+    const [copiedState, setCopiedState] = useState<{ key: string; format: CopyFormat } | null>(null);
+    const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (copyTimerRef.current) {
+                clearTimeout(copyTimerRef.current);
+            }
+        };
+    }, []);
 
     // Fullscreen image preview lightbox
     const [previewIndex, setPreviewIndex] = useState<number | null>(null);
@@ -574,18 +580,22 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         }
     };
 
-    const handleCopy = async (file: StorageFileItem) => {
-        const format = cardFormats[file.key] || defaultCopyFormat;
+    const handleCopy = async (file: StorageFileItem, format: CopyFormat = "url") => {
         const code = getCodeForFormat(file, format);
         const copied = await copyToClipboard(code);
         if (!copied) {
             emitToast("复制失败，请检查浏览器剪贴板权限", "error");
             return;
         }
-        setCopiedKey(file.key);
+        if (copyTimerRef.current) {
+            clearTimeout(copyTimerRef.current);
+        }
+        setCopiedState({ key: file.key, format });
         emitToast(`${format.toUpperCase()} 格式已复制`, "success");
-        setTimeout(() => {
-            setCopiedKey((curr) => (curr === file.key ? null : curr));
+        copyTimerRef.current = setTimeout(() => {
+            setCopiedState((curr) =>
+                curr?.key === file.key && curr?.format === format ? null : curr,
+            );
         }, 1500);
     };
 
@@ -596,13 +606,6 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         } else {
             window.open(file.url, "_blank");
         }
-    };
-
-    const handleCardFormatChange = (key: string, format: CopyFormat) => {
-        setCardFormats((prev) => ({
-            ...prev,
-            [key]: format,
-        }));
     };
 
     const handleResetFilters = () => {
@@ -718,21 +721,6 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             <option value="oldest">{t("admin_files.sort_oldest", "最早上传")}</option>
                             <option value="largest">{t("admin_files.sort_largest", "最大文件")}</option>
                             <option value="smallest">{t("admin_files.sort_smallest", "最小文件")}</option>
-                        </select>
-
-                        {/* Default copy format selector */}
-                        <select
-                            value={defaultCopyFormat}
-                            onChange={(e) => setDefaultCopyFormat(e.target.value as CopyFormat)}
-                            title="默认复制链接格式"
-                            aria-label="默认复制格式"
-                            className="h-7 rounded-lg border border-hairline bg-surface px-2 font-mono text-xs text-ink focus:outline-none focus:border-theme cursor-pointer shrink-0"
-                        >
-                            {COPY_FORMATS.map((fmt) => (
-                                <option key={fmt.id} value={fmt.id}>
-                                    {fmt.shortLabel}
-                                </option>
-                            ))}
                         </select>
 
                         {/* Grid / List exhibition view switcher */}
@@ -1076,12 +1064,11 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     file={file}
                                     readOnly={readOnly}
                                     isSelected={selectedKeys.has(file.key)}
-                                    isCopied={copiedKey === file.key}
-                                    copyFormat={cardFormats[file.key] || defaultCopyFormat}
+                                    isCopied={copiedState?.key === file.key}
+                                    copiedFormat={copiedState?.key === file.key ? copiedState.format : null}
                                     onToggleSelect={toggleSelectKey}
                                     onPreview={handlePreviewFile}
                                     onCopy={handleCopy}
-                                    onFormatChange={handleCardFormatChange}
                                     onMove={(key) => openMoveModal([key])}
                                     onDelete={handleDeleteSingle}
                                 />
@@ -1109,12 +1096,11 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             file={file}
                             readOnly={readOnly}
                             isSelected={selectedKeys.has(file.key)}
-                            isCopied={copiedKey === file.key}
-                            copyFormat={cardFormats[file.key] || defaultCopyFormat}
+                            isCopied={copiedState?.key === file.key}
+                            copiedFormat={copiedState?.key === file.key ? copiedState.format : null}
                             onToggleSelect={toggleSelectKey}
                             onPreview={handlePreviewFile}
                             onCopy={handleCopy}
-                            onFormatChange={handleCardFormatChange}
                             onMove={(key) => openMoveModal([key])}
                             onDelete={handleDeleteSingle}
                         />

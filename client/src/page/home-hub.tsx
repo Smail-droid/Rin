@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet";
-import { Link } from "wouter";
 import { client } from "../app/runtime";
-import { HairlineIcon, resolveHairlineIconName } from "../components/hairline-icons";
+import { HairlineIcon } from "../components/hairline-icons";
 import { ImageWithFallback } from "../components/image-with-fallback";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { useColorMode } from "../utils/darkModeUtils";
@@ -461,31 +460,6 @@ function getTooltipPositionClasses(
   return `${verticalClass} ${horizontalClass} ${motionClass}`;
 }
 
-function AstrolabeNavLink({
-  href,
-  isCurrent,
-  className,
-  children,
-}: {
-  href: string;
-  isCurrent: boolean;
-  className: string;
-  children: React.ReactNode;
-}) {
-  if (typeof globalThis.location === "undefined") {
-    return (
-      <a href={href} aria-current={isCurrent ? "page" : undefined} className={className}>
-        {children}
-      </a>
-    );
-  }
-  return (
-    <Link href={href} aria-current={isCurrent ? "page" : undefined} className={className}>
-      {children}
-    </Link>
-  );
-}
-
 export function HomeHubPage() {
   const siteConfig = useSiteConfig();
   const colorMode = useColorMode();
@@ -562,16 +536,6 @@ export function HomeHubPage() {
   const scatterLayout = useMemo(
     () => computeScatteredFriendPositions(friends, viewportMode),
     [friends, viewportMode]
-  );
-
-  const activeNode = useMemo(
-    () => scatterLayout.nodes.find((item) => item.friend.id === activeFriendId) ?? null,
-    [scatterLayout.nodes, activeFriendId]
-  );
-
-  const navDestinations = useMemo(
-    () => siteConfig.navItemsConfig.filter((item) => item.enabled),
-    [siteConfig.navItemsConfig]
   );
 
   const atmosphericLayerStyle = useMemo(() => {
@@ -723,53 +687,6 @@ export function HomeHubPage() {
         </p>
       ) : null}
     </div>
-  );
-
-  const renderStarlightTetherLayer = (originY: string) => (
-    <svg
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible"
-    >
-      {activeNode ? (
-        <g className={reducedMotion ? undefined : "transition-opacity duration-200"}>
-          <line
-            x1="50%"
-            y1={originY}
-            x2={`${activeNode.x}%`}
-            y2={`${activeNode.y}%`}
-            stroke="rgb(var(--theme-rgb) / 0.14)"
-            strokeWidth={4}
-            strokeLinecap="round"
-          />
-          <line
-            data-active-tether="true"
-            data-friend-id={activeNode.friend.id}
-            x1="50%"
-            y1={originY}
-            x2={`${activeNode.x}%`}
-            y2={`${activeNode.y}%`}
-            stroke="rgb(var(--theme-rgb) / 0.4)"
-            strokeWidth={1.25}
-            strokeLinecap="round"
-          />
-          <circle
-            cx={`${activeNode.x}%`}
-            cy={`${activeNode.y}%`}
-            r={Math.round(activeNode.diameterPx * 0.5 + 8)}
-            fill="none"
-            stroke="rgb(var(--theme-rgb) / 0.28)"
-            strokeWidth={1}
-            strokeDasharray="3 4"
-          />
-          <circle
-            cx={`${activeNode.x}%`}
-            cy={`${activeNode.y}%`}
-            r={2.5}
-            fill="rgb(var(--theme-rgb) / 0.55)"
-          />
-        </g>
-      ) : null}
-    </svg>
   );
 
   const renderFriendNode = (node: ScatteredFriendNode) => {
@@ -1122,9 +1039,6 @@ export function HomeHubPage() {
                   : undefined,
             }}
           >
-            {/* Interactive Starlight Tether from center star core to active satellite */}
-            {renderStarlightTetherLayer("50%")}
-
             {/* All accepted friends organically scattered across full canvas */}
             <div className="pointer-events-none absolute inset-0">
               {scatterLayout.nodes.map(renderFriendNode)}
@@ -1155,46 +1069,11 @@ export function HomeHubPage() {
                   height: `${scatterLayout.canvasMinHeightPx}px`,
                 }}
               >
-                {renderStarlightTetherLayer("0%")}
                 {scatterLayout.nodes.map(renderFriendNode)}
               </div>
             ) : null}
           </div>
         )}
-
-        {/* Ultra-quiet glass astrolabe control bar */}
-        {navDestinations.length > 0 ? (
-          <div className="pointer-events-none sticky bottom-4 z-30 w-full px-4 pb-2 flex justify-center">
-            <nav
-              aria-label="星廊空间切换"
-              data-astrolabe-bar="true"
-              className="pointer-events-auto inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-hairline/70 bg-surface/75 px-2 py-1 backdrop-blur-md shadow-sm"
-            >
-              {navDestinations.map((item) => {
-                const isHome = item.href === "/";
-                return (
-                  <AstrolabeNavLink
-                    key={item.id}
-                    href={item.href}
-                    isCurrent={isHome}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs whitespace-nowrap shrink-0 transition-colors ${
-                      isHome
-                        ? "bg-theme/[0.1] text-theme font-medium"
-                        : "text-ink-muted hover:text-ink hover:bg-ink/[0.05]"
-                    }`}
-                  >
-                    <HairlineIcon
-                      name={resolveHairlineIconName(item.id)}
-                      size={13}
-                      strokeWidth={1.45}
-                    />
-                    <span>{item.label}</span>
-                  </AstrolabeNavLink>
-                );
-              })}
-            </nav>
-          </div>
-        ) : null}
       </section>
     </>
   );

@@ -8,7 +8,12 @@ import {
   resolveTrackAlbumTitle,
   resolveTrackArtist,
 } from "./album-wall-view";
-import { formatCleanSourceName } from "./types";
+import {
+  formatCleanSourceName,
+  formatQualityTitle,
+  getQualityBadgeClass,
+  resolveTrackQuality,
+} from "./types";
 
 interface CustomGroupItem {
   name: string;
@@ -306,7 +311,7 @@ export function PlaylistDataGrid({
           <div className="rounded-2xl border border-hairline bg-surface py-16 px-4 text-center space-y-2.5">
             <i className="ri-disc-line text-3xl text-ink-muted opacity-50" aria-hidden="true" />
             <p className="text-xs font-medium text-ink-muted">
-              {searchQuery ? `未找到匹配 “${searchQuery}” 的曲目` : "播放列表暂无曲目"}
+              {searchQuery ? `未找到匹配 “${searchQuery}” 的曲目` : "播放清单暂无曲目"}
             </p>
             {searchQuery ? (
               <button
@@ -330,6 +335,7 @@ export function PlaylistDataGrid({
                 const isPlayingThis = isCur && isPlaying;
                 const durationText = formatTrackDuration(track);
                 const albumTitle = resolveTrackAlbumTitle(track);
+                const trackQuality = resolveTrackQuality(track);
 
                 return (
                   <li
@@ -397,6 +403,15 @@ export function PlaylistDataGrid({
                         </span>
                       ) : null}
 
+                      {trackQuality ? (
+                        <span
+                          className={`hidden sm:inline-flex rounded-md border px-2 py-0.5 font-mono text-xs font-semibold uppercase ${getQualityBadgeClass(trackQuality)}`}
+                          title={formatQualityTitle(trackQuality)}
+                        >
+                          {trackQuality}
+                        </span>
+                      ) : null}
+
                       <span className="hidden sm:inline-flex rounded-md border border-hairline bg-canvas/70 px-2 py-0.5 font-mono text-xs text-ink-muted">
                         {formatCleanSourceName(track)}
                       </span>
@@ -432,7 +447,7 @@ export function PlaylistDataGrid({
           </div>
         )
       ) : (
-        /* 管理员播放队列管理表格 */
+        /* 管理员播放清单管理表格 */
         <div className="overflow-x-auto rounded-2xl border border-hairline bg-surface max-h-[60vh] overflow-y-auto shadow-sm">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
@@ -448,10 +463,10 @@ export function PlaylistDataGrid({
                     className="accent-theme cursor-pointer"
                   />
                 </th>
-                <th className="py-2.5 px-2 w-14 text-center">序号(跳位)</th>
+                <th className="py-2.5 px-2.5 w-24 text-center whitespace-nowrap">序号 · 跳位</th>
                 <th className="py-2.5 px-2">曲目 / 歌手</th>
                 <th className="py-2.5 px-2 w-24">分组</th>
-                <th className="py-2.5 px-2 w-24">音源</th>
+                <th className="py-2.5 px-2 w-32 whitespace-nowrap">音源</th>
                 <th className="py-2.5 px-2 w-16 text-center">状态</th>
                 <th className="py-2.5 px-2 text-right pr-4 w-36">操作</th>
               </tr>
@@ -462,7 +477,7 @@ export function PlaylistDataGrid({
                   <td colSpan={7} className="py-16 text-center text-ink-muted">
                     {searchQuery
                       ? `未找到匹配 “${searchQuery}” 的曲目`
-                      : "播放列表为空，请在上方「音廊资产」或「曲库探索」中收录"}
+                      : "播放清单为空，请在「音乐」资产库或「发现」页中检索收录"}
                   </td>
                 </tr>
               ) : (
@@ -471,6 +486,7 @@ export function PlaylistDataGrid({
                   const isPlayingThis = isCur && isPlaying;
                   const isSel = selectedTrackIds.has(track.id);
                   const isR2 = track.source === "r2" || track.url.includes("/api/blob/music/");
+                  const trackQuality = resolveTrackQuality(track);
 
                   return (
                     <tr
@@ -595,9 +611,19 @@ export function PlaylistDataGrid({
                       </td>
 
                       <td className="py-2 px-2">
-                        <span className="text-xs font-mono px-2 py-0.5 rounded-md border border-hairline bg-canvas/70 text-ink-muted">
-                          {formatCleanSourceName(track)}
-                        </span>
+                        <div className="inline-flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-mono px-2 py-0.5 rounded-md border border-hairline bg-canvas/70 text-ink-muted whitespace-nowrap">
+                            {formatCleanSourceName(track)}
+                          </span>
+                          {trackQuality ? (
+                            <span
+                              className={`text-xs font-mono px-1.5 py-0.5 rounded-md border font-semibold uppercase whitespace-nowrap ${getQualityBadgeClass(trackQuality)}`}
+                              title={formatQualityTitle(trackQuality)}
+                            >
+                              {trackQuality}
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
 
                       <td className="py-2 px-2 text-center">
@@ -640,7 +666,7 @@ export function PlaylistDataGrid({
                             type="button"
                             onClick={() => onDeleteTrack(track)}
                             className="p-1 rounded-md text-ink-muted hover:text-rose-500 hover:bg-ink/[0.05] transition cursor-pointer"
-                            title="移出播放列表"
+                            title="移出播放清单"
                           >
                             <i className="ri-delete-bin-line text-xs" aria-hidden="true" />
                           </button>

@@ -1,5 +1,15 @@
 import type { MusicTrack } from "../../components/music-player/types";
-import type { GdSearchResultItem, R2MusicFileItem } from "../../services/music-api";
+import {
+  sortSearchResultsByRelevance,
+  toSimplifiedMusicText,
+  normalizeCjkForSearch,
+  type GdSearchResultItem,
+  type R2MusicFileItem,
+  type ResolvedMusicTrack,
+} from "../../services/music-api";
+
+export { sortSearchResultsByRelevance, toSimplifiedMusicText, normalizeCjkForSearch };
+export type { GdSearchResultItem, ResolvedMusicTrack };
 
 // 支持的音频格式集合
 export const AUDIO_EXTS = new Set([
@@ -52,10 +62,37 @@ export function formatCleanSourceName(track: MusicTrack): string {
   return "网络源";
 }
 
+export function resolveTrackQuality(track: MusicTrack): string | null {
+  const q = (track as MusicTrack & { quality?: string }).quality?.trim();
+  return q || null;
+}
+
+export function getQualityBadgeClass(quality: string): string {
+  const upper = quality.trim().toUpperCase();
+  if (upper === "FLAC" || upper === "WAV" || upper === "HI-RES") {
+    return "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+  }
+  if (upper === "320K" || upper === "HQ") {
+    return "border-violet-500/35 bg-violet-500/10 text-violet-700 dark:text-violet-300";
+  }
+  return "border-hairline bg-canvas/70 text-ink-muted";
+}
+
+export function formatQualityTitle(quality: string): string {
+  const upper = quality.trim().toUpperCase();
+  if (upper === "FLAC" || upper === "WAV" || upper === "HI-RES") {
+    return `${quality} 无损音质`;
+  }
+  if (upper === "320K" || upper === "HQ") {
+    return `${quality} 高品音质`;
+  }
+  return `${quality} 音质`;
+}
+
 /**
- * 将 R2 音频资产项转换为标准播放队列曲目对象
+ * 将 R2 音频资产项转换为标准播放清单曲目对象
  */
-export function buildTrackFromR2File(file: R2MusicFileItem): MusicTrack {
+export function buildTrackFromR2File(file: R2MusicFileItem): ResolvedMusicTrack {
   const rawTitle = cleanDisplayTitle(file.displayName);
   const rawArtist = cleanDisplayTitle(file.artist || "");
   const parts = rawTitle.split("-").map((s: string) => cleanDisplayTitle(s));
@@ -70,12 +107,13 @@ export function buildTrackFromR2File(file: R2MusicFileItem): MusicTrack {
     pic: file.pic,
     source: "r2",
     sourceName: "音廊",
-    group: "音廊曲库",
+    group: "私藏原声",
+    ...(file.quality ? { quality: file.quality } : {}),
   };
 }
 
 /**
- * 在播放队列中查找与 R2 文件匹配的已收录曲目（兼容转码 URL 与 r2_ key ID）
+ * 在播放清单中查找与 R2 文件匹配的已收录曲目（兼容转码 URL 与 r2_ key ID）
  */
 export function findTrackForR2File(
   file: R2MusicFileItem,
@@ -88,28 +126,4 @@ export function findTrackForR2File(
       String(t.id) === `r2_${file.key}` ||
       (Boolean(t.url) && (t.url.includes(file.key) || t.url.includes(encodedKey))),
   );
-}
-
-// 搜索结果按关键字相关度排序（精准命中歌名/歌手置顶排布）
-export function sortSearchResultsByRelevance(items: GdSearchResultItem[], kw: string): GdSearchResultItem[] {
-  const q = kw.trim().toLowerCase();
-  if (!q) return items;
-  return [...items].sort((a, b) => {
-    const aName = a.name.toLowerCase();
-    const bName = b.name.toLowerCase();
-    const aArtist = (Array.isArray(a.artist) ? a.artist.join(" ") : String(a.artist)).toLowerCase();
-    const bArtist = (Array.isArray(b.artist) ? b.artist.join(" ") : String(b.artist)).toLowerCase();
-
-    const getScore = (name: string, artist: string) => {
-      if (name === q) return 100;
-      if (artist === q) return 95;
-      if (name.startsWith(q)) return 85;
-      if (artist.startsWith(q)) return 80;
-      if (name.includes(q)) return 70;
-      if (artist.includes(q)) return 60;
-      return 10;
-    };
-
-    return getScore(bName, bArtist) - getScore(aName, aArtist);
-  });
 }

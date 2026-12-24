@@ -440,7 +440,7 @@ export function useSiteConfig() {
                     if (Array.isArray(parsed) && parsed.length > 0) return parsed as string[];
                 }
             } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
-            return ["友邻博客", "主机算力", "探针测速", "极客工具", "技术社区", "漫游灵感"];
+            return ["博客", "主机", "探针", "工具", "社区", "灵感"];
         })(),
     };
     }, [config, t]);

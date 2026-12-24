@@ -1,5 +1,7 @@
 import "../../test/setup";
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   ACCENT_COLOR_PRESETS,
   DEFAULT_THEME_OPACITY,
@@ -264,12 +266,48 @@ describe("theme-color utils", () => {
       expect(rootStyle.getPropertyValue("--rin-nav-accent-rgb")).toBe("");
     });
 
-    it("debounces theme-transitioning class cleanup on rapid setThemeMode toggles", () => {
+    it("debounces theme-transitioning class cleanup on rapid setThemeMode toggles and swaps tokens synchronously without * selector storm", async () => {
+      applyThemeColor(undefined, undefined, "mac_default");
+      applyThemeWallpaper("none", 0);
+
       setThemeMode("dark");
+      expect(document.documentElement.getAttribute("data-color-mode")).toBe("dark");
+      expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("34 38 49");
+      expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("43 48 61");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("240 242 247");
+      expect(document.body.classList.contains("no-wallpaper")).toBe(true);
+      expect(document.body.classList.contains("has-wallpaper")).toBe(false);
+
       setThemeMode("dusk");
+      expect(document.documentElement.getAttribute("data-color-mode")).toBe("dusk");
+      expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("239 230 214");
+      expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("250 244 232");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("58 48 37");
+
       setThemeMode("light");
       expect(document.documentElement.classList.contains("theme-transitioning")).toBe(true);
       expect(document.documentElement.getAttribute("data-color-mode")).toBe("light");
+      expect(document.documentElement.style.getPropertyValue("--rin-canvas-rgb")).toBe("245 246 248");
+      expect(document.documentElement.style.getPropertyValue("--rin-surface-rgb")).toBe("255 255 255");
+      expect(document.documentElement.style.getPropertyValue("--rin-ink-rgb")).toBe("29 29 31");
+
+      await new Promise((r) => setTimeout(r, 200));
+      expect(document.documentElement.classList.contains("theme-transitioning")).toBe(false);
+
+      // Gradient wallpaper opacity updates synchronously on mode change when active
+      applyThemeWallpaper("radial-gradient(circle, rgba(252,70,107,0.12), transparent)", 35);
+      setThemeMode("dark");
+      expect(document.documentElement.style.getPropertyValue("--rin-wallpaper-opacity")).toBe("0.14");
+      setThemeMode("light");
+      expect(document.documentElement.style.getPropertyValue("--rin-wallpaper-opacity")).toBe("0.28");
+      applyThemeWallpaper("none", 0);
+      await new Promise((r) => setTimeout(r, 200));
+
+      // Verify index.css does not use global *, *::before, *::after transition storm
+      const css = readFileSync(resolve(import.meta.dir, "../../index.css"), "utf8");
+      expect(css).not.toMatch(/html\.theme-transitioning\s*\*/);
+      expect(css).not.toMatch(/html\.theme-transitioning\s*\*::before/);
+      expect(css).toMatch(/html\.theme-transitioning\s+body\s*\{[\s\S]*transition:\s*background-color\s+140ms\s+ease-out;/);
     });
 
     it("uses sakura_paper as calm fallback when applyThemeColor receives undefined", () => {

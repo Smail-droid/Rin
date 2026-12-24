@@ -85,6 +85,331 @@ function detectAudioQuality(key: string, size: number, contentType: string = "")
   return "MP3";
 }
 
+// 紧凑零依赖繁简转换映射表 (覆盖华语/粤语高频歌名、歌手与专辑繁体字)
+const TRAD_TO_SIMP_PAIRS =
+  "倫伦傑杰陳陈張张學学劉刘華华鄧邓麗丽羅罗盧卢廣广韋韦禮礼蘇苏沒没對对" +
+  "蕭萧騰腾軒轩亞亚楊杨緯纬孫孙謝谢鋒锋榮荣嶽岳懸悬趙赵傳传齊齐駒驹齡龄貫贯葉叶譚谭詠咏艷艳聖圣" +
+  "愛爱戀恋夢梦風风雲云聽听說说語语樂乐歡欢離离時时間间過过開开關关門门書书畫画歲岁經经變变體体" +
+  "點点燈灯紅红藍蓝黃黄綠绿線线問问題题萬万與与為为爲为無无來来後后裡里裏里見见長长東东車车馬马" +
+  "鳥鸟魚鱼龍龙鳳凤飛飞國国親亲誰谁這这還还麼么樣样會会發发髮发覺觉讓让認认證证實实際际聲声響响" +
+  "妳你牠它吳吴臺台檯台隻只於于乾干藉借鬆松衝冲鬱郁餘余準准捲卷麵面複复復复徵征歷历曆历捨舍範范" +
+  "鍾钟鐘钟廠厂迴回遊游劃划劇剧創创勝胜勞劳務务動动勵励勸劝區区醫医協协單单賣卖衛卫卻却厭厌厲厉" +
+  "參参雙双敘叙號号嘆叹嗎吗嚇吓啟启吶呐員员喚唤喪丧喲哟嗆呛嚴严囂嚣囉啰團团園园圍围圖图圓圆場场" +
+  "塊块執执堅坚報报壓压壞坏夠够奪夺奮奋鬥斗奧奥獎奖裝装偽伪妝妆媽妈嬌娇嬰婴寧宁審审寫写寬宽寵宠" +
+  "寶宝導导尋寻將将專专輯辑層层屬属島岛嶺岭巔巅幣币帥帅師师帳帐帶带幫帮幹干幾几庫库應应廳厅異异" +
+  "棄弃彈弹強强歸归當当錄录從从徹彻憶忆憂忧懷怀態态憐怜總总恆恒恥耻悅悦慣惯慶庆憑凭願愿懶懒戰战" +
+  "戲戏戶户掃扫揚扬換换揮挥損损搖摇滾滚擁拥擇择擊击擋挡擠挤擺摆擾扰擴扩攝摄數数敵敌斂敛斷断曠旷" +
+  "暫暂暢畅極极樹树橋桥機机橫横縱纵櫻樱歐欧殘残殼壳軀躯毀毁滅灭氣气決决淚泪淺浅擱搁滿满潔洁潛潜" +
+  "澤泽濃浓濤涛濫滥濱滨灣湾燒烧熱热煙烟燭烛蠟蜡爺爷牽牵猶犹獨独獵猎獻献現现瘋疯療疗盤盘鍵键盡尽" +
+  "監监眾众睜睁確确種种稱称穩稳窮穷競竞筆笔簡简節节簽签約约純纯紙纸級级紛纷細细終终組组結结絕绝" +
+  "給给絡络統统絲丝維维納纳網网緊紧編编緣缘織织繞绕繪绘繼继續续義义習习聯联聰聪肅肃脈脉腦脑腳脚" +
+  "脫脱掙挣臉脸臨临興兴舉举舊旧藥药處处虛虚虧亏補补製制規规視视覽览觀观觸触計计訊讯記记許许設设" +
+  "訪访評评詞词試试詩诗話话該该詳详粵粤誤误請请諸诸諾诺讀读讚赞貝贝負负財财貧贫貨货責责貴贵買买" +
+  "費费貼贴資资賞赏賢贤質质賴赖賽赛贏赢趕赶躍跃軌轨軍军軟软輕轻載载輝辉輩辈輪轮轉转辭辞農农邊边" +
+  "達达爾尔違违遙遥遠远適适選选遺遗進进運运鄰邻鄭郑釋释針针釣钓銀银錯错鋼钢錦锦錢钱鎮镇鏡镜鐵铁" +
+  "閃闪閉闭閒闲閣阁閱阅陽阳陰阴陣阵綺绮貞贞陸陆隨随隱隐難难電电靈灵韓韩韻韵頁页頂顶順顺須须預预" +
+  "領领頭头顏颜類类顧顾顯显飄飘飲饮飯饭飾饰館馆驅驱驚惊驗验鬧闹鯨鲸魯鲁鮮鲜鳴鸣鴨鸭鴻鸿鶴鹤麥麦" +
+  "黨党龐庞龜龟楓枫蘭兰塵尘棧栈偉伟跡迹蹟迹殤殇傷伤曉晓燦灿爛烂調调謠谣貓猫鷹鹰獅狮豬猪蟲虫蟻蚁" +
+  "蠶蚕螢萤藝艺術术業业課课論论雜杂錶表傘伞褲裤襪袜劍剑槍枪砲炮鎧铠隊队縣县鄉乡莊庄廟庙牆墙櫃柜" +
+  "階阶顆颗疊叠冊册價价則则據据檔档碼码惱恼煩烦悶闷誠诚講讲談谈識识測测掛挂唸念練练鈴铃個个們们" +
+  "雖虽譜谱紀纪蕩荡癡痴兩两億亿兒儿狀状瑩莹蓮莲蘆芦葦苇晝昼霧雾剎刹灘滩";
+
+const TRAD_TO_SIMP_MAP: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>();
+  for (let i = 0; i + 1 < TRAD_TO_SIMP_PAIRS.length; i += 2) {
+    const trad = TRAD_TO_SIMP_PAIRS[i];
+    const simp = TRAD_TO_SIMP_PAIRS[i + 1];
+    if (trad !== simp) {
+      map.set(trad, simp);
+    }
+  }
+  return map;
+})();
+
+const NON_CHINESE_CJK_RE = /[\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff]/;
+
+export function toSimplifiedMusicText(text: string): string {
+  if (!text) return "";
+  if (NON_CHINESE_CJK_RE.test(text)) return text;
+  let out = "";
+  let changed = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const mapped = TRAD_TO_SIMP_MAP.get(ch);
+    if (mapped) {
+      out += mapped;
+      changed = true;
+    } else {
+      out += ch;
+    }
+  }
+  return changed ? out : text;
+}
+
+export function normalizeCjkForSearch(text: string): string {
+  if (!text) return "";
+  return toSimplifiedMusicText(text)
+    .toLowerCase()
+    .replace(/[\u3000\s]+/g, " ")
+    .replace(/[（]/g, "(")
+    .replace(/[）]/g, ")")
+    .replace(/[【]/g, "[")
+    .replace(/[】]/g, "]")
+    .trim();
+}
+
+function normalizeBitrateKbps(raw: unknown): number | undefined {
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw) || raw <= 0) return undefined;
+    return raw > 10000 ? Math.round(raw / 1000) : Math.round(raw);
+  }
+  if (typeof raw === "string") {
+    const match = raw.trim().match(/(\d+(?:\.\d+)?)/);
+    if (!match) return undefined;
+    const num = Number(match[1]);
+    if (!Number.isFinite(num) || num <= 0) return undefined;
+    return num > 10000 ? Math.round(num / 1000) : Math.round(num);
+  }
+  return undefined;
+}
+
+export function deriveSongQuality(input: {
+  url?: string;
+  br?: unknown;
+  maxbr?: unknown;
+  bitrate?: unknown;
+  size?: unknown;
+  quality?: unknown;
+  flac?: unknown;
+  requestedBr?: number;
+}): string | undefined {
+  const url = typeof input.url === "string" ? input.url.trim() : "";
+  if (/\.flac(?:\?|$)/i.test(url)) return "FLAC";
+  if (/\.wav(?:\?|$)/i.test(url)) return "WAV";
+
+  if (input.flac === true || input.flac === 1 || input.flac === "1" || input.flac === "true") {
+    return "FLAC";
+  }
+
+  const rawQuality = typeof input.quality === "string" ? input.quality.trim() : "";
+  if (rawQuality) {
+    const qLower = rawQuality.toLowerCase();
+    if (qLower.includes("flac") || qLower === "sq" || qLower.includes("lossless") || qLower.includes("无损")) {
+      return "FLAC";
+    }
+    if (qLower === "wav") return "WAV";
+    if (qLower === "hi-res" || qLower === "hires") return "Hi-Res";
+    if (qLower === "hq" || qLower === "320" || qLower === "320k" || qLower === "320kbps") return "320k";
+    const qBr = normalizeBitrateKbps(rawQuality);
+    if (qBr) {
+      if (qBr >= 700) return "FLAC";
+      if (qBr >= 256) return "320k";
+      if (qBr >= 192) return "192k";
+      return `${qBr}k`;
+    }
+  }
+
+  const br = normalizeBitrateKbps(input.br ?? input.maxbr ?? input.bitrate);
+  if (br !== undefined) {
+    if (br >= 700) return "FLAC";
+    if (br >= 256) return "320k";
+    if (br >= 192) return "192k";
+    return `${br}k`;
+  }
+
+  const sizeNum = typeof input.size === "number" ? input.size : Number(input.size);
+  if (Number.isFinite(sizeNum) && sizeNum > 500 * 1024) {
+    if (sizeNum >= 20 * 1024 * 1024) return "FLAC";
+    if (sizeNum >= 7 * 1024 * 1024) return "320k";
+    if (sizeNum >= 4 * 1024 * 1024) return "192k";
+    return "128k";
+  }
+
+  if (typeof input.requestedBr === "number" && input.requestedBr > 0 && input.requestedBr < 700) {
+    if (input.requestedBr >= 256) return "320k";
+    if (input.requestedBr >= 192) return "192k";
+    return `${Math.round(input.requestedBr)}k`;
+  }
+
+  return undefined;
+}
+
+const SOURCE_PRIORITY_SCORE: Record<string, number> = {
+  netease: 30,
+  tencent: 26,
+  joox: 22,
+  kuwo: 14,
+  apple: 14,
+  spotify: 14,
+  bilibili: -30,
+};
+
+const SEVERE_NOISY_RULES: Array<{ test: RegExp }> = [
+  { test: /翻唱/ },
+  { test: /(?:^|[^a-z0-9])cover(?=$|[^a-z0-9]|版)/i },
+  { test: /(?:^|[^a-z0-9])dj(?=$|[^a-z0-9]|版)/i },
+  { test: /(?:^|[^a-z0-9])remix(?=$|[^a-z0-9]|版)/i },
+  { test: /伴奏/ },
+  { test: /纯音乐/ },
+  { test: /加快|加速版|倍速/ },
+  { test: /降调/ },
+  { test: /变速/ },
+  { test: /片段/ },
+  { test: /试听/ },
+  { test: /合唱版/ },
+  { test: /改编/ },
+  { test: /串烧/ },
+  { test: /铃声/ },
+  { test: /消音/ },
+  { test: /(?:^|[^a-z0-9])ktv(?=$|[^a-z0-9]|版)/i },
+];
+
+const LIVE_NOISY_RULES: Array<{ test: RegExp }> = [
+  { test: /(?:^|[^a-z0-9])live(?=$|[^a-z0-9]|版)/i },
+  { test: /现场/ },
+];
+
+export function scoreServerMusicSearchResult(item: any, kw: string): number {
+  const q = normalizeCjkForSearch(kw);
+  const name = normalizeCjkForSearch(String(item?.name || ""));
+  const artistRaw = Array.isArray(item?.artist) ? item.artist.join(" / ") : String(item?.artist || "");
+  const artist = normalizeCjkForSearch(artistRaw);
+  const album = normalizeCjkForSearch(String(item?.album || ""));
+
+  let relevanceScore = 10;
+  if (q) {
+    const qTokens = q.split(/[\s\-—–/]+/).filter(Boolean);
+    if (name === q) {
+      relevanceScore = 140;
+    } else if (artist === q) {
+      relevanceScore = 120;
+    } else if (qTokens.length >= 2) {
+      const combined = `${name} ${artist}`;
+      const allMatched = qTokens.every((tok) => combined.includes(tok));
+      const exactPairMatch =
+        qTokens.some((tok) => name === tok) && qTokens.some((tok) => artist === tok);
+      if (exactPairMatch) {
+        relevanceScore = 145;
+      } else if (allMatched) {
+        relevanceScore = 115;
+      } else if (name.startsWith(q)) {
+        relevanceScore = 95;
+      } else if (artist.startsWith(q)) {
+        relevanceScore = 88;
+      } else if (name.includes(q)) {
+        relevanceScore = 75;
+      } else if (artist.includes(q)) {
+        relevanceScore = 65;
+      } else {
+        const matchedCount = qTokens.filter((tok) => combined.includes(tok)).length;
+        if (matchedCount > 0) {
+          relevanceScore = Math.round(25 + (matchedCount / qTokens.length) * 30);
+        }
+      }
+    } else if (name.startsWith(q)) {
+      relevanceScore = 95;
+    } else if (artist.startsWith(q)) {
+      relevanceScore = 88;
+    } else if (name.includes(q)) {
+      relevanceScore = 75;
+    } else if (artist.includes(q)) {
+      relevanceScore = 65;
+    } else if (album.includes(q)) {
+      relevanceScore = 30;
+    }
+  }
+
+  const candidateMetaText = `${name} ${artist} ${album}`;
+  let severeMatches = 0;
+  for (const rule of SEVERE_NOISY_RULES) {
+    if (rule.test.test(candidateMetaText) && !rule.test.test(q)) {
+      severeMatches++;
+    }
+  }
+
+  let liveMatches = 0;
+  for (const rule of LIVE_NOISY_RULES) {
+    if (rule.test.test(candidateMetaText) && !rule.test.test(q)) {
+      liveMatches++;
+    }
+  }
+
+  let originalityAdjustment = 0;
+  if (severeMatches > 0) {
+    originalityAdjustment -= 120 + (severeMatches - 1) * 20;
+  }
+  if (liveMatches > 0) {
+    originalityAdjustment -= 70;
+  }
+  if (severeMatches === 0 && liveMatches === 0) {
+    originalityAdjustment += /[()\[\]]/.test(name) ? 8 : 20;
+  }
+
+  const srcKey = String(item?.source || "").toLowerCase();
+  const sourceScore = SOURCE_PRIORITY_SCORE[srcKey] ?? 0;
+  const qualityUpper = String(item?.quality || "").toUpperCase();
+  const qualityScore =
+    qualityUpper === "FLAC" || qualityUpper === "WAV" || qualityUpper === "HI-RES"
+      ? 3
+      : qualityUpper === "320K" || qualityUpper === "HQ"
+      ? 2
+      : qualityUpper === "192K"
+      ? 1
+      : 0;
+
+  return relevanceScore + originalityAdjustment + sourceScore + qualityScore;
+}
+
+function normalizeServerSearchItem(item: any, source: string) {
+  const name = toSimplifiedMusicText(String(item?.name || "未知曲目"));
+  const artist = Array.isArray(item?.artist)
+    ? item.artist.map((a: unknown) => toSimplifiedMusicText(String(a || ""))).filter(Boolean)
+    : toSimplifiedMusicText(String(item?.artist || "群星"));
+  const album = item?.album ? toSimplifiedMusicText(String(item.album)) : item?.album;
+  const br = normalizeBitrateKbps(item?.br ?? item?.maxbr ?? item?.bitrate);
+  const quality = deriveSongQuality({
+    br: item?.br,
+    maxbr: item?.maxbr,
+    bitrate: item?.bitrate,
+    size: item?.size,
+    quality: item?.quality,
+    flac: item?.flac,
+  });
+
+  return {
+    ...item,
+    name,
+    artist,
+    ...(album !== undefined ? { album } : {}),
+    source: item?.source || source,
+    ...(br !== undefined ? { br } : {}),
+    ...(quality ? { quality } : {}),
+  };
+}
+
+export function dedupeAndRankMusicSearchResults(items: any[], keyword: string): any[] {
+  const deduped = new Map<string, { item: any; score: number }>();
+
+  for (const item of items) {
+    const artistStr = Array.isArray(item?.artist) ? item.artist.join("/") : String(item?.artist || "");
+    const normName = normalizeCjkForSearch(String(item?.name || ""));
+    const normArtist = normalizeCjkForSearch(artistStr)
+      .replace(/\s*[/／、,&]+\s*/g, "/")
+      .replace(/\s+/g, " ")
+      .trim();
+    const key = `${normName}::${normArtist}`;
+    const score = scoreServerMusicSearchResult(item, keyword);
+    const existing = deduped.get(key);
+    if (!existing || score > existing.score) {
+      deduped.set(key, { item, score });
+    }
+  }
+
+  return Array.from(deduped.values())
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.item);
+}
+
 // 自动将外部网络封面图片拉取并转存至 R2 对象存储，彻底消灭防盗链 403 与图片撕裂
 async function persistCoverImageToR2(
   env: any,
@@ -139,39 +464,34 @@ export function MusicService(): Hono {
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     };
 
-    // 全网聚合搜索：并发查询活跃稳定的音源
+    // 全网聚合搜索：优先官方音乐平台并发检索，繁简归一去重并原唱置顶
     if (source === "all") {
-      const activeSources = ["netease", "bilibili", "joox", "tencent"];
+      const activeSources = ["netease", "tencent", "joox", "bilibili"];
       const fetchPromises = activeSources.map(async (src) => {
         const gdUrl = new URL("https://music-api.gdstudio.xyz/api.php");
         gdUrl.searchParams.set("types", "search");
         gdUrl.searchParams.set("source", src);
         gdUrl.searchParams.set("name", q);
         gdUrl.searchParams.set("pages", page);
-        gdUrl.searchParams.set("count", "8");
+        gdUrl.searchParams.set("count", src === "bilibili" ? "4" : "10");
         const resp = await fetch(gdUrl.toString(), { headers });
         if (!resp.ok) return [];
         const json = await resp.json();
-        return Array.isArray(json) ? json.map((item: any) => ({ ...item, source: src })) : [];
+        return Array.isArray(json)
+          ? json.map((item: any) => normalizeServerSearchItem(item, src))
+          : [];
       });
 
       try {
         const settled = await Promise.allSettled(fetchPromises);
-        const aggregated: any[] = [];
-        const seen = new Set<string>();
+        const rawItems: any[] = [];
 
         for (const res of settled) {
           if (res.status === "fulfilled" && Array.isArray(res.value)) {
-            for (const item of res.value) {
-              const key = `${item.name}-${Array.isArray(item.artist) ? item.artist.join("/") : item.artist}`;
-              if (!seen.has(key)) {
-                seen.add(key);
-                aggregated.push(item);
-              }
-            }
+            rawItems.push(...res.value);
           }
         }
-        return c.json(aggregated);
+        return c.json(dedupeAndRankMusicSearchResults(rawItems, q));
       } catch (e: any) {
         return c.json({ error: e.message || "Failed to search music" }, 500);
       }
@@ -190,34 +510,67 @@ export function MusicService(): Hono {
         return c.json({ error: "GD API response error", status: resp.status }, 502);
       }
       const data = await resp.json();
+      if (Array.isArray(data)) {
+        return c.json(data.map((item: any) => normalizeServerSearchItem(item, source)));
+      }
       return c.json(data);
     } catch (e: any) {
       return c.json({ error: e.message || "Failed to search music" }, 500);
     }
   });
 
-  // 2. 代理获取歌曲直链、歌词与专辑图
+  // 2. 代理获取歌曲直链、歌词与专辑图（默认优先 999 无损，自动降级 320 -> 128 并解析音质）
   app.get("/song", async (c: AppContext) => {
     const id = c.req.query("id");
     const source = c.req.query("source") || "netease";
-    const br = c.req.query("br") || "320";
+    const requestedBrRaw = c.req.query("br") || "999";
 
     if (!id) return c.json({ error: "Missing id" }, 400);
 
-    const gdUrl = new URL("https://music-api.gdstudio.xyz/api.php");
-    gdUrl.searchParams.set("types", "url");
-    gdUrl.searchParams.set("source", source);
-    gdUrl.searchParams.set("id", id);
-    gdUrl.searchParams.set("br", br);
+    const parsedRequestedBr = normalizeBitrateKbps(requestedBrRaw) ?? 999;
+    const tryBitrates = Array.from(
+      new Set(
+        parsedRequestedBr >= 700
+          ? [parsedRequestedBr, 320, 128]
+          : parsedRequestedBr >= 300
+          ? [parsedRequestedBr, 128]
+          : [parsedRequestedBr],
+      ),
+    );
 
     try {
-      const resp = await fetch(gdUrl.toString(), {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        },
-      });
-      const data = await resp.json();
-      return c.json(data);
+      let lastData: any = null;
+      for (const candidateBr of tryBitrates) {
+        const gdUrl = new URL("https://music-api.gdstudio.xyz/api.php");
+        gdUrl.searchParams.set("types", "url");
+        gdUrl.searchParams.set("source", source);
+        gdUrl.searchParams.set("id", id);
+        gdUrl.searchParams.set("br", String(candidateBr));
+
+        const resp = await fetch(gdUrl.toString(), {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+          },
+        });
+        if (!resp.ok) continue;
+        const data = (await resp.json()) as Record<string, any>;
+        lastData = data;
+        if (data?.url) {
+          const quality = deriveSongQuality({
+            url: data.url,
+            br: data.br ?? data.bitrate,
+            size: data.size,
+            quality: data.quality,
+            requestedBr: candidateBr,
+          });
+          return c.json({
+            ...data,
+            ...(quality ? { quality } : {}),
+          });
+        }
+      }
+
+      return c.json(lastData || { url: "" });
     } catch (e: any) {
       return c.json({ error: e.message }, 500);
     }

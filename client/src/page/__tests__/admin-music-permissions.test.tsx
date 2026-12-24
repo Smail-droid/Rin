@@ -2,6 +2,7 @@ import "../../test/setup";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, mock } from "bun:test";
+import { resolve } from "node:path";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { AdminMusicPage } from "../admin-music";
@@ -11,13 +12,24 @@ import { AlbumWallView } from "../admin-music/album-wall-view";
 import { MusicShowcaseView } from "../admin-music/music-showcase-view";
 import { MusicSettingsDrawer } from "../admin-music/settings-drawer";
 import { GalleryView } from "../admin-music/gallery-view";
-import { formatCleanSourceName } from "../admin-music/types";
+import {
+  buildTrackFromR2File,
+  formatCleanSourceName,
+  sortSearchResultsByRelevance,
+} from "../admin-music/types";
 import { HairlineIcon } from "../../components/hairline-icons";
 import { SidebarNav } from "../../components/sidebar-nav";
 import { MusicPlayerProvider, useMusicPlayer } from "../../components/music-player/music-player-context";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
 import { ProfileContext } from "../../state/profile";
-import { persistTrackToR2, syncOpenListFiles } from "../../services/music-api";
+import {
+  GdMusicService,
+  detectMusicQualityLabel,
+  normalizeCjkForSearch,
+  persistTrackToR2,
+  syncOpenListFiles,
+  toSimplifiedMusicText,
+} from "../../services/music-api";
 import type { MusicTrack } from "../../components/music-player/types";
 
 const originalFetch = globalThis.fetch;
@@ -423,7 +435,7 @@ describe("Music studio visitor vs admin permission isolation", () => {
     });
 
     expect(adminRender.getByText("上传音频")).toBeDefined();
-    expect(adminRender.getByText("队列")).toBeDefined();
+    expect(adminRender.getByText("播放清单")).toBeDefined();
     expect(adminRender.queryByText("曲目")).toBeNull();
   });
 });
@@ -919,5 +931,462 @@ describe("OpenList copy cleanup, LRC icon, sidebar floating lyrics & zero backgr
 
     expect(queryByRole("button", { name: "开启悬浮歌词" })).toBeNull();
     expect(queryByRole("button", { name: "关闭悬浮歌词" })).toBeNull();
+  });
+});
+
+describe("Music copy refinements, CJK normalization, original song priority & quality detection", () => {
+  it("renders refined copy across PlaylistDataGrid, ExploreView, GalleryView, and buildTrackFromR2File", () => {
+    const adminGrid = render(
+      <PlaylistDataGrid
+        isAdmin={true}
+        displayedPlaylist={[]}
+        fullPlaylist={[]}
+        currentTrack={null}
+        isPlaying={false}
+        selectedTrackIds={new Set()}
+        onSelectTrack={mock()}
+        onToggleSelectAll={mock()}
+        onInvertSelect={mock()}
+        playlistFilterMode="all"
+        setPlaylistFilterMode={mock()}
+        selectedGroupTag=""
+        setSelectedGroupTag={mock()}
+        customGroups={[]}
+        showNewGroupInput={false}
+        setShowNewGroupInput={mock()}
+        newGroupName=""
+        setNewGroupName={mock()}
+        onAssignGroup={mock()}
+        onBatchMoveToTop={mock()}
+        onBatchPersistR2={mock()}
+        onBatchDelete={mock()}
+        onResetPlaylist={mock()}
+        persistR2Status="idle"
+        persistingTrackId={null}
+        onSingleTrackPersist={mock()}
+        onMoveTrackToIndex={mock()}
+        onMoveToTop={mock()}
+        onPlay={mock()}
+        onPause={mock()}
+        onDeleteTrack={mock()}
+      />,
+    );
+
+    const indexHeader = adminGrid.getByText("序号 · 跳位");
+    expect(indexHeader.className).toContain("whitespace-nowrap");
+    expect(indexHeader.className).toContain("w-24");
+    expect(adminGrid.getByText("播放清单为空，请在「音乐」资产库或「发现」页中检索收录")).toBeDefined();
+    expect(adminGrid.queryByText(/队列/)).toBeNull();
+    cleanup();
+
+    const exploreIdle = render(
+      <ExploreView
+        isAdmin={true}
+        autoPersistR2={true}
+        setAutoPersistR2={mock()}
+        searchMode="song"
+        setSearchMode={mock()}
+        searchKeyword="夜曲"
+        setSearchKeyword={mock()}
+        onSearch={mock()}
+        isSearching={false}
+        deepScanning={false}
+        onDeepScanAndVerify={mock()}
+        scanProgress={{ totalFound: 3, verified: 2, excluded: 1 }}
+        deepVerifiedTracks={sampleTracks}
+        onImportAllVerified={mock()}
+        searchResults={[{ id: "1", name: "夜曲", artist: "周杰伦", source: "netease", quality: "FLAC" }]}
+        onBatchCollect={mock()}
+        batchStatus="idle"
+        resolvingId={null}
+        onResolveAndPlay={mock()}
+        playlist={[]}
+      />,
+    );
+
+    expect(exploreIdle.getByText("多源精选")).toBeDefined();
+    expect(exploreIdle.getByText("全部加入清单 (1)")).toBeDefined();
+    expect(exploreIdle.getByText("FLAC")).toBeDefined();
+    expect(exploreIdle.queryByText("深度校验")).toBeNull();
+    cleanup();
+
+    const exploreScanning = render(
+      <ExploreView
+        isAdmin={true}
+        autoPersistR2={true}
+        setAutoPersistR2={mock()}
+        searchMode="song"
+        setSearchMode={mock()}
+        searchKeyword="夜曲"
+        setSearchKeyword={mock()}
+        onSearch={mock()}
+        isSearching={false}
+        deepScanning={true}
+        onDeepScanAndVerify={mock()}
+        scanProgress={null}
+        deepVerifiedTracks={[]}
+        onImportAllVerified={mock()}
+        searchResults={[]}
+        onBatchCollect={mock()}
+        batchStatus="idle"
+        resolvingId={null}
+        onResolveAndPlay={mock()}
+        playlist={[]}
+      />,
+    );
+    expect(exploreScanning.getByText("精选中…")).toBeDefined();
+    cleanup();
+
+    const r2File = {
+      key: "music/qingtian.flac",
+      fileName: "qingtian.flac",
+      displayName: "周杰伦 - 晴天",
+      artist: "周杰伦",
+      quality: "FLAC",
+      size: 28 * 1024 * 1024,
+      uploaded: "2026-01-01T00:00:00Z",
+      url: "https://example.com/api/blob/music/qingtian.flac",
+    };
+    const r2Track = buildTrackFromR2File(r2File);
+    expect(r2Track.group).toBe("私藏原声");
+    expect(r2Track.quality).toBe("FLAC");
+
+    const galleryView = render(
+      <GalleryView
+        displayLayout="list"
+        setDisplayLayout={mock()}
+        gridColumns={6}
+        setGridColumns={mock()}
+        r2Files={[r2File]}
+        filteredR2Files={[r2File]}
+        searchR2Query=""
+        setSearchR2Query={mock()}
+        sortR2By="newest"
+        setSortR2By={mock()}
+        selectedR2Keys={new Set([r2File.key])}
+        setSelectedR2Keys={mock()}
+        editingR2Key={null}
+        setEditingR2Key={mock()}
+        editingR2Name=""
+        setEditingR2Name={mock()}
+        onSaveRenameR2={mock()}
+        autoFetchingAllCovers={false}
+        onAutoFetchAllMissingCovers={mock()}
+        onBatchImportR2Selected={mock()}
+        onImportAllR2ToQueue={mock()}
+        onImportR2ToQueue={mock()}
+        onDeleteR2PhysicalFile={mock()}
+        onOpenCoverModal={mock()}
+        playlist={[]}
+        currentTrack={null}
+        isPlaying={false}
+        onPlayTrack={mock()}
+        onPauseTrack={mock()}
+      />,
+    );
+
+    expect(galleryView.getByText("加入清单 (1)")).toBeDefined();
+    expect(galleryView.getByText("全部加入清单")).toBeDefined();
+    expect(galleryView.getByText("FLAC")).toBeDefined();
+    expect(galleryView.queryByText(/加入队列/)).toBeNull();
+  });
+
+  it("converts Traditional Chinese music titles/artists to Simplified while preserving Japanese/Korean scripts", () => {
+    expect(toSimplifiedMusicText("周杰倫")).toBe("周杰伦");
+    expect(toSimplifiedMusicText("告白氣球")).toBe("告白气球");
+    expect(toSimplifiedMusicText("張學友 · 陳奕迅 · 鄧麗君 · 蔡依林")).toBe("张学友 · 陈奕迅 · 邓丽君 · 蔡依林");
+    expect(toSimplifiedMusicText("盧廣仲 · 林俊傑 · 韋禮安 · 蘇打綠 · 草東沒有派對")).toBe(
+      "卢广仲 · 林俊杰 · 韦礼安 · 苏打绿 · 草东没有派对",
+    );
+    expect(toSimplifiedMusicText("十一月的蕭邦 · 葉惠美 · 東風破 · 煙花易冷")).toBe(
+      "十一月的萧邦 · 叶惠美 · 东风破 · 烟花易冷",
+    );
+    expect(toSimplifiedMusicText("桜の時")).toBe("桜の時");
+    expect(toSimplifiedMusicText("밤편지")).toBe("밤편지");
+    expect(normalizeCjkForSearch("周杰倫（Live）")).toBe("周杰伦(live)");
+  });
+
+  it("prioritizes official studio originals over covers, DJ remixes, speed-ups, and bilibili uploads", () => {
+    const candidates = [
+      { id: "b1", name: "夜曲 (DJ加快版)", artist: "DJ小鱼", source: "bilibili" },
+      { id: "b2", name: "夜曲 (翻唱)", artist: "翻唱UP", source: "bilibili" },
+      { id: "n2", name: "夜曲 (伴奏)", artist: "周杰伦", source: "netease" },
+      { id: "t1", name: "夜曲 (Live)", artist: "周杰伦", source: "tencent" },
+      { id: "j1", name: "夜曲", artist: "周杰倫", source: "joox" },
+      { id: "n1", name: "夜曲", artist: "周杰伦", source: "netease" },
+    ];
+
+    const sorted = sortSearchResultsByRelevance(candidates, "夜曲");
+    expect(sorted[0].id).toBe("n1");
+    expect(sorted[1].id).toBe("j1");
+    expect(sorted[2].id).toBe("t1");
+    expect(sorted.slice(3).map((i) => i.id)).not.toContain("n1");
+
+    // When user explicitly searches for a Live or DJ variant, do not penalize that variant
+    const liveSearch = sortSearchResultsByRelevance(
+      [
+        { id: "b-dj", name: "晴天 (DJ Remix)", artist: "某DJ", source: "bilibili" },
+        { id: "t-live", name: "晴天 (Live)", artist: "周杰伦", source: "tencent" },
+      ],
+      "晴天 live",
+    );
+    expect(liveSearch[0].id).toBe("t-live");
+  });
+
+  it("deduplicates cross-platform Traditional/Simplified results and orders active sources with official platforms first", async () => {
+    const requestedUrls: string[] = [];
+    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes("source=netease")) {
+        return new Response(
+          JSON.stringify([{ id: "n1", name: "夜曲", artist: ["周杰伦"], source: "netease", br: 999 }]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("source=joox")) {
+        return new Response(
+          JSON.stringify([{ id: "j1", name: "夜曲", artist: "周杰倫", source: "joox", br: 320 }]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("source=tencent")) {
+        return new Response(
+          JSON.stringify([{ id: "t1", name: "夜曲 (Live)", artist: "周杰伦", source: "tencent", br: 320 }]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("source=bilibili")) {
+        return new Response(
+          JSON.stringify([{ id: "b1", name: "夜曲 (翻唱)", artist: "路人", source: "bilibili" }]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as unknown as typeof fetch;
+
+    const svc = new GdMusicService();
+    const results = await svc.search("周杰伦 夜曲", "all", 1, 20);
+
+    // Source query order: netease, tencent, joox, bilibili
+    const sourceOrder = requestedUrls.map((u) => new URL(u, "https://example.com").searchParams.get("source"));
+    expect(sourceOrder).toEqual(["netease", "tencent", "joox", "bilibili"]);
+
+    // JOOX "夜曲 - 周杰倫" normalized & deduplicated against Netease "夜曲 - 周杰伦"
+    expect(results.length).toBe(3);
+    expect(results[0].id).toBe("n1");
+    expect(results[0].quality).toBe("FLAC");
+    expect(results[1].id).toBe("t1");
+    expect(results[1].quality).toBe("320k");
+    expect(results[2].id).toBe("b1");
+  });
+
+  it("detects FLAC/320k/192k/128k audio qualities, supports 999->320->128 fallback, and displays pills in PlaylistDataGrid", async () => {
+    expect(detectMusicQualityLabel({ br: 999 })).toBe("FLAC");
+    expect(detectMusicQualityLabel({ flac: true })).toBe("FLAC");
+    expect(detectMusicQualityLabel({ url: "https://cdn.example.com/audio.flac" })).toBe("FLAC");
+    expect(detectMusicQualityLabel({ br: 320 })).toBe("320k");
+    expect(detectMusicQualityLabel({ br: 256 })).toBe("320k");
+    expect(detectMusicQualityLabel({ br: 192 })).toBe("192k");
+    expect(detectMusicQualityLabel({ br: 128 })).toBe("128k");
+
+    const requestedBrs: string[] = [];
+    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/music/song")) {
+        const parsed = new URL(url, "https://example.com");
+        const br = parsed.searchParams.get("br") || "";
+        requestedBrs.push(br);
+        if (br === "999") {
+          return new Response(JSON.stringify({ url: "" }), { status: 200 });
+        }
+        if (br === "320") {
+          return new Response(
+            JSON.stringify({ url: "https://cdn.example.com/track.mp3", br: 320, size: 8_200_000 }),
+            { status: 200 },
+          );
+        }
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const svc = new GdMusicService();
+    const track = await svc.resolveTrack({
+      id: "100",
+      name: "告白氣球",
+      artist: "周杰倫",
+      source: "netease",
+    });
+    expect(requestedBrs).toEqual(["999", "320"]);
+    expect(track).not.toBeNull();
+    expect(track?.name).toBe("告白气球");
+    expect(track?.artist).toBe("周杰伦");
+    expect(track?.quality).toBe("320k");
+
+    // Backwards-compatible getSongUrl returns string URL
+    const plainUrl = await svc.getSongUrl("100", "netease", 320);
+    expect(plainUrl).toBe("https://cdn.example.com/track.mp3");
+
+    // Render quality pill in both visitor and admin PlaylistDataGrid
+    const tracksWithQuality: MusicTrack[] = [
+      { ...sampleTracks[0], quality: "FLAC" } as MusicTrack,
+    ];
+    const visitorView = render(
+      <PlaylistDataGrid
+        isAdmin={false}
+        displayedPlaylist={tracksWithQuality}
+        fullPlaylist={tracksWithQuality}
+        currentTrack={null}
+        isPlaying={false}
+        selectedTrackIds={new Set()}
+        onSelectTrack={mock()}
+        onToggleSelectAll={mock()}
+        onInvertSelect={mock()}
+        playlistFilterMode="all"
+        setPlaylistFilterMode={mock()}
+        selectedGroupTag=""
+        setSelectedGroupTag={mock()}
+        customGroups={[{ name: "默认", count: 1 }]}
+        showNewGroupInput={false}
+        setShowNewGroupInput={mock()}
+        newGroupName=""
+        setNewGroupName={mock()}
+        onAssignGroup={mock()}
+        onBatchMoveToTop={mock()}
+        onBatchPersistR2={mock()}
+        onBatchDelete={mock()}
+        onResetPlaylist={mock()}
+        persistR2Status="idle"
+        persistingTrackId={null}
+        onSingleTrackPersist={mock()}
+        onMoveTrackToIndex={mock()}
+        onMoveToTop={mock()}
+        onPlay={mock()}
+        onPause={mock()}
+        onDeleteTrack={mock()}
+      />,
+    );
+    expect(visitorView.getByText("FLAC")).toBeDefined();
+    cleanup();
+
+    const adminView = render(
+      <PlaylistDataGrid
+        isAdmin={true}
+        displayedPlaylist={tracksWithQuality}
+        fullPlaylist={tracksWithQuality}
+        currentTrack={null}
+        isPlaying={false}
+        selectedTrackIds={new Set()}
+        onSelectTrack={mock()}
+        onToggleSelectAll={mock()}
+        onInvertSelect={mock()}
+        playlistFilterMode="all"
+        setPlaylistFilterMode={mock()}
+        selectedGroupTag=""
+        setSelectedGroupTag={mock()}
+        customGroups={[{ name: "默认", count: 1 }]}
+        showNewGroupInput={false}
+        setShowNewGroupInput={mock()}
+        newGroupName=""
+        setNewGroupName={mock()}
+        onAssignGroup={mock()}
+        onBatchMoveToTop={mock()}
+        onBatchPersistR2={mock()}
+        onBatchDelete={mock()}
+        onResetPlaylist={mock()}
+        persistR2Status="idle"
+        persistingTrackId={null}
+        onSingleTrackPersist={mock()}
+        onMoveTrackToIndex={mock()}
+        onMoveToTop={mock()}
+        onPlay={mock()}
+        onPause={mock()}
+        onDeleteTrack={mock()}
+      />,
+    );
+    expect(adminView.getByText("FLAC")).toBeDefined();
+  });
+
+  it("server MusicService /search prioritizes official originals with CJK dedup and /song resolves quality with fallback", async () => {
+    const upstreamSources: string[] = [];
+    const songAttemptBrs: string[] = [];
+
+    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const types = url.searchParams.get("types");
+      const src = url.searchParams.get("source") || "";
+
+      if (types === "search") {
+        upstreamSources.push(src);
+        if (src === "netease") {
+          return new Response(
+            JSON.stringify([
+              { id: "n1", name: "七里香", artist: ["周杰伦"], source: "netease", br: 999 },
+              { id: "n2", name: "七里香 (伴奏)", artist: ["周杰伦"], source: "netease", br: 320 },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (src === "joox") {
+          return new Response(
+            JSON.stringify([
+              { id: "j1", name: "七里香", artist: ["周杰倫"], source: "joox", br: 320 },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (src === "tencent") {
+          return new Response(
+            JSON.stringify([
+              { id: "t1", name: "七里香 (Live)", artist: ["周杰伦"], source: "tencent", br: 320 },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (src === "bilibili") {
+          return new Response(
+            JSON.stringify([
+              { id: "b1", name: "七里香 (DJ加快版)", artist: "某UP主", source: "bilibili" },
+            ]),
+            { status: 200 },
+          );
+        }
+      }
+
+      if (types === "url") {
+        const br = url.searchParams.get("br") || "";
+        songAttemptBrs.push(br);
+        if (br === "999") {
+          return new Response(JSON.stringify({ url: "" }), { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({ url: "https://cdn.example.com/qilixiang.flac", br: 999, size: 30_000_000 }),
+          { status: 200 },
+        );
+      }
+
+      return new Response(JSON.stringify([]), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const serverMusicModulePath = resolve(import.meta.dir, "../../../../server/src/services/music.ts");
+    const { MusicService } = (await import(serverMusicModulePath)) as {
+      MusicService: () => { request: (input: string) => Promise<Response> };
+    };
+    const app = MusicService();
+    const searchRes = await app.request("/search?keyword=七里香&source=all");
+    expect(searchRes.status).toBe(200);
+    const searchJson = (await searchRes.json()) as Array<{ id: string; quality?: string }>;
+
+    expect(upstreamSources).toEqual(["netease", "tencent", "joox", "bilibili"]);
+    // JOOX Traditional duplicate collapsed into Netease original
+    expect(searchJson.map((i) => i.id)).toEqual(["n1", "t1", "n2", "b1"]);
+    expect(searchJson[0].quality).toBe("FLAC");
+
+    const songRes = await app.request("/song?id=n1&source=netease");
+    expect(songRes.status).toBe(200);
+    const songJson = (await songRes.json()) as { url: string; quality?: string };
+    expect(songAttemptBrs).toEqual(["999", "320"]);
+    expect(songJson.url).toBe("https://cdn.example.com/qilixiang.flac");
+    expect(songJson.quality).toBe("FLAC");
   });
 });

@@ -179,19 +179,19 @@ describe("HomeHubPage starlight friend constellation", () => {
     expect(driftNode?.className ?? "").not.toMatch(/animate-bubble-float/);
     expect(driftNode?.style.animationDuration ?? "").toBe("");
 
-    // Hover/focus under reduced-motion still illuminates the starlight tether without drift motion
+    // Hover/focus under reduced-motion illuminates tooltip without drift motion or straight tether line
     const quietLink = container.querySelector<HTMLElement>('a[aria-label="访问星邻：静谧书房"]');
     expect(quietLink).not.toBeNull();
     fireEvent.focus(quietLink!);
 
-    const tether = container.querySelector<SVGLineElement>('[data-active-tether="true"]');
-    expect(tether).not.toBeNull();
-    expect(tether?.getAttribute("stroke")).toBe("rgb(var(--theme-rgb) / 0.4)");
-    expect(tether?.closest("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(container.querySelector('[data-active-tether]')).toBeNull();
+    expect(container.querySelector('[data-astrolabe-bar]')).toBeNull();
+    const quietTip = container.querySelector("#starlight-friend-tip-201");
+    expect(quietTip?.getAttribute("aria-hidden")).toBe("false");
     expect(quietLink?.getAttribute("aria-describedby")).toBe("starlight-friend-tip-201");
   });
 
-  it("illuminates the starlight tether on hover and clears on leave while preserving tooltip accessibility", async () => {
+  it("illuminates the active friend bubble and tooltip on hover without a straight tether line or bottom navigation bar", async () => {
     const friendsPayload = {
       friend_list: [
         {
@@ -236,15 +236,10 @@ describe("HomeHubPage starlight friend constellation", () => {
       expect(container.querySelectorAll('[role="tooltip"]').length).toBe(2);
     });
 
-    // Astrolabe ticks & quiet glass control bar are mounted
+    // Astrolabe ticks are mounted while bottom navigation bar and tether layer are absent
     expect(container.querySelector('[data-astrolabe-ticks="true"]')).not.toBeNull();
-    const controlBar = container.querySelector<HTMLElement>('[data-astrolabe-bar="true"]');
-    expect(controlBar).not.toBeNull();
-    expect(controlBar?.className).toContain("bg-surface/75");
-    expect(controlBar?.className).toContain("backdrop-blur-md");
-    expect(controlBar?.className).toContain("border-hairline/70");
-
-    // Before interaction, no active tether is lit
+    expect(container.querySelector('[data-astrolabe-bar]')).toBeNull();
+    expect(container.querySelector("nav")).toBeNull();
     expect(container.querySelector('[data-active-tether]')).toBeNull();
 
     const triggerLink = container.querySelector<HTMLElement>('a[aria-label="访问星邻：星盘观测站"]');
@@ -252,20 +247,15 @@ describe("HomeHubPage starlight friend constellation", () => {
     const groupWrapper = triggerLink?.closest(".group");
     expect(groupWrapper).not.toBeNull();
 
-    // Active hover illuminates starlight tether and links accessible tooltip
+    // Active hover reveals accessible tooltip without rendering any straight SVG tether line
     fireEvent.mouseEnter(groupWrapper!);
 
-    const activeTether = container.querySelector<SVGLineElement>('[data-active-tether="true"]');
-    expect(activeTether).not.toBeNull();
-    expect(activeTether?.getAttribute("data-friend-id")).toBe("301");
-    expect(activeTether?.getAttribute("stroke")).toBe("rgb(var(--theme-rgb) / 0.4)");
-    expect(activeTether?.closest("svg")?.getAttribute("aria-hidden")).toBe("true");
-
+    expect(container.querySelector('[data-active-tether]')).toBeNull();
     const activeTip = container.querySelector("#starlight-friend-tip-301");
     expect(activeTip?.getAttribute("aria-hidden")).toBe("false");
     expect(triggerLink?.getAttribute("aria-describedby")).toBe("starlight-friend-tip-301");
 
-    // Leaving the bubble extinguishes the tether and restores tooltip aria-hidden
+    // Leaving the bubble hides tooltip and keeps tether absent
     fireEvent.mouseLeave(groupWrapper!);
     expect(container.querySelector('[data-active-tether]')).toBeNull();
     expect(activeTip?.getAttribute("aria-hidden")).toBe("true");

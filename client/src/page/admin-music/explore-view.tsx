@@ -1,5 +1,6 @@
-import type { GdSearchResultItem } from "../../services/music-api";
+import { normalizeCjkForSearch, type GdSearchResultItem } from "../../services/music-api";
 import type { MusicTrack } from "../../components/music-player/types";
+import { formatQualityTitle, getQualityBadgeClass, resolveTrackQuality } from "./types";
 
 interface ExploreViewProps {
   isAdmin?: boolean;
@@ -127,14 +128,14 @@ export function ExploreView({
               onClick={() => onDeepScanAndVerify(3)}
               disabled={deepScanning || isSearching}
               className="inline-flex items-center gap-1.5 rounded-xl bg-theme px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-theme-hover active:scale-95 disabled:opacity-50 transition cursor-pointer select-none"
-              title="连续翻页检索并探测可用性，自动剔除失效曲目"
+              title="跨平台聚合搜索并核验音源可用性，自动剔除失效或翻唱杂源"
             >
               {deepScanning ? (
                 <i className="ri-loader-4-line animate-spin" aria-hidden="true" />
               ) : (
                 <i className="ri-shield-check-line" aria-hidden="true" />
               )}
-              <span>{deepScanning ? "校验中…" : "深度校验"}</span>
+              <span>{deepScanning ? "精选中…" : "多源精选"}</span>
             </button>
           </div>
         </div>
@@ -187,7 +188,7 @@ export function ExploreView({
                 className="inline-flex items-center gap-1.5 self-end sm:self-auto shrink-0 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer"
               >
                 <i className="ri-play-list-add-line" aria-hidden="true" />
-                <span>全部加入队列 ({deepVerifiedTracks.length})</span>
+                <span>全部加入清单 ({deepVerifiedTracks.length})</span>
               </button>
             ) : null}
           </div>
@@ -228,11 +229,22 @@ export function ExploreView({
               searchResults.map((item) => {
                 const artistStr = Array.isArray(item.artist) ? item.artist.join(" / ") : item.artist;
                 const isResolving = resolvingId === item.id;
-                const isQueued = playlist.some((t) => t.id === item.id || (t.name === item.name && t.artist === artistStr));
+                const normItemName = normalizeCjkForSearch(item.name);
+                const normItemArtist = normalizeCjkForSearch(artistStr);
+                const matchedTrack = playlist.find(
+                  (t) =>
+                    String(t.id) === `gd_${item.source}_${item.id}` ||
+                    String(t.id) === String(item.id) ||
+                    (normalizeCjkForSearch(t.name) === normItemName &&
+                      normalizeCjkForSearch(t.artist) === normItemArtist),
+                );
+                const isQueued = Boolean(matchedTrack);
+                const displayQuality =
+                  item.quality || (matchedTrack ? resolveTrackQuality(matchedTrack) : null);
 
                 return (
                   <div
-                    key={item.id}
+                    key={`${item.source}-${item.id}`}
                     className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-ink/[0.025] transition"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -250,6 +262,14 @@ export function ExploreView({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
+                      {displayQuality ? (
+                        <span
+                          className={`rounded-md border px-1.5 py-0.5 font-mono text-xs font-semibold uppercase ${getQualityBadgeClass(displayQuality)}`}
+                          title={formatQualityTitle(displayQuality)}
+                        >
+                          {displayQuality}
+                        </span>
+                      ) : null}
                       <span className="rounded-md border border-hairline bg-canvas/70 px-1.5 py-0.5 font-mono text-xs text-ink-muted">
                         {item.source}
                       </span>

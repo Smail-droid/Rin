@@ -24,6 +24,7 @@ import {
     buildSyncedFriendUpdate,
     extractFriendNodeSeekUid,
     formatFriendDesc,
+    normalizeCategory,
     parseFriendCategory,
     postFriendApiJson,
 } from "./friends/ns-parser";
@@ -63,6 +64,19 @@ function readSavedViewStyle(): FriendViewStyle {
     }
 }
 
+function normalizeFriendsCategories(raw: unknown): string[] {
+    const source = Array.isArray(raw) && raw.length > 0 ? raw : DEFAULT_FRIEND_CATEGORIES;
+    const deduped = Array.from(
+        new Set(
+            source
+                .filter((cat): cat is string => typeof cat === "string" && cat.trim().length > 0)
+                .map((cat) => normalizeCategory(cat))
+                .filter((cat) => Boolean(cat) && cat !== "全部"),
+        ),
+    );
+    return deduped.length > 0 ? deduped : DEFAULT_FRIEND_CATEGORIES;
+}
+
 /**
  * Starlight Neighbors ("星邻") directory page orchestrating categories, search, 3 view modes, and admin management.
  */
@@ -71,10 +85,21 @@ export function FriendsPage() {
     const profile = useContext(ProfileContext);
     const siteConfig = useSiteConfig();
 
-    const [categories, setCategories] = useState<string[]>(() => {
-        return (siteConfig as any).friendsCategories || DEFAULT_FRIEND_CATEGORIES;
-    });
+    const rawFriendsCategoriesKey = useMemo(() => {
+        const raw = (siteConfig as any).friendsCategories;
+        return Array.isArray(raw) ? JSON.stringify(raw) : "";
+    }, [(siteConfig as any).friendsCategories]);
+
+    const configuredCategories = useMemo(
+        () => normalizeFriendsCategories((siteConfig as any).friendsCategories),
+        [rawFriendsCategoriesKey],
+    );
+    const [categories, setCategories] = useState<string[]>(configuredCategories);
     const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
+
+    useEffect(() => {
+        setCategories(configuredCategories);
+    }, [configuredCategories]);
 
     const [allFriends, setAllFriends] = useState<FriendItem[]>([]);
     const [status, setStatus] = useState<"idle" | "loading">("loading");
@@ -406,14 +431,15 @@ export function FriendsPage() {
                     onClose={() => setIsManageCategoriesOpen(false)}
                     currentCategories={categories}
                     onSave={async (newCats) => {
+                        const normalizedCats = normalizeFriendsCategories(newCats);
                         const { error } = await client.config.update("client", {
-                            "friends.categories": JSON.stringify(newCats),
+                            "friends.categories": JSON.stringify(normalizedCats),
                         });
                         if (error) {
                             showAlert(typeof error.value === "string" ? error.value : "保存分类失败");
                             return false;
                         }
-                        setCategories(newCats);
+                        setCategories(normalizedCats);
                         emitToast("星廊分类配置已保存", "success");
                         return true;
                     }}

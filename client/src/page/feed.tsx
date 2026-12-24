@@ -721,7 +721,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                       </div>
                     </div>
 
-                    {/* 文章页顶部：纯净哑光标签栏 */}
+                    {/* 文章页顶部：随索引风格同步的标签栏 */}
                     {hashtags.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-hairline/70 ani-show">
                         <span className="text-xs text-ink-muted flex items-center gap-1 whitespace-nowrap shrink-0 font-medium">
@@ -847,7 +847,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                   </div>
                 </div>
 
-                {/* 底部：纯净话题标签栏 */}
+                {/* 底部：随索引风格同步的话题标签栏 */}
                 {hashtags.length > 0 && (
                   <div className="mt-8 p-3.5 sm:p-4 rounded-2xl border border-hairline bg-canvas/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ani-show">
                     <div className="flex items-center gap-2 shrink-0">
@@ -900,9 +900,12 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
               >
                 <TOC />
 
-                {/* 灵感标签漫游推荐卡片 (仅 PC 端右侧宽屏呈现) */}
+                {/* 灵感标签漫游推荐卡片 (仅 PC 端右侧宽屏呈现，随索引风格实时同步) */}
                 {recommendedTags.length > 0 && (
-                  <div className="p-4 rounded-2xl border border-hairline bg-surface/90 backdrop-blur-md space-y-3 ani-show">
+                  <div
+                    data-topic-index-card="true"
+                    className="p-4 rounded-2xl border border-hairline bg-surface/90 backdrop-blur-md space-y-3 ani-show"
+                  >
                     <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-hairline/70">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-ink whitespace-nowrap shrink-0">
                         <i className="ri-price-tag-3-line text-theme text-sm" />
@@ -914,8 +917,8 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                       </Link>
                     </div>
 
-                    {/* 纯净莫兰迪哑光标签流 */}
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs pt-0.5">
+                    {/* 随索引风格同步的话题标签流（水晶书签 / 哑光色块） */}
+                    <div className="flex flex-wrap items-center gap-2 text-xs pt-0.5">
                       {recommendedTags.map((tag) => (
                         <HashTag
                           key={tag.id}

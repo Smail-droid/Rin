@@ -21,13 +21,36 @@ export interface FriendPageContext {
 }
 
 const VALID_FRIEND_CATEGORIES = [
-    "友邻博客",
-    "主机算力",
-    "探针测速",
-    "极客工具",
-    "技术社区",
-    "漫游灵感",
+    "博客",
+    "主机",
+    "探针",
+    "工具",
+    "社区",
+    "灵感",
 ] as const;
+
+function normalizeServerFriendCategory(cat: string): string {
+    const raw = (cat || "").trim();
+    if (raw === "友友们" || raw === "友邻博客" || raw === "博客") return "博客";
+    if (raw === "VPS/基础设施" || raw === "VPS" || raw === "基础设施" || raw === "主机算力" || raw === "主机") {
+        return "主机";
+    }
+    if (
+        raw === "测速/探针监控" ||
+        raw === "网络测速/路由" ||
+        raw === "买鸡/探针监控" ||
+        raw === "测速" ||
+        raw === "探针监控" ||
+        raw === "探针测速" ||
+        raw === "探针"
+    ) {
+        return "探针";
+    }
+    if (raw === "极客常用工具" || raw === "常用工具" || raw === "极客工具" || raw === "工具") return "工具";
+    if (raw === "技术极客社区" || raw === "极客社区" || raw === "技术社区" || raw === "社区") return "社区";
+    if (raw === "其他灵感" || raw === "漫游灵感" || raw === "灵感") return "灵感";
+    return raw || "博客";
+}
 
 function decodeBasicHtmlEntities(input: string): string {
     if (!input) return "";
@@ -91,19 +114,20 @@ export function buildChineseFallbackDesc(params: {
         return "GitHub 开源项目与代码协作平台";
     }
 
-    if (params.category === "探针测速") {
+    const normalizedCategory = normalizeServerFriendCategory(params.category);
+    if (normalizedCategory === "探针") {
         return `服务器节点状态监控与网络测速面板 (${params.domain})`.slice(0, 36);
     }
-    if (params.category === "主机算力") {
+    if (normalizedCategory === "主机") {
         return `云服务器与算力基础设施服务 (${params.domain})`.slice(0, 36);
     }
-    if (params.category === "极客工具") {
+    if (normalizedCategory === "工具") {
         return `实用在线效率工具与开发辅助服务 (${params.domain})`.slice(0, 36);
     }
-    if (params.category === "技术社区") {
+    if (normalizedCategory === "社区") {
         return `开发者技术交流社区与讨论空间 (${params.domain})`.slice(0, 36);
     }
-    if (params.category === "漫游灵感") {
+    if (normalizedCategory === "灵感") {
         return `视觉设计灵感与创意内容画廊 (${params.domain})`.slice(0, 36);
     }
     if (params.nsMemberName) {
@@ -116,12 +140,9 @@ export function buildChineseFallbackDesc(params: {
 }
 
 function classifyFriendCategoryHeuristic(combinedRaw: string, currentCategory: string): string {
-    if (
-        currentCategory !== "友邻博客" &&
-        currentCategory !== "漫游灵感" &&
-        currentCategory !== "友友们"
-    ) {
-        return currentCategory;
+    const normalizedCurrent = normalizeServerFriendCategory(currentCategory);
+    if (normalizedCurrent !== "博客" && normalizedCurrent !== "灵感") {
+        return normalizedCurrent;
     }
 
     const combinedContent = combinedRaw.toLowerCase();
@@ -140,7 +161,7 @@ function classifyFriendCategoryHeuristic(combinedRaw: string, currentCategory: s
         combinedContent.includes("uptime") ||
         combinedContent.includes("serverstatus")
     ) {
-        return "探针测速";
+        return "探针";
     }
     if (
         combinedContent.includes("vps") ||
@@ -152,7 +173,7 @@ function classifyFriendCategoryHeuristic(combinedRaw: string, currentCategory: s
         combinedContent.includes("云服务器") ||
         combinedContent.includes("主机")
     ) {
-        return "主机算力";
+        return "主机";
     }
     if (
         combinedContent.includes("github") ||
@@ -164,7 +185,7 @@ function classifyFriendCategoryHeuristic(combinedRaw: string, currentCategory: s
         combinedContent.includes("工具") ||
         combinedContent.includes("转换")
     ) {
-        return "极客工具";
+        return "工具";
     }
     if (
         combinedContent.includes("nodeseek") ||
@@ -176,7 +197,7 @@ function classifyFriendCategoryHeuristic(combinedRaw: string, currentCategory: s
         combinedContent.includes("论坛") ||
         combinedContent.includes("社区")
     ) {
-        return "技术社区";
+        return "社区";
     }
     if (
         combinedContent.includes("design") ||
@@ -185,9 +206,9 @@ function classifyFriendCategoryHeuristic(combinedRaw: string, currentCategory: s
         combinedContent.includes("画廊") ||
         combinedContent.includes("美学")
     ) {
-        return "漫游灵感";
+        return "灵感";
     }
-    return "友邻博客";
+    return "博客";
 }
 
 export async function fetchFriendPageContext(rawUrl: string): Promise<FriendPageContext> {
@@ -435,7 +456,7 @@ export function FriendService(): Hono {
             const siteAvatar = pageCtx.iconUrl;
 
             // 智能分类与简体中文简介提炼
-            let suggestedCategory = "友邻博客";
+            let suggestedCategory = "博客";
             let aiSummaryDesc = "";
 
             try {
@@ -448,7 +469,7 @@ export function FriendService(): Hono {
                             role: "system",
                             content: `你是一个专业的网站信息提炼与中文编辑助手。根据提供的网页标题、Meta描述、页面主标题与正文摘要，输出：
 1. desc：必须严格使用【简体中文】撰写一段 12～32 个汉字的简洁说明，准确介绍【该页面/站点的实际作用、提供的服务或核心内容】（即使站点是英文、GitHub 项目或海外工具站，也必须翻译并概括为自然地道的简体中文，严禁直接返回英文整句；常见缩写如 GitHub、Docker、API、VPS 可保留并配中文说明；严禁引号、星号、前缀及抒情废话）。示例：「开源服务器探针与多节点实时监控面板」「专注前端架构与摄影记录的独立博客」。
-2. category：从以下固定类别中选出最匹配的一项：['友邻博客', '主机算力', '探针测速', '极客工具', '技术社区', '漫游灵感']。
+2. category：从以下固定类别中选出最匹配的一项：['博客', '主机', '探针', '工具', '社区', '灵感']。
 请直接返回规范 JSON 格式：{"desc": "简体中文站点作用简介", "category": "分类名称"}`
                         },
                         {
@@ -475,7 +496,7 @@ export function FriendService(): Hono {
                                     }
                                 }
                                 if (parsedAi.category && typeof parsedAi.category === "string") {
-                                    const candidateCat = parsedAi.category.trim();
+                                    const candidateCat = normalizeServerFriendCategory(parsedAi.category);
                                     if ((VALID_FRIEND_CATEGORIES as readonly string[]).includes(candidateCat)) {
                                         suggestedCategory = candidateCat;
                                     }
@@ -758,7 +779,9 @@ export function FriendService(): Hono {
             ? Math.floor(body.attempt)
             : 1;
         const ns = body?.nsData;
-        const cat = typeof body?.category === "string" && body.category.trim() ? body.category.trim() : "友邻博客";
+        const cat = typeof body?.category === "string" && body.category.trim()
+            ? normalizeServerFriendCategory(body.category)
+            : "博客";
 
         if (!url && !title && !curDesc && !ns) {
             return c.json({ error: "请先填写站点链接、名称或简介后再使用 AI 精炼" }, 400);

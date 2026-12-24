@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, type Dispatch, type SetStateAction } from
 import type { R2MusicFileItem } from "../../services/music-api";
 import type { MusicTrack } from "../../components/music-player/types";
 import { VinylDiscArt } from "../../components/music-player/vinyl-disc-art";
-import { cleanDisplayTitle } from "./types";
+import { cleanDisplayTitle, formatQualityTitle, getQualityBadgeClass } from "./types";
 
 interface GalleryViewProps {
   displayLayout: "grid" | "list";
@@ -266,7 +266,7 @@ export function GalleryView({
               className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <i className="ri-play-list-add-line" aria-hidden="true" />
-              <span>加入队列 ({selectedR2Keys.size})</span>
+              <span>加入清单 ({selectedR2Keys.size})</span>
             </button>
           ) : null}
 
@@ -275,10 +275,10 @@ export function GalleryView({
             onClick={onImportAllR2ToQueue}
             disabled={r2Files.length === 0}
             className="inline-flex items-center gap-1 rounded-xl border border-hairline bg-elevated px-2.5 py-1.5 text-xs font-medium text-ink hover:border-theme/50 hover:text-theme disabled:opacity-45 transition cursor-pointer whitespace-nowrap shrink-0"
-            title="将资产库全部曲目加入曲目队列"
+            title="将资产库全部曲目加入播放清单"
           >
             <i className="ri-play-list-add-line" aria-hidden="true" />
-            <span>全部加入队列</span>
+            <span>全部加入清单</span>
           </button>
         </div>
       </div>
@@ -328,6 +328,21 @@ export function GalleryView({
                       <span className="w-0.5 h-3.5 bg-theme rounded-full animate-bounce [animation-delay:150ms]" />
                       <span className="w-0.5 h-2 bg-theme rounded-full animate-bounce [animation-delay:300ms]" />
                     </div>
+                  ) : null}
+
+                  {file.quality ? (
+                    <span
+                      className={`pointer-events-none absolute bottom-2 right-2 z-10 rounded px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider backdrop-blur-md transition-opacity group-hover:opacity-0 select-none ${
+                        ["FLAC", "WAV", "HI-RES"].includes(file.quality.toUpperCase())
+                          ? "bg-amber-500 text-white"
+                          : ["320K", "HQ"].includes(file.quality.toUpperCase())
+                          ? "bg-violet-600 text-white"
+                          : "bg-black/55 text-white/90"
+                      }`}
+                      title={formatQualityTitle(file.quality)}
+                    >
+                      {file.quality}
+                    </span>
                   ) : null}
 
                   <div className="absolute inset-0 flex flex-col justify-between bg-black/45 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -396,17 +411,17 @@ export function GalleryView({
                             ? "bg-emerald-500 text-white"
                             : "bg-black/45 text-white backdrop-blur-md hover:bg-white/25"
                         }`}
-                        title={isQueued ? "已在曲目队列中" : "加入曲目队列"}
-                        aria-label={isQueued ? "已在曲目队列中" : "加入曲目队列"}
+                        title={isQueued ? "已在播放清单中" : "加入播放清单"}
+                        aria-label={isQueued ? "已在播放清单中" : "加入播放清单"}
                       >
                         <i className={isQueued ? "ri-check-line text-xs" : "ri-add-line text-xs"} aria-hidden="true" />
                       </button>
 
                       <span
                         className={`rounded px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider backdrop-blur-md select-none ${
-                          file.quality === "FLAC" || file.quality === "WAV" || file.quality === "Hi-Res"
+                          file.quality && ["FLAC", "WAV", "HI-RES"].includes(file.quality.toUpperCase())
                             ? "bg-amber-500 text-white"
-                            : file.quality === "320K"
+                            : file.quality && ["320K", "HQ"].includes(file.quality.toUpperCase())
                             ? "bg-violet-600 text-white"
                             : "bg-black/55 text-white/90"
                         }`}
@@ -565,6 +580,14 @@ export function GalleryView({
                             {file.artist ? (
                               <span className="truncate text-xs text-ink-muted">- {cleanDisplayTitle(file.artist)}</span>
                             ) : null}
+                            {file.quality ? (
+                              <span
+                                className={`shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-xs font-semibold uppercase ${getQualityBadgeClass(file.quality)}`}
+                                title={formatQualityTitle(file.quality)}
+                              >
+                                {file.quality}
+                              </span>
+                            ) : null}
                             <button
                               type="button"
                               onClick={() => {
@@ -612,7 +635,7 @@ export function GalleryView({
                           className={`rounded-md p-1 transition cursor-pointer ${
                             isQueued ? "text-emerald-500" : "text-ink-muted hover:bg-ink/5 hover:text-theme"
                           }`}
-                          title={isQueued ? "已在曲目队列中" : "加入曲目队列"}
+                          title={isQueued ? "已在播放清单中" : "加入播放清单"}
                         >
                           <i className={isQueued ? "ri-check-line text-sm" : "ri-add-line text-sm"} aria-hidden="true" />
                         </button>

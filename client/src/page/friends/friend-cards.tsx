@@ -349,6 +349,7 @@ function FriendCategoryControl({
     isAdmin,
     onMoveCategory,
     pill = false,
+    variant = "inline",
 }: {
     friend: FriendItem;
     category: string;
@@ -356,25 +357,41 @@ function FriendCategoryControl({
     isAdmin: boolean;
     onMoveCategory?: (friend: FriendItem, newCat: string) => void;
     pill?: boolean;
+    variant?: "inline" | "glass";
 }) {
-    const shapeClass = pill ? "rounded-full px-2.5 py-0.5" : "rounded-md px-2 py-0.5";
-    if (isAdmin && categories && onMoveCategory) {
+    const isSelect = Boolean(isAdmin && categories && onMoveCategory);
+    const paddingClass =
+        variant === "glass"
+            ? (isSelect ? "px-2" : "px-2.5")
+            : (pill ? "px-2.5 py-0.5" : "px-2 py-0.5");
+    const surfaceStyle =
+        variant === "glass"
+            ? "inline-flex items-center h-6 rounded-full border border-hairline/75 bg-surface/85 backdrop-blur-md text-ink-muted shadow-sm"
+            : `inline-flex items-center ${pill ? "rounded-full" : "rounded-md"} border border-hairline bg-canvas text-ink-muted`;
+
+    if (isSelect && categories && onMoveCategory) {
         const options = categories.includes(category) ? categories : [category, ...categories];
         return (
             <select
+                data-friend-category-control="true"
                 value={category}
                 onChange={(e) => onMoveCategory(friend, e.target.value)}
-                className={`text-xs ${shapeClass} border border-hairline bg-canvas text-ink-muted font-medium outline-none cursor-pointer hover:border-theme/45 hover:text-theme whitespace-nowrap shrink-0 transition-colors`}
+                className={`text-xs ${paddingClass} ${surfaceStyle} ${variant === "glass" ? "hover:border-theme/50" : "hover:border-theme/45"} font-medium outline-none cursor-pointer hover:text-theme whitespace-nowrap shrink-0 transition-colors`}
                 title="点击直接切换此友链分类"
             >
                 {options.map((c) => (
-                    <option key={c} value={c}>{c}</option>
+                    <option key={c} value={c} className="bg-surface text-ink">
+                        {c}
+                    </option>
                 ))}
             </select>
         );
     }
     return (
-        <span className={`text-xs ${shapeClass} border border-hairline bg-canvas text-ink-muted font-medium whitespace-nowrap shrink-0`}>
+        <span
+            data-friend-category-control="true"
+            className={`text-xs ${paddingClass} ${surfaceStyle} font-medium whitespace-nowrap shrink-0`}
+        >
             {category}
         </span>
     );
@@ -615,7 +632,11 @@ export function FriendCard({
                             {displayName}
                         </a>
 
-                        <div onClick={(e) => e.stopPropagation()} className="relative flex items-center gap-1 shrink-0">
+                        <div
+                            onClick={(e) => e.stopPropagation()}
+                            data-friend-top-right="true"
+                            className="relative flex items-center gap-1.5 shrink-0"
+                        >
                             {isAdmin ? (
                                 <div className="flex items-center gap-0.5 sm:absolute sm:right-full sm:mr-1 sm:top-1/2 sm:-translate-y-1/2 sm:z-20 sm:bg-surface sm:border sm:border-hairline sm:rounded-lg sm:px-0.5 sm:py-0.5 sm:shadow-sm sm:opacity-0 sm:pointer-events-none sm:group-hover:opacity-100 sm:group-hover:pointer-events-auto sm:focus-within:opacity-100 sm:focus-within:pointer-events-auto transition-opacity">
                                     <FriendAdminButtons
@@ -631,6 +652,14 @@ export function FriendCard({
                                 </div>
                             ) : null}
 
+                            <FriendCategoryControl
+                                friend={friend}
+                                category={category}
+                                categories={categories}
+                                isAdmin={isAdmin}
+                                onMoveCategory={onMoveCategory}
+                            />
+
                             <FriendOrderBadge
                                 friend={friend}
                                 index={index}
@@ -641,15 +670,7 @@ export function FriendCard({
                         </div>
                     </div>
 
-                    <div className="mt-1.5 flex items-center flex-wrap gap-x-2 gap-y-1 min-w-0">
-                        <FriendCategoryControl
-                            friend={friend}
-                            category={category}
-                            categories={categories}
-                            isAdmin={isAdmin}
-                            onMoveCategory={onMoveCategory}
-                        />
-
+                    <div className="mt-1 flex items-center min-w-0">
                         <a
                             href={safeHttpUrl(friend.url)}
                             target="_blank"
@@ -755,7 +776,11 @@ export function PolaroidFriendCard({
                     className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-surface/10 to-surface/35 opacity-80"
                 />
 
-                <div onClick={(e) => e.stopPropagation()} className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1">
+                <div
+                    onClick={(e) => e.stopPropagation()}
+                    data-friend-top-right="true"
+                    className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5"
+                >
                     {isAdmin ? (
                         <div className="flex items-center gap-0.5 h-6 px-1 rounded-full bg-surface/85 backdrop-blur-md border border-hairline/75 shadow-sm sm:opacity-0 sm:pointer-events-none sm:group-hover:opacity-100 sm:group-hover:pointer-events-auto sm:focus-within:opacity-100 sm:focus-within:pointer-events-auto transition-opacity">
                             <FriendAdminButtons
@@ -771,6 +796,16 @@ export function PolaroidFriendCard({
                             />
                         </div>
                     ) : null}
+
+                    <FriendCategoryControl
+                        friend={friend}
+                        category={category}
+                        categories={categories}
+                        isAdmin={isAdmin}
+                        onMoveCategory={onMoveCategory}
+                        pill={true}
+                        variant="glass"
+                    />
 
                     <FriendOrderBadge
                         friend={friend}
@@ -807,17 +842,6 @@ export function PolaroidFriendCard({
                 >
                     {displayName}
                 </a>
-
-                <div className="mt-1.5 flex items-center justify-center gap-1.5 flex-wrap">
-                    <FriendCategoryControl
-                        friend={friend}
-                        category={category}
-                        categories={categories}
-                        isAdmin={isAdmin}
-                        onMoveCategory={onMoveCategory}
-                        pill={true}
-                    />
-                </div>
 
                 {isPending ? (
                     <FriendPendingBadges

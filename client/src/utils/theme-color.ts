@@ -706,10 +706,38 @@ export function findPaletteByIdOrColor(presetId?: string | null, colorHex?: stri
   return undefined;
 }
 
+let suppressNextColorSchemeSync = false;
+
+function isGradientWallpaperUrl(url: string | undefined | null): boolean {
+  const cleanUrl = (url || "").trim();
+  if (!cleanUrl || cleanUrl === "none" || cleanUrl === "empty") return false;
+  const isCssImageFn = /^(radial-gradient|linear-gradient|conic-gradient|repeating-linear-gradient|repeating-radial-gradient|url)\(/i.test(cleanUrl);
+  const isDotPattern = /1px,\s*transparent\s*1px/i.test(cleanUrl);
+  return isCssImageFn && !isDotPattern;
+}
+
+/** 同步当前色彩模式下的语义 CSS 变量，避免主题切换时出现跨帧闪烁或冗余重绘 */
+export function syncThemeTokensForColorMode(suppressNextListener = false): void {
+  applyThemeColor(currentThemeColorHex, currentSecondaryColorHex, currentPaletteId);
+  if (isGradientWallpaperUrl(currentWallpaperUrl)) {
+    applyThemeWallpaper(currentWallpaperUrl, currentWallpaperOpacity);
+  }
+  if (suppressNextListener) {
+    suppressNextColorSchemeSync = true;
+  }
+}
+
+export function clearColorSchemeSyncSuppression(): void {
+  suppressNextColorSchemeSync = false;
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("colorSchemeChange", () => {
-    applyThemeColor(currentThemeColorHex, currentSecondaryColorHex, currentPaletteId);
-    applyThemeWallpaper(currentWallpaperUrl, currentWallpaperOpacity);
+    if (suppressNextColorSchemeSync) {
+      suppressNextColorSchemeSync = false;
+      return;
+    }
+    syncThemeTokensForColorMode();
   });
 }
 
@@ -1135,31 +1163,39 @@ export function applyThemeWallpaper(url: string | undefined | null, opacity?: nu
   const isDark = root.getAttribute("data-color-mode") === "dark";
 
   if (!cleanUrl || cleanUrl === "none" || cleanUrl === "empty") {
-    root.style.setProperty("--rin-wallpaper-url", "none");
-    root.style.setProperty("--rin-wallpaper-opacity", "0");
-    root.style.setProperty("--rin-wallpaper-size", "cover");
-    root.style.setProperty("--rin-wallpaper-repeat", "no-repeat");
-    document.body.classList.add("no-wallpaper");
-    document.body.classList.remove("has-wallpaper");
+    setRootVarIfChanged(root, "--rin-wallpaper-url", "none");
+    setRootVarIfChanged(root, "--rin-wallpaper-opacity", "0");
+    setRootVarIfChanged(root, "--rin-wallpaper-size", "cover");
+    setRootVarIfChanged(root, "--rin-wallpaper-repeat", "no-repeat");
+    if (!document.body.classList.contains("no-wallpaper")) {
+      document.body.classList.add("no-wallpaper");
+    }
+    if (document.body.classList.contains("has-wallpaper")) {
+      document.body.classList.remove("has-wallpaper");
+    }
     return;
   }
 
-  document.body.classList.remove("no-wallpaper");
-  document.body.classList.add("has-wallpaper");
+  if (document.body.classList.contains("no-wallpaper")) {
+    document.body.classList.remove("no-wallpaper");
+  }
+  if (!document.body.classList.contains("has-wallpaper")) {
+    document.body.classList.add("has-wallpaper");
+  }
 
   const isCssImageFn = /^(radial-gradient|linear-gradient|conic-gradient|repeating-linear-gradient|repeating-radial-gradient|url)\(/i.test(cleanUrl);
   const isDotPattern = /1px,\s*transparent\s*1px/i.test(cleanUrl);
 
-  root.style.setProperty("--rin-wallpaper-url", isCssImageFn ? cleanUrl : `url('${cleanUrl}')`);
-  root.style.setProperty("--rin-wallpaper-size", isDotPattern ? "22px 22px" : "cover");
-  root.style.setProperty("--rin-wallpaper-repeat", isDotPattern ? "repeat" : "no-repeat");
+  setRootVarIfChanged(root, "--rin-wallpaper-url", isCssImageFn ? cleanUrl : `url('${cleanUrl}')`);
+  setRootVarIfChanged(root, "--rin-wallpaper-size", isDotPattern ? "22px 22px" : "cover");
+  setRootVarIfChanged(root, "--rin-wallpaper-repeat", isDotPattern ? "repeat" : "no-repeat");
 
   if (opacity !== undefined) {
     // 深色画布自动进一步柔化渐变光晕上限（14%），避免把暗夜底色染成浑浊褐红色
     const gradientCap = isDark ? 14 : 28;
     const capped = isCssImageFn && !isDotPattern ? Math.min(gradientCap, Math.max(0, opacity)) : Math.min(100, Math.max(0, opacity));
     const alpha = capped / 100;
-    root.style.setProperty("--rin-wallpaper-opacity", alpha.toFixed(2));
+    setRootVarIfChanged(root, "--rin-wallpaper-opacity", alpha.toFixed(2));
   }
 }
 

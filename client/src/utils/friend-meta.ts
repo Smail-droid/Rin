@@ -30,20 +30,26 @@ export interface ParsedFriendMeta {
 
 export const PRESET_CATEGORIES = [
   "全部",
-  "友邻博客",
-  "主机算力",
-  "探针测速",
-  "极客工具",
-  "技术社区",
-  "漫游灵感",
+  "博客",
+  "主机",
+  "探针",
+  "工具",
+  "社区",
+  "灵感",
 ];
 
 // 历史分类向后兼容标准化映射
 export function normalizeCategory(cat: string): string {
   const raw = (cat || "").trim();
-  if (raw === "友友们") return "友邻博客";
-  if (raw === "VPS/基础设施" || raw === "VPS" || raw === "基础设施" || raw === "主机算力") {
-    return "主机算力";
+  if (raw === "友友们" || raw === "友邻博客" || raw === "博客") return "博客";
+  if (
+    raw === "VPS/基础设施" ||
+    raw === "VPS" ||
+    raw === "基础设施" ||
+    raw === "主机算力" ||
+    raw === "主机"
+  ) {
+    return "主机";
   }
   if (
     raw === "测速/探针监控" ||
@@ -51,14 +57,21 @@ export function normalizeCategory(cat: string): string {
     raw === "买鸡/探针监控" ||
     raw === "测速" ||
     raw === "探针监控" ||
-    raw === "探针测速"
+    raw === "探针测速" ||
+    raw === "探针"
   ) {
-    return "探针测速";
+    return "探针";
   }
-  if (raw === "极客常用工具" || raw === "常用工具" || raw === "极客工具") return "极客工具";
-  if (raw === "技术极客社区" || raw === "极客社区" || raw === "技术社区") return "技术社区";
-  if (raw === "其他灵感" || raw === "漫游灵感") return "漫游灵感";
-  return raw || "友邻博客";
+  if (raw === "极客常用工具" || raw === "常用工具" || raw === "极客工具" || raw === "工具") {
+    return "工具";
+  }
+  if (raw === "技术极客社区" || raw === "极客社区" || raw === "技术社区" || raw === "社区") {
+    return "社区";
+  }
+  if (raw === "其他灵感" || raw === "漫游灵感" || raw === "灵感") {
+    return "灵感";
+  }
+  return raw || "博客";
 }
 
 // 清洗脱壳历史受损的 weserv 头像链接，还原为真实的原图直链
@@ -102,7 +115,7 @@ function inferCategoryFallback(url: string, text: string): string {
     combined.includes("云服务器") ||
     combined.includes("主机")
   ) {
-    return "主机算力";
+    return "主机";
   }
   if (
     combined.includes("speedtest") ||
@@ -119,7 +132,7 @@ function inferCategoryFallback(url: string, text: string): string {
     combined.includes("uptime") ||
     combined.includes("serverstatus")
   ) {
-    return "探针测速";
+    return "探针";
   }
   if (
     combined.includes("github") ||
@@ -131,7 +144,7 @@ function inferCategoryFallback(url: string, text: string): string {
     combined.includes("工具") ||
     combined.includes("转换")
   ) {
-    return "极客工具";
+    return "工具";
   }
   if (
     combined.includes("nodeseek") ||
@@ -143,7 +156,7 @@ function inferCategoryFallback(url: string, text: string): string {
     combined.includes("论坛") ||
     combined.includes("社区")
   ) {
-    return "技术社区";
+    return "社区";
   }
   if (
     combined.includes("design") ||
@@ -152,9 +165,9 @@ function inferCategoryFallback(url: string, text: string): string {
     combined.includes("画廊") ||
     combined.includes("美学")
   ) {
-    return "漫游灵感";
+    return "灵感";
   }
-  return "友邻博客";
+  return "博客";
 }
 
 // 从描述中解析分类标签 [分类]、HTML 注释元数据扩展以及纯净简介

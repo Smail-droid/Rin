@@ -62,7 +62,7 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
           {
             id: 1,
             name: "Alice Blog",
-            desc: '<!--space:https://www.nodeseek.com/space/1001#/general|ns:{"rank":5,"coin":9876,"days":320}--> [友邻博客] 热爱画廊与排版',
+            desc: '<!--space:https://www.nodeseek.com/space/1001#/general|ns:{"rank":5,"coin":9876,"days":320}--> [博客] 热爱画廊与排版',
             avatar: "https://example.com/a.png",
             url: "https://alice.example.com",
             accepted: 1,
@@ -107,12 +107,14 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
     expect(getByRole("heading", { level: 1 }).textContent).toBe("星邻");
     expect(queryByText(/山海有朋/)).toBeNull();
 
-    // 2. Category tabs use linked segmented toggle container (rounded-md children inside segmented shell)
+    // 2. Category tabs use linked segmented toggle container (rounded-md children inside segmented shell) and 2-char names
     const segBar = container.querySelector("[data-friends-category-segmented='true']");
     expect(segBar).not.toBeNull();
     const firstCatBtn = segBar?.querySelector("button");
     expect(firstCatBtn?.className).toContain("rounded-md");
     expect(firstCatBtn?.className).not.toContain("rounded-full");
+    const catLabels = Array.from(segBar?.querySelectorAll("button") || []).map((b) => b.textContent);
+    expect(catLabels).toEqual(["全部", "博客", "主机", "探针", "工具", "社区", "灵感"]);
 
     // 3. NodeSeek drumstick count renders bespoke SVG drumstick icon instead of ri-copper-coin-line
     expect(container.querySelector("i.ri-copper-coin-line")).toBeNull();
@@ -136,7 +138,7 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
           {
             id: 7,
             name: "GitHub Octocat",
-            desc: "[极客工具] 开源代码托管与协作平台",
+            desc: "[工具] 开源代码托管与协作平台",
             avatar: "https://github.com/favicon.ico",
             url: "https://github.com/octocat",
             accepted: 1,
@@ -286,7 +288,7 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
           {
             id: 21,
             name: "Monograph Studio",
-            desc: '<!--space:https://www.nodeseek.com/space/2048#/general|ns:{"rank":5,"coin":4321,"days":410}--> [友邻博客] 独立排版设计与慢生活记录站。',
+            desc: '<!--space:https://www.nodeseek.com/space/2048#/general|ns:{"rank":5,"coin":4321,"days":410}--> [博客] 独立排版设计与慢生活记录站。',
             avatar: "https://example.com/studio.png",
             url: "https://studio.example.org",
             accepted: 1,
@@ -314,19 +316,33 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
       expect(container.querySelector("[data-friend-view='card']")).not.toBeNull();
     });
 
-    // Mode 1 (名片): 48x48 pearl-matted logo slot, serif title, integrated NS footer strip
+    // Mode 1 (名片): 48x48 pearl-matted logo slot, serif title, top-right category + #order cluster, integrated NS footer strip
     const cardView = container.querySelector("[data-friend-view='card']")!;
     const cardLogo = cardView.querySelector("img[alt='Monograph Studio']")?.parentElement;
     expect(cardLogo?.className).toContain("w-12");
     expect(cardLogo?.className).toContain("h-12");
     expect(cardView.querySelector("a.font-serif")?.textContent).toBe("Monograph Studio");
+    const cardTopRight = cardView.querySelector("[data-friend-top-right='true']");
+    expect(cardTopRight).not.toBeNull();
+    expect(cardTopRight?.querySelector("[data-friend-category-control='true']")?.textContent).toBe("博客");
+    expect(cardTopRight?.querySelector("[data-friend-order-badge='true']")?.textContent).toBe("#1");
+    expect(cardView.querySelector("a[href='https://studio.example.org']")?.parentElement?.querySelector("[data-friend-category-control='true']")).toBeNull();
     expect(cardView.querySelector("[data-friend-card-footer='true']")?.textContent).toContain("NS #2048");
 
-    // Mode 2 (画册): aspect-[16/9] banner sheen, centered cross-seam ring, hairline domain footer
+    // Mode 2 (画册): aspect-[16/9] banner sheen, top-right glass category + #order overlay, centered cross-seam ring, hairline domain footer
     fireEvent.click(getByRole("button", { name: /画廊卡/ }));
     const polaroidView = container.querySelector("[data-friend-view='polaroid']")!;
     const banner = polaroidView.querySelector("[data-friend-gallery-banner='true']");
     expect(banner?.className).toContain("aspect-[16/9]");
+    const polaroidTopRight = banner?.querySelector("[data-friend-top-right='true']");
+    expect(polaroidTopRight).not.toBeNull();
+    const polaroidCat = polaroidTopRight?.querySelector("[data-friend-category-control='true']");
+    expect(polaroidCat?.textContent).toBe("博客");
+    expect(polaroidCat?.className).toContain("bg-surface/85");
+    expect(polaroidCat?.className).toContain("backdrop-blur-md");
+    expect(polaroidTopRight?.querySelector("[data-friend-order-badge='true']")?.textContent).toBe("#1");
+    const polaroidBody = polaroidView.querySelector("a.font-serif")?.parentElement;
+    expect(polaroidBody?.querySelector("[data-friend-category-control='true']")).toBeNull();
     expect(polaroidView.querySelector(".-mt-8")).not.toBeNull();
     expect(polaroidView.querySelector("[data-friend-gallery-domain='true']")?.textContent).toContain("studio.example.org");
 
@@ -351,6 +367,88 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
       expect(source).not.toMatch(/\bbg-black\//);
       expect(source).not.toMatch(/\bborder-black\//);
       expect(source).not.toMatch(/catch\s*(?:\([^)]*\))?\s*\{\s*\}/);
+    }
+  });
+
+  it("allows admin category switching from the top-right cluster in both FriendCard and PolaroidFriendCard with toast feedback", async () => {
+    const { ProfileContext } = await import("../../state/profile");
+    const { subscribeToast } = await import("../../utils/toast");
+
+    const origUpdate = client.friend.update.bind(client.friend);
+    const updateCalls: Array<{ id: number; body: any }> = [];
+    client.friend.list = async () => ({
+      data: {
+        friend_list: [
+          {
+            id: 31,
+            name: "Cluster Card",
+            desc: "[博客] 顶级体验",
+            avatar: "https://example.com/cluster.png",
+            url: "https://cluster.example.org",
+            accepted: 1,
+            health: "",
+            sort_order: 1,
+            uid: 1,
+            createdAt: "2026-01-01",
+            updatedAt: "2026-01-01",
+          },
+        ],
+        apply_list: null,
+      },
+    });
+    client.friend.update = (async (id: number, body: any) => {
+      updateCalls.push({ id, body });
+      return { data: { success: true }, error: null } as any;
+    }) as any;
+
+    const toasts: Array<{ message: string; tone: string }> = [];
+    const unsubscribe = subscribeToast((payload) => {
+      toasts.push({ message: payload.message, tone: payload.tone });
+    });
+
+    try {
+      const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+      const { container, getByRole } = render(
+        <Router ssrPath="/friends">
+          <ProfileContext.Provider value={{ id: 1, name: "admin", avatar: "", permission: true }}>
+            <ClientConfigContext.Provider value={config}>
+              <FriendsPage />
+            </ClientConfigContext.Provider>
+          </ProfileContext.Provider>
+        </Router>,
+      );
+
+      await waitFor(() => {
+        expect(container.querySelector("[data-friend-view='card']")).not.toBeNull();
+      });
+
+      const cardSelect = container.querySelector(
+        "[data-friend-view='card'] [data-friend-top-right='true'] select[data-friend-category-control='true']",
+      ) as HTMLSelectElement;
+      expect(cardSelect).not.toBeNull();
+      fireEvent.change(cardSelect, { target: { value: "主机" } });
+
+      await waitFor(() => {
+        expect(updateCalls.some((c) => c.id === 31 && String(c.body.desc).includes("[主机]"))).toBe(true);
+      });
+      expect(toasts.some((t) => t.tone === "success" && t.message.includes("主机"))).toBe(true);
+
+      fireEvent.click(getByRole("button", { name: /画廊卡/ }));
+      const polaroidSelect = container.querySelector(
+        "[data-friend-gallery-banner='true'] [data-friend-top-right='true'] select[data-friend-category-control='true']",
+      ) as HTMLSelectElement;
+      expect(polaroidSelect).not.toBeNull();
+      expect(polaroidSelect.className).toContain("bg-surface/85");
+      expect(polaroidSelect.className).toContain("backdrop-blur-md");
+      fireEvent.change(polaroidSelect, { target: { value: "探针" } });
+
+      await waitFor(() => {
+        expect(updateCalls.some((c) => c.id === 31 && String(c.body.desc).includes("[探针]"))).toBe(true);
+      });
+      expect(toasts.some((t) => t.tone === "success" && t.message.includes("探针"))).toBe(true);
+    } finally {
+      unsubscribe();
+      client.friend.update = origUpdate;
     }
   });
 });

@@ -19,11 +19,12 @@ export const COPY_FORMATS: ReadonlyArray<{
     id: CopyFormat;
     label: string;
     shortLabel: string;
+    icon: string;
 }> = [
-    { id: "url", label: "URL 直链", shortLabel: "URL" },
-    { id: "markdown", label: "Markdown", shortLabel: "MD" },
-    { id: "html", label: "HTML", shortLabel: "HTML" },
-    { id: "bbcode", label: "BBCode", shortLabel: "BB" },
+    { id: "url", label: "URL 直链", shortLabel: "URL", icon: "ri-link" },
+    { id: "markdown", label: "Markdown", shortLabel: "MD", icon: "ri-markdown-line" },
+    { id: "html", label: "HTML", shortLabel: "HTML", icon: "ri-code-s-slash-line" },
+    { id: "bbcode", label: "BBCode", shortLabel: "BB", icon: "ri-brackets-line" },
 ];
 
 /**
@@ -97,15 +98,6 @@ export function getCodeForFormat(file: StorageFileItem, format: CopyFormat): str
         case "bbcode":
             return `[img]${rawUrl}[/img]`;
     }
-}
-
-function getNextCopyFormat(current: CopyFormat): CopyFormat {
-    const idx = COPY_FORMATS.findIndex((f) => f.id === current);
-    return COPY_FORMATS[(idx + 1) % COPY_FORMATS.length].id;
-}
-
-function getCopyFormatShortLabel(format: CopyFormat): string {
-    return COPY_FORMATS.find((f) => f.id === format)?.shortLabel || "URL";
 }
 
 function MediaTypeGlyph({ category, ext }: { category: FileCategory; ext: string }) {
@@ -226,11 +218,10 @@ export interface GalleryCardProps {
     readOnly: boolean;
     isSelected: boolean;
     isCopied: boolean;
-    copyFormat: CopyFormat;
+    copiedFormat?: CopyFormat | null;
     onToggleSelect: (key: string) => void;
     onPreview: (file: StorageFileItem) => void;
-    onCopy: (file: StorageFileItem) => void;
-    onFormatChange: (key: string, format: CopyFormat) => void;
+    onCopy: (file: StorageFileItem, format?: CopyFormat) => void;
     onMove: (key: string) => void;
     onDelete: (file: StorageFileItem) => void;
 }
@@ -244,11 +235,10 @@ export function GalleryExhibitionCard({
     readOnly,
     isSelected,
     isCopied,
-    copyFormat,
+    copiedFormat = null,
     onToggleSelect,
     onPreview,
     onCopy,
-    onFormatChange,
     onMove,
     onDelete,
 }: GalleryCardProps) {
@@ -257,7 +247,6 @@ export function GalleryExhibitionCard({
     const category = getFileCategory(file.contentType, file.key);
     const isImage = category === "image";
     const ext = file.key.split(".").pop() || "FILE";
-    const shortFormat = getCopyFormatShortLabel(copyFormat);
 
     return (
         <article
@@ -311,13 +300,13 @@ export function GalleryExhibitionCard({
 
                 {/* Hover/focus dark translucent bottom scrim actions */}
                 <div
-                    className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-1.5 bg-gradient-to-t from-dark/85 via-dark/50 to-transparent px-2.5 pb-2.5 pt-9 transition-opacity duration-200 ${
+                    className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col gap-1.5 bg-gradient-to-t from-dark/90 via-dark/60 to-transparent px-2 pb-2 pt-8 transition-opacity duration-200 ${
                         isCopied
                             ? "opacity-100"
                             : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
                     }`}
                 >
-                    <div className="pointer-events-auto flex items-center gap-1">
+                    <div className="pointer-events-auto flex items-center justify-between gap-1">
                         <button
                             type="button"
                             onClick={(e) => {
@@ -334,69 +323,67 @@ export function GalleryExhibitionCard({
                             />
                         </button>
 
-                        <button
-                            type="button"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onCopy(file);
-                            }}
-                            title={`复制 ${shortFormat} 链接`}
-                            aria-label={`复制 ${fileName} ${shortFormat} 链接`}
-                            className={`inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium backdrop-blur-md transition cursor-pointer ${
-                                isCopied
-                                    ? "bg-emerald-500 text-white"
-                                    : "bg-dark/75 text-white hover:bg-theme"
-                            }`}
-                        >
-                            <i
-                                className={isCopied ? "ri-check-line text-xs" : "ri-file-copy-line text-xs"}
-                                aria-hidden="true"
-                            />
-                            <span>{isCopied ? "已复制" : shortFormat}</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onFormatChange(file.key, getNextCopyFormat(copyFormat));
-                            }}
-                            title="切换复制格式 (URL / MD / HTML / BB)"
-                            aria-label={`切换 ${fileName} 复制格式`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-dark/75 text-white/90 backdrop-blur-md hover:bg-dark hover:text-white transition cursor-pointer"
-                        >
-                            <i className="ri-code-s-slash-line text-xs" aria-hidden="true" />
-                        </button>
+                        {!readOnly ? (
+                            <div className="flex items-center gap-1">
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        onMove(file.key);
+                                    }}
+                                    title="移动至相册"
+                                    aria-label={`移动 ${fileName} 至相册`}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-dark/75 text-white backdrop-blur-md hover:bg-theme transition cursor-pointer"
+                                >
+                                    <i className="ri-folder-transfer-line text-xs" aria-hidden="true" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        onDelete(file);
+                                    }}
+                                    title="删除文件"
+                                    aria-label={`删除 ${fileName}`}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-dark/75 text-rose-200 backdrop-blur-md hover:bg-rose-500 hover:text-white transition cursor-pointer"
+                                >
+                                    <i className="ri-delete-bin-line text-xs" aria-hidden="true" />
+                                </button>
+                            </div>
+                        ) : null}
                     </div>
 
-                    {!readOnly ? (
-                        <div className="pointer-events-auto flex items-center gap-1">
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    onMove(file.key);
-                                }}
-                                title="移动至相册"
-                                aria-label={`移动 ${fileName} 至相册`}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-dark/75 text-white backdrop-blur-md hover:bg-theme transition cursor-pointer"
-                            >
-                                <i className="ri-folder-transfer-line text-xs" aria-hidden="true" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    onDelete(file);
-                                }}
-                                title="删除文件"
-                                aria-label={`删除 ${fileName}`}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-dark/75 text-rose-200 backdrop-blur-md hover:bg-rose-500 hover:text-white transition cursor-pointer"
-                            >
-                                <i className="ri-delete-bin-line text-xs" aria-hidden="true" />
-                            </button>
-                        </div>
-                    ) : null}
+                    <div
+                        role="group"
+                        aria-label={`复制 ${fileName} 链接格式`}
+                        className="pointer-events-auto grid grid-cols-4 gap-1 rounded-lg bg-dark/80 p-0.5 backdrop-blur-md"
+                    >
+                        {COPY_FORMATS.map((fmt) => {
+                            const isFormatCopied = isCopied && copiedFormat === fmt.id;
+                            return (
+                                <button
+                                    key={fmt.id}
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        onCopy(file, fmt.id);
+                                    }}
+                                    title={`复制 ${fmt.label}`}
+                                    aria-label={`复制 ${fileName} ${fmt.shortLabel} 链接`}
+                                    className={`inline-flex h-7 items-center justify-center rounded-md px-1 text-xs font-medium transition cursor-pointer ${
+                                        isFormatCopied
+                                            ? "bg-emerald-500 text-white"
+                                            : "text-white/90 hover:bg-theme hover:text-white"
+                                    }`}
+                                >
+                                    <i
+                                        className={isFormatCopied ? "ri-check-line text-xs" : `${fmt.icon} text-xs`}
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
             </div>
 
@@ -432,11 +419,10 @@ export function GalleryListRow({
     readOnly,
     isSelected,
     isCopied,
-    copyFormat,
+    copiedFormat = null,
     onToggleSelect,
     onPreview,
     onCopy,
-    onFormatChange,
     onMove,
     onDelete,
 }: GalleryCardProps) {
@@ -445,11 +431,10 @@ export function GalleryListRow({
     const category = getFileCategory(file.contentType, file.key);
     const isImage = category === "image";
     const ext = file.key.split(".").pop() || "FILE";
-    const shortFormat = getCopyFormatShortLabel(copyFormat);
 
     return (
         <div
-            className={`group flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors ${
+            className={`group flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 px-3.5 py-2.5 transition-colors ${
                 isSelected ? "bg-theme/[0.06]" : "hover:bg-canvas/60"
             }`}
         >
@@ -506,37 +491,38 @@ export function GalleryListRow({
                 </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-                <select
-                    value={copyFormat}
-                    onChange={(e) => onFormatChange(file.key, e.target.value as CopyFormat)}
-                    aria-label={`选择 ${fileName} 复制格式`}
-                    className="hidden sm:inline-block h-7 rounded-lg border border-hairline bg-canvas/70 px-1.5 font-mono text-xs text-ink-muted focus:border-theme focus:text-ink outline-none cursor-pointer"
+            <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                <div
+                    role="group"
+                    aria-label={`复制 ${fileName} 链接格式`}
+                    className="inline-flex items-center gap-1"
                 >
-                    {COPY_FORMATS.map((fmt) => (
-                        <option key={fmt.id} value={fmt.id}>
-                            {fmt.shortLabel}
-                        </option>
-                    ))}
-                </select>
-
-                <button
-                    type="button"
-                    onClick={() => onCopy(file)}
-                    title={`复制 ${shortFormat} 格式链接`}
-                    aria-label={`复制 ${fileName} ${shortFormat} 链接`}
-                    className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition cursor-pointer whitespace-nowrap ${
-                        isCopied
-                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                            : "border-hairline bg-surface text-ink-muted hover:border-theme/50 hover:text-theme"
-                    }`}
-                >
-                    <i
-                        className={isCopied ? "ri-check-line text-xs" : "ri-file-copy-line text-xs"}
-                        aria-hidden="true"
-                    />
-                    <span>{isCopied ? "已复制" : `复制 ${shortFormat}`}</span>
-                </button>
+                    {COPY_FORMATS.map((fmt) => {
+                        const isFormatCopied = isCopied && copiedFormat === fmt.id;
+                        return (
+                            <button
+                                key={fmt.id}
+                                type="button"
+                                onClick={() => onCopy(file, fmt.id)}
+                                title={`复制 ${fmt.label}`}
+                                aria-label={`复制 ${fileName} ${fmt.shortLabel} 链接`}
+                                className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                                    isFormatCopied
+                                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                        : "border-hairline bg-surface text-ink-muted hover:border-theme/50 hover:text-theme"
+                                }`}
+                            >
+                                <i
+                                    className={isFormatCopied ? "ri-check-line text-xs" : `${fmt.icon} text-xs`}
+                                    aria-hidden="true"
+                                />
+                                <span className="font-mono">
+                                    {isFormatCopied ? "✓" : fmt.shortLabel}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
 
                 <button
                     type="button"

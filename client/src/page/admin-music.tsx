@@ -101,7 +101,7 @@ export function AdminMusicPage() {
   const [coverInputUrl, setCoverInputUrl] = useState<string>("");
   const [isR2MediaPickerOpen, setIsR2MediaPickerOpen] = useState<boolean>(false);
 
-  // 曲目队列状态
+  // 播放清单状态
   const [selectedTrackIds, setSelectedTrackIds] = useState<Set<string | number>>(new Set());
   const [playlistFilterMode, setPlaylistFilterMode] = useState<"all" | "group" | "artist" | "album">("all");
   const [selectedGroupTag, setSelectedGroupTag] = useState<string>("");
@@ -264,13 +264,13 @@ export function AdminMusicPage() {
         "music.playlist": JSON.stringify(list),
       });
       if (error) {
-        const message = typeof error.value === "string" ? error.value : "保存播放列表失败";
+        const message = typeof error.value === "string" ? error.value : "保存播放清单失败";
         console.warn("[AdminMusic] Persist music.playlist failed:", message);
         return message;
       }
       return null;
     } catch (err) {
-      const message = err instanceof Error && err.message ? err.message : "保存播放列表失败";
+      const message = err instanceof Error && err.message ? err.message : "保存播放清单失败";
       console.warn("[AdminMusic] Persist music.playlist exception:", err);
       return message;
     }
@@ -567,7 +567,7 @@ export function AdminMusicPage() {
       });
     } catch (err) {
       console.warn("[AdminMusic] Deep scan failed:", err);
-      const msg = "深度校验失败，请稍后重试";
+      const msg = "多源精选失败，请稍后重试";
       emitToast(msg, "error");
       setExploreFeedback({ type: "error", text: msg });
     } finally {
@@ -587,12 +587,20 @@ export function AdminMusicPage() {
     setExploreFeedback(null);
     gdMusicService.setEndpoint(gdApi.trim());
     try {
-      const { track } = await gdMusicService.resolveTrackWithFallback(item, 320);
+      const { track } = await gdMusicService.resolveTrackWithFallback(item, 999);
       if (!track || !track.url) {
         const msg = "未能解析到可用音源，请尝试切换音源或重试";
         emitToast(msg, "error");
         setExploreFeedback({ type: "error", text: msg });
         return;
+      }
+
+      if (track.quality) {
+        setSearchResults((prev) =>
+          prev.map((r) =>
+            r.id === item.id && r.source === item.source ? { ...r, quality: track.quality } : r,
+          ),
+        );
       }
 
       if (playNow) {
@@ -624,7 +632,7 @@ export function AdminMusicPage() {
       player.setPlaylist(nextList);
       const saveErr = await persistPlaylistConfig(nextList);
       if (saveErr) {
-        const msg = `同步播放列表失败: ${saveErr}`;
+        const msg = `同步播放清单失败: ${saveErr}`;
         emitToast(msg, "error");
         setExploreFeedback({ type: "error", text: msg });
         return;
@@ -632,8 +640,8 @@ export function AdminMusicPage() {
       if (track.source === "r2" && isAdmin) {
         void loadR2Files();
       }
-      emitToast("已收录至音乐列表", "success");
-      setExploreFeedback({ type: "success", text: `已收录「${track.name}」至音乐列表` });
+      emitToast("已收录至播放清单", "success");
+      setExploreFeedback({ type: "success", text: `已收录「${track.name}」至播放清单` });
     } catch (err) {
       console.warn("[AdminMusic] Resolve/collect track failed:", err);
       const msg = err instanceof Error && err.message ? err.message : "解析或收录曲目失败";
@@ -655,15 +663,19 @@ export function AdminMusicPage() {
     let lastError = "";
     let persistedAnyToR2 = false;
     let nextList = [...player.playlist];
+    const resolvedQualities = new Map<string, string>();
 
     try {
       for (const item of searchResults.slice(0, 8)) {
         try {
-          const { track } = await gdMusicService.resolveTrackWithFallback(item, 320);
+          const { track } = await gdMusicService.resolveTrackWithFallback(item, 999);
           if (!track || !track.url) {
             failCount++;
             lastError = `「${item.name}」未能解析到可用音源`;
             continue;
+          }
+          if (track.quality) {
+            resolvedQualities.set(`${item.source}:${item.id}`, track.quality);
           }
 
           if (autoPersistR2 && !track.url.includes("/api/blob/")) {
@@ -697,6 +709,15 @@ export function AdminMusicPage() {
         }
       }
 
+      if (resolvedQualities.size > 0) {
+        setSearchResults((prev) =>
+          prev.map((r) => {
+            const q = resolvedQualities.get(`${r.source}:${r.id}`);
+            return q ? { ...r, quality: q } : r;
+          }),
+        );
+      }
+
       if (okCount === 0) {
         setBatchStatus("idle");
         const msg = lastError ? `批量收录失败：${lastError}` : "批量收录失败：未能解析到可用音源";
@@ -714,7 +735,7 @@ export function AdminMusicPage() {
       setTimeout(() => setBatchStatus("idle"), 2500);
 
       if (saveErr) {
-        const msg = `已加入本地列表 ${okCount} 首，但同步服务端失败：${saveErr}`;
+        const msg = `已加入本地清单 ${okCount} 首，但同步服务端失败：${saveErr}`;
         emitToast(msg, "error");
         setExploreFeedback({ type: "error", text: msg });
       } else if (failCount > 0) {
@@ -779,7 +800,7 @@ export function AdminMusicPage() {
     setSelectedTrackIds(new Set());
     const saveErr = await persistPlaylistConfig(remaining);
     if (saveErr) {
-      emitToast(`已从列表移除，但同步服务端失败: ${saveErr}`, "error");
+      emitToast(`已从清单移除，但同步服务端失败: ${saveErr}`, "error");
     }
   };
 
@@ -788,7 +809,7 @@ export function AdminMusicPage() {
     player.removeTrack(track.id);
     const saveErr = await persistPlaylistConfig(remaining);
     if (saveErr) {
-      emitToast(`已从列表移除，但同步服务端失败: ${saveErr}`, "error");
+      emitToast(`已从清单移除，但同步服务端失败: ${saveErr}`, "error");
     }
   };
 
@@ -849,7 +870,7 @@ export function AdminMusicPage() {
     ? [
         { id: "gallery", label: "音乐", icon: "ri-music-2-line", count: r2Files.length },
         { id: "albums", label: "专辑", icon: "ri-album-line", count: albumCount },
-        { id: "playlist", label: "队列", icon: "ri-play-list-line", count: player.playlist.length },
+        { id: "playlist", label: "播放清单", icon: "ri-play-list-line", count: player.playlist.length },
         { id: "explore", label: "发现", icon: "ri-compass-3-line" },
       ]
     : [
@@ -1085,7 +1106,7 @@ export function AdminMusicPage() {
               }`}
             >
               <i className={customStatus === "done" ? "ri-check-line" : "ri-add-line"} aria-hidden="true" />
-              <span>{customStatus === "done" ? "已加入队列" : "加入队列"}</span>
+              <span>{customStatus === "done" ? "已加入清单" : "加入清单"}</span>
             </button>
           </div>
         </section>
@@ -1367,7 +1388,7 @@ export function AdminMusicPage() {
                 player.clearPlaylist();
                 const saveErr = await persistPlaylistConfig([]);
                 if (saveErr) {
-                  emitToast(`播放列表已清空，但同步服务端失败: ${saveErr}`, "error");
+                  emitToast(`播放清单已清空，但同步服务端失败: ${saveErr}`, "error");
                 }
               }}
               persistR2Status={persistR2Status}

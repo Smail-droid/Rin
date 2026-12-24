@@ -5,6 +5,16 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Router } from "wouter";
 import { HashtagsPage } from "../hashtags";
+import { FeedPage } from "../feed";
+import {
+  ArticleTagBar,
+  HashTag,
+  TAG_STYLE_CHANGE_EVENT,
+  TAG_STYLE_STORAGE_KEY,
+  getStoredTagCloudStyle,
+  setStoredTagCloudStyle,
+  useTagCloudStyle,
+} from "../../components/hashtag";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
 import { ProfileContext } from "../../state/profile";
 import { client } from "../../app/runtime";
@@ -172,7 +182,7 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     expect(defaultDesignLink?.className).toMatch(/tag-cloud-drift-[abc]/);
     expect(defaultDesignLink?.className).toContain("tag-cloud-tilt");
     expect(defaultDesignLink?.className).not.toContain("hover:[translate:0_-2px]");
-    expect(defaultDesignLink?.style.animationDuration).toMatch(/^(4\.[2-9]|5\.[0-4])s$/);
+    expect(defaultDesignLink?.style.animationDuration).toMatch(/^(10\.5|11\.[05]|12\.[05]|13\.[05])s$/);
     expect(defaultDesignLink?.style.animationDelay).toMatch(/^-/);
     expect(defaultDesignLink?.style.getPropertyValue("--tag-tilt")).toMatch(/^-?\d+(\.\d+)?deg$/);
     expect(getByText("Cloudflare").isConnected).toBe(true);
@@ -432,9 +442,14 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
       expect(stoppedSelectors).not.toContain("animate-bubble-float");
     }
 
-    // Instead, prefers-reduced-motion gently relaxes duration to 9.5s
+    // Base tag-cloud-drift uses calm 11s / 13s / 12s durations with softened ~6-8px drift
+    expect(css).toMatch(/\.tag-cloud-drift-a\s*\{[\s\S]*?animation:\s*tagCloudDriftA\s+11s\s+ease-in-out\s+infinite/);
+    expect(css).toMatch(/\.tag-cloud-drift-b\s*\{[\s\S]*?animation:\s*tagCloudDriftB\s+13s\s+ease-in-out\s+infinite/);
+    expect(css).toMatch(/\.tag-cloud-drift-c\s*\{[\s\S]*?animation:\s*tagCloudDriftC\s+12s\s+ease-in-out\s+infinite/);
+
+    // prefers-reduced-motion gently relaxes bubble-float to 9.5s and tag-cloud-drift to 18s
     expect(reducedMotionBlock).toMatch(
-      /\.tag-cloud-drift-a[\s\S]*\.tag-cloud-drift-b[\s\S]*\.tag-cloud-drift-c[\s\S]*animation-duration:\s*9\.5s/,
+      /\.tag-cloud-drift-a[\s\S]*\.tag-cloud-drift-b[\s\S]*\.tag-cloud-drift-c[\s\S]*animation-duration:\s*18s/,
     );
     expect(reducedMotionBlock).toMatch(
       /\.animate-bubble-float-a[\s\S]*\.animate-bubble-float-b[\s\S]*\.animate-bubble-float-c[\s\S]*animation-duration:\s*9\.5s/,
@@ -461,4 +476,151 @@ describe("HashtagsPage unified PageHeader, toolbar, and bottom pagination", () =
     expect(embeddedCloud?.className).toContain("border-hairline");
     expect(embeddedCloud?.className).toContain("bg-surface/60");
   });
+
+  it("syncs HashTag, ArticleTagBar, and FeedPage 话题索引 card live with active tag cloud style (水晶书签 / 哑光色块)", async () => {
+    expect(TAG_STYLE_STORAGE_KEY).toBe("rin_tag_cloud_style");
+    expect(getStoredTagCloudStyle()).toBe("washi");
+
+    localStorage.setItem(TAG_STYLE_STORAGE_KEY, "pill");
+    expect(getStoredTagCloudStyle()).toBe("matte");
+    localStorage.removeItem(TAG_STYLE_STORAGE_KEY);
+    expect(getStoredTagCloudStyle()).toBe("washi");
+
+    function StyleProbe() {
+      const style = useTagCloudStyle();
+      return (
+        <div>
+          <span data-testid="probe-style">{style}</span>
+          <ArticleTagBar tags={[{ name: "DesignSystem" }]} currentFeedId={1} />
+          <HashTag name="CustomOverride" colorClass="custom-pill-class" />
+        </div>
+      );
+    }
+
+    const { getByTestId, getByText } = render(
+      <Router ssrPath="/feed/1">
+        <StyleProbe />
+      </Router>,
+    );
+
+    expect(getByTestId("probe-style").textContent).toBe("washi");
+    const washiBtn = getByText("DesignSystem").closest("button");
+    expect(washiBtn?.getAttribute("data-tag-style")).toBe("washi");
+    expect(washiBtn?.className).toContain("rounded-xl");
+    expect(washiBtn?.className).toContain("border-hairline/80");
+    expect(washiBtn?.className).toContain("bg-surface/85");
+    expect(washiBtn?.className).toContain("backdrop-blur-md");
+    expect(washiBtn?.querySelector("span[aria-hidden='true']")).not.toBeNull();
+
+    // Custom colorClass override is respected
+    const customBtn = getByText("CustomOverride").closest("button");
+    expect(customBtn?.className).toContain("custom-pill-class");
+    expect(customBtn?.querySelector("span[aria-hidden='true']")).toBeNull();
+
+    // Live sync via setStoredTagCloudStyle("matte")
+    await act(async () => {
+      setStoredTagCloudStyle("matte");
+    });
+    expect(getByTestId("probe-style").textContent).toBe("matte");
+    expect(localStorage.getItem(TAG_STYLE_STORAGE_KEY)).toBe("matte");
+    const matteBtn = getByText("DesignSystem").closest("button");
+    expect(matteBtn?.getAttribute("data-tag-style")).toBe("matte");
+    expect(matteBtn?.className).toContain("me-tag");
+    expect(matteBtn?.querySelector("span[aria-hidden='true']")).toBeNull();
+
+    // Live sync via storage event back to washi
+    await act(async () => {
+      localStorage.setItem(TAG_STYLE_STORAGE_KEY, "washi");
+      const storageEvt =
+        typeof window.StorageEvent === "function"
+          ? new window.StorageEvent("storage", {
+              key: TAG_STYLE_STORAGE_KEY,
+              newValue: "washi",
+            })
+          : Object.assign(new Event("storage"), { key: TAG_STYLE_STORAGE_KEY });
+      window.dispatchEvent(storageEvt);
+    });
+    expect(getByTestId("probe-style").textContent).toBe("washi");
+    expect(getByText("DesignSystem").closest("button")?.getAttribute("data-tag-style")).toBe("washi");
+
+    // Live sync via custom event back to matte
+    await act(async () => {
+      localStorage.setItem(TAG_STYLE_STORAGE_KEY, "matte");
+      window.dispatchEvent(new CustomEvent(TAG_STYLE_CHANGE_EVENT, { detail: "matte" }));
+    });
+    expect(getByTestId("probe-style").textContent).toBe("matte");
+    expect(getByText("DesignSystem").closest("button")?.getAttribute("data-tag-style")).toBe("matte");
+
+    // Reset back to default washi before FeedPage check
+    await act(async () => {
+      setStoredTagCloudStyle("washi");
+    });
+
+    cleanup();
+
+    // FeedPage 话题索引 sidebar card + article tags follow active style
+    const prevScrollTo = window.scrollTo;
+    window.scrollTo = (() => {}) as typeof window.scrollTo;
+    try {
+      activeSpies.push(
+        spyOn(client.feed, "get").mockResolvedValue({
+          data: {
+            id: 77,
+            title: "画廊随想测试正文",
+            content: "测试文章内容正文",
+            createdAt: "2026-10-10T00:00:00Z",
+            updatedAt: "2026-10-10T00:00:00Z",
+            pv: 10,
+            uv: 5,
+            top: 0,
+            user: { id: 1, username: "80hou", avatar: "" },
+            hashtags: [{ id: 1, name: "Cloudflare" }],
+          },
+          error: null,
+        } as any),
+        spyOn(client.feed, "adjacent").mockResolvedValue({
+          data: { previousFeed: null, nextFeed: null },
+          error: null,
+        } as any),
+        spyOn(client.comment, "list").mockResolvedValue({ data: [], error: null } as any),
+      );
+
+      const config = new ConfigWrapper({}, defaultClientConfig);
+      const feedRender = render(
+        <Router ssrPath="/feed/77">
+          <ClientConfigContext.Provider value={config}>
+            <FeedPage id="77" TOC={() => <div />} clean={() => {}} />
+          </ClientConfigContext.Provider>
+        </Router>,
+      );
+
+      await waitFor(
+        () => {
+          expect(feedRender.container.querySelector("[data-topic-index-card='true']")).not.toBeNull();
+        },
+        { timeout: 5000 },
+      );
+
+      const topicCard = feedRender.container.querySelector("[data-topic-index-card='true']")!;
+      const topicTags = Array.from(topicCard.querySelectorAll("button[data-tag-style]"));
+      expect(topicTags.length).toBeGreaterThan(0);
+      for (const tagBtn of topicTags) {
+        expect(tagBtn.getAttribute("data-tag-style")).toBe("washi");
+        expect(tagBtn.className).toContain("backdrop-blur-md");
+      }
+
+      await act(async () => {
+        setStoredTagCloudStyle("matte");
+      });
+
+      const updatedTopicTags = Array.from(topicCard.querySelectorAll("button[data-tag-style]"));
+      expect(updatedTopicTags.length).toBeGreaterThan(0);
+      for (const tagBtn of updatedTopicTags) {
+        expect(tagBtn.getAttribute("data-tag-style")).toBe("matte");
+        expect(tagBtn.className).toContain("me-tag");
+      }
+    } finally {
+      window.scrollTo = prevScrollTo;
+    }
+  }, 15000);
 });

@@ -7,7 +7,12 @@ import { client } from "../app/runtime";
 import { useAlert, useConfirm } from "../components/dialog";
 import { Waiting } from "../components/loading";
 import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header";
-import { getTagColorTheme } from "../components/hashtag";
+import {
+  getTagColorTheme,
+  setStoredTagCloudStyle,
+  useTagCloudStyle,
+  type TagCloudStyle,
+} from "../components/hashtag";
 import { SegmentedTabs, type SegmentedTabItem } from "../components/segmented-tabs";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { ProfileContext } from "../state/profile";
@@ -25,7 +30,7 @@ type Hashtag = {
   singleFeedId?: number | null;
 };
 
-type CloudStyle = "washi" | "matte";
+type CloudStyle = TagCloudStyle;
 type SortBy = "latest" | "popular";
 type FilterMode = "all" | "linked" | "unlinked";
 type ViewMode = "cloud" | "datagrid";
@@ -110,29 +115,11 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
   // 视图模式：云图 (cloud) / 表格 (datagrid)
   const [viewMode, setViewMode] = useState<ViewMode>("cloud");
 
-  // 云图风格：水晶书签 (washi) / 哑光色块 (matte)
-  const [cloudStyle, setCloudStyle] = useState<CloudStyle>(() => {
-    try {
-      const saved = localStorage.getItem("rin_tag_cloud_style");
-      if (saved === "washi" || saved === "matte") {
-        return saved;
-      }
-      if (saved === "pill") {
-        return "matte";
-      }
-      return "washi";
-    } catch {
-      return "washi";
-    }
-  });
+  // 云图风格：水晶书签 (washi) / 哑光色块 (matte)，与文章页标签实时同步
+  const cloudStyle = useTagCloudStyle();
 
   const handleCloudStyleChange = (style: CloudStyle) => {
-    setCloudStyle(style);
-    try {
-      localStorage.setItem("rin_tag_cloud_style", style);
-    } catch (storageErr: unknown) {
-      console.warn("保存标签云风格偏好失败:", storageErr);
-    }
+    setStoredTagCloudStyle(style);
   };
 
   // 排序与筛选状态
@@ -950,8 +937,8 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
                         horizontalOffsets[(cloudSeed >> 2) % horizontalOffsets.length];
                       const tiltDeg = CLOUD_TILT_ANGLES[(cloudSeed >> 3) % CLOUD_TILT_ANGLES.length];
                       const driftClass = CLOUD_DRIFT_CLASSES[(cloudSeed + index) % CLOUD_DRIFT_CLASSES.length];
-                      const driftDuration = `${(4.2 + (cloudSeed % 7) * 0.2).toFixed(1)}s`;
-                      const driftDelay = `${-((cloudSeed % 13) * 0.42).toFixed(2)}s`;
+                      const driftDuration = `${(10.5 + (cloudSeed % 7) * 0.5).toFixed(1)}s`;
+                      const driftDelay = `${-((cloudSeed % 13) * 0.95).toFixed(2)}s`;
                       const driftStyle = {
                         animationDuration: driftDuration,
                         animationDelay: driftDelay,

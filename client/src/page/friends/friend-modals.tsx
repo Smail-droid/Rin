@@ -13,6 +13,7 @@ import {
     fetchClientAvatarBase64,
     fetchClientSideNsDetail,
     formatFriendDesc,
+    normalizeCategory,
     openNodeSeekInfoAndListenForCopy,
     parseFriendCategory,
     postFriendApiJson,
@@ -151,7 +152,7 @@ export function AddFriendModal({
     const [formDesc, setFormDesc] = useState("");
     const [formAvatar, setFormAvatar] = useState("");
     const [formSpaceUrl, setFormSpaceUrl] = useState("");
-    const [formCategory, setFormCategory] = useState("友邻博客");
+    const [formCategory, setFormCategory] = useState("博客");
     const [isSniffing, setIsSniffing] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState("");
@@ -187,7 +188,7 @@ export function AddFriendModal({
         setFormDesc("");
         setFormAvatar("");
         setFormSpaceUrl("");
-        setFormCategory("友邻博客");
+        setFormCategory("博客");
         setSourceAvatarUrl("");
         setSiteFaviconUrl("");
         setNsAvatarUrl("");
@@ -315,7 +316,7 @@ export function AddFriendModal({
                     }
                     lastSniffedAvatarRef.current = data.avatar;
                 }
-                if (data.category) setFormCategory(data.category);
+                if (data.category) setFormCategory(normalizeCategory(data.category));
             },
             setIsSniffing,
         );
@@ -411,6 +412,10 @@ export function AddFriendModal({
         }
     };
 
+    const addCategoryOptions = categories.includes(formCategory)
+        ? categories
+        : [formCategory, ...categories];
+
     return (
         <Modal
             isOpen={isOpen}
@@ -483,7 +488,7 @@ export function AddFriendModal({
                             onChange={(e) => setFormCategory(e.target.value)}
                             className="w-full px-3 py-2 rounded-xl bg-canvas text-ink border border-hairline focus:outline-none focus:border-theme/55 text-xs"
                         >
-                            {categories.map((cat) => (
+                            {addCategoryOptions.map((cat) => (
                                 <option key={cat} value={cat}>{cat}</option>
                             ))}
                         </select>
@@ -638,7 +643,7 @@ export function EditFriendModal({
     const [desc, setDesc] = useState(parsed.cleanDesc);
     const [avatar, setAvatar] = useState(() => sanitizeAvatarUrl(friend.avatar));
     const [url, setUrl] = useState(friend.url);
-    const [category, setCategory] = useState(parsed.category || "友邻博客");
+    const [category, setCategory] = useState(() => normalizeCategory(parsed.category || "博客"));
     const [spaceUrl, setSpaceUrl] = useState(parsed.spaceUrl || "");
     const nsData = parsed.nsData;
     const [nsRank, setNsRank] = useState<number | string>(parsed.nsData?.rank ?? "");
@@ -676,7 +681,7 @@ export function EditFriendModal({
                     setRefineAttempt(0);
                 }
                 if (data.avatar && !avatar.trim()) setAvatar(data.avatar);
-                if (data.category) setCategory(data.category);
+                if (data.category) setCategory(normalizeCategory(data.category));
             },
             setIsSniffing,
         );

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { clearColorSchemeSyncSuppression, syncThemeTokensForColorMode } from "./theme-color";
 
 export type ResolvedColorMode = "light" | "dusk" | "dark";
 export type ThemeMode = ResolvedColorMode | "system";
@@ -41,8 +42,13 @@ export function setThemeMode(mode: ThemeMode) {
   root.setAttribute("data-color-mode", resolved);
   root.setAttribute("data-theme-pref", mode);
   root.style.colorScheme = resolved === "dark" ? "dark" : "light";
+  syncThemeTokensForColorMode(true);
 
-  window.dispatchEvent(new Event("colorSchemeChange"));
+  try {
+    window.dispatchEvent(new Event("colorSchemeChange"));
+  } finally {
+    clearColorSchemeSyncSuppression();
+  }
 
   if (transitionTimer !== null) {
     clearTimeout(transitionTimer);
@@ -50,7 +56,7 @@ export function setThemeMode(mode: ThemeMode) {
   transitionTimer = setTimeout(() => {
     root.classList.remove("theme-transitioning");
     transitionTimer = null;
-  }, 420);
+  }, 160);
 }
 
 export function listenSystemMode() {
@@ -68,7 +74,12 @@ export function listenSystemMode() {
       root.setAttribute("data-color-mode", target);
       root.setAttribute("data-theme-pref", stored);
       root.style.colorScheme = target === "dark" ? "dark" : "light";
-      window.dispatchEvent(new Event("colorSchemeChange"));
+      syncThemeTokensForColorMode(true);
+      try {
+        window.dispatchEvent(new Event("colorSchemeChange"));
+      } finally {
+        clearColorSchemeSyncSuppression();
+      }
     }
   }
 

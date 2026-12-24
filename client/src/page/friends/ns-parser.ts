@@ -491,7 +491,7 @@ export function buildSyncedFriendUpdate({
     fallbackDisplayName?: string;
     fallbackAvatarUrl?: string;
 }): { name: string; desc: string; avatar: string } {
-    const isFriendBlog = parsed.category === "友邻博客";
+    const isFriendBlog = normalizeCategory(parsed.category) === "博客";
     const isTempName = friend.name.includes("NodeSeek#") || friend.name.startsWith("UID:");
     const baseName = fallbackDisplayName || friend.name;
     const nextName = isFriendBlog

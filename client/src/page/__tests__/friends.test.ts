@@ -86,44 +86,64 @@ afterEach(() => {
 });
 
 describe("Friends page helper functions", () => {
-    it("should include all essential categories in PRESET_CATEGORIES", () => {
-        expect(PRESET_CATEGORIES).toContain("全部");
-        expect(PRESET_CATEGORIES).toContain("友邻博客");
-        expect(PRESET_CATEGORIES).toContain("主机算力");
-        expect(PRESET_CATEGORIES).toContain("探针测速");
-        expect(PRESET_CATEGORIES).toContain("极客工具");
-        expect(PRESET_CATEGORIES).toContain("技术社区");
-        expect(PRESET_CATEGORIES).toContain("漫游灵感");
+    it("should include all essential 2-char categories in PRESET_CATEGORIES", () => {
+        expect(PRESET_CATEGORIES).toEqual([
+            "全部",
+            "博客",
+            "主机",
+            "探针",
+            "工具",
+            "社区",
+            "灵感",
+        ]);
     });
 
-    it("should parse category bracket correctly and map legacy categories", () => {
+    it("should parse category bracket correctly and map all legacy categories to 2-char names", () => {
         const { category, cleanDesc } = parseFriendCategory("[VPS/基础设施] 某某云服务器提供商");
-        expect(category).toBe("主机算力");
+        expect(category).toBe("主机");
         expect(cleanDesc).toBe("某某云服务器提供商");
 
-        const legacy = parseFriendCategory("[友友们] 我的个人博客");
-        expect(legacy.category).toBe("友邻博客");
+        expect(parseFriendCategory("[友友们] 我的个人博客").category).toBe("博客");
+        expect(parseFriendCategory("[友邻博客] 独立博客").category).toBe("博客");
+        expect(parseFriendCategory("[主机算力] 云服务器").category).toBe("主机");
+        expect(parseFriendCategory("[VPS] 海外机房").category).toBe("主机");
+        expect(parseFriendCategory("[基础设施] 算力节点").category).toBe("主机");
+        expect(parseFriendCategory("[探针测速] 监控面板").category).toBe("探针");
+        expect(parseFriendCategory("[测速/探针监控] 测速站").category).toBe("探针");
+        expect(parseFriendCategory("[网络测速/路由] 路由追踪").category).toBe("探针");
+        expect(parseFriendCategory("[买鸡/探针监控] 探针").category).toBe("探针");
+        expect(parseFriendCategory("[探针监控] 监控").category).toBe("探针");
+        expect(parseFriendCategory("[测速] 测速").category).toBe("探针");
+        expect(parseFriendCategory("[极客工具] 开发助手").category).toBe("工具");
+        expect(parseFriendCategory("[极客常用工具] 常用工具").category).toBe("工具");
+        expect(parseFriendCategory("[常用工具] 工具箱").category).toBe("工具");
+        expect(parseFriendCategory("[技术社区] 讨论区").category).toBe("社区");
+        expect(parseFriendCategory("[技术极客社区] 极客坛").category).toBe("社区");
+        expect(parseFriendCategory("[极客社区] 论坛").category).toBe("社区");
+        expect(parseFriendCategory("[漫游灵感] 设计站").category).toBe("灵感");
+        expect(parseFriendCategory("[其他灵感] 灵感集").category).toBe("灵感");
     });
 
     it("should fallback to heuristic category when no bracket prefix exists", () => {
         const { category, cleanDesc } = parseFriendCategory("好用的 GitHub 开源工具箱", "https://github.com/my-tool");
-        expect(category).toBe("极客工具");
+        expect(category).toBe("工具");
         expect(cleanDesc).toBe("好用的 GitHub 开源工具箱");
     });
 
     it("should infer VPS category from text and url", () => {
         const { category } = parseFriendCategory("性价比高的主机评测", "https://vpshost.com");
-        expect(category).toBe("主机算力");
+        expect(category).toBe("主机");
     });
 
     it("should infer probe / speedtest category", () => {
         const { category } = parseFriendCategory("哪吒探针服务器监控系统", "https://status.example.com");
-        expect(category).toBe("探针测速");
+        expect(category).toBe("探针");
     });
 
-    it("should format friend desc with category prefix", () => {
-        const result = formatFriendDesc("极客工具", "在线 JSON 格式化与转换");
-        expect(result).toBe("[极客工具] 在线 JSON 格式化与转换");
+    it("should format friend desc with normalized 2-char category prefix", () => {
+        const result = formatFriendDesc("工具", "在线 JSON 格式化与转换");
+        expect(result).toBe("[工具] 在线 JSON 格式化与转换");
+        expect(formatFriendDesc("极客工具", "在线 JSON 格式化与转换")).toBe("[工具] 在线 JSON 格式化与转换");
     });
 
     it("should omit prefix when category is '全部' or empty", () => {
@@ -136,13 +156,13 @@ describe("Friends page helper functions", () => {
             "专注于边缘计算、Cloudflare Workers 全栈架构、网络路由测量、独立设计系统与慢生活记录的个人数字花园，欢迎交换友链。";
         expect(longDesc.length).toBeGreaterThan(40);
 
-        const formatted = formatFriendDesc("友邻博客", longDesc, {
+        const formatted = formatFriendDesc("博客", longDesc, {
             spaceUrl: "https://www.nodeseek.com/space/27361#/general",
             nsData: { name: "夜轻", rank: 6, coin: 11575, days: 640 },
         });
         const parsed = parseFriendCategory(formatted, "https://blog.example.com", "夜轻");
 
-        expect(parsed.category).toBe("友邻博客");
+        expect(parsed.category).toBe("博客");
         expect(parsed.cleanDesc).toBe(longDesc);
         expect(parsed.cleanDesc.length).toBe(longDesc.length);
         expect(parsed.nsData?.rank).toBe(6);
@@ -247,7 +267,7 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
         name: "夜轻的小站",
         url: "https://blog.yeqing.example.com",
         avatar: "https://example.com/avatar.png",
-        desc: formatFriendDesc("友邻博客", longDescription, {
+        desc: formatFriendDesc("博客", longDescription, {
             spaceUrl: "https://www.nodeseek.com/space/27361#/general",
             nsData: { name: "夜轻", rank: 6, coin: 11575, days: 640 },
         }),
@@ -350,8 +370,14 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
             const banner = container.querySelector("[data-friend-gallery-banner='true']");
             expect(banner).not.toBeNull();
             expect(banner?.className).toContain("from-theme/15");
-            // Top-right frosted order badge lives inside the gallery banner (zero dedicated bottom row)
-            expect(banner?.querySelector("[data-friend-order-badge='true']")?.textContent).toBe("#1");
+            // Top-right frosted order badge & category control both live inside the gallery banner top-right cluster
+            const galleryTopRight = banner?.querySelector("[data-friend-top-right='true']");
+            expect(galleryTopRight).not.toBeNull();
+            expect(galleryTopRight?.querySelector("[data-friend-order-badge='true']")?.textContent).toBe("#1");
+            const galleryCatSelect = galleryTopRight?.querySelector("[data-friend-category-control='true']") as HTMLSelectElement | null;
+            expect(galleryCatSelect).not.toBeNull();
+            expect(galleryCatSelect?.className).toContain("bg-surface/85");
+            expect(galleryCatSelect?.className).toContain("backdrop-blur-md");
 
             const domainLine = container.querySelector("[data-friend-gallery-domain='true']");
             expect(domainLine).not.toBeNull();
@@ -359,11 +385,12 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
 
             // Admin quick category move triggers non-blocking success toast
             const catSelect = getByTitle("点击直接切换此友链分类") as HTMLSelectElement;
+            expect(galleryTopRight?.contains(catSelect)).toBe(true);
             await act(async () => {
-                fireEvent.change(catSelect, { target: { value: "极客工具" } });
+                fireEvent.change(catSelect, { target: { value: "工具" } });
             });
 
-            expect(receivedToasts.some((item) => item.tone === "success")).toBe(true);
+            expect(receivedToasts.some((item) => item.tone === "success" && item.message.includes("工具"))).toBe(true);
         } finally {
             unsubscribe();
         }
@@ -376,7 +403,7 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
             name: "清风独立志",
             url: "https://wind.example.org",
             avatar: "https://example.org/icon.png",
-            desc: formatFriendDesc("友邻博客", "极简纸墨风格的个人写作花园。"),
+            desc: formatFriendDesc("博客", "极简纸墨风格的个人写作花园。"),
             accepted: 1,
             health: "ok",
             sort_order: 0,
@@ -408,6 +435,10 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
             const visitorBadge = visitorView.container.querySelector("[data-friend-order-badge='true']");
             expect(visitorBadge?.tagName).toBe("SPAN");
             expect(visitorBadge?.textContent).toBe("#1");
+            const visitorTopRight = visitorView.container.querySelector("[data-friend-top-right='true']");
+            expect(visitorTopRight).not.toBeNull();
+            expect(visitorTopRight?.querySelector("[data-friend-category-control='true']")?.textContent).toBe("博客");
+            expect(visitorTopRight?.contains(visitorBadge!)).toBe(true);
             expect(visitorView.container.querySelector("[data-friend-card-footer='true']")).toBeNull();
             visitorView.unmount();
 
@@ -417,6 +448,8 @@ describe("FriendsPage layout, PageHeader, and non-truncation", () => {
                 expect(container.querySelector("[data-friend-order-badge='true']")).not.toBeNull();
             });
             expect(container.querySelector("[data-friend-card-footer='true']")).toBeNull();
+            const cardTopRight = container.querySelector("[data-friend-top-right='true']");
+            expect(cardTopRight?.querySelector("select[data-friend-category-control='true']")).not.toBeNull();
 
             const orderBtn = container.querySelector("button[data-friend-order-badge='true']") as HTMLButtonElement;
             expect(orderBtn).not.toBeNull();
@@ -579,7 +612,7 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
                                     message: {
                                         content: JSON.stringify({
                                             desc: "开源服务器探针与多节点实时监控面板",
-                                            category: "探针测速",
+                                            category: "探针",
                                         }),
                                     },
                                 },
@@ -607,7 +640,7 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
             // Must NOT be chopped at 10 chars like before
             expect(data.desc).toBe("开源服务器探针与多节点实时监控面板");
             expect(data.desc.length).toBeGreaterThan(10);
-            expect(data.category).toBe("探针测速");
+            expect(data.category).toBe("探针");
 
             // Now test fallback when AI fails on an English GitHub repo (no raw English promo clutter!)
             globalThis.fetch = (async (input: any) => {
@@ -696,7 +729,7 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
                         title: "JSON Lab",
                         currentDesc: "Online JSON tool",
                         attempt: 1,
-                        category: "极客工具",
+                        category: "工具",
                     }),
                 },
                 ctx.env,
@@ -719,7 +752,7 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
                         currentDesc: data1.desc,
                         previousDesc: data1.desc,
                         attempt: 2,
-                        category: "极客工具",
+                        category: "工具",
                     }),
                 },
                 ctx.env,
@@ -770,7 +803,7 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
             name: "GitHub Repo",
             url: "https://github.com/octocat/repo",
             avatar: "https://github.com/favicon.ico",
-            desc: "[极客工具] 初始描述",
+            desc: "[工具] 初始描述",
             accepted: 1,
             health: "ok",
             sort_order: 1,
@@ -793,7 +826,7 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
                         name: "GitHub Octocat",
                         desc: "面向开发者的代码托管与协作平台",
                         avatar: "https://github.com/favicon.ico",
-                        category: "极客工具",
+                        category: "工具",
                     }),
                     { status: 200, headers: { "content-type": "application/json" } },
                 );
@@ -943,5 +976,87 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
         } finally {
             unsubscribe();
         }
+    });
+
+    it("normalizes legacy D1 friends.categories config to deduplicated 2-char tabs and filters legacy friend records", async () => {
+        activeSpies.push(
+            spyOn(client.friend, "list").mockResolvedValue({
+                data: {
+                    friend_list: [
+                        {
+                            id: 101,
+                            uid: 1,
+                            name: "Legacy Host",
+                            url: "https://host.example.com",
+                            avatar: "https://example.com/host.png",
+                            desc: "[VPS/基础设施] 海外稳定算力节点",
+                            accepted: 1,
+                            health: "ok",
+                            sort_order: 1,
+                            createdAt: "2026-01-01T00:00:00Z",
+                            updatedAt: "2026-01-01T00:00:00Z",
+                        },
+                        {
+                            id: 102,
+                            uid: 1,
+                            name: "Legacy Blog",
+                            url: "https://blog.example.com",
+                            avatar: "https://example.com/blog.png",
+                            desc: "[友邻博客] 随笔与摄影站",
+                            accepted: 1,
+                            health: "ok",
+                            sort_order: 2,
+                            createdAt: "2026-01-01T00:00:00Z",
+                            updatedAt: "2026-01-01T00:00:00Z",
+                        },
+                    ],
+                },
+                error: null,
+            } as any),
+        );
+
+        const legacyConfig = new ConfigWrapper(
+            {
+                "friends.categories": JSON.stringify([
+                    "友邻博客",
+                    "主机算力",
+                    "探针测速",
+                    "极客工具",
+                    "技术社区",
+                    "漫游灵感",
+                    "博客",
+                ]),
+            },
+            defaultClientConfig,
+        );
+
+        const { container, getByRole, queryByText } = render(
+            React.createElement(Router, {
+                ssrPath: "/friends",
+                children: React.createElement(
+                    ProfileContext.Provider,
+                    { value: undefined },
+                    React.createElement(
+                        ClientConfigContext.Provider,
+                        { value: legacyConfig },
+                        React.createElement(FriendsPage),
+                    ),
+                ),
+            }),
+        );
+
+        await waitFor(() => {
+            expect(container.querySelector("[data-friend-view='card']")).not.toBeNull();
+        });
+
+        const segBar = container.querySelector("[data-friends-category-segmented='true']");
+        const labels = Array.from(segBar?.querySelectorAll("button") || []).map((b) => b.textContent);
+        expect(labels).toEqual(["全部", "博客", "主机", "探针", "工具", "社区", "灵感"]);
+
+        await act(async () => {
+            fireEvent.click(getByRole("button", { name: "主机" }));
+        });
+        expect(queryByText("Legacy Host")).not.toBeNull();
+        expect(queryByText("Legacy Blog")).toBeNull();
     });
 });

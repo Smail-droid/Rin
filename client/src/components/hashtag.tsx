@@ -1,6 +1,82 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { client } from "../app/runtime";
+
+export type TagCloudStyle = "washi" | "matte";
+export const TAG_STYLE_STORAGE_KEY = "rin_tag_cloud_style";
+export const TAG_STYLE_CHANGE_EVENT = "rin:tag-cloud-style-change";
+
+function normalizeTagCloudStyle(raw: unknown): TagCloudStyle {
+  if (raw === "washi" || raw === "matte") {
+    return raw;
+  }
+  if (raw === "pill") {
+    return "matte";
+  }
+  return "washi";
+}
+
+export function getStoredTagCloudStyle(): TagCloudStyle {
+  try {
+    if (typeof localStorage === "undefined") return "washi";
+    return normalizeTagCloudStyle(localStorage.getItem(TAG_STYLE_STORAGE_KEY));
+  } catch (err) {
+    console.warn("[hashtag] Failed to read tag cloud style:", err);
+    return "washi";
+  }
+}
+
+export function setStoredTagCloudStyle(style: TagCloudStyle): void {
+  const normalized = normalizeTagCloudStyle(style);
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(TAG_STYLE_STORAGE_KEY, normalized);
+    }
+  } catch (err) {
+    console.warn("[hashtag] Failed to save tag cloud style:", err);
+  }
+  if (typeof window !== "undefined") {
+    const event =
+      typeof CustomEvent === "function"
+        ? new CustomEvent(TAG_STYLE_CHANGE_EVENT, { detail: normalized })
+        : new Event(TAG_STYLE_CHANGE_EVENT);
+    window.dispatchEvent(event);
+  }
+}
+
+export function useTagCloudStyle(): TagCloudStyle {
+  const [style, setStyle] = useState<TagCloudStyle>(getStoredTagCloudStyle);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncFromStorage = () => {
+      setStyle(getStoredTagCloudStyle());
+    };
+    const handleCustomEvent = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (detail === "washi" || detail === "matte") {
+        setStyle(detail);
+      } else {
+        syncFromStorage();
+      }
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === TAG_STYLE_STORAGE_KEY) {
+        syncFromStorage();
+      }
+    };
+
+    syncFromStorage();
+    window.addEventListener(TAG_STYLE_CHANGE_EVENT, handleCustomEvent);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener(TAG_STYLE_CHANGE_EVENT, handleCustomEvent);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  return style;
+}
 
 export interface TagColorMeta {
   id: string;
@@ -124,8 +200,9 @@ interface HashTagProps {
 }
 
 /**
- * 莫兰迪哑光纯文字标签 (me.niubi.online/servers 风格)
- * - 无图标、无边框噪点，圆润哑光纯色小胶囊
+ * 随全局索引风格同步的话题标签 (水晶书签 washi / 莫兰迪哑光色块 matte)
+ * - 默认水晶书签：半透明毛玻璃圆角卡片 + 莫兰迪彩点 + 清晰墨字
+ * - 哑光色块：me.niubi.online 风格圆润纯色小胶囊
  * - 单篇独家标签点击直达正文，多篇标签进入标签归档页
  */
 export function HashTag({
@@ -136,6 +213,7 @@ export function HashTag({
   showIcon = false,
 }: HashTagProps) {
   const [, setLocation] = useLocation();
+  const tagStyle = useTagCloudStyle();
   const theme = getTagColorTheme(name);
 
   const handleClick = async (e: React.MouseEvent) => {
@@ -155,14 +233,27 @@ export function HashTag({
     setLocation(`/hashtag/${encodeURIComponent(name)}`);
   };
 
+  const hasCustomColor = Boolean(colorClass);
+  const resolvedDataStyle = hasCustomColor ? undefined : tagStyle;
+  const resolvedClassName = hasCustomColor
+    ? `${colorClass} gap-1 select-none cursor-pointer active:scale-[0.97] ${className}`.trim()
+    : tagStyle === "matte"
+      ? `${theme.meTagClass} gap-1 select-none cursor-pointer active:scale-[0.97] ${className}`.trim()
+      : `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-hairline/80 bg-surface/85 backdrop-blur-md shadow-[0_2px_8px_-3px_rgba(15,23,42,0.08)] dark:shadow-[0_3px_10px_-3px_rgba(0,0,0,0.35)] text-xs font-medium text-ink hover:border-theme/65 hover:text-theme hover:bg-surface transition-[border-color,box-shadow,color,background-color,transform] duration-200 select-none cursor-pointer active:scale-[0.97] whitespace-nowrap shrink-0 ${className}`.trim();
+
   return (
     <button
       type="button"
       onClick={handleClick}
-      className={`${colorClass || theme.meTagClass} gap-1 select-none cursor-pointer active:scale-[0.97] ${className}`.trim()}
+      data-tag-style={resolvedDataStyle}
+      className={resolvedClassName}
       title={`查看「${name}」标签所有随想`}
     >
-      {showIcon ? <SolidTagIcon color={theme.iconColor} className="w-3 h-3 shrink-0" /> : null}
+      {showIcon ? (
+        <SolidTagIcon color={theme.iconColor} className="w-3 h-3 shrink-0" />
+      ) : !hasCustomColor && tagStyle === "washi" ? (
+        <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full shrink-0 ${theme.dotClass}`} />
+      ) : null}
       <span>{name}</span>
     </button>
   );
@@ -261,7 +352,7 @@ export function ActionTag({
 
 /**
  * 文章标签栏 (Article Tag Bar)
- * 默认仅展示莫兰迪哑光纯文字标签（showActions = false），避免顶部标签区与底部章节导航重复堆砌动作按钮
+ * 随全站索引风格（水晶书签 / 哑光色块）自动同步展示，默认不堆砌多余动作按钮
  */
 export function ArticleTagBar({
   tags,
