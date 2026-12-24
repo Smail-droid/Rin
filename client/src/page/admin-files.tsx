@@ -10,6 +10,7 @@ import { emitToast } from "../utils/toast";
 import type { StorageFileItem } from "../api/client";
 import {
     COPY_FORMATS,
+    GalleryAlbumSegmentedBar,
     GalleryBatchActionBar,
     GalleryEmptyState,
     GalleryExhibitionCard,
@@ -24,6 +25,9 @@ import {
     isSortOption,
     isUploadWindowFilter,
     matchesUploadWindow,
+    rectsIntersect,
+    resolveLatestUploadedMs,
+    type BoxRect,
     type CopyFormat,
     type FileCategory,
     type FileTypeFilter,
@@ -31,6 +35,21 @@ import {
     type SortOption,
     type UploadWindowFilter,
 } from "./admin-files/gallery-cards";
+
+function mergeUniqueFiles(
+    existing: ReadonlyArray<StorageFileItem>,
+    incoming: ReadonlyArray<StorageFileItem>,
+): StorageFileItem[] {
+    if (incoming.length === 0) return [...existing];
+    const mergedMap = new Map<string, StorageFileItem>();
+    for (const item of existing) {
+        mergedMap.set(item.key, item);
+    }
+    for (const item of incoming) {
+        mergedMap.set(item.key, item);
+    }
+    return Array.from(mergedMap.values());
+}
 
 export type { FileCategory };
 
@@ -62,7 +81,13 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const [sortBy, setSortBy] = useState<SortOption>("newest");
     const [viewMode, setViewMode] = useState<GalleryViewMode>("grid");
     const [recentUploadedKeys, setRecentUploadedKeys] = useState<Set<string>>(() => new Set());
+    const [selectionMode, setSelectionMode] = useState(false);
+    const [marqueeRect, setMarqueeRect] = useState<BoxRect | null>(null);
     const lastSelectedKeyRef = useRef<string | null>(null);
+    const loadedAlbumsRef = useRef<Set<string>>(new Set());
+    const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
+    const gridContainerRef = useRef<HTMLDivElement>(null);
+    const marqueeJustFinishedRef = useRef(false);
 
     // 相册目录状态 (Album Directories)
     const [directories, setDirectories] = useState<string[]>([]);
@@ -122,8 +147,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             if (filesRes.data) {
                 const resData = filesRes.data;
                 if (appendCursor) {
-                    setFiles((prev) => [...prev, ...resData.files]);
+                    setFiles((prev) => mergeUniqueFiles(prev, resData.files));
                 } else {
+                    loadedAlbumsRef.current.clear();
                     setFiles(resData.files);
                 }
                 setCursor(resData.cursor);
@@ -302,11 +328,55 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         fetchFiles(true);
     };
 
-    const handleLoadMore = () => {
+    const handleLoadMore = useCallback(() => {
         if (!cursor || loadingMore) return;
         setLoadingMore(true);
         fetchFiles(false, cursor);
-    };
+    }, [cursor, loadingMore, fetchFiles]);
+
+    // Auto-load subsequent file batches when bottom sentinel enters viewport
+    useEffect(() => {
+        if (!hasMore || loading || loadingMore) return;
+        if (typeof IntersectionObserver === "undefined") return;
+        const target = loadMoreSentinelRef.current;
+        if (!target) return;
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) {
+                    handleLoadMore();
+                }
+            },
+            { rootMargin: "280px 0px" },
+        );
+        observer.observe(target);
+        return () => observer.disconnect();
+    }, [hasMore, loading, loadingMore, handleLoadMore]);
+
+    // Synchronizes top dropdown and Row 2 linked album tabs cleanly, fetching directory entries on demand if bucket is paginated
+    const handleSelectAlbum = useCallback(
+        async (nextDir: string) => {
+            setSelectedDir(nextDir);
+            setUploadTargetDir(nextDir === "all" ? "" : nextDir);
+            if (
+                nextDir !== "all" &&
+                nextDir !== "_root_" &&
+                hasMore &&
+                !loadedAlbumsRef.current.has(nextDir)
+            ) {
+                loadedAlbumsRef.current.add(nextDir);
+                try {
+                    const { data } = await client.storage.listFiles({ dir: nextDir, limit: 100 });
+                    if (data?.files?.length) {
+                        setFiles((prev) => mergeUniqueFiles(prev, data.files));
+                    }
+                } catch (err) {
+                    console.warn("[admin-files] Scoped album preload skipped:", err);
+                }
+            }
+        },
+        [hasMore],
+    );
 
     // Base scoped files (search + media type + album), used to compute accurate recent time-window counts
     const baseScopedFiles = useMemo(() => {
@@ -329,31 +399,43 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         });
     }, [files, searchQuery, typeFilter, selectedDir]);
 
+    const latestUploadedMs = useMemo(
+        () => resolveLatestUploadedMs(baseScopedFiles),
+        [baseScopedFiles],
+    );
+
     const uploadWindowCounts = useMemo(() => {
         const nowMs = Date.now();
         const counts: Record<UploadWindowFilter, number> = {
             all: baseScopedFiles.length,
+            latest: 0,
+            "30m": 0,
             "1h": 0,
             "3h": 0,
             "6h": 0,
-            today: 0,
+            "24h": 0,
             "7d": 0,
         };
         for (const file of baseScopedFiles) {
             for (const opt of UPLOAD_WINDOW_OPTIONS) {
-                if (opt.id !== "all" && matchesUploadWindow(file.uploaded, opt.id, nowMs)) {
+                if (
+                    opt.id !== "all" &&
+                    matchesUploadWindow(file.uploaded, opt.id, nowMs, latestUploadedMs)
+                ) {
                     counts[opt.id] += 1;
                 }
             }
         }
         return counts;
-    }, [baseScopedFiles]);
+    }, [baseScopedFiles, latestUploadedMs]);
 
     // Filter by upload time window & Sort
     const filteredFiles = useMemo(() => {
         const nowMs = Date.now();
         return baseScopedFiles
-            .filter((file) => matchesUploadWindow(file.uploaded, uploadWindow, nowMs))
+            .filter((file) =>
+                matchesUploadWindow(file.uploaded, uploadWindow, nowMs, latestUploadedMs),
+            )
             .sort((a, b) => {
                 if (sortBy === "newest") {
                     return (parseUtcDate(b.uploaded)?.getTime() ?? 0) - (parseUtcDate(a.uploaded)?.getTime() ?? 0);
@@ -369,7 +451,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 }
                 return 0;
             });
-    }, [baseScopedFiles, uploadWindow, sortBy]);
+    }, [baseScopedFiles, uploadWindow, latestUploadedMs, sortBy]);
 
     const selectedFilteredFiles = useMemo(
         () => filteredFiles.filter((file) => selectedKeys.has(file.key)),
@@ -383,6 +465,126 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         () => filteredFiles.filter((file) => recentUploadedKeys.has(file.key)).map((file) => file.key),
         [filteredFiles, recentUploadedKeys],
     );
+
+    // Desktop shortcuts inside gallery: Ctrl/Cmd+A selects visible items; Escape clears selection/mode
+    useEffect(() => {
+        if (
+            readOnly ||
+            previewIndex !== null ||
+            isMoveModalOpen ||
+            isCreateDirModalOpen ||
+            isApiModalOpen
+        ) {
+            return;
+        }
+        const onKeyDown = (e: KeyboardEvent) => {
+            const activeTag = document.activeElement?.tagName;
+            if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+                if (filteredFiles.length > 0) {
+                    e.preventDefault();
+                    setSelectedKeys(new Set(filteredFiles.map((f) => f.key)));
+                }
+            } else if (e.key === "Escape") {
+                if (selectedKeys.size > 0 || selectionMode) {
+                    setSelectedKeys(new Set());
+                    setSelectionMode(false);
+                }
+            }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [
+        readOnly,
+        previewIndex,
+        isMoveModalOpen,
+        isCreateDirModalOpen,
+        isApiModalOpen,
+        filteredFiles,
+        selectedKeys.size,
+        selectionMode,
+    ]);
+
+    // Desktop left-button marquee lasso drag selection across the print grid
+    const handleGridPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (readOnly || viewMode !== "grid" || e.button !== 0 || e.pointerType === "touch") return;
+        const targetEl = e.target as HTMLElement | null;
+        if (targetEl?.closest("[data-gallery-top-actions], [data-gallery-copy-dock], input, label, a, select")) {
+            return;
+        }
+        const gridEl = gridContainerRef.current;
+        if (!gridEl) return;
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+        const baseSelection = new Set(additive ? selectedKeys : []);
+        let draggingMarquee = false;
+
+        const computeSelectionFromClientCoords = (curX: number, curY: number) => {
+            const hostRect = gridEl.getBoundingClientRect();
+            const viewportSelection: BoxRect = {
+                left: Math.min(startX, curX),
+                top: Math.min(startY, curY),
+                right: Math.max(startX, curX),
+                bottom: Math.max(startY, curY),
+            };
+            setMarqueeRect({
+                left: viewportSelection.left - hostRect.left,
+                top: viewportSelection.top - hostRect.top,
+                right: viewportSelection.right - hostRect.left,
+                bottom: viewportSelection.bottom - hostRect.top,
+            });
+
+            const next = new Set(baseSelection);
+            const cardEls = gridEl.querySelectorAll<HTMLElement>("[data-gallery-card-key]");
+            cardEls.forEach((cardEl) => {
+                const key = cardEl.getAttribute("data-gallery-card-key");
+                if (!key) return;
+                const rect = cardEl.getBoundingClientRect();
+                if (
+                    rectsIntersect(viewportSelection, {
+                        left: rect.left,
+                        top: rect.top,
+                        right: rect.right,
+                        bottom: rect.bottom,
+                    })
+                ) {
+                    next.add(key);
+                }
+            });
+            setSelectedKeys(next);
+        };
+
+        const onMove = (moveEvent: PointerEvent) => {
+            const dist = Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY);
+            if (!draggingMarquee && dist >= 10) {
+                draggingMarquee = true;
+                marqueeJustFinishedRef.current = true;
+            }
+            if (draggingMarquee) {
+                computeSelectionFromClientCoords(moveEvent.clientX, moveEvent.clientY);
+            }
+        };
+
+        const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            setMarqueeRect(null);
+            if (draggingMarquee) {
+                setTimeout(() => {
+                    marqueeJustFinishedRef.current = false;
+                }, 40);
+            }
+        };
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+    };
 
     // Statistics
     const totalCount = files.length;
@@ -881,7 +1083,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 }
                             }}
                             aria-label="上传时间筛选"
-                            title="按最新上传时段筛选（支持最近 1/3/6 小时或今日上传，配合全选更高效）"
+                            title="按最新上传时段筛选（支持最近一次 / 30 分钟 / 1~24 小时，配合全选更高效）"
                             className={`h-7 rounded-lg border px-2 text-xs focus:outline-none focus:border-theme cursor-pointer shrink-0 ${
                                 uploadWindow !== "all"
                                     ? "border-theme/60 bg-theme/10 font-medium text-theme"
@@ -948,19 +1150,26 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             </button>
                         </div>
 
-                        {/* Upload target selector */}
-                        {canUpload && directories.length > 0 ? (
+                        {/* Unified Album Switcher Dropdown (synced both ways with segmented directory rail) */}
+                        {directories.length > 0 ? (
                             <select
-                                value={uploadTargetDir || (selectedDir === "all" ? "_root_" : selectedDir)}
-                                onChange={(e) => setUploadTargetDir(e.target.value)}
-                                title="上传目标相册"
-                                aria-label="上传目标相册"
-                                className="h-7 max-w-[120px] rounded-lg border border-hairline bg-surface px-2 text-xs text-ink focus:outline-none focus:border-theme cursor-pointer shrink-0"
+                                value={selectedDir}
+                                onChange={(e) => {
+                                    void handleSelectAlbum(e.target.value);
+                                }}
+                                title="切换相册目录（并同步上传目标目录）"
+                                aria-label="切换相册目录"
+                                className={`h-7 max-w-[136px] rounded-lg border px-2 text-xs focus:outline-none focus:border-theme cursor-pointer shrink-0 ${
+                                    selectedDir !== "all"
+                                        ? "border-theme/60 bg-theme/10 font-medium text-theme"
+                                        : "border-hairline bg-surface text-ink"
+                                }`}
                             >
-                                <option value="_root_">默认图床</option>
+                                <option value="all">全部相册 ({albumCounts.all ?? 0})</option>
+                                <option value="_root_">默认图床 ({albumCounts._root_ ?? 0})</option>
                                 {directories.map((d) => (
                                     <option key={d} value={d}>
-                                        {d}
+                                        {d} ({albumCounts[d] ?? 0})
                                     </option>
                                 ))}
                             </select>
@@ -1027,152 +1236,81 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     </div>
                 </div>
 
-                {/* Row 2: Album Directories + Media Type Filter + Inline Admin Batch Controls */}
-                <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 pt-0.5 text-xs select-none">
-                    {/* Album Directories (相册目录) */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none min-w-0 max-w-full py-0.5">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted whitespace-nowrap shrink-0 pr-0.5">
-                            <i className="ri-folder-3-line text-theme" aria-hidden="true" />
-                            <span>相册</span>
-                        </span>
-
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setSelectedDir("all");
-                                setUploadTargetDir("");
+                {/* Row 2: Linked Wrapping Album Segmented Group + Media Type Switcher + Desktop Selection Tools */}
+                <div className="flex flex-col gap-2 pt-0.5 text-xs select-none">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <GalleryAlbumSegmentedBar
+                            directories={directories}
+                            selectedDir={selectedDir}
+                            albumCounts={albumCounts}
+                            readOnly={readOnly}
+                            hasMore={hasMore}
+                            onSelectDir={(dir) => {
+                                void handleSelectAlbum(dir);
                             }}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap shrink-0 cursor-pointer ${
-                                selectedDir === "all"
-                                    ? "bg-theme text-white shadow-sm"
-                                    : "border border-hairline/80 bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
-                            }`}
-                        >
-                            <span>全部</span>
-                            <span
-                                className={`font-mono text-xs tabular-nums ${
-                                    selectedDir === "all" ? "text-white/85" : "text-ink-muted"
-                                }`}
-                            >
-                                {albumCounts.all}
-                            </span>
-                        </button>
+                            onDeleteDir={handleDeleteDirectory}
+                        />
 
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setSelectedDir("_root_");
-                                setUploadTargetDir("_root_");
-                            }}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap shrink-0 cursor-pointer ${
-                                selectedDir === "_root_"
-                                    ? "bg-theme text-white shadow-sm"
-                                    : "border border-hairline/80 bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
-                            }`}
-                        >
-                            <span>默认</span>
-                            <span
-                                className={`font-mono text-xs tabular-nums ${
-                                    selectedDir === "_root_" ? "text-white/85" : "text-ink-muted"
-                                }`}
-                            >
-                                {albumCounts._root_}
-                            </span>
-                        </button>
+                        {/* Right Cluster: Media Type Filter + Desktop Multi-select + Select All */}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
+                            <SegmentedTabs<FileTypeFilter>
+                                ariaLabel="媒体类型筛选"
+                                value={typeFilter}
+                                onChange={setTypeFilter}
+                                tone="surface"
+                                className="max-w-full"
+                                items={typeFilterTabs}
+                            />
 
-                        {directories.map((dir) => {
-                            const active = selectedDir === dir;
-                            return (
-                                <div
-                                    key={dir}
-                                    className={`group/album inline-flex items-center rounded-lg transition shrink-0 ${
-                                        active
-                                            ? "bg-theme text-white shadow-sm"
-                                            : "border border-hairline/80 bg-surface text-ink-muted hover:text-ink hover:border-theme/40"
-                                    }`}
-                                >
+                            {!readOnly ? (
+                                <div className="inline-flex items-center gap-1.5 rounded-lg border border-hairline/70 bg-ink/[0.04] px-2 py-1 shrink-0">
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            setSelectedDir(dir);
-                                            setUploadTargetDir(dir);
-                                        }}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+                                        onClick={() => setSelectionMode((prev) => !prev)}
+                                        aria-pressed={selectionMode}
+                                        title="开启后点击任意卡片即可多选；网格内支持鼠标拖拽框选、Shift 连选、Ctrl 复选与 Ctrl+A 全选"
+                                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 ${
+                                            selectionMode
+                                                ? "bg-theme text-white shadow-sm font-semibold"
+                                                : "bg-surface text-ink-muted hover:text-ink border border-hairline/60"
+                                        }`}
                                     >
-                                        <span>{dir}</span>
-                                        <span
-                                            className={`font-mono text-xs tabular-nums ${
-                                                active ? "text-white/85" : "text-ink-muted"
-                                            }`}
-                                        >
-                                            {albumCounts[dir] ?? 0}
-                                        </span>
+                                        <i className="ri-checkbox-multiple-line text-xs" aria-hidden="true" />
+                                        <span>{selectionMode ? "多选中" : "框选多选"}</span>
                                     </button>
 
-                                    {!readOnly ? (
+                                    <label className="inline-flex items-center gap-1 cursor-pointer text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap shrink-0 pl-0.5">
+                                        <input
+                                            type="checkbox"
+                                            checked={
+                                                filteredFiles.length > 0 &&
+                                                selectedFilteredKeys.length === filteredFiles.length
+                                            }
+                                            onChange={toggleSelectAll}
+                                            className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
+                                        />
+                                        <span>{t("admin_files.select_all", "全选")}</span>
+                                        {selectedFilteredKeys.length > 0 ? (
+                                            <span className="font-mono text-theme font-semibold">
+                                                ({selectedFilteredKeys.length})
+                                            </span>
+                                        ) : null}
+                                    </label>
+
+                                    {recentUploadedVisibleKeys.length > 0 ? (
                                         <button
                                             type="button"
-                                            onClick={(e) => handleDeleteDirectory(dir, e)}
-                                            title={`删除相册「${dir}」`}
-                                            aria-label={`删除相册「${dir}」`}
-                                            className={`px-1 py-1 rounded-r-lg shrink-0 opacity-0 group-hover/album:opacity-100 focus:opacity-100 transition cursor-pointer ${
-                                                active ? "hover:bg-white/20 text-white" : "hover:bg-rose-500/15 text-rose-500"
-                                            }`}
+                                            onClick={handleSelectRecentUploads}
+                                            title="一键全选本次新上传的图片"
+                                            className="inline-flex items-center gap-1 rounded-md border border-theme/30 bg-theme/10 px-2 py-0.5 text-xs font-semibold text-theme hover:bg-theme/20 transition whitespace-nowrap shrink-0 cursor-pointer"
                                         >
-                                            <i className="ri-close-line text-xs" aria-hidden="true" />
+                                            <i className="ri-sparkling-line text-xs" aria-hidden="true" />
+                                            <span>选中刚上传 ({recentUploadedVisibleKeys.length})</span>
                                         </button>
                                     ) : null}
                                 </div>
-                            );
-                        })}
-                    </div>
-
-                    {/* Right Cluster: Media Type Filter + Inline Batch Selection */}
-                    <div className="flex items-center gap-2 overflow-x-auto scrollbar-none shrink-0 max-w-full">
-                        <span className="hidden lg:block h-4 w-px bg-hairline shrink-0" />
-
-                        <SegmentedTabs<FileTypeFilter>
-                            ariaLabel="媒体类型筛选"
-                            value={typeFilter}
-                            onChange={setTypeFilter}
-                            tone="surface"
-                            className="max-w-full"
-                            items={typeFilterTabs}
-                        />
-
-                        {!readOnly ? (
-                            <>
-                                <span className="h-3.5 w-px bg-hairline shrink-0" />
-                                <label className="inline-flex items-center gap-1 cursor-pointer text-xs font-medium text-ink-muted hover:text-ink whitespace-nowrap shrink-0">
-                                    <input
-                                        type="checkbox"
-                                        checked={
-                                            filteredFiles.length > 0 &&
-                                            selectedFilteredKeys.length === filteredFiles.length
-                                        }
-                                        onChange={toggleSelectAll}
-                                        className="h-3.5 w-3.5 rounded accent-theme cursor-pointer"
-                                    />
-                                    <span>{t("admin_files.select_all", "全选")}</span>
-                                    {selectedFilteredKeys.length > 0 ? (
-                                        <span className="font-mono text-theme font-semibold">
-                                            ({selectedFilteredKeys.length})
-                                        </span>
-                                    ) : null}
-                                </label>
-                                {recentUploadedVisibleKeys.length > 0 ? (
-                                    <button
-                                        type="button"
-                                        onClick={handleSelectRecentUploads}
-                                        title="一键全选本次新上传的图片"
-                                        className="inline-flex items-center gap-1 rounded-md border border-theme/30 bg-theme/10 px-2 py-0.5 text-xs font-semibold text-theme hover:bg-theme/20 transition whitespace-nowrap shrink-0 cursor-pointer"
-                                    >
-                                        <i className="ri-sparkling-line text-xs" aria-hidden="true" />
-                                        <span>选中刚上传 ({recentUploadedVisibleKeys.length})</span>
-                                    </button>
-                                ) : null}
-                            </>
-                        ) : null}
+                            ) : null}
+                        </div>
                     </div>
                 </div>
             </header>
@@ -1262,6 +1400,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     readOnly={readOnly}
                                     isSelected={selectedKeys.has(file.key)}
                                     selectionActive={selectedFilteredKeys.length > 0}
+                                    selectionMode={selectionMode}
                                     isCopied={copiedState?.key === file.key}
                                     copiedFormat={copiedState?.key === file.key ? copiedState.format : null}
                                     onToggleSelect={toggleSelectKey}
@@ -1275,7 +1414,31 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     )}
                 </div>
             ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
+                <div
+                    ref={gridContainerRef}
+                    onPointerDown={handleGridPointerDown}
+                    onClickCapture={(e) => {
+                        if (marqueeJustFinishedRef.current) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            marqueeJustFinishedRef.current = false;
+                        }
+                    }}
+                    className="relative grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4 select-none"
+                >
+                    {marqueeRect ? (
+                        <div
+                            data-gallery-marquee="true"
+                            aria-hidden="true"
+                            style={{
+                                left: `${marqueeRect.left}px`,
+                                top: `${marqueeRect.top}px`,
+                                width: `${Math.max(0, marqueeRect.right - marqueeRect.left)}px`,
+                                height: `${Math.max(0, marqueeRect.bottom - marqueeRect.top)}px`,
+                            }}
+                            className="pointer-events-none absolute z-30 rounded-lg border border-theme bg-theme/15 shadow-sm"
+                        />
+                    ) : null}
                     {canUpload ? (
                         <GalleryUploadTile
                             isDragging={isDragging}
@@ -1295,6 +1458,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             readOnly={readOnly}
                             isSelected={selectedKeys.has(file.key)}
                             selectionActive={selectedFilteredKeys.length > 0}
+                            selectionMode={selectionMode}
                             isCopied={copiedState?.key === file.key}
                             copiedFormat={copiedState?.key === file.key ? copiedState.format : null}
                             onToggleSelect={toggleSelectKey}
@@ -1307,9 +1471,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 </div>
             )}
 
-            {/* Load more button */}
+            {/* Infinite scroll auto-load sentinel + manual fallback trigger */}
             {hasMore ? (
-                <div className="flex justify-center pt-3">
+                <div ref={loadMoreSentinelRef} className="flex justify-center pt-3">
                     <button
                         type="button"
                         onClick={handleLoadMore}
@@ -1317,7 +1481,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         className="inline-flex items-center gap-2 rounded-full border border-hairline bg-surface px-5 py-2 text-xs font-medium text-ink shadow-sm transition hover:border-theme/50 hover:text-theme disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                     >
                         {loadingMore ? <i className="ri-loader-4-line animate-spin" aria-hidden="true" /> : null}
-                        <span>{t("admin_files.load_more", "加载更多")}</span>
+                        <span>{loadingMore ? "自动加载中..." : t("admin_files.load_more", "加载更多")}</span>
                     </button>
                 </div>
             ) : null}

@@ -1,5 +1,5 @@
 import "../../test/setup";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { Router } from "wouter";
 
@@ -28,6 +28,8 @@ const {
   getCodeForFormat,
   getFileCategory,
   matchesUploadWindow,
+  rectsIntersect,
+  resolveLatestUploadedMs,
 } = await import("../admin-files/gallery-cards");
 
 const origListFiles = client.storage.listFiles.bind(client.storage);
@@ -268,16 +270,28 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
   });
 
   it("supports batch format copy, batch move, Shift range selection, session recent upload selection, and time-window filtering", async () => {
-    const fixedNoon = new Date(2026, 11, 24, 12, 0, 0, 0).getTime();
-    const todayEarly = new Date(2026, 11, 24, 0, 30, 0, 0).toISOString();
-    const yesterdayLate = new Date(2026, 11, 23, 23, 55, 0, 0).toISOString();
-    expect(matchesUploadWindow(todayEarly, "today", fixedNoon)).toBe(true);
-    expect(matchesUploadWindow(yesterdayLate, "today", fixedNoon)).toBe(false);
-    expect(matchesUploadWindow(new Date(fixedNoon - 30 * 60_000).toISOString(), "1h", fixedNoon)).toBe(true);
-    expect(matchesUploadWindow(new Date(fixedNoon - 2 * 3600_000).toISOString(), "1h", fixedNoon)).toBe(false);
-    expect(matchesUploadWindow(new Date(fixedNoon - 2 * 3600_000).toISOString(), "3h", fixedNoon)).toBe(true);
-    expect(matchesUploadWindow(new Date(fixedNoon - 5 * 3600_000).toISOString(), "6h", fixedNoon)).toBe(true);
-    expect(matchesUploadWindow(new Date(fixedNoon - 10 * 24 * 3600_000).toISOString(), "7d", fixedNoon)).toBe(false);
+    const midnightCrossingNow = new Date(2026, 11, 25, 0, 43, 0, 0).getTime();
+    const justBeforeMidnight = new Date(2026, 11, 24, 23, 55, 0, 0).toISOString();
+    const twoDaysOldA = new Date(2026, 11, 23, 14, 0, 0, 0).toISOString();
+    const twoDaysOldB = new Date(2026, 11, 23, 13, 52, 0, 0).toISOString();
+    const latestMs = resolveLatestUploadedMs([
+      { key: "a", size: 1, uploaded: twoDaysOldA, contentType: "image/jpeg", url: "https://x/a" },
+      { key: "b", size: 1, uploaded: twoDaysOldB, contentType: "image/jpeg", url: "https://x/b" },
+    ]);
+    // Midnight crossing: 23:55 yesterday is 48m ago -> matches 1h AND 24h monotonically (no zero paradox!)
+    expect(matchesUploadWindow(justBeforeMidnight, "30m", midnightCrossingNow)).toBe(false);
+    expect(matchesUploadWindow(justBeforeMidnight, "1h", midnightCrossingNow)).toBe(true);
+    expect(matchesUploadWindow(justBeforeMidnight, "24h", midnightCrossingNow)).toBe(true);
+    expect(matchesUploadWindow(twoDaysOldB, "latest", midnightCrossingNow, latestMs)).toBe(true);
+    expect(
+      matchesUploadWindow(new Date(2026, 11, 23, 12, 0, 0, 0).toISOString(), "latest", midnightCrossingNow, latestMs),
+    ).toBe(false);
+    expect(
+      rectsIntersect({ left: 0, top: 0, right: 50, bottom: 50 }, { left: 40, top: 40, right: 90, bottom: 90 }),
+    ).toBe(true);
+    expect(
+      rectsIntersect({ left: 0, top: 0, right: 50, bottom: 50 }, { left: 60, top: 60, right: 90, bottom: 90 }),
+    ).toBe(false);
 
     const writeTextMock = mock(async () => undefined);
     Object.defineProperty(navigator, "clipboard", {
@@ -494,6 +508,152 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
     await waitFor(() => {
       expect(getByText("已选 3 项")).toBeDefined();
     });
+  }, 15000);
+
+  it("syncs top album dropdown with wrapping linked segmented bar, expands >8 albums, auto-loads via IntersectionObserver, and supports Ctrl/Cmd/mode card selection + shortcuts", async () => {
+    const now = Date.now();
+    const manyDirs = [
+      "album-01",
+      "album-02",
+      "album-03",
+      "album-04",
+      "album-05",
+      "album-06",
+      "album-07",
+      "album-08",
+      "album-09",
+      "album-10",
+    ];
+    const initialFiles = [
+      {
+        key: "images/album-01/one.jpg",
+        size: 102400,
+        uploaded: new Date(now - 5 * 60_000).toISOString(),
+        contentType: "image/jpeg",
+        url: "https://cdn.example.com/images/album-01/one.jpg",
+        directory: "album-01",
+      },
+      {
+        key: "images/album-02/two.jpg",
+        size: 102400,
+        uploaded: new Date(now - 10 * 60_000).toISOString(),
+        contentType: "image/jpeg",
+        url: "https://cdn.example.com/images/album-02/two.jpg",
+        directory: "album-02",
+      },
+    ];
+    const page2Files = [
+      {
+        key: "images/album-09/nine.jpg",
+        size: 102400,
+        uploaded: new Date(now - 15 * 60_000).toISOString(),
+        contentType: "image/jpeg",
+        url: "https://cdn.example.com/images/album-09/nine.jpg",
+        directory: "album-09",
+      },
+    ];
+
+    const listCalls: Array<{ cursor?: string; dir?: string }> = [];
+    client.storage.listFiles = async (params) => {
+      listCalls.push({ cursor: params?.cursor, dir: params?.dir });
+      if (params?.dir === "album-09") {
+        return { data: { files: page2Files, truncated: false, directories: manyDirs } };
+      }
+      if (params?.cursor === "next-page") {
+        return { data: { files: page2Files, truncated: false, directories: manyDirs } };
+      }
+      return {
+        data: { files: initialFiles, truncated: true, cursor: "next-page", directories: manyDirs },
+      };
+    };
+    client.storage.listDirectories = async () => ({
+      data: { directories: manyDirs },
+    });
+
+    const OrigIO = globalThis.IntersectionObserver;
+    const observerCallbacks: Array<(entries: Array<{ isIntersecting: boolean }>) => void> = [];
+    globalThis.IntersectionObserver = class MockIntersectionObserver {
+      constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        observerCallbacks.push(cb);
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    } as unknown as typeof IntersectionObserver;
+
+    try {
+      const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+      const { container, getByLabelText, getByRole, getByText, queryByText } = render(
+        <Router ssrPath="/gallery">
+          <ProfileContext.Provider value={{ id: 1, name: "admin", avatar: "", permission: true }}>
+            <ClientConfigContext.Provider value={config}>
+              <AdminFilesPage />
+            </ClientConfigContext.Provider>
+          </ProfileContext.Provider>
+        </Router>,
+      );
+
+      await waitFor(() => {
+        expect(getByAltTextSafe(container, "one.jpg")).not.toBeNull();
+      });
+
+      // Linked album segmented bar uses wrapping (not overflow-hidden clip) and reveals hidden trailing albums cleanly
+      const segmentedBar = container.querySelector("[data-gallery-album-segmented='true']");
+      expect(segmentedBar?.className).toContain("flex-wrap");
+      expect(queryByText("album-10")).toBeNull();
+      fireEvent.click(getByRole("button", { name: /展开全部 \(\+2\)/ }));
+      expect(getByText("album-09")).toBeDefined();
+      expect(getByText("album-10")).toBeDefined();
+
+      // Top album dropdown genuinely switches the active album AND preloads scoped album files when bucket is truncated
+      const albumSelect = getByLabelText("切换相册目录") as HTMLSelectElement;
+      fireEvent.change(albumSelect, { target: { value: "album-09" } });
+      await waitFor(() => {
+        expect(listCalls.some((c) => c.dir === "album-09")).toBe(true);
+        expect(getByAltTextSafe(container, "nine.jpg")).not.toBeNull();
+        expect(queryByText("one.jpg")).toBeNull();
+      });
+      const activeSegmentedPill = segmentedBar?.querySelector("button[aria-pressed='true']");
+      expect(activeSegmentedPill?.textContent).toContain("album-09");
+
+      // Switch back to all and trigger IntersectionObserver bottom sentinel -> auto-loads next page seamlessly
+      fireEvent.change(albumSelect, { target: { value: "all" } });
+      await waitFor(() => {
+        expect(getByAltTextSafe(container, "one.jpg")).not.toBeNull();
+      });
+      act(() => {
+        for (const cb of observerCallbacks) {
+          cb([{ isIntersecting: true }]);
+        }
+      });
+      await waitFor(() => {
+        expect(listCalls.some((c) => c.cursor === "next-page")).toBe(true);
+      });
+
+      // Desktop explorer interactions: Ctrl+Click directly on card preview, Selection Mode toggle, Ctrl+A & Escape
+      fireEvent.click(getByLabelText("预览 one.jpg"), { ctrlKey: true });
+      await waitFor(() => {
+        expect(getByText("已选 1 项")).toBeDefined();
+      });
+
+      fireEvent.click(getByRole("button", { name: /框选多选/ }));
+      fireEvent.click(getByLabelText("预览 two.jpg"));
+      await waitFor(() => {
+        expect(getByText("已选 2 项")).toBeDefined();
+      });
+
+      // Ctrl+A selects all 3 visible images; Escape clears selection cleanly
+      fireEvent.keyDown(window, { key: "a", ctrlKey: true });
+      await waitFor(() => {
+        expect(getByText("已选 3 项")).toBeDefined();
+      });
+      fireEvent.keyDown(window, { key: "Escape" });
+      await waitFor(() => {
+        expect(queryByText(/已选 \d+ 项/)).toBeNull();
+      });
+    } finally {
+      globalThis.IntersectionObserver = OrigIO;
+    }
   }, 15000);
 });
 

@@ -5,7 +5,7 @@ import { formatFileSize, formatLocaleDate, parseUtcDate } from "../../utils/form
 export type FileCategory = "image" | "document" | "video" | "audio" | "archive" | "other";
 export type FileTypeFilter = FileCategory | "all";
 export type SortOption = "newest" | "oldest" | "largest" | "smallest";
-export type UploadWindowFilter = "all" | "1h" | "3h" | "6h" | "today" | "7d";
+export type UploadWindowFilter = "all" | "latest" | "30m" | "1h" | "3h" | "6h" | "24h" | "7d";
 export type CopyFormat = "url" | "html" | "markdown" | "bbcode";
 export type GalleryViewMode = "grid" | "list";
 
@@ -22,12 +22,43 @@ export const UPLOAD_WINDOW_OPTIONS: ReadonlyArray<{
     shortLabel: string;
 }> = [
     { id: "all", label: "全部时间", shortLabel: "全部" },
-    { id: "1h", label: "最近 1 小时", shortLabel: "近 1h" },
-    { id: "3h", label: "最近 3 小时", shortLabel: "近 3h" },
-    { id: "6h", label: "最近 6 小时", shortLabel: "近 6h" },
-    { id: "today", label: "今日上传", shortLabel: "今日" },
-    { id: "7d", label: "最近 7 天", shortLabel: "近 7 天" },
+    { id: "latest", label: "最近一次", shortLabel: "最近一次" },
+    { id: "30m", label: "最近 30 分钟", shortLabel: "30m" },
+    { id: "1h", label: "最近 1 小时", shortLabel: "1h" },
+    { id: "3h", label: "最近 3 小时", shortLabel: "3h" },
+    { id: "6h", label: "最近 6 小时", shortLabel: "6h" },
+    { id: "24h", label: "近 24 小时", shortLabel: "24h" },
+    { id: "7d", label: "最近 7 天", shortLabel: "7d" },
 ];
+
+export const LATEST_BATCH_SPAN_MS = 15 * 60_000;
+
+export interface BoxRect {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+export function rectsIntersect(a: BoxRect, b: BoxRect): boolean {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+/**
+ * Finds the newest valid upload timestamp (epoch ms) among scoped items.
+ */
+export function resolveLatestUploadedMs(files: ReadonlyArray<StorageFileItem>): number | null {
+    let latest: number | null = null;
+    for (const file of files) {
+        const dt = parseUtcDate(file.uploaded);
+        if (!dt) continue;
+        const ms = dt.getTime();
+        if (Number.isFinite(ms) && (latest === null || ms > latest)) {
+            latest = ms;
+        }
+    }
+    return latest;
+}
 
 export const COPY_FORMATS: ReadonlyArray<{
     id: CopyFormat;
@@ -62,6 +93,7 @@ export function matchesUploadWindow(
     uploadedRaw: string | null | undefined,
     windowFilter: UploadWindowFilter,
     nowMs = Date.now(),
+    latestUploadedMs: number | null = null,
 ): boolean {
     if (windowFilter === "all") return true;
     const uploadedDate = parseUtcDate(uploadedRaw);
@@ -70,19 +102,21 @@ export function matchesUploadWindow(
     if (!Number.isFinite(uploadedMs)) return false;
 
     switch (windowFilter) {
+        case "latest":
+            if (latestUploadedMs === null || !Number.isFinite(latestUploadedMs)) return false;
+            return uploadedMs >= latestUploadedMs - LATEST_BATCH_SPAN_MS;
+        case "30m":
+            return uploadedMs >= nowMs - 30 * 60_000;
         case "1h":
             return uploadedMs >= nowMs - 1 * 3600_000;
         case "3h":
             return uploadedMs >= nowMs - 3 * 3600_000;
         case "6h":
             return uploadedMs >= nowMs - 6 * 3600_000;
+        case "24h":
+            return uploadedMs >= nowMs - 24 * 3600_000;
         case "7d":
             return uploadedMs >= nowMs - 7 * 24 * 3600_000;
-        case "today": {
-            const startOfToday = new Date(nowMs);
-            startOfToday.setHours(0, 0, 0, 0);
-            return uploadedMs >= startOfToday.getTime();
-        }
     }
 }
 
@@ -390,11 +424,152 @@ export function GalleryBatchActionBar({
     );
 }
 
+export interface GalleryAlbumSegmentedBarProps {
+    directories: ReadonlyArray<string>;
+    selectedDir: string;
+    albumCounts: Record<string, number>;
+    readOnly: boolean;
+    hasMore?: boolean;
+    onSelectDir: (dir: string) => void;
+    onDeleteDir: (dir: string, e?: React.MouseEvent) => void;
+}
+
+const DEFAULT_VISIBLE_ALBUMS = 8;
+
+/**
+ * Linked macOS segmented album directory group that wraps gracefully instead of
+ * clipping trailing albums off-screen when many albums exist.
+ */
+export function GalleryAlbumSegmentedBar({
+    directories,
+    selectedDir,
+    albumCounts,
+    readOnly,
+    hasMore = false,
+    onSelectDir,
+    onDeleteDir,
+}: GalleryAlbumSegmentedBarProps) {
+    const [expanded, setExpanded] = useState(false);
+
+    const hiddenCount = Math.max(0, directories.length - DEFAULT_VISIBLE_ALBUMS);
+    const visibleDirectories =
+        expanded || hiddenCount === 0
+            ? directories
+            : directories.filter((dir, index) => index < DEFAULT_VISIBLE_ALBUMS || dir === selectedDir);
+
+    const countSuffix = hasMore ? "+" : "";
+
+    return (
+        <div
+            data-gallery-album-segmented="true"
+            role="group"
+            aria-label="相册目录联动分组"
+            className="flex flex-wrap items-center gap-1 rounded-xl border border-hairline/70 bg-ink/[0.05] p-1 w-full lg:w-auto lg:flex-1 min-w-0"
+        >
+            <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink-muted whitespace-nowrap shrink-0">
+                <i className="ri-folder-3-line text-theme" aria-hidden="true" />
+                <span>相册</span>
+            </span>
+
+            <button
+                type="button"
+                aria-pressed={selectedDir === "all"}
+                onClick={() => onSelectDir("all")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    selectedDir === "all"
+                        ? "bg-surface text-ink font-semibold shadow-sm ring-1 ring-hairline/70"
+                        : "font-medium text-ink-muted hover:text-ink hover:bg-surface/45"
+                }`}
+            >
+                <span>全部</span>
+                <span className="font-mono text-xs tabular-nums text-ink-muted">
+                    {albumCounts.all ?? 0}{countSuffix}
+                </span>
+            </button>
+
+            <button
+                type="button"
+                aria-pressed={selectedDir === "_root_"}
+                onClick={() => onSelectDir("_root_")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    selectedDir === "_root_"
+                        ? "bg-surface text-ink font-semibold shadow-sm ring-1 ring-hairline/70"
+                        : "font-medium text-ink-muted hover:text-ink hover:bg-surface/45"
+                }`}
+            >
+                <span>默认</span>
+                <span className="font-mono text-xs tabular-nums text-ink-muted">
+                    {albumCounts._root_ ?? 0}
+                </span>
+            </button>
+
+            {visibleDirectories.map((dir) => {
+                const active = selectedDir === dir;
+                const dirCount = albumCounts[dir] ?? 0;
+                return (
+                    <div
+                        key={dir}
+                        className={`group/album inline-flex items-center rounded-lg transition shrink-0 ${
+                            active
+                                ? "bg-surface text-ink font-semibold shadow-sm ring-1 ring-theme/30"
+                                : "font-medium text-ink-muted hover:text-ink hover:bg-surface/45"
+                        }`}
+                    >
+                        <button
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => onSelectDir(dir)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                            <span>{dir}</span>
+                            <span
+                                className={`font-mono text-xs tabular-nums ${
+                                    active ? "text-theme" : "text-ink-muted"
+                                }`}
+                            >
+                                {dirCount}
+                            </span>
+                        </button>
+
+                        {!readOnly ? (
+                            <button
+                                type="button"
+                                onClick={(e) => onDeleteDir(dir, e)}
+                                title={`删除相册「${dir}」`}
+                                aria-label={`删除相册「${dir}」`}
+                                className="pr-1.5 py-1 rounded-r-lg shrink-0 opacity-0 group-hover/album:opacity-100 focus:opacity-100 transition cursor-pointer text-rose-500 hover:text-rose-600"
+                            >
+                                <i className="ri-close-line text-xs" aria-hidden="true" />
+                            </button>
+                        ) : null}
+                    </div>
+                );
+            })}
+
+            {hiddenCount > 0 ? (
+                <button
+                    type="button"
+                    onClick={() => setExpanded((prev) => !prev)}
+                    aria-expanded={expanded}
+                    className="inline-flex items-center gap-1 rounded-lg border border-dashed border-hairline bg-surface/75 px-2.5 py-1 text-xs font-medium text-theme hover:border-theme/50 transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                    <i
+                        className={expanded ? "ri-arrow-up-s-line text-xs" : "ri-arrow-down-s-line text-xs"}
+                        aria-hidden="true"
+                    />
+                    <span>{expanded ? "收起相册" : `展开全部 (+${hiddenCount})`}</span>
+                </button>
+            ) : null}
+        </div>
+    );
+}
+
 export interface GalleryCardProps {
     file: StorageFileItem;
     readOnly: boolean;
     isSelected: boolean;
     selectionActive?: boolean;
+    selectionMode?: boolean;
     isCopied: boolean;
     copiedFormat?: CopyFormat | null;
     onToggleSelect: (key: string, shiftKey?: boolean) => void;
@@ -413,6 +588,7 @@ export function GalleryExhibitionCard({
     readOnly,
     isSelected,
     selectionActive = false,
+    selectionMode = false,
     isCopied,
     copiedFormat = null,
     onToggleSelect,
@@ -427,26 +603,28 @@ export function GalleryExhibitionCard({
     const category = getFileCategory(file.contentType, file.key);
     const isImage = category === "image";
     const ext = file.key.split(".").pop() || "FILE";
+    const multiSelectHint = !readOnly && (selectionMode || selectionActive);
 
     return (
         <article
-            className={`group relative flex flex-col rounded-xl overflow-hidden bg-surface/50 transition-all duration-300 hover:shadow-xl ${
+            data-gallery-card-key={file.key}
+            className={`group relative flex flex-col rounded-xl overflow-hidden bg-surface/65 transition-all duration-200 hover:shadow-xl select-none ${
                 isSelected
-                    ? "ring-2 ring-theme shadow-md"
-                    : "ring-1 ring-hairline/55 hover:ring-theme/35"
+                    ? "ring-2 ring-theme shadow-md bg-theme/[0.04]"
+                    : "ring-1 ring-hairline/60 hover:ring-theme/40"
             }`}
         >
             {/* Admin multi-select checkbox: visible when selected or in active multi-select mode, with Shift range support */}
             {!readOnly ? (
                 <label
-                    className={`absolute left-2.5 top-2.5 z-20 flex h-6 w-6 items-center justify-center rounded-lg border border-hairline bg-surface/85 backdrop-blur-md shadow-sm transition-opacity duration-200 cursor-pointer ${
+                    className={`absolute left-2.5 top-2.5 z-20 flex h-6 w-6 items-center justify-center rounded-lg border border-hairline bg-surface/90 backdrop-blur-md shadow-sm transition-opacity duration-200 cursor-pointer ${
                         isSelected
                             ? "opacity-100 ring-1 ring-theme/40"
-                            : selectionActive
-                            ? "opacity-90"
+                            : multiSelectHint
+                            ? "opacity-95"
                             : "opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                     }`}
-                    title="勾选此文件（按住 Shift 可连续范围多选）"
+                    title="勾选此文件（按住 Shift 连选范围，Ctrl/Cmd 点击复选）"
                 >
                     <input
                         type="checkbox"
@@ -527,8 +705,25 @@ export function GalleryExhibitionCard({
             <div className="relative aspect-[4/3] w-full overflow-hidden p-2.5 sm:p-3 flex items-center justify-center">
                 <button
                     type="button"
-                    onClick={() => onPreview(file)}
-                    title={isImage ? "点击画廊大图全屏预览" : "点击在新标签页打开文件"}
+                    onClick={(e) => {
+                        if (!readOnly && (selectionMode || e.ctrlKey || e.metaKey || e.shiftKey)) {
+                            e.preventDefault();
+                            onToggleSelect(file.key, e.shiftKey);
+                            return;
+                        }
+                        onPreview(file);
+                    }}
+                    title={
+                        !readOnly && selectionMode
+                            ? "多选模式：点击选中或取消（按住 Shift 可连续范围选中）"
+                            : !readOnly
+                            ? isImage
+                                ? "点击预览（按住 Ctrl/Shift 点击可快速多选）"
+                                : "点击打开（按住 Ctrl/Shift 点击可快速多选）"
+                            : isImage
+                            ? "点击画廊大图全屏预览"
+                            : "点击在新标签页打开文件"
+                    }
                     aria-label={isImage ? `预览 ${fileName}` : `打开 ${fileName}`}
                     className="flex h-full w-full items-center justify-center overflow-hidden rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-theme cursor-pointer"
                 >
@@ -619,6 +814,7 @@ export function GalleryListRow({
     file,
     readOnly,
     isSelected,
+    selectionMode = false,
     isCopied,
     copiedFormat = null,
     onToggleSelect,
@@ -636,8 +832,17 @@ export function GalleryListRow({
 
     return (
         <div
-            className={`group flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 px-3.5 py-2.5 transition-colors ${
-                isSelected ? "bg-theme/[0.06]" : "hover:bg-canvas/60"
+            data-gallery-card-key={file.key}
+            onClick={(e) => {
+                if (readOnly) return;
+                const targetEl = e.target as HTMLElement | null;
+                if (targetEl?.closest("button, input, label, a")) return;
+                if (selectionMode || e.ctrlKey || e.metaKey || e.shiftKey) {
+                    onToggleSelect(file.key, e.shiftKey);
+                }
+            }}
+            className={`group flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 px-3.5 py-2.5 transition-colors select-none ${
+                isSelected ? "bg-theme/[0.08]" : "hover:bg-canvas/60"
             }`}
         >
             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -663,8 +868,21 @@ export function GalleryListRow({
 
                 <button
                     type="button"
-                    onClick={() => onPreview(file)}
-                    title={isImage ? "点击放大预览" : "点击打开文件"}
+                    onClick={(e) => {
+                        if (!readOnly && (selectionMode || e.ctrlKey || e.metaKey || e.shiftKey)) {
+                            e.preventDefault();
+                            onToggleSelect(file.key, e.shiftKey);
+                            return;
+                        }
+                        onPreview(file);
+                    }}
+                    title={
+                        !readOnly && selectionMode
+                            ? "多选模式：点击勾选或取消（按住 Shift 连选范围）"
+                            : isImage
+                            ? "点击放大预览（Ctrl/Shift 点击可多选）"
+                            : "点击在新标签页打开文件"
+                    }
                     aria-label={isImage ? `预览 ${fileName}` : `打开 ${fileName}`}
                     className="relative h-11 w-11 rounded-lg overflow-hidden border border-hairline bg-surface/60 shrink-0 flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-theme"
                 >
