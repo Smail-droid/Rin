@@ -1,6 +1,11 @@
 # Gallery Redesign, Composable Theming & Studio Workbench Spec
 
-## Problem Statement
+> **Status**: Archived / Partially Shipped (`709ad35`, `b9aef88`) & Partially Reverted (`a1c6477` reverted `f456e56`)  
+> **Current Source of Truth**: 请以 [`README.md`](../../README.md)、[`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) 与 [`docs/AESTHETIC_CHARTER.md`](../AESTHETIC_CHARTER.md) 为准。  
+> **已落地部分**：单层顶栏与 `AppearancePopover`、统一 `<PageHeader>`（主展览页）、语义表面令牌与 `Theme Preset`、Bento 设置面板、`/admin/ai` 恢复与多协议支持、图床/音廊独立视图与相册/文件重命名。  
+> **尚未完成 / 历史遗留技术债**：部分子页（`/feed/:id`、`/hashtag/:name`、`/search/:keyword`）仍保留 `.wauto` 容器；部分交互仍使用 `showAlert`；部分大页面文件（`feeds.tsx`、`friends.tsx`）尚待进一步模块化拆分。
+
+## Historical Problem Statement (Snapshot Prior to v1.0.9)
 
 Visitors and the site owner currently experience a fragmented, cluttered UI across the gallery blog:
 1. A persistent multi-row toolbar (`TopAtelierRibbon`) stacks below the main navigation bar across every route, mixing visitor ambience switches, homepage-only view toggles, duplicate navigation/volume controls, and admin-only actions into 2–3 rows.

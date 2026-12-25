@@ -1,130 +1,134 @@
 <div align="center">
 
-# 🌸 画廊随想 (Gallery Blog)
+# 画廊随想 · Gallery Blog
 
-> **二次元微光美学 × Serverless 边缘原生全栈 × 高密单屏超级数据网格**  
-> 基于 Cloudflare Workers、Pages、D1 数据库与 R2 对象存储构建的个人画廊博客与知识库系统。
+基于 **Cloudflare Workers · D1 · R2** 与 **React 18 · TypeScript · Tailwind CSS** 构建的边缘原生画廊博客与个人媒体工作台。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](https://opensource.org/licenses/MIT)
-[![Deploy: Cloudflare Workers](https://img.shields.io/badge/Deploy-Cloudflare_Workers-f38020.svg?style=flat-square&logo=cloudflare)](https://workers.cloudflare.com/)
-[![Framework: React 18](https://img.shields.io/badge/React-18.x-61dafb.svg?style=flat-square&logo=react)](https://react.dev/)
-[![TypeScript 5](https://img.shields.io/badge/TypeScript-5.x-3178c6.svg?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
-[![Runtime: Bun](https://img.shields.io/badge/Runtime-Bun-fbf0df.svg?style=flat-square&logo=bun)](https://bun.sh/)
-[![Tests: 505 Passing](https://img.shields.io/badge/Tests-505_Passing_%7C_56_Suites-success.svg?style=flat-square&logo=bun)](https://bun.sh/)
-[![Security: CSP Zero Eval](https://img.shields.io/badge/Security-CSP_Zero_Eval_Hardened-blue.svg?style=flat-square&logo=shield)](https://developer.mozilla.org/)
-[![Code Quality: A+](https://img.shields.io/badge/Code_Quality-A%2B_%7C_100_Score-brightgreen.svg?style=flat-square)]()
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/Smail-droid/Rin/ci.yml?branch=main&label=CI&style=flat-square)](.github/workflows/ci.yml)
+[![Tests](https://img.shields.io/github/actions/workflow/status/Smail-droid/Rin/test.yml?branch=main&label=Tests&style=flat-square)](.github/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/tag/Smail-droid/Rin?label=Version&style=flat-square)](CHANGELOG.md)
+[![Deploy: Cloudflare Workers](https://img.shields.io/badge/Deploy-Cloudflare_Workers-f38020.svg?style=flat-square&logo=cloudflare)](.github/workflows/deploy.yml)
 
-[GitHub 仓库](https://github.com/Smail-droid/Rin) · [更新日志 (Changelog)](CHANGELOG.md) · [前端美化章程](docs/AESTHETIC_CHARTER.md)
+[架构概览](docs/ARCHITECTURE.md) · [美学与令牌契约](docs/AESTHETIC_CHARTER.md) · [领域词汇表](GLOSSARY.md) · [更新日志](CHANGELOG.md)
 
 </div>
 
 ---
 
-## 🌟 项目简介
+## 核心特性
 
-**画廊随想 (Gallery Blog)** 是一座融合“一页一世界”美学哲学与现代边缘计算架构的个人画廊博客系统。全站摒弃千篇一律的单调长列表，融合拟态柔光毛玻璃、拍立得自然手账质感、时光长河发光刻度与高密单屏超级数据网格 (Dense DataGrid)。
-
-- **纯白清亮画布与微光美学**：浅色纯白画布，搭载拍立得瀑布流、沉浸全幅画册、图文杂志与高密列表 4 大真实版式；
-- **管理中枢全面前台化**：音廊曲库、图床画廊、标签数据盘、文章密码锁全面融入前台登录态，在场一键即切；
-- **自然融入式顶部微工具栏**：向访客开放独立的樱花、细雨、萤火环境氛围开关（智能规避正文区），管理员顺滑衔接版式/色盘切换与撰写/图床抽屉；
-- **全宽画册音廊与断点续播**：搭载纯矢量 SVG 蜜桃粉音符悬浮播放器与 HTTP 206 Partial Content Range 字节寻道，支持任意时间点丝滑 Seek；
-- **边缘 AI 智能管道与随行侍从**：友链与导航引入 URL 元数据自动嗅探、Worker AI 自动提炼与标签映射，撰写工坊搭载 Mac 终端风格 ai-pipeline 与 4 位专业文字侍从。
+- **单层主导航与在场外观调控**：顶部单行导航（`classic` / `compact` / `dock` 三种形态）配合右上角轻量「外观」气泡面板，向访客开放氛围粒子（樱花 / 细雨 / 萤火）、20 套语义主题方案及阅读字族字阶切换（访客态走会话隔离，管理员登录态持久写入 D1）。
+- **多版式文章画廊与便签流**：支持拍立得瀑布流（`default`）、全幅画册（`poster`）、图文杂志（`editorial`）与高密列表（`compact`）4 种版式，正交组合标题字族（`sans` / `serif` / `kai` / `mono`）与字效，支持便签挂件与文章访问加锁。
+- **云端图床影集 (`/gallery` · `/admin/files`)**：基于 R2 / S3 的媒体管理台，支持相册目录新建、**相册与文件原地重命名**、批量移动/删除、全屏缩放灯箱、四格式链接一键复制，以及 Typora / PicGo 上传与指定目录随机图 API（`/api/storage/random?dir=wallpapers`）。
+- **云端音廊与悬浮播控 (`/music` · `/admin/music`)**：R2 音频与封面独立元数据索引（`music/metadata.json`）、HTTP 206 Range 断点续播、播放队列与实体资产物理隔离、桌面/移动端悬浮微卡片播放器。
+- **星廊友链、动态与 AI 助手**：支持星标友链元数据嗅探与分类浏览、日常随想及海报弹幕、Markdown + Monaco 写作工坊，以及统一兼容 OpenAI / Anthropic / Google Gemini / Cloudflare Workers AI 的写作与摘要管道。
+- **重型依赖按需分包**：Monaco Editor、Mermaid、SyntaxHighlighter 等重型组件全部异步懒加载，严守 Zero-Eval CSP 沙盒底线。
 
 ---
 
-## 📊 项目健康评分与首屏体积
+## 工程结构
 
-| 指标维度 | 当前状态与数据 | 评估说明 |
+项目采用 **Bun + Turbo** Monorepo 管理：
+
+| 工作区 | 路径 | 职责说明 |
 | :--- | :--- | :--- |
-| **综合代码健康评分** | **A+ (100 / 100)** | 全栈严格类型安全，通过工业级质量门禁体系 |
-| **自动化测试覆盖** | **505 项全通 (56 套件 / 1175 断言)** | 全量测试 100% 绿灯全通，含布局回归与色彩对比度断言 |
-| **TypeScript 检查** | **0 报错 (Zero Errors)** | 全局 6 个 monorepo package `turbo check` 严格校验通过 |
-| **安全沙盒门禁** | **CSP Zero Eval Hardened** | 全站禁用 `unsafe-eval`，密码学安全随机源，杜绝注入漏洞 |
-| **首屏核心入口 JS** | **~187 kB (Gzip ~54 kB)** | 经过 `manualChunks` 精细切分，访客首屏 0 冗余依赖 |
-| **重型组件动态分包** | **100% 异步按需懒加载** | Monaco (3.88MB)、Mermaid (3.07MB)、高亮库 (649kB) 按需挂载 |
+| **前端应用** | [`client/`](client) | React 18 + Vite 6 + Wouter + Tailwind CSS 单页应用 |
+| **边缘服务端** | [`server/`](server) | Cloudflare Workers + Hono 路由 + Drizzle ORM (D1) + R2/S3 存储 |
+| **部署工具链** | [`cli/`](cli) | Cloudflare Workers / D1 自动化迁移与发布脚本 |
+| **共享接口契约** | [`packages/api/`](packages/api) | 前后端共享请求/响应 TypeScript 类型定义 |
+| **共享配置默认键** | [`packages/config/`](packages/config) | 客户端与服务端配置键默认值及 `ConfigWrapper` |
+| **基础 UI 原语** | [`packages/ui/`](packages/ui) | 跨应用复用的通用 React 原语（Modal、Spinner、Toast、Icon 等） |
+
+更多模块边界与四源配置水合生命周期见 [架构概览 (docs/ARCHITECTURE.md)](docs/ARCHITECTURE.md)。
 
 ---
 
-## 🛠️ 核心技术栈
+## 本地开发与验证
 
-- **运行时与构建底座**：**Bun**（极速脚本执行器、包管理与单元测试驱动） + **Vite 6** + **Turbo**（Monorepo 多包管理）
-- **前端核心框架**：**React 18** + **TypeScript 5** + **TailwindCSS** + **Wouter**（轻量客户端路由）
-- **原子组件体系**：`@rin/ui` 通用原语（Modal, SearchableSelect, SettingsBadge, Spinner）、`@rin/config`、`@rin/api`
-- **边缘服务端架构**：**Cloudflare Workers** (`workerd`) + **Hono** 风格轻量路由器与安全中间件 + **Drizzle ORM**
-- **分布式云原生存储**：**Cloudflare D1**（全球边缘分布式 SQLite 数据库） + **Cloudflare R2**（S3 兼容对象存储）
-- **重型按需异步组件**：Monaco Editor（代码与 Markdown 写作）、Mermaid/Cytoscape（知识图谱）、KaTeX（数学公式渲染）
-- **自动化持续集成**：**GitHub Actions**（全自动类型检查、单元测试、D1 数据库自动迁移与全球部署流水线）
+依赖运行时：**[Bun](https://bun.sh/)**（1.3+）与 **Node.js**（22+，用于部分 Cloudflare/Wrangler 工具链）。
 
----
+```bash
+# 1. 安装依赖
+bun install
 
-## 🚀 部署指南：GitHub Fork + Actions 自动化流水线
+# 2. 复制本地环境变量并按需修改
+cp .env.example .env.local
 
-适合不想维护物理服务器、享受全球 Cloudflare 边缘 CDN 毫秒级加速的博主：
+# 3. 启动全栈开发服务（前端 Vite + 后端 Wrangler，默认端口 11498）
+bun dev
+```
 
-1. **Fork 本仓库**到你的 GitHub 个人账号：
-   ```text
-   仓库主地址: https://github.com/Smail-droid/Rin
-   ```
-2. 在 Cloudflare 控制台创建 **D1 数据库**（名称推荐 `rin`）与 **R2 存储桶**（名称推荐 `rin`）。
-3. 在 Cloudflare 个人账户生成具备 Workers、Pages、D1 与 R2 读写管理权限的 **Cloudflare API Token**。
-4. 在你 Fork 后的 GitHub 仓库进入 **Settings ➔ Secrets and variables ➔ Actions**，配置如下参数：
+提交或发版前需全部通过以下门禁：
 
-### 1. Secrets（机密凭证配置）
-
-| 参数名称 (Secret Name) | 必填 | 推荐填写值 / 示例 | 说明 |
-| :--- | :---: | :--- | :--- |
-| `CLOUDFLARE_API_TOKEN` | **是** | `Cloudflare_API_Token` | 在 Cloudflare 生成的具备 Workers / Pages 部署权限的 API Token |
-| `CLOUDFLARE_ACCOUNT_ID` | **是** | `32位 Account_ID` | Cloudflare 控制台获取的 32 位全局账户 ID |
-| `ADMIN_USERNAME` | **是** | `admin` | 博客首次初始化的博主超级管理员用户名 |
-| `ADMIN_PASSWORD` | **是** | `你的管理员强密码` | 博客博主超级管理员登录初始密码 |
-| `JWT_SECRET` | 否 | `32位以上随机字符串` | 用户会话与认证 Cookie 的加固签名密钥（留空将自动生成） |
-
-### 2. Variables（常规环境变量配置）
-
-| 变量名称 (Variable Name) | 必填 | 推荐填写值 / 示例 | 说明 |
-| :--- | :---: | :--- | :--- |
-| `S3_ACCESS_HOST` | 否 | `https://img.example.com` | **R2 自定义图床加速域名（选填）**。未配置时默认走 Worker 内置 `/api/blob/*` 存储路由 |
-
-5. 进入 GitHub 仓库的 **Actions** 选项卡，手动触发一次 **Deploy** 工作流，系统将全自动完成 TypeScript 类型检查、前端静态编译、边缘数据库迁移与全网发布上线。
+```bash
+bun run check          # 全局 6 个 workspace 包 TypeScript 严格校验
+bun run format:check   # 代码格式一致性检查
+bun run test           # 服务端 + 客户端 + 脚本全量自动化测试
+bun run build          # 生产构建（检查前端懒加载分包与后端打包）
+```
 
 ---
 
-## 🗺️ 开发路线图 (Roadmap)
+## GitHub Actions 自动部署（Cloudflare Workers + D1 + R2）
 
-- [x] **断崖式分包瘦身**：重型库动态懒加载，首屏 JS 缩减 97.7%；
-- [x] **高密单屏超级数据表格 (Dense DataGrid)**：全站管理后台单屏高密容纳所有业务指标；
-- [x] **二次元微光音符与全宽音廊**：SVG 蜜桃粉音符悬浮播放器与 R2 独立元数据持久化；
-- [x] **前端美化章程落地与顶部无框微工具栏**：樱花/细雨/萤火直切、18 套明快色盘与自由取色器；
-- [x] **前台抽屉式写作与媒体工坊升级**：丝滑滑入交互与 Monaco 编辑器高度链加固；
-- [ ] **音廊全自动化洗版工坊**：批量扫描寻找缺失元数据的音频文件，自动向全网音乐源嗅探匹配超清封面与滚动歌词；
-- [ ] **相关文章智能漫游推荐**：在正文末尾结合分类标签与语义向量智能推荐相关随想；
-- [ ] **画廊相片展厅虚拟网格**：海量摄影与插画作品仅渲染可视视口内部节点，保障老旧设备 60 FPS 丝滑翻滚；
-- [ ] **拍立得长图海报分享**：详情页离线 Canvas/SVG 将正文骨架渲染为带精美二维码、艺术字体的海报长图；
-- [ ] **友邻 RSS 异步聚合漫游流**：利用 Cloudflare Cron Triggers 异步聚合友邻博客动态；
-- [ ] **AI 智能留言风控自动化研判**：将待审队列接入大语言模型实现毫秒级垃圾内容研判。
+仓库采用 **Build → Deploy** 两段式流水线（见 [`.github/workflows/build.yml`](.github/workflows/build.yml) 与 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)）：推送代码或合并 PR 时由 `Build` 生成构建产物并自动触发 `Deploy` 完成 D1 迁移与 Workers 发布。
+
+### 1. 准备工作
+
+1. Fork 本仓库至个人 GitHub 账号。
+2. 在 Cloudflare 控制台创建 **D1 数据库**（默认推荐命名为 `rin`）与 **R2 存储桶**。
+3. 创建具备 **Workers Scripts、Workers KV/D1、R2 Storage** 编辑权限的 Cloudflare API Token，并记录 **Account ID**。
+
+### 2. 配置 Repository Secrets（机密凭证）
+
+进入仓库 **Settings → Secrets and variables → Actions → Secrets**：
+
+| Secret 名称 | 必填 | 说明 |
+| :--- | :---: | :--- |
+| `CLOUDFLARE_API_TOKEN` | **是** | Cloudflare API Token（Workers / D1 / R2 部署权限） |
+| `CLOUDFLARE_ACCOUNT_ID` | **是** | Cloudflare 32 位 Account ID |
+| `ADMIN_USERNAME` | **是** | 首次初始化管理员用户名 |
+| `ADMIN_PASSWORD` | **是** | 首次初始化管理员密码 |
+| `JWT_SECRET` | 建议 | 会话签名密钥（32 位以上随机字符串；留空将自动生成） |
+| `RIN_GITHUB_CLIENT_ID` | 可选 | GitHub OAuth App Client ID（仅开启 GitHub 登录时需要） |
+| `RIN_GITHUB_CLIENT_SECRET` | 可选 | GitHub OAuth App Client Secret |
+| `S3_ACCESS_KEY_ID` | 可选 | 外部 S3 兼容存储 Access Key（未绑定 R2 时必填） |
+| `S3_SECRET_ACCESS_KEY` | 可选 | 外部 S3 兼容存储 Secret Key |
+
+### 3. 配置 Repository Variables（常规环境变量）
+
+进入仓库 **Settings → Secrets and variables → Actions → Variables**：
+
+| Variable 名称 | 默认值 / 示例 | 说明 |
+| :--- | :--- | :--- |
+| `WORKER_NAME` | `rin-server` | 部署目标 Worker 名称（PR 预览环境自动附加 `-pr-<id>` / `-preview`） |
+| `DB_NAME` | `rin` | D1 数据库名称 |
+| `R2_BUCKET_NAME` | 你的 R2 桶名 | Cloudflare 原生 R2 桶名称（推荐） |
+| `S3_ACCESS_HOST` | `https://img.example.com` | R2/S3 自定义公开访问域名（留空则走内置 `/api/blob/*`） |
+| `S3_FOLDER` | `images/` | 媒体文件前缀目录 |
+| `CACHE_STORAGE_MODE` | `s3`（或 `database`） | 页面/Feed 缓存持久化后端（与 R2/D1 匹配） |
+| `FRONTEND_URL` | `https://blog.example.com` | 站点公开域名（用于 Canonical、Sitemap、OAuth 回调白名单） |
+| `NAME` / `DESCRIPTION` / `AVATAR` | `Rin` / `...` | 站点首次初始化默认展示信息（部署后可在 `/admin/settings` 覆盖） |
+| `PAGE_SIZE` / `RSS_ENABLE` / `WEBHOOK_URL` | `5` / `false` | 分页条数、RSS 开关与通知 Webhook |
+
+*(若需在 `Deploy` 面板手动触发 `workflow_dispatch`，需传入由 `Build` 工作流生成的 `artifact_url` 及目标环境 `production` / `preview`。)*
 
 ---
 
-## 📜 版本更新迭代说明
+## 文档导航
 
-详细历史请参见 [CHANGELOG.md](CHANGELOG.md)。
-
-| 版本号 | 发布日期 | 核心主题与演进亮点 |
-| :---: | :---: | :--- |
-| **v1.0.10** | 2026-11-24 | **在场工坊外观调控向访客全面开放 · 版式/色盘/调色/导读全员交互 · 会话状态智能隔离与优雅回落** |
-| **v1.0.9** | 2026-11-23 | **移动端播放器触控零延迟与 Ghost Click 物理隔离 · 移动端暗黑导航微光胶囊化 · 概览与队列职责解耦重塑 · 设置入口纯净唯一 · cPlayer 黄金对称微卡片 · Apple Finder 现代彩色实心标签** |
-| **v1.0.8** | 2026-11-19 | **管理面板全面前台化 · 音廊与图床前台主路由 · 粒子智能避让 · HTTP 206 字节寻道 · 便签虚线手账 · 撰写工坊空间与侍从升级** |
-| **v1.0.7** | 2026-11-18 | **前端美化章程落地 · 顶部无框氛围栏 · 抽屉式交互全面升级 · Monaco 布局加固与 505 项全绿门禁** |
-| **v1.0.6** | 2026-11-14 | **星标友链 NodeSeek 原生直连与矢量 SVG 兼容 · 历史受损链接自动脱壳自愈 · 拍立得手账美学** |
-| **v1.0.5** | 2026-11-07 | **日系二次元可爱悬浮音符播放器 · 音廊全宽画册网格 · R2 云端元数据持久化 · 数字直接调序** |
-| **v1.0.4** | 2026-11-05 | **文章管理高密超级数据表格 (Dense DataGrid) · 封面大图快捷置换 · Pin 置顶 · 标准分页栏** |
-| **v1.0.3** | 2026-11-04 | **友链罗盘画廊 SPA 重构 · URL 元数据 AI 自动嗅探 · 高可用 Favicon 代理兜底 · 游客免登录申请流** |
-| **v1.0.2** | 2026-11-03 | **多语言语法高亮 · 三区隔离海报飞跃弹幕 · SEO 全景控制中心 · 提示词多版本工坊 · 留言安全审核** |
-| **v1.0.1** | 2026-11-02 | **便签阵列高密超级表格 · 首页便签自由拖拽摆放 · 便签全形态自适应** |
-| **v1.0.0** | 2026-11-01 | **首屏断崖式瘦身 97.7% · 12 种 Web 现代排印字族 · 极简迷你侧边栏 · 边缘全栈正式奠基** |
+| 文档 | 受众与用途 |
+| :--- | :--- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Monorepo 拓扑、四源配置水合、后端服务与存储链路 |
+| [docs/AESTHETIC_CHARTER.md](docs/AESTHETIC_CHARTER.md) | 前端视觉体系边界、语义令牌契约与组件规范 |
+| [GLOSSARY.md](GLOSSARY.md) | 核心领域词汇表与禁用别名对照 |
+| [AGENTS.md](AGENTS.md) | AI / 开发者工程契约、共享边界影响矩阵与防“修 A 坏 B”门禁 |
+| [docs/adr/](docs/adr/) | 重大不可逆架构决策记录（ADR） |
+| [CHANGELOG.md](CHANGELOG.md) | 版本演进与变更历史 |
 
 ---
 
-## 📄 开源许可证
+## 开源许可
 
-本项目基于 [MIT License](LICENSE) 协议开源。
+本项目基于 [MIT License](LICENSE) 开源。
