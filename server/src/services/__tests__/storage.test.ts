@@ -615,5 +615,61 @@ describe('StorageService', () => {
             expect(uploadData.dir).toBe('壁纸');
             expect(uploadData.key.startsWith('images/壁纸/')).toBe(true);
         });
+
+        it('isolates immediate root objects with delimiter=/ and bounded fallback when dir=_root_', async () => {
+            const listCalls: Array<{ prefix?: string; delimiter?: string; cursor?: string }> = [];
+            const customEnv = createMockEnv({
+                R2_BUCKET: {
+                    list: async (opts?: R2ListOptions) => {
+                        listCalls.push({
+                            prefix: opts?.prefix,
+                            delimiter: opts?.delimiter,
+                            cursor: opts?.cursor,
+                        });
+                        if (opts?.delimiter === '/') {
+                            return {
+                                objects: [
+                                    {
+                                        key: 'images/default-photo.jpg',
+                                        size: 2048,
+                                        uploaded: new Date('2026-06-01T00:00:00Z'),
+                                    },
+                                ],
+                                delimitedPrefixes: ['images/travel/'],
+                                truncated: false,
+                            } as unknown as R2Objects;
+                        }
+                        return {
+                            objects: [
+                                {
+                                    key: 'images/travel/nested.jpg',
+                                    size: 1024,
+                                    uploaded: new Date('2026-06-01T00:00:00Z'),
+                                },
+                                {
+                                    key: 'images/default-photo.jpg',
+                                    size: 2048,
+                                    uploaded: new Date('2026-06-01T00:00:00Z'),
+                                },
+                            ],
+                            truncated: false,
+                        } as unknown as R2Objects;
+                    },
+                } as unknown as R2Bucket,
+                S3_FOLDER: 'images/',
+            });
+
+            const adminApp = createAppWithEnv(customEnv, 1, true);
+            const res = await adminApp.request('/files?dir=_root_&limit=100', { method: 'GET' }, customEnv);
+            expect(res.status).toBe(200);
+            const data = await res.json() as {
+                files: Array<{ key: string; directory?: string }>;
+                directories: string[];
+            };
+            expect(listCalls[0]).toEqual({ prefix: 'images/', delimiter: '/', cursor: undefined });
+            expect(data.files).toHaveLength(1);
+            expect(data.files[0]?.key).toBe('images/default-photo.jpg');
+            expect(data.directories).toContain('travel');
+        });
     });
 });

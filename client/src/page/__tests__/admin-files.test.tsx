@@ -114,6 +114,13 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
 
     const sampleFiles = [
       {
+        key: "default-cover.jpg",
+        size: 150000,
+        uploaded: "2026-06-03T10:00:00Z",
+        contentType: "image/jpeg",
+        url: "https://cdn.example.com/default-cover.jpg",
+      },
+      {
         key: "travel/sunset.jpg",
         size: 204800,
         uploaded: "2026-06-01T10:00:00Z",
@@ -130,9 +137,13 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       },
     ];
 
-    client.storage.listFiles = async () => ({
-      data: { files: sampleFiles, truncated: false, directories: ["travel"] },
-    });
+    const listDirsRequested: Array<string | undefined> = [];
+    client.storage.listFiles = async (params) => {
+      listDirsRequested.push(params?.dir);
+      return {
+        data: { files: sampleFiles, truncated: false, directories: ["travel"] },
+      };
+    };
     client.storage.listDirectories = async () => ({
       data: { directories: ["travel"] },
     });
@@ -148,6 +159,18 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       </Router>,
     );
 
+    // Opens directly to 默认 (_root_) instead of 全部
+    await waitFor(() => {
+      expect(visitorRender.getByAltText("default-cover.jpg")).toBeDefined();
+    });
+    expect(listDirsRequested[0]).toBe("_root_");
+    expect(visitorRender.queryByAltText("sunset.jpg")).toBeNull();
+    const albumBar = visitorRender.container.querySelector("[data-gallery-album-segmented='true']");
+    const defaultBtn = albumBar?.querySelector("button[aria-pressed='true']");
+    expect(defaultBtn?.textContent).toContain("默认");
+
+    // Switch to "travel" album to view sunset.jpg
+    fireEvent.click(visitorRender.getByRole("button", { name: /^travel\b/ }));
     await waitFor(() => {
       expect(visitorRender.getByAltText("sunset.jpg")).toBeDefined();
     });
@@ -233,18 +256,21 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       expect(listBbBtn.textContent).toContain("BB");
     });
 
-    // SegmentedTabs switches to 文档 category and finds manual.pdf
-    fireEvent.click(visitorRender.getByText("文档"));
+    // Switch back to 默认 (_root_) to verify scoped 文档 tab shows manual.pdf, then filter "travel" for empty state and reset via "查看全部文件"
+    fireEvent.click(visitorRender.getByRole("button", { name: /^默认(\s|$)/ }));
+    fireEvent.click(visitorRender.getByRole("button", { name: /^文档(\s|$)/ }));
     expect(visitorRender.getByText("manual.pdf")).toBeDefined();
 
-    // Filtering by album with no documents shows GalleryEmptyState and reset restores all
-    fireEvent.click(visitorRender.getByText("travel"));
+    fireEvent.click(visitorRender.getByRole("button", { name: /^travel\b/ }));
     expect(visitorRender.getByText("当前筛选条件下暂无文件")).toBeDefined();
     fireEvent.click(visitorRender.getByText("查看全部文件"));
-    expect(visitorRender.getByText("sunset.jpg")).toBeDefined();
-    expect(visitorRender.getByText("manual.pdf")).toBeDefined();
+    await waitFor(() => {
+      expect(visitorRender.getByText("default-cover.jpg")).toBeDefined();
+      expect(visitorRender.getByText("sunset.jpg")).toBeDefined();
+      expect(visitorRender.getByText("manual.pdf")).toBeDefined();
+    });
 
-    // Admin mode exposes selection, move, and delete in top-right frosted cluster (not inside bottom copy dock)
+    // Admin mode opens to 默认 first, then switches to travel cleanly and exposes selection, move, and delete in top-right cluster
     cleanup();
     const adminRender = render(
       <Router ssrPath="/admin/files">
@@ -256,6 +282,10 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       </Router>,
     );
 
+    await waitFor(() => {
+      expect(adminRender.getByAltText("default-cover.jpg")).toBeDefined();
+    });
+    fireEvent.click(adminRender.getByRole("button", { name: /^travel\b/ }));
     await waitFor(() => {
       expect(adminRender.getByAltText("sunset.jpg")).toBeDefined();
     });
@@ -524,6 +554,15 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       "album-09",
       "album-10",
     ];
+    const rootFiles = [
+      {
+        key: "images/cover-root.jpg",
+        size: 102400,
+        uploaded: new Date(now - 2 * 60_000).toISOString(),
+        contentType: "image/jpeg",
+        url: "https://cdn.example.com/images/cover-root.jpg",
+      },
+    ];
     const initialFiles = [
       {
         key: "images/album-01/one.jpg",
@@ -556,6 +595,9 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
     const listCalls: Array<{ cursor?: string; dir?: string }> = [];
     client.storage.listFiles = async (params) => {
       listCalls.push({ cursor: params?.cursor, dir: params?.dir });
+      if (params?.dir === "_root_") {
+        return { data: { files: rootFiles, truncated: false, directories: manyDirs } };
+      }
       if (params?.dir === "album-09") {
         return { data: { files: page2Files, truncated: false, directories: manyDirs } };
       }
@@ -571,7 +613,7 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
         directories: manyDirs,
         counts: {
           all: 50,
-          _root_: 10,
+          _root_: 1,
           "album-01": 1,
           "album-02": 1,
           "album-09": 12,
@@ -604,9 +646,13 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
         </Router>,
       );
 
+      // Starts directly on 默认 (_root_), scoping first view & API fetch cleanly
       await waitFor(() => {
-        expect(getByAltTextSafe(container, "one.jpg")).not.toBeNull();
+        expect(getByAltTextSafe(container, "cover-root.jpg")).not.toBeNull();
       });
+      expect(listCalls[0]?.dir).toBe("_root_");
+      expect(getByAltTextSafe(container, "one.jpg")).toBeNull();
+      expect((getByLabelText("切换相册目录") as HTMLSelectElement).value).toBe("_root_");
 
       // Top-left media tabs sit beside the page title, search bar stays anchored in dedicated filter strip, and server counts populate tail albums immediately
       const topMediaTabs = container.querySelector("[data-gallery-media-tabs='true']");
@@ -621,9 +667,13 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       const filterBar = container.querySelector("[data-gallery-filter-bar='true']");
       expect(filterBar?.querySelector("input[placeholder='搜索文件名...']")).not.toBeNull();
 
-      // Linked album segmented bar uses wrapping (not overflow-hidden clip), displays bucket-wide server counts for unpaged tail albums, and includes inline create-album trigger
+      // Linked album segmented bar places 默认 first, uses wrapping, displays bucket-wide server counts, and includes inline create-album trigger
       const segmentedBar = container.querySelector("[data-gallery-album-segmented='true']");
       expect(segmentedBar?.className).toContain("flex-wrap");
+      const albumButtons = Array.from(segmentedBar?.querySelectorAll("button[aria-pressed]") ?? []);
+      expect(albumButtons[0]?.textContent).toContain("默认");
+      expect(albumButtons[0]?.getAttribute("aria-pressed")).toBe("true");
+      expect(albumButtons[1]?.textContent).toContain("全部");
       expect(segmentedBar?.querySelector("button[aria-label='新建相册目录']")).not.toBeNull();
       expect(queryByText("album-10")).toBeNull();
       fireEvent.click(getByRole("button", { name: /展开全部 \(\+2\)/ }));
@@ -645,7 +695,7 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
       const activeSegmentedPill = segmentedBar?.querySelector("button[aria-pressed='true']");
       expect(activeSegmentedPill?.textContent).toContain("album-09");
 
-      // Switch back to all and trigger IntersectionObserver bottom sentinel -> auto-loads next page seamlessly
+      // Switch to all and trigger IntersectionObserver bottom sentinel -> auto-loads next page seamlessly
       fireEvent.change(albumSelect, { target: { value: "all" } });
       await waitFor(() => {
         expect(getByAltTextSafe(container, "one.jpg")).not.toBeNull();
@@ -670,10 +720,10 @@ describe("AdminFilesPage unified 影集 header with English eyebrow", () => {
         expect(getByText("已选 2 项")).toBeDefined();
       });
 
-      // Ctrl+A selects all 3 visible images; pressing Ctrl+A again toggles and clears all selection
+      // Ctrl+A selects all 4 visible images (cover-root + one + two + nine); pressing Ctrl+A again clears selection
       fireEvent.keyDown(window, { key: "a", ctrlKey: true });
       await waitFor(() => {
-        expect(getByText("已选 3 项")).toBeDefined();
+        expect(getByText("已选 4 项")).toBeDefined();
       });
       fireEvent.keyDown(window, { key: "a", ctrlKey: true });
       await waitFor(() => {

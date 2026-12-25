@@ -475,22 +475,6 @@ export function GalleryAlbumSegmentedBar({
 
             <button
                 type="button"
-                aria-pressed={selectedDir === "all"}
-                onClick={() => onSelectDir("all")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer whitespace-nowrap shrink-0 ${
-                    selectedDir === "all"
-                        ? "bg-surface text-ink font-semibold shadow-sm ring-1 ring-hairline/70"
-                        : "font-medium text-ink-muted hover:text-ink hover:bg-surface/45"
-                }`}
-            >
-                <span>全部</span>
-                <span className="font-mono text-xs tabular-nums text-ink-muted">
-                    {albumCounts.all ?? 0}{countSuffix}
-                </span>
-            </button>
-
-            <button
-                type="button"
                 aria-pressed={selectedDir === "_root_"}
                 onClick={() => onSelectDir("_root_")}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer whitespace-nowrap shrink-0 ${
@@ -502,6 +486,22 @@ export function GalleryAlbumSegmentedBar({
                 <span>默认</span>
                 <span className="font-mono text-xs tabular-nums text-ink-muted">
                     {albumCounts._root_ ?? 0}
+                </span>
+            </button>
+
+            <button
+                type="button"
+                aria-pressed={selectedDir === "all"}
+                onClick={() => onSelectDir("all")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    selectedDir === "all"
+                        ? "bg-surface text-ink font-semibold shadow-sm ring-1 ring-hairline/70"
+                        : "font-medium text-ink-muted hover:text-ink hover:bg-surface/45"
+                }`}
+            >
+                <span>全部</span>
+                <span className="font-mono text-xs tabular-nums text-ink-muted">
+                    {albumCounts.all ?? 0}{countSuffix}
                 </span>
             </button>
 

@@ -1,6 +1,6 @@
 import "../../test/setup";
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { Router } from "wouter";
 import { ClientConfigContext, ConfigWrapper, defaultClientConfig } from "../../state/config";
 import Footer from "../footer";
@@ -75,5 +75,45 @@ describe("Task 6: Footer HTML sanitization security & class hardening", () => {
     expect(spanClass).toContain("font-mono");
     expect(spanClass).not.toContain("=");
     expect(spanClass).not.toContain("(");
+  });
+
+  it("renders bottom RSS popover via body portal above overflow clipping with Escape and outside-click dismissal", () => {
+    const config = new ConfigWrapper({ rss: true }, defaultClientConfig);
+    const { container, getByRole } = render(
+      <Router ssrPath="/">
+        <ClientConfigContext.Provider value={config}>
+          <Footer />
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+
+    const footerEl = container.querySelector("footer");
+    expect(footerEl?.className).not.toContain("overflow-hidden");
+
+    const rssButton = getByRole("button", { name: "RSS" });
+    expect(rssButton.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(rssButton);
+    expect(rssButton.getAttribute("aria-expanded")).toBe("true");
+
+    const popover = document.body.querySelector("#footer-rss-popover");
+    expect(popover).not.toBeNull();
+    // Portaled directly to document.body outside <footer> so ancestor clipping cannot obscure it
+    expect(footerEl?.contains(popover)).toBe(false);
+    expect(popover?.className).toContain("fixed");
+    expect(popover?.className).toContain("z-[9999]");
+    expect(popover?.querySelector("a[href='/rss.xml']")).not.toBeNull();
+    expect(popover?.querySelector("a[href='/atom.xml']")).not.toBeNull();
+    expect(popover?.querySelector("a[href='/rss.json']")).not.toBeNull();
+
+    // Outside click dismisses popover cleanly
+    fireEvent.mouseDown(document.body);
+    expect(document.body.querySelector("#footer-rss-popover")).toBeNull();
+    expect(rssButton.getAttribute("aria-expanded")).toBe("false");
+
+    // Reopen and dismiss with Escape
+    fireEvent.click(rssButton);
+    expect(document.body.querySelector("#footer-rss-popover")).not.toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.body.querySelector("#footer-rss-popover")).toBeNull();
   });
 });

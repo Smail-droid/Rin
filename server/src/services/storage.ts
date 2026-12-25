@@ -236,13 +236,114 @@ export function StorageService(): Hono {
         const limitParam = parseInt(c.req.query('limit') || '50', 10);
         const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 100) : 50;
 
+        const isRootOnly = rawDir === '_root_' || rawDir === 'root';
         let prefix = c.req.query('prefix') ?? baseFolder;
-        if (rawDir && rawDir !== 'all' && rawDir !== '_root_' && rawDir !== 'root') {
+        if (rawDir && rawDir !== 'all' && !isRootOnly) {
             const cleanDir = rawDir.replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5\/]/g, '').replace(/^\/+|\/+$/g, '');
             prefix = baseFolder ? `${baseFolder}${cleanDir}/` : `${cleanDir}/`;
         }
 
         try {
+            const origin = new URL(c.req.url).origin;
+            const discoveredDirs = new Set<string>();
+            const mapR2Object = (obj: R2Object) => {
+                const ext = obj.key.split('.').pop()?.toLowerCase() || '';
+                let contentType = obj.httpMetadata?.contentType || '';
+                if (!contentType) {
+                    if (['jpg', 'jpeg'].includes(ext)) contentType = 'image/jpeg';
+                    else if (ext === 'png') contentType = 'image/png';
+                    else if (ext === 'gif') contentType = 'image/gif';
+                    else if (ext === 'webp') contentType = 'image/webp';
+                    else if (ext === 'svg') contentType = 'image/svg+xml';
+                    else if (ext === 'pdf') contentType = 'application/pdf';
+                    else contentType = 'application/octet-stream';
+                }
+
+                let relativeKey = obj.key;
+                if (baseFolder && relativeKey.startsWith(baseFolder)) {
+                    relativeKey = relativeKey.slice(baseFolder.length);
+                }
+                relativeKey = relativeKey.replace(/^\/+/, '');
+                const segments = relativeKey.split('/');
+                const directory = segments.length > 1 ? segments.slice(0, -1).join('/') : '';
+                if (directory) {
+                    discoveredDirs.add(directory);
+                }
+
+                return {
+                    key: obj.key,
+                    size: obj.size,
+                    uploaded: obj.uploaded.toISOString(),
+                    contentType,
+                    url: getStoragePublicUrl(env, obj.key, origin),
+                    directory: directory || undefined,
+                };
+            };
+
+            const collectDirectoriesFromListing = (listing: R2Objects) => {
+                if (Array.isArray(listing.delimitedPrefixes)) {
+                    for (const dp of listing.delimitedPrefixes) {
+                        let rel = dp;
+                        if (baseFolder && rel.startsWith(baseFolder)) {
+                            rel = rel.slice(baseFolder.length);
+                        }
+                        rel = rel.replace(/^\/+|\/+$/g, '');
+                        if (rel && !rel.includes('..')) {
+                            discoveredDirs.add(rel);
+                        }
+                    }
+                }
+                for (const obj of listing.objects) {
+                    let relativeKey = obj.key;
+                    if (baseFolder && relativeKey.startsWith(baseFolder)) {
+                        relativeKey = relativeKey.slice(baseFolder.length);
+                    }
+                    relativeKey = relativeKey.replace(/^\/+/, '');
+                    const segments = relativeKey.split('/');
+                    if (segments.length > 1) {
+                        discoveredDirs.add(segments.slice(0, -1).join('/'));
+                    }
+                }
+            };
+
+            if (isRootOnly) {
+                const rootFiles: ReturnType<typeof mapR2Object>[] = [];
+                let scanCursor = cursor || undefined;
+                let scanTruncated = false;
+                let page = 0;
+
+                // Delimiter '/' isolates immediate root objects in a single R2 request;
+                // bounded loop acts as fallback if an environment or test mock ignores delimiter.
+                do {
+                    const listing = await profileAsync(c, 'storage_list', () =>
+                        env.R2_BUCKET!.list({
+                            prefix,
+                            delimiter: '/',
+                            cursor: scanCursor,
+                            limit,
+                        })
+                    );
+                    collectDirectoriesFromListing(listing);
+
+                    const pageRootItems = listing.objects
+                        .filter((obj) => !obj.key.endsWith('/.keep') && !obj.key.endsWith('.keep'))
+                        .map(mapR2Object)
+                        .filter((item) => !item.directory);
+
+                    rootFiles.push(...pageRootItems);
+                    scanTruncated = Boolean(listing.truncated);
+                    scanCursor = listing.truncated ? listing.cursor : undefined;
+                    page += 1;
+                } while (scanTruncated && scanCursor && rootFiles.length < limit && page < 8);
+
+                return c.json({
+                    files: rootFiles,
+                    directories: Array.from(discoveredDirs).sort(),
+                    cursor: scanTruncated ? scanCursor : undefined,
+                    truncated: scanTruncated,
+                });
+            }
+
             const listing = await profileAsync(c, 'storage_list', () =>
                 env.R2_BUCKET!.list({
                     prefix,
@@ -251,64 +352,14 @@ export function StorageService(): Hono {
                 })
             );
 
-            const origin = new URL(c.req.url).origin;
-            const discoveredDirs = new Set<string>();
-
             const files = listing.objects
                 .filter((obj) => !obj.key.endsWith('/.keep') && !obj.key.endsWith('.keep'))
-                .map((obj) => {
-                    const ext = obj.key.split('.').pop()?.toLowerCase() || '';
-                    let contentType = obj.httpMetadata?.contentType || '';
-                    if (!contentType) {
-                        if (['jpg', 'jpeg'].includes(ext)) contentType = 'image/jpeg';
-                        else if (ext === 'png') contentType = 'image/png';
-                        else if (ext === 'gif') contentType = 'image/gif';
-                        else if (ext === 'webp') contentType = 'image/webp';
-                        else if (ext === 'svg') contentType = 'image/svg+xml';
-                        else if (ext === 'pdf') contentType = 'application/pdf';
-                        else contentType = 'application/octet-stream';
-                    }
+                .map(mapR2Object);
 
-                    let relativeKey = obj.key;
-                    if (baseFolder && relativeKey.startsWith(baseFolder)) {
-                        relativeKey = relativeKey.slice(baseFolder.length);
-                    }
-                    relativeKey = relativeKey.replace(/^\/+/, '');
-                    const segments = relativeKey.split('/');
-                    const directory = segments.length > 1 ? segments.slice(0, -1).join('/') : '';
-                    if (directory) {
-                        discoveredDirs.add(directory);
-                    }
-
-                    return {
-                        key: obj.key,
-                        size: obj.size,
-                        uploaded: obj.uploaded.toISOString(),
-                        contentType,
-                        url: getStoragePublicUrl(env, obj.key, origin),
-                        directory: directory || undefined,
-                    };
-                });
-
-            // Also inspect all objects (including placeholders) to gather full directory set
-            for (const obj of listing.objects) {
-                let relativeKey = obj.key;
-                if (baseFolder && relativeKey.startsWith(baseFolder)) {
-                    relativeKey = relativeKey.slice(baseFolder.length);
-                }
-                relativeKey = relativeKey.replace(/^\/+/, '');
-                const segments = relativeKey.split('/');
-                if (segments.length > 1) {
-                    discoveredDirs.add(segments.slice(0, -1).join('/'));
-                }
-            }
-
-            const filteredFiles = (rawDir === '_root_' || rawDir === 'root')
-                ? files.filter((f) => !f.directory)
-                : files;
+            collectDirectoriesFromListing(listing);
 
             return c.json({
-                files: filteredFiles,
+                files,
                 directories: Array.from(discoveredDirs).sort(),
                 cursor: listing.truncated ? listing.cursor : undefined,
                 truncated: listing.truncated,

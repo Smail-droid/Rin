@@ -85,6 +85,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const [marqueeRect, setMarqueeRect] = useState<BoxRect | null>(null);
     const lastSelectedKeyRef = useRef<string | null>(null);
     const loadedAlbumsRef = useRef<Set<string>>(new Set());
+    const albumPaginationRef = useRef<Map<string, { cursor?: string; hasMore: boolean }>>(new Map());
     const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
     const gridContainerRef = useRef<HTMLDivElement>(null);
     const marqueeJustFinishedRef = useRef(false);
@@ -93,7 +94,9 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const [directories, setDirectories] = useState<string[]>([]);
     const [serverDirectoryCounts, setServerDirectoryCounts] = useState<Record<string, number> | null>(null);
     const [serverTotalBytes, setServerTotalBytes] = useState<number | null>(null);
-    const [selectedDir, setSelectedDir] = useState<string>("all"); // "all" | "_root_" | album name
+    const [selectedDir, setSelectedDir] = useState<string>("_root_"); // "_root_" | "all" | album name
+    const selectedDirRef = useRef<string>(selectedDir);
+    selectedDirRef.current = selectedDir;
     const [uploadTargetDir, setUploadTargetDir] = useState<string>(""); // "" means auto/root, or album name
 
     // 新建相册弹窗状态
@@ -151,70 +154,84 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     // API guide modal
     const [isApiModalOpen, setIsApiModalOpen] = useState(false);
 
-    const fetchFiles = useCallback(async (isRefresh = false, appendCursor?: string) => {
-        if (isRefresh) {
-            setRefreshing(true);
-        } else if (!appendCursor) {
-            setLoading(true);
-        }
+    const fetchFiles = useCallback(
+        async (isRefresh = false, appendCursor?: string, dirOverride?: string) => {
+            const targetScope = dirOverride ?? selectedDirRef.current;
+            if (isRefresh) {
+                setRefreshing(true);
+            } else if (!appendCursor) {
+                setLoading(true);
+            }
 
-        try {
-            const [filesRes, dirsRes] = await Promise.all([
-                client.storage.listFiles({
-                    cursor: appendCursor,
-                    limit: 100,
-                }),
-                client.storage.listDirectories(),
-            ]);
+            try {
+                const [filesRes, dirsRes] = await Promise.all([
+                    client.storage.listFiles({
+                        dir: targetScope === "all" ? undefined : targetScope,
+                        cursor: appendCursor,
+                        limit: 100,
+                    }),
+                    client.storage.listDirectories(),
+                ]);
 
-            if (filesRes.data) {
-                const resData = filesRes.data;
-                if (appendCursor) {
-                    setFiles((prev) => mergeUniqueFiles(prev, resData.files));
-                } else {
-                    loadedAlbumsRef.current.clear();
-                    setFiles(resData.files);
+                if (filesRes.data) {
+                    const resData = filesRes.data;
+                    const nextPageState = {
+                        cursor: resData.cursor,
+                        hasMore: Boolean(resData.truncated && resData.cursor),
+                    };
+                    if (appendCursor) {
+                        setFiles((prev) => mergeUniqueFiles(prev, resData.files));
+                    } else {
+                        loadedAlbumsRef.current.clear();
+                        albumPaginationRef.current.clear();
+                        loadedAlbumsRef.current.add(targetScope);
+                        setFiles(resData.files);
+                    }
+                    albumPaginationRef.current.set(targetScope, nextPageState);
+                    if (selectedDirRef.current === targetScope) {
+                        setCursor(nextPageState.cursor);
+                        setHasMore(nextPageState.hasMore);
+                    }
+                } else if (filesRes.error) {
+                    console.error("List files error:", filesRes.error);
                 }
-                setCursor(resData.cursor);
-                setHasMore(Boolean(resData.truncated && resData.cursor));
-            } else if (filesRes.error) {
-                console.error("List files error:", filesRes.error);
-            }
 
-            const discovered = new Set<string>();
-            if (dirsRes.data?.directories) {
-                dirsRes.data.directories.forEach((d) => discovered.add(d));
-            }
-            if (!appendCursor) {
-                if (dirsRes.data?.counts) {
-                    setServerDirectoryCounts(dirsRes.data.counts);
-                } else {
-                    setServerDirectoryCounts(null);
+                const discovered = new Set<string>();
+                if (dirsRes.data?.directories) {
+                    dirsRes.data.directories.forEach((d) => discovered.add(d));
                 }
-                setServerTotalBytes(
-                    typeof dirsRes.data?.totalBytes === "number" ? dirsRes.data.totalBytes : null,
-                );
+                if (!appendCursor) {
+                    if (dirsRes.data?.counts) {
+                        setServerDirectoryCounts(dirsRes.data.counts);
+                    } else {
+                        setServerDirectoryCounts(null);
+                    }
+                    setServerTotalBytes(
+                        typeof dirsRes.data?.totalBytes === "number" ? dirsRes.data.totalBytes : null,
+                    );
+                }
+                if (filesRes.data?.directories) {
+                    filesRes.data.directories.forEach((d) => discovered.add(d));
+                }
+                if (filesRes.data?.files) {
+                    filesRes.data.files.forEach((f) => {
+                        if (f.directory) discovered.add(f.directory);
+                    });
+                }
+                setDirectories(Array.from(discovered).sort());
+            } catch (err) {
+                console.error("Fetch files failed:", err);
+            } finally {
+                setLoading(false);
+                setRefreshing(false);
+                setLoadingMore(false);
             }
-            if (filesRes.data?.directories) {
-                filesRes.data.directories.forEach((d) => discovered.add(d));
-            }
-            if (filesRes.data?.files) {
-                filesRes.data.files.forEach((f) => {
-                    if (f.directory) discovered.add(f.directory);
-                });
-            }
-            setDirectories(Array.from(discovered).sort());
-        } catch (err) {
-            console.error("Fetch files failed:", err);
-        } finally {
-            setLoading(false);
-            setRefreshing(false);
-            setLoadingMore(false);
-        }
-    }, []);
+        },
+        [],
+    );
 
     useEffect(() => {
-        fetchFiles();
+        void fetchFiles(false, undefined, "_root_");
     }, [fetchFiles]);
 
     // Handle file upload
@@ -359,13 +376,13 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
     const handleRefresh = () => {
         setSelectedKeys(new Set());
-        fetchFiles(true);
+        void fetchFiles(true, undefined, selectedDirRef.current);
     };
 
     const handleLoadMore = useCallback(() => {
         if (!cursor || loadingMore) return;
         setLoadingMore(true);
-        fetchFiles(false, cursor);
+        void fetchFiles(false, cursor, selectedDirRef.current);
     }, [cursor, loadingMore, fetchFiles]);
 
     // Auto-load subsequent file batches when bottom sentinel enters viewport
@@ -387,45 +404,46 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         return () => observer.disconnect();
     }, [hasMore, loading, loadingMore, handleLoadMore]);
 
-    // Synchronizes top dropdown and Row 2 linked album tabs cleanly, fetching directory entries on demand if bucket is paginated
-    const handleSelectAlbum = useCallback(
-        async (nextDir: string) => {
-            setSelectedDir(nextDir);
-            setUploadTargetDir(nextDir === "all" ? "" : nextDir);
-            if (
-                nextDir !== "all" &&
-                nextDir !== "_root_" &&
-                hasMore &&
-                !loadedAlbumsRef.current.has(nextDir)
-            ) {
-                loadedAlbumsRef.current.add(nextDir);
-                try {
-                    let dirCursor: string | undefined = undefined;
-                    let pageCount = 0;
-                    const collected: StorageFileItem[] = [];
-                    do {
-                        const { data } = await client.storage.listFiles({
-                            dir: nextDir,
-                            cursor: dirCursor,
-                            limit: 100,
-                        });
-                        if (data?.files?.length) {
-                            collected.push(...data.files);
-                        }
-                        dirCursor = data?.truncated && data?.cursor ? data.cursor : undefined;
-                        pageCount += 1;
-                    } while (dirCursor && pageCount < 10);
+    // Synchronizes top dropdown and Row 2 linked album tabs cleanly, lazily loading uncached album entries on demand
+    const handleSelectAlbum = useCallback(async (nextDir: string) => {
+        selectedDirRef.current = nextDir;
+        setSelectedDir(nextDir);
+        setUploadTargetDir(nextDir === "all" ? "" : nextDir);
 
-                    if (collected.length > 0) {
-                        setFiles((prev) => mergeUniqueFiles(prev, collected));
-                    }
-                } catch (err) {
-                    console.warn("[admin-files] Scoped album preload skipped:", err);
+        const cachedPage = albumPaginationRef.current.get(nextDir);
+        if (loadedAlbumsRef.current.has(nextDir)) {
+            setCursor(cachedPage?.cursor);
+            setHasMore(Boolean(cachedPage?.hasMore));
+            return;
+        }
+
+        loadedAlbumsRef.current.add(nextDir);
+        setCursor(undefined);
+        setHasMore(false);
+        try {
+            const { data } = await client.storage.listFiles({
+                dir: nextDir === "all" ? undefined : nextDir,
+                limit: 100,
+            });
+            if (data) {
+                const nextPageState = {
+                    cursor: data.cursor,
+                    hasMore: Boolean(data.truncated && data.cursor),
+                };
+                albumPaginationRef.current.set(nextDir, nextPageState);
+                if (data.files?.length) {
+                    setFiles((prev) => mergeUniqueFiles(prev, data.files));
+                }
+                if (selectedDirRef.current === nextDir) {
+                    setCursor(nextPageState.cursor);
+                    setHasMore(nextPageState.hasMore);
                 }
             }
-        },
-        [hasMore],
-    );
+        } catch (err) {
+            loadedAlbumsRef.current.delete(nextDir);
+            console.warn("[admin-files] Scoped album preload skipped:", err);
+        }
+    }, []);
 
     // Base scoped files (search + media type + album), used to compute accurate recent time-window counts
     const baseScopedFiles = useMemo(() => {
@@ -645,17 +663,16 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         return files.reduce((acc, f) => acc + (f.size || 0), 0);
     }, [files]);
 
-    const totalCount =
-        hasMore && serverDirectoryCounts
-            ? Math.max(files.length, serverDirectoryCounts.all ?? 0)
-            : files.length;
+    const totalCount = serverDirectoryCounts
+        ? Math.max(files.length, serverDirectoryCounts.all ?? 0)
+        : files.length;
 
     const totalSize =
-        hasMore && serverTotalBytes !== null
+        serverTotalBytes !== null
             ? Math.max(loadedBytes, serverTotalBytes)
             : loadedBytes;
 
-    // 相册目录统计（分页未全量加载时优先融合服务端精确全桶计数，避免末尾相册显示 0）
+    // 相册目录统计（按需懒加载单相册时始终融合服务端精确全桶计数，避免未点开相册显示 0）
     const albumCounts = useMemo(() => {
         const counts: Record<string, number> = {
             all: files.length,
@@ -671,7 +688,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 counts._root_ = (counts._root_ || 0) + 1;
             }
         }
-        if (hasMore && serverDirectoryCounts) {
+        if (serverDirectoryCounts) {
             const merged: Record<string, number> = {
                 ...serverDirectoryCounts,
                 all: Math.max(counts.all, serverDirectoryCounts.all ?? 0),
@@ -683,9 +700,19 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             return merged;
         }
         return counts;
-    }, [files, directories, hasMore, serverDirectoryCounts]);
+    }, [files, directories, serverDirectoryCounts]);
 
-    // 分类统计 (各类型数量分布，为分类 Tab 提供数字 Badge)
+    // 分类统计 (按当前所选相册分布统计各媒体类型，确保角标与展墙一一对应)
+    const albumScopedFiles = useMemo(() => {
+        if (selectedDir === "_root_") {
+            return files.filter((file) => !file.directory);
+        }
+        if (selectedDir !== "all") {
+            return files.filter((file) => file.directory === selectedDir);
+        }
+        return files;
+    }, [files, selectedDir]);
+
     const categoryCounts = useMemo(() => {
         const counts: Record<FileTypeFilter, number> = {
             image: 0,
@@ -694,19 +721,25 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             audio: 0,
             archive: 0,
             other: 0,
-            all: files.length,
+            all: albumScopedFiles.length,
         };
-        for (const f of files) {
+        for (const f of albumScopedFiles) {
             const cat = getFileCategory(f.contentType, f.key);
             counts[cat] = (counts[cat] || 0) + 1;
         }
         return counts;
-    }, [files]);
+    }, [albumScopedFiles]);
 
     const typeFilterTabs = useMemo<ReadonlyArray<SegmentedTabItem<FileTypeFilter>>>(
         () => {
             const loadedSuffix = hasMore ? "+" : "";
-            const allTabCount = hasMore ? totalCount : categoryCounts.all;
+            const exactScopeCount =
+                hasMore && serverDirectoryCounts ? serverDirectoryCounts[selectedDir] : undefined;
+            const allTabCount =
+                typeof exactScopeCount === "number"
+                    ? Math.max(categoryCounts.all, exactScopeCount)
+                    : categoryCounts.all;
+            const allTabSuffix = typeof exactScopeCount === "number" ? "" : loadedSuffix;
             const allItems: Array<SegmentedTabItem<FileTypeFilter>> = [
                 { id: "image", label: "图片", icon: "ri-image-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.image}{loadedSuffix}</span> },
                 { id: "document", label: "文档", icon: "ri-file-text-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.document}{loadedSuffix}</span> },
@@ -714,7 +747,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                 { id: "audio", label: "音频", icon: "ri-music-2-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.audio}{loadedSuffix}</span> },
                 { id: "archive", label: "压缩", icon: "ri-folder-zip-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.archive}{loadedSuffix}</span> },
                 { id: "other", label: "其他", icon: "ri-file-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{categoryCounts.other}{loadedSuffix}</span> },
-                { id: "all", label: "全部", icon: "ri-archive-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{allTabCount}</span> },
+                { id: "all", label: "全部", icon: "ri-archive-line", badge: <span className="font-mono text-xs opacity-70 tabular-nums">{allTabCount}{allTabSuffix}</span> },
             ];
             return allItems.filter(
                 (item) =>
@@ -724,7 +757,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     categoryCounts[item.id] > 0,
             );
         },
-        [categoryCounts, typeFilter, hasMore, totalCount],
+        [categoryCounts, typeFilter, hasMore, serverDirectoryCounts, selectedDir],
     );
 
     const imageFilesOnly = useMemo(() => {
@@ -949,7 +982,12 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             const { data, error } = await client.storage.createDirectory(cleanName);
             if (data?.success) {
                 setDirectories((prev) => Array.from(new Set([...prev, cleanName])).sort());
+                loadedAlbumsRef.current.add(cleanName);
+                albumPaginationRef.current.set(cleanName, { cursor: undefined, hasMore: false });
+                selectedDirRef.current = cleanName;
                 setSelectedDir(cleanName);
+                setCursor(undefined);
+                setHasMore(false);
                 setUploadTargetDir(cleanName);
                 setIsCreateDirModalOpen(false);
                 setNewDirName("");
@@ -994,7 +1032,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         });
                     }
                     if (selectedDir === dirName) {
-                        setSelectedDir("all");
+                        void handleSelectAlbum("_root_");
                     }
                     if (uploadTargetDir === dirName) {
                         setUploadTargetDir("");
@@ -1117,8 +1155,8 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const handleResetFilters = () => {
         setSearchQuery("");
         setTypeFilter("all");
-        setSelectedDir("all");
         setUploadWindow("all");
+        void handleSelectAlbum("all");
     };
 
     const hasActiveFilters = Boolean(
@@ -1337,13 +1375,13 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 title="切换相册目录（并同步上传目标目录）"
                                 aria-label="切换相册目录"
                                 className={`h-7 w-[126px] truncate rounded-lg border px-2 text-xs focus:outline-none focus:border-theme cursor-pointer shrink-0 ${
-                                    selectedDir !== "all"
+                                    selectedDir !== "_root_"
                                         ? "border-theme/60 bg-theme/10 font-medium text-theme"
                                         : "border-hairline bg-surface text-ink"
                                 }`}
                             >
-                                <option value="all">全部相册 ({albumCounts.all ?? 0})</option>
                                 <option value="_root_">默认图床 ({albumCounts._root_ ?? 0})</option>
+                                <option value="all">全部相册 ({albumCounts.all ?? 0})</option>
                                 {directories.map((d) => (
                                     <option key={d} value={d}>
                                         {d} ({albumCounts[d] ?? 0})
