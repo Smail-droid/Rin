@@ -29,6 +29,8 @@ import type {
   ConfigResponse,
   UploadResponse,
   MoveFilesResponse,
+  RenameFileResponse,
+  RenameDirectoryResponse,
   AuthStatus,
   LoginRequest,
   LoginResponse,
@@ -697,9 +699,19 @@ class StorageAPI {
     return this.http.delete<{ success: boolean; deleted: number }>(`/api/storage/directory/${encodeURIComponent(name)}`);
   }
 
+  // POST /api/storage/directory/rename
+  async renameDirectory(oldName: string, newName: string): Promise<ApiResponse<RenameDirectoryResponse>> {
+    return this.http.post<RenameDirectoryResponse>("/api/storage/directory/rename", { oldName, newName });
+  }
+
   // POST /api/storage/move
   async moveFiles(keys: string[], targetDir: string): Promise<ApiResponse<MoveFilesResponse>> {
     return this.http.post<MoveFilesResponse>("/api/storage/move", { keys, targetDir });
+  }
+
+  // POST /api/storage/rename
+  async renameFile(key: string, newName: string): Promise<ApiResponse<RenameFileResponse>> {
+    return this.http.post<RenameFileResponse>("/api/storage/rename", { key, newName });
   }
 
   // DELETE /api/storage/file/:key

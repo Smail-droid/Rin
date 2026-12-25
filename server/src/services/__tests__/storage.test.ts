@@ -573,5 +573,155 @@ describe('StorageService', () => {
             expect(putMap.has('images/wallpapers/sample.png')).toBe(true);
             expect(deletedKeys).toContain('images/sample.png');
         });
+
+        it('should rename a file in-place, preserve omitted extension, and block conflicts/dangerous extensions', async () => {
+            const store = new Map<string, { body: any; httpMetadata?: any; customMetadata?: any }>([
+                ['images/wallpapers/old-photo.png', { body: 'img_bytes', httpMetadata: { contentType: 'image/png' }, customMetadata: { tag: 'v1' } }],
+                ['images/wallpapers/taken.png', { body: 'other_bytes', httpMetadata: { contentType: 'image/png' }, customMetadata: {} }],
+            ]);
+
+            const customEnv = createMockEnv({
+                R2_BUCKET: {
+                    get: async (key: string) => store.get(key) ?? null,
+                    head: async (key: string) => (store.has(key) ? { key } : null),
+                    put: async (key: string, body: any, opts?: any) => {
+                        store.set(key, { body, httpMetadata: opts?.httpMetadata, customMetadata: opts?.customMetadata });
+                        return {} as any;
+                    },
+                    delete: async (keys: string | string[]) => {
+                        const list = Array.isArray(keys) ? keys : [keys];
+                        list.forEach((k) => store.delete(k));
+                    },
+                } as unknown as R2Bucket,
+                S3_ACCESS_HOST: 'https://cdn.example.com' as any,
+            });
+
+            // Non-admin rejected
+            const userApp = createAppWithEnv(customEnv, 1, false);
+            const forbidRes = await userApp.request('/rename', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: 'images/wallpapers/old-photo.png', newName: 'hero' }),
+            }, customEnv);
+            expect(forbidRes.status).toBe(403);
+
+            const adminApp = createAppWithEnv(customEnv, 1, true);
+
+            // Dangerous extension rejected
+            const badExtRes = await adminApp.request('/rename', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: 'images/wallpapers/old-photo.png', newName: 'evil.html' }),
+            }, customEnv);
+            expect(badExtRes.status).toBe(400);
+
+            // Conflict returns 409
+            const conflictRes = await adminApp.request('/rename', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: 'images/wallpapers/old-photo.png', newName: 'taken.png' }),
+            }, customEnv);
+            expect(conflictRes.status).toBe(409);
+
+            // Missing returns 404
+            const missingRes = await adminApp.request('/rename', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: 'images/wallpapers/missing.png', newName: 'hero' }),
+            }, customEnv);
+            expect(missingRes.status).toBe(404);
+
+            // Valid rename auto-preserves .png and metadata
+            const okRes = await adminApp.request('/rename', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: 'images/wallpapers/old-photo.png', newName: '封面大图' }),
+            }, customEnv);
+            expect(okRes.status).toBe(200);
+            const okData = await okRes.json() as any;
+            expect(okData.success).toBe(true);
+            expect(okData.oldKey).toBe('images/wallpapers/old-photo.png');
+            expect(okData.newKey).toBe('images/wallpapers/封面大图.png');
+            expect(okData.fileName).toBe('封面大图.png');
+            expect(okData.directory).toBe('wallpapers');
+            expect(okData.url).toBe('https://cdn.example.com/images/wallpapers/封面大图.png');
+            expect(store.has('images/wallpapers/old-photo.png')).toBe(false);
+            expect(store.get('images/wallpapers/封面大图.png')?.customMetadata).toEqual({ tag: 'v1' });
+        });
+
+        it('should rename an album directory with cursor pagination, conflict checks, and partial-copy safety', async () => {
+            const store = new Map<string, { body: any; httpMetadata?: any; customMetadata?: any }>([
+                ['images/旧壁纸/.keep', { body: '', httpMetadata: { contentType: 'application/x-directory' } }],
+                ['images/旧壁纸/a.png', { body: 'a_bytes', httpMetadata: { contentType: 'image/png' } }],
+                ['images/旧壁纸/b.jpg', { body: 'b_bytes', httpMetadata: { contentType: 'image/jpeg' } }],
+                ['images/已占用/.keep', { body: '' }],
+            ]);
+
+            const customEnv = createMockEnv({
+                R2_BUCKET: {
+                    list: async ({ prefix = '', cursor }: { prefix?: string; cursor?: string }) => {
+                        const matched = Array.from(store.keys())
+                            .filter((k) => k.startsWith(prefix))
+                            .sort()
+                            .map((k) => ({ key: k }));
+                        // Force 2-page pagination when prefix matches images/旧壁纸/
+                        if (prefix === 'images/旧壁纸/') {
+                            if (!cursor) {
+                                return { objects: matched.slice(0, 2), truncated: matched.length > 2, cursor: 'p2' };
+                            }
+                            return { objects: matched.slice(2), truncated: false };
+                        }
+                        return { objects: matched, truncated: false };
+                    },
+                    get: async (key: string) => store.get(key) ?? null,
+                    put: async (key: string, body: any, opts?: any) => {
+                        store.set(key, { body, httpMetadata: opts?.httpMetadata, customMetadata: opts?.customMetadata });
+                        return {} as any;
+                    },
+                    delete: async (keys: string | string[]) => {
+                        const list = Array.isArray(keys) ? keys : [keys];
+                        list.forEach((k) => store.delete(k));
+                    },
+                } as unknown as R2Bucket,
+                S3_ACCESS_HOST: 'https://cdn.example.com' as any,
+            });
+
+            const adminApp = createAppWithEnv(customEnv, 1, true);
+
+            // Nested self-rename rejected
+            const nestedRes = await adminApp.request('/directory/rename', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ oldName: '旧壁纸', newName: '旧壁纸/子目录' }),
+            }, customEnv);
+            expect(nestedRes.status).toBe(400);
+
+            // Target exists -> 409
+            const conflictRes = await adminApp.request('/directory/rename', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ oldName: '旧壁纸', newName: '已占用' }),
+            }, customEnv);
+            expect(conflictRes.status).toBe(409);
+
+            // Valid paginated rename
+            const okRes = await adminApp.request('/directory/rename', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ oldName: '旧壁纸', newName: '精选壁纸' }),
+            }, customEnv);
+            expect(okRes.status).toBe(200);
+            const data = await okRes.json() as any;
+            expect(data.success).toBe(true);
+            expect(data.oldName).toBe('旧壁纸');
+            expect(data.newName).toBe('精选壁纸');
+            expect(data.movedCount).toBe(2);
+            expect(data.failedCount).toBe(0);
+            expect(store.has('images/旧壁纸/.keep')).toBe(false);
+            expect(store.has('images/旧壁纸/a.png')).toBe(false);
+            expect(store.has('images/精选壁纸/.keep')).toBe(true);
+            expect(store.has('images/精选壁纸/a.png')).toBe(true);
+            expect(store.has('images/精选壁纸/b.jpg')).toBe(true);
+        });
     });
 });

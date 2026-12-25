@@ -348,6 +348,58 @@ describe('API Client', () => {
     })
   })
 
+  describe('Storage API', () => {
+    it('should rename a file and rename a directory via POST endpoints', async () => {
+      const fileResp = {
+        success: true,
+        oldKey: 'images/a/old.png',
+        newKey: 'images/a/new.png',
+        url: 'https://cdn.example.com/images/a/new.png',
+        directory: 'a',
+        fileName: 'new.png',
+      }
+      mockFetch.mockResolvedValueOnce(createMockResponse({
+        ok: true,
+        headers: new Map([['content-type', 'application/json']]),
+        json: async () => fileResp,
+      }))
+
+      const fileRes = await api.storage.renameFile('images/a/old.png', 'new.png')
+      expect(fileRes.data).toEqual(fileResp)
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://localhost/api/storage/rename',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ key: 'images/a/old.png', newName: 'new.png' }),
+        })
+      )
+
+      const dirResp = {
+        success: true,
+        oldName: 'a',
+        newName: 'b',
+        movedCount: 1,
+        failedCount: 0,
+        items: [{ oldKey: 'images/a/new.png', newKey: 'images/b/new.png', url: 'https://cdn.example.com/images/b/new.png' }],
+      }
+      mockFetch.mockResolvedValueOnce(createMockResponse({
+        ok: true,
+        headers: new Map([['content-type', 'application/json']]),
+        json: async () => dirResp,
+      }))
+
+      const dirRes = await api.storage.renameDirectory('a', 'b')
+      expect(dirRes.data).toEqual(dirResp)
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://localhost/api/storage/directory/rename',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ oldName: 'a', newName: 'b' }),
+        })
+      )
+    })
+  })
+
   describe('Error handling', () => {
     it('should handle network errors', async () => {
       mockFetch.mockRejectedValueOnce(new Error('Network error'))

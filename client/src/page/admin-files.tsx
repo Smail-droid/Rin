@@ -79,6 +79,18 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const [isCreateDirModalOpen, setIsCreateDirModalOpen] = useState(false);
     const [newDirName, setNewDirName] = useState("");
 
+    // 重命名相册弹窗状态
+    const [renameDirTarget, setRenameDirTarget] = useState<string | null>(null);
+    const [renameDirInput, setRenameDirInput] = useState("");
+    const [isRenamingDir, setIsRenamingDir] = useState(false);
+    const [renameDirError, setRenameDirError] = useState("");
+
+    // 重命名文件弹窗状态
+    const [renameFileTarget, setRenameFileTarget] = useState<StorageFileItem | null>(null);
+    const [renameFileInput, setRenameFileInput] = useState("");
+    const [isRenamingFile, setIsRenamingFile] = useState(false);
+    const [renameFileError, setRenameFileError] = useState("");
+
     // 移动至相册弹窗状态
     const [isMoveModalOpen, setIsMoveModalOpen] = useState(false);
     const [filesToMove, setFilesToMove] = useState<string[]>([]);
@@ -91,16 +103,27 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     // Recently copied card key (for highlight animation)
     const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-    // Fullscreen image preview lightbox
+    // Toast state & timer refs
     const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-
-    // Toast state
     const [toastMessage, setToastMessage] = useState<string | null>(null);
     const [isApiModalOpen, setIsApiModalOpen] = useState(false);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const showToast = useCallback((msg: string) => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         setToastMessage(msg);
-        setTimeout(() => setToastMessage(null), 2500);
+        toastTimerRef.current = setTimeout(() => {
+            setToastMessage(null);
+            toastTimerRef.current = null;
+        }, 2500);
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+            if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+        };
     }, []);
 
     const fetchFiles = useCallback(async (isRefresh = false, appendCursor?: string) => {
@@ -144,8 +167,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     if (f.directory) discovered.add(f.directory);
                 });
             }
-            if (discovered.size > 0) {
+            if (!appendCursor) {
                 setDirectories(Array.from(discovered).sort());
+            } else if (discovered.size > 0) {
+                setDirectories((prev) => Array.from(new Set([...prev, ...discovered])).sort());
             }
         } catch (err) {
             console.error("Fetch files failed:", err);
@@ -194,9 +219,11 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     }
                 } else if (error) {
                     console.error("Upload error:", error);
+                    showToast(`上传失败: ${typeof error.value === "string" ? error.value : "请检查权限或文件格式"}`);
                 }
             } catch (err) {
                 console.error("Upload failed:", err);
+                showToast("上传失败，请检查网络连接");
             }
         }
 
@@ -205,7 +232,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         if (successCount > 0) {
             const albumDesc = effectiveDir ? ` 至「${effectiveDir}」相册` : "";
             if (lastUrl) {
-                navigator.clipboard.writeText(lastUrl);
+                navigator.clipboard?.writeText(lastUrl).catch(() => {});
                 showToast(`上传成功 (${successCount} 个文件${albumDesc})，链接已复制！`);
             } else {
                 showToast(`上传成功 (${successCount} 个文件${albumDesc})`);
@@ -244,7 +271,18 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
     // Global Paste (Ctrl+V) handler
     useEffect(() => {
+        if (!canUpload) return;
         const handlePaste = (e: ClipboardEvent) => {
+            const target = e.target as HTMLElement | null;
+            if (
+                target &&
+                (target.tagName === "INPUT" ||
+                    target.tagName === "TEXTAREA" ||
+                    target.tagName === "SELECT" ||
+                    target.isContentEditable)
+            ) {
+                return;
+            }
             if (!e.clipboardData) return;
             const items = e.clipboardData.items;
             const pastedFiles: File[] = [];
@@ -266,7 +304,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
         window.addEventListener("paste", handlePaste);
         return () => window.removeEventListener("paste", handlePaste);
-    }, [uploadFiles]);
+    }, [canUpload, uploadFiles]);
 
     const handleRefresh = () => {
         setSelectedKeys(new Set());
@@ -477,10 +515,23 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
         try {
             const { data, error } = await client.storage.deleteDirectory(dirName);
             if (data?.success) {
-                setDirectories((prev) => prev.filter((d) => d !== dirName));
-                setFiles((prev) => prev.filter((f) => f.directory !== dirName));
-                if (selectedDir === dirName) {
+                const removedKeys = new Set(
+                    files
+                        .filter((f) => f.directory === dirName || f.directory?.startsWith(`${dirName}/`))
+                        .map((f) => f.key)
+                );
+                setDirectories((prev) => prev.filter((d) => d !== dirName && !d.startsWith(`${dirName}/`)));
+                setFiles((prev) => prev.filter((f) => !removedKeys.has(f.key)));
+                setSelectedKeys((prev) => {
+                    const next = new Set(prev);
+                    removedKeys.forEach((k) => next.delete(k));
+                    return next;
+                });
+                if (selectedDir === dirName || selectedDir.startsWith(`${dirName}/`)) {
                     setSelectedDir("all");
+                }
+                if (uploadTargetDir === dirName || uploadTargetDir.startsWith(`${dirName}/`)) {
+                    setUploadTargetDir("");
                 }
                 showToast(`相册「${dirName}」已删除`);
             } else if (error) {
@@ -488,6 +539,191 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
             }
         } catch (err: any) {
             alert(`删除相册失败: ${err?.message || "未知错误"}`);
+        }
+    };
+
+    const openRenameDirectoryModal = (dirName: string, e?: React.MouseEvent) => {
+        e?.stopPropagation();
+        setRenameDirTarget(dirName);
+        setRenameDirInput(dirName);
+        setRenameDirError("");
+    };
+
+    const handleRenameDirectory = async (e?: React.FormEvent) => {
+        e?.preventDefault();
+        if (!renameDirTarget) return;
+        const cleanNew = renameDirInput
+            .trim()
+            .replace(/\\/g, "/")
+            .replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5\/]/g, "")
+            .replace(/\/+/g, "/")
+            .replace(/^\/+|\/+$/g, "");
+        if (!cleanNew || cleanNew === "all" || cleanNew === "_root_" || cleanNew === "root") {
+            setRenameDirError("请输入有效的相册名称（支持中英文、数字、中划线和下划线）");
+            return;
+        }
+        if (cleanNew === renameDirTarget) {
+            setRenameDirTarget(null);
+            return;
+        }
+        if (directories.includes(cleanNew)) {
+            setRenameDirError(`相册「${cleanNew}」已存在，请更换其他名称`);
+            return;
+        }
+
+        setIsRenamingDir(true);
+        setRenameDirError("");
+        try {
+            const { data, error } = await client.storage.renameDirectory(renameDirTarget, cleanNew);
+            if (data) {
+                const oldDir = data.oldName || renameDirTarget;
+                const newDir = data.newName || cleanNew;
+                const movedMap = new Map((data.items || []).map((it) => [it.oldKey, it]));
+
+                setDirectories((prev) =>
+                    Array.from(
+                        new Set(
+                            prev.map((d) =>
+                                d === oldDir
+                                    ? newDir
+                                    : d.startsWith(`${oldDir}/`)
+                                    ? `${newDir}${d.slice(oldDir.length)}`
+                                    : d
+                            )
+                        )
+                    ).sort()
+                );
+
+                setFiles((prev) =>
+                    prev.map((f) => {
+                        const moved = movedMap.get(f.key);
+                        if (moved) {
+                            const nextDir =
+                                f.directory === oldDir
+                                    ? newDir
+                                    : f.directory?.startsWith(`${oldDir}/`)
+                                    ? `${newDir}${f.directory.slice(oldDir.length)}`
+                                    : newDir;
+                            return {
+                                ...f,
+                                key: moved.newKey,
+                                url: moved.url,
+                                directory: nextDir,
+                            };
+                        }
+                        return f;
+                    })
+                );
+
+                setSelectedKeys((prev) => {
+                    const next = new Set<string>();
+                    prev.forEach((k) => {
+                        const moved = movedMap.get(k);
+                        next.add(moved ? moved.newKey : k);
+                    });
+                    return next;
+                });
+
+                setCardFormats((prev) => {
+                    const next: Record<string, CopyFormat> = { ...prev };
+                    movedMap.forEach((moved, oldK) => {
+                        if (next[oldK]) {
+                            next[moved.newKey] = next[oldK];
+                            delete next[oldK];
+                        }
+                    });
+                    return next;
+                });
+
+                if (copiedKey && movedMap.has(copiedKey)) {
+                    setCopiedKey(movedMap.get(copiedKey)!.newKey);
+                }
+                if (selectedDir === oldDir) {
+                    setSelectedDir(newDir);
+                } else if (selectedDir.startsWith(`${oldDir}/`)) {
+                    setSelectedDir(`${newDir}${selectedDir.slice(oldDir.length)}`);
+                }
+                if (uploadTargetDir === oldDir) {
+                    setUploadTargetDir(newDir);
+                } else if (uploadTargetDir.startsWith(`${oldDir}/`)) {
+                    setUploadTargetDir(`${newDir}${uploadTargetDir.slice(oldDir.length)}`);
+                }
+
+                setRenameDirTarget(null);
+                showToast(
+                    data.failedCount > 0
+                        ? `相册已部分迁移至「${newDir}」（失败 ${data.failedCount} 个），正在同步最新列表`
+                        : `相册「${oldDir}」已重命名为「${newDir}」`
+                );
+                if (hasMore || data.failedCount > 0) {
+                    fetchFiles(true);
+                }
+            } else if (error) {
+                setRenameDirError(typeof error.value === "string" ? error.value : "重命名相册失败");
+            }
+        } catch (err: any) {
+            setRenameDirError(err?.message || "重命名相册失败");
+        } finally {
+            setIsRenamingDir(false);
+        }
+    };
+
+    const openRenameFileModal = (file: StorageFileItem) => {
+        const fileName = file.key.split("/").pop() || file.key;
+        setRenameFileTarget(file);
+        setRenameFileInput(fileName);
+        setRenameFileError("");
+    };
+
+    const handleRenameFile = async (e?: React.FormEvent) => {
+        e?.preventDefault();
+        if (!renameFileTarget) return;
+        const cleanNew = renameFileInput.trim();
+        if (!cleanNew || cleanNew.includes("/") || cleanNew.includes("\\") || cleanNew.includes("..")) {
+            setRenameFileError("文件名不能为空，且不能包含 /、\\ 或 ..");
+            return;
+        }
+
+        const oldName = renameFileTarget.key.split("/").pop() || renameFileTarget.key;
+        if (cleanNew === oldName) {
+            setRenameFileTarget(null);
+            return;
+        }
+
+        setIsRenamingFile(true);
+        setRenameFileError("");
+        try {
+            const { data, error } = await client.storage.renameFile(renameFileTarget.key, cleanNew);
+            if (data?.success) {
+                const { oldKey, newKey, url, fileName } = data;
+                setFiles((prev) =>
+                    prev.map((f) => (f.key === oldKey ? { ...f, key: newKey, url } : f))
+                );
+                setSelectedKeys((prev) => {
+                    if (!prev.has(oldKey)) return prev;
+                    const next = new Set(prev);
+                    next.delete(oldKey);
+                    next.add(newKey);
+                    return next;
+                });
+                setCardFormats((prev) => {
+                    if (!prev[oldKey]) return prev;
+                    const next = { ...prev, [newKey]: prev[oldKey] };
+                    delete next[oldKey];
+                    return next;
+                });
+                if (copiedKey === oldKey) {
+                    setCopiedKey(newKey);
+                }
+                setRenameFileTarget(null);
+                showToast(`已重命名为「${fileName}」`);
+            } else if (error) {
+                setRenameFileError(typeof error.value === "string" ? error.value : "重命名文件失败");
+            }
+        } catch (err: any) {
+            setRenameFileError(err?.message || "重命名文件失败");
+        } finally {
+            setIsRenamingFile(false);
         }
     };
 
@@ -559,11 +795,13 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
     const handleCopy = (file: StorageFileItem) => {
         const format = cardFormats[file.key] || "html";
         const code = getCodeForFormat(file, format);
-        navigator.clipboard.writeText(code);
+        navigator.clipboard?.writeText(code).catch(() => {});
         setCopiedKey(file.key);
         showToast(`${format.toUpperCase()} 格式已复制！`);
-        setTimeout(() => {
+        if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = setTimeout(() => {
             setCopiedKey((curr) => (curr === file.key ? null : curr));
+            copiedTimerRef.current = null;
         }, 1500);
     };
 
@@ -689,10 +927,10 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                         </h2>
                         <div className="flex items-center gap-2 text-xs">
                             <span className="rounded-full bg-neutral-100 dark:bg-white/10 px-2 py-0.5 font-semibold text-neutral-600 dark:text-neutral-300 text-[11px]">
-                                {totalCount} 个文件
+                                {loading ? "— 个文件" : `${totalCount} 个文件`}
                             </span>
                             <span className="rounded-full bg-neutral-100 dark:bg-white/10 px-2 py-0.5 font-semibold text-neutral-600 dark:text-neutral-300 text-[11px]">
-                                {formatFileSize(totalSize)}
+                                {loading ? "—" : formatFileSize(totalSize)}
                             </span>
                         </div>
                     </div>
@@ -764,7 +1002,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             <i className="ri-folder-image-line text-theme" />
                             <span>相册目录</span>
                             <span className="text-[11px] font-normal text-neutral-400">
-                                ({directories.length + 1} 个相册)
+                                ({loading ? "—" : `${directories.length + 1} 个相册`})
                             </span>
                         </div>
 
@@ -859,16 +1097,32 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     </button>
 
                                     {!readOnly && (
-                                        <button
-                                            type="button"
-                                            onClick={(e) => handleDeleteDirectory(dir, e)}
-                                            title={`删除相册「${dir}」`}
-                                            className={`p-1 mr-1.5 rounded-lg opacity-0 group-hover/album:opacity-100 transition cursor-pointer ${
-                                                active ? "hover:bg-white/20 text-white" : "hover:bg-rose-500/20 text-rose-500"
+                                        <div
+                                            className={`flex items-center gap-0.5 pr-1 transition ${
+                                                active ? "opacity-100" : "opacity-100 sm:opacity-0 sm:group-hover/album:opacity-100"
                                             }`}
                                         >
-                                            <i className="ri-close-line text-xs" />
-                                        </button>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => openRenameDirectoryModal(dir, e)}
+                                                title={`重命名相册「${dir}」`}
+                                                className={`p-1 rounded-lg transition cursor-pointer ${
+                                                    active ? "hover:bg-white/20 text-white" : "hover:bg-theme/15 text-theme"
+                                                }`}
+                                            >
+                                                <i className="ri-edit-line text-xs" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => handleDeleteDirectory(dir, e)}
+                                                title={`删除相册「${dir}」`}
+                                                className={`p-1 rounded-lg transition cursor-pointer ${
+                                                    active ? "hover:bg-white/20 text-white" : "hover:bg-rose-500/20 text-rose-500"
+                                                }`}
+                                            >
+                                                <i className="ri-close-line text-xs" />
+                                            </button>
+                                        </div>
                                     )}
                                 </div>
                             );
@@ -904,7 +1158,7 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
                                     active ? "bg-white/25 text-white" : "bg-black/10 dark:bg-white/10 text-neutral-500 dark:text-neutral-400"
                                 }`}>
-                                    {tab.count}
+                                    {loading ? "—" : tab.count}
                                 </span>
                             </button>
                         );
@@ -960,24 +1214,24 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                     </select>
                 </div>
 
-                {/* Batch selection bar */}
-                <div className="flex items-center justify-between pt-1">
-                    <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-neutral-600 dark:text-neutral-300 select-none">
-                        <input
-                            type="checkbox"
-                            checked={filteredFiles.length > 0 && selectedKeys.size === filteredFiles.length}
-                            onChange={toggleSelectAll}
-                            className="rounded text-theme focus:ring-theme"
-                        />
-                        <span>{t("admin_files.select_all", "全选")}</span>
-                        {selectedKeys.size > 0 && (
-                            <span className="text-theme font-semibold">({selectedKeys.size})</span>
-                        )}
-                    </label>
+                {/* Batch selection bar (Admin only) */}
+                {!readOnly && (
+                    <div className="flex items-center justify-between pt-1">
+                        <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-neutral-600 dark:text-neutral-300 select-none">
+                            <input
+                                type="checkbox"
+                                checked={filteredFiles.length > 0 && selectedKeys.size === filteredFiles.length}
+                                onChange={toggleSelectAll}
+                                className="rounded text-theme focus:ring-theme"
+                            />
+                            <span>{t("admin_files.select_all", "全选")}</span>
+                            {selectedKeys.size > 0 && (
+                                <span className="text-theme font-semibold">({selectedKeys.size})</span>
+                            )}
+                        </label>
 
-                    {selectedKeys.size > 0 && (
-                        <div className="flex items-center gap-2">
-                            {!readOnly && (
+                        {selectedKeys.size > 0 && (
+                            <div className="flex items-center gap-2">
                                 <button
                                     type="button"
                                     onClick={() => openMoveModal(Array.from(selectedKeys))}
@@ -986,17 +1240,17 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                     <i className="ri-folder-transfer-line text-xs" />
                                     <span>移动至相册 ({selectedKeys.size})</span>
                                 </button>
-                            )}
-                            <button
-                                onClick={handleDeleteBatch}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-400 dark:hover:bg-rose-900/40 cursor-pointer"
-                            >
-                                <i className="ri-delete-bin-line" />
-                                <span>{t("admin_files.delete_selected", "删除所选")} ({selectedKeys.size})</span>
-                            </button>
-                        </div>
-                    )}
-                </div>
+                                <button
+                                    onClick={handleDeleteBatch}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-400 dark:hover:bg-rose-900/40 cursor-pointer"
+                                >
+                                    <i className="ri-delete-bin-line" />
+                                    <span>{t("admin_files.delete_selected", "删除所选")} ({selectedKeys.size})</span>
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* 3. Cards Grid (首格虚线嵌入上传 + 统一步骤冷灰卡片) */}
@@ -1060,18 +1314,31 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                                         : "border-black/10"
                                 }`}
                             >
-                                {/* Top Overlay Controls: Checkbox, Zoom, Delete */}
-                                <div className="absolute left-4 top-4 z-10">
-                                    <input
-                                        type="checkbox"
-                                        checked={isSelected}
-                                        onChange={() => toggleSelectKey(file.key)}
-                                        className="h-4 w-4 rounded text-theme focus:ring-theme cursor-pointer shadow-xs"
-                                    />
-                                </div>
+                                {/* Top Overlay Controls: Checkbox, Rename, Move, Delete */}
+                                {!readOnly && (
+                                    <div className="absolute left-4 top-4 z-10">
+                                        <input
+                                            type="checkbox"
+                                            checked={isSelected}
+                                            onChange={() => toggleSelectKey(file.key)}
+                                            className="h-4 w-4 rounded text-theme focus:ring-theme cursor-pointer shadow-xs"
+                                        />
+                                    </div>
+                                )}
                                 <div className="absolute right-4 top-4 z-10 flex items-center gap-1.5">
                                     {!readOnly && (
                                         <>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    openRenameFileModal(file);
+                                                }}
+                                                title={t("admin_files.rename", "重命名文件")}
+                                                className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/90 text-neutral-600 shadow-xs backdrop-blur-xs transition hover:bg-theme hover:text-white dark:bg-neutral-800/90 dark:text-neutral-300 cursor-pointer"
+                                            >
+                                                <i className="ri-edit-line text-xs" />
+                                            </button>
                                             <button
                                                 type="button"
                                                 onClick={(e) => {
@@ -1468,6 +1735,149 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
                             </button>
                         </div>
                     </div>
+                </Modal>
+            )}
+
+            {/* 重命名相册目录弹窗 */}
+            {renameDirTarget && (
+                <Modal
+                    isOpen={Boolean(renameDirTarget)}
+                    onRequestClose={() => {
+                        if (!isRenamingDir) setRenameDirTarget(null);
+                    }}
+                    contentLabel="重命名相册目录"
+                    panelClassName="p-4 sm:p-6 max-w-[94vw] sm:max-w-md w-full bg-white dark:bg-neutral-900 border border-black/10 dark:border-white/10 rounded-2xl shadow-2xl font-sans"
+                >
+                    <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5">
+                        <div className="flex items-center gap-2">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-theme/15 text-theme text-sm">
+                                <i className="ri-edit-line" />
+                            </span>
+                            <h3 className="font-bold text-sm t-primary">重命名相册「{renameDirTarget}」</h3>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setRenameDirTarget(null)}
+                            disabled={isRenamingDir}
+                            className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer disabled:opacity-50"
+                        >
+                            <i className="ri-close-line text-lg font-bold" />
+                        </button>
+                    </div>
+
+                    <form onSubmit={handleRenameDirectory} className="mt-4 flex flex-col gap-3.5">
+                        <div>
+                            <label className="block text-xs font-semibold text-neutral-600 dark:text-neutral-300 mb-1.5">
+                                新相册名称
+                            </label>
+                            <input
+                                type="text"
+                                value={renameDirInput}
+                                onChange={(e) => setRenameDirInput(e.target.value)}
+                                disabled={isRenamingDir}
+                                placeholder="例如: wallpapers 或 精选壁纸"
+                                autoFocus
+                                className="w-full rounded-xl border border-black/10 bg-w px-3.5 py-2 text-sm t-primary placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-theme/30 dark:border-white/10 dark:bg-white/5 disabled:opacity-60"
+                            />
+                            <p className="mt-1.5 text-[11px] text-neutral-400">
+                                {(albumCounts[renameDirTarget] || 0) > 0
+                                    ? `该相册下有 ${albumCounts[renameDirTarget]} 个文件；重命名后直链路径将随之更新，已在文章中引用的旧链接会失效。`
+                                    : "支持中英文、数字、中划线和下划线。"}
+                            </p>
+                            {renameDirError && (
+                                <p className="mt-1.5 text-xs text-rose-500 font-medium">{renameDirError}</p>
+                            )}
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-black/5 dark:border-white/5">
+                            <button
+                                type="button"
+                                onClick={() => setRenameDirTarget(null)}
+                                disabled={isRenamingDir}
+                                className="px-3.5 py-1.5 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold t-primary hover:bg-neutral-50 dark:hover:bg-white/5 transition cursor-pointer disabled:opacity-50"
+                            >
+                                取消
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isRenamingDir || !renameDirInput.trim()}
+                                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-xs hover:bg-theme-hover transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                            >
+                                {isRenamingDir && <i className="ri-loader-4-line animate-spin" />}
+                                <span>{isRenamingDir ? "重命名中..." : "确认重命名"}</span>
+                            </button>
+                        </div>
+                    </form>
+                </Modal>
+            )}
+
+            {/* 重命名文件弹窗 */}
+            {renameFileTarget && (
+                <Modal
+                    isOpen={Boolean(renameFileTarget)}
+                    onRequestClose={() => {
+                        if (!isRenamingFile) setRenameFileTarget(null);
+                    }}
+                    contentLabel="重命名文件"
+                    panelClassName="p-4 sm:p-6 max-w-[94vw] sm:max-w-md w-full bg-white dark:bg-neutral-900 border border-black/10 dark:border-white/10 rounded-2xl shadow-2xl font-sans"
+                >
+                    <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5">
+                        <div className="flex items-center gap-2">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-theme/15 text-theme text-sm">
+                                <i className="ri-edit-line" />
+                            </span>
+                            <h3 className="font-bold text-sm t-primary">重命名文件</h3>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setRenameFileTarget(null)}
+                            disabled={isRenamingFile}
+                            className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer disabled:opacity-50"
+                        >
+                            <i className="ri-close-line text-lg font-bold" />
+                        </button>
+                    </div>
+
+                    <form onSubmit={handleRenameFile} className="mt-4 flex flex-col gap-3.5">
+                        <div>
+                            <label className="block text-xs font-semibold text-neutral-600 dark:text-neutral-300 mb-1.5">
+                                新文件名（留空扩展名将自动沿用原后缀）
+                            </label>
+                            <input
+                                type="text"
+                                value={renameFileInput}
+                                onChange={(e) => setRenameFileInput(e.target.value)}
+                                disabled={isRenamingFile}
+                                autoFocus
+                                className="w-full rounded-xl border border-black/10 bg-w px-3.5 py-2 text-sm t-primary placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-theme/30 dark:border-white/10 dark:bg-white/5 disabled:opacity-60"
+                            />
+                            <p className="mt-1.5 text-[11px] text-neutral-400">
+                                重命名后直链 URL 将随之变更，已在文章或封面中引用的旧链接需要同步更新。
+                            </p>
+                            {renameFileError && (
+                                <p className="mt-1.5 text-xs text-rose-500 font-medium">{renameFileError}</p>
+                            )}
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-black/5 dark:border-white/5">
+                            <button
+                                type="button"
+                                onClick={() => setRenameFileTarget(null)}
+                                disabled={isRenamingFile}
+                                className="px-3.5 py-1.5 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold t-primary hover:bg-neutral-50 dark:hover:bg-white/5 transition cursor-pointer disabled:opacity-50"
+                            >
+                                取消
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isRenamingFile || !renameFileInput.trim()}
+                                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-theme text-white text-xs font-bold shadow-xs hover:bg-theme-hover transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                            >
+                                {isRenamingFile && <i className="ri-loader-4-line animate-spin" />}
+                                <span>{isRenamingFile ? "重命名中..." : "确认重命名"}</span>
+                            </button>
+                        </div>
+                    </form>
                 </Modal>
             )}
 

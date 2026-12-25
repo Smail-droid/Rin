@@ -316,6 +316,24 @@ export interface MoveFilesResponse {
   items: Array<{ oldKey: string; newKey: string; url: string }>;
 }
 
+export interface RenameFileResponse {
+  success: boolean;
+  oldKey: string;
+  newKey: string;
+  url: string;
+  directory?: string;
+  fileName: string;
+}
+
+export interface RenameDirectoryResponse {
+  success: boolean;
+  oldName: string;
+  newName: string;
+  movedCount: number;
+  failedCount: number;
+  items: Array<{ oldKey: string; newKey: string; url: string }>;
+}
+
 // ============================================================================
 // Search Types
 // ============================================================================

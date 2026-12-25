@@ -8,6 +8,68 @@ const DANGEROUS_EXTENSIONS = new Set([
     'html', 'htm', 'xhtml', 'php', 'phtml', 'sh', 'bash', 'bat', 'cmd', 'exe',
     'dll', 'vbs', 'js', 'mjs', 'cjs', 'wasm', 'jsp', 'asp', 'aspx', 'cgi'
 ]);
+const RESERVED_DIR_NAMES = new Set(['all', '_root_', 'root']);
+
+function sanitizeDirName(raw: string): string {
+    return String(raw || '')
+        .trim()
+        .replace(/\\/g, '/')
+        .replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5\/]/g, '')
+        .replace(/\/+/g, '/')
+        .replace(/^\/+|\/+$/g, '');
+}
+
+function isValidDirName(cleanName: string): boolean {
+    if (!cleanName || RESERVED_DIR_NAMES.has(cleanName)) return false;
+    const segments = cleanName.split('/');
+    return segments.every((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
+}
+
+function sanitizeFileName(raw: string): string {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed || trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('..')) {
+        return '';
+    }
+    const cleaned = trimmed
+        .replace(/[\u0000-\u001f\u007f?#%]/g, '')
+        .trim();
+    if (!cleaned || cleaned === '.' || cleaned === '..' || cleaned === '.keep') {
+        return '';
+    }
+    return cleaned;
+}
+
+function deriveDirectoryFromKey(key: string, baseFolder: string): string | undefined {
+    let relativeKey = key;
+    if (baseFolder && relativeKey.startsWith(baseFolder)) {
+        relativeKey = relativeKey.slice(baseFolder.length);
+    }
+    relativeKey = relativeKey.replace(/^\/+/, '');
+    const segments = relativeKey.split('/');
+    return segments.length > 1 ? segments.slice(0, -1).join('/') : undefined;
+}
+
+async function listAllR2Objects(bucket: R2Bucket, prefix: string): Promise<R2Object[]> {
+    const all: R2Object[] = [];
+    let cursor: string | undefined = undefined;
+    do {
+        const listing = await bucket.list({ prefix, cursor, limit: 1000 });
+        if (Array.isArray(listing.objects) && listing.objects.length > 0) {
+            all.push(...listing.objects);
+        }
+        cursor = listing.truncated ? listing.cursor : undefined;
+    } while (cursor);
+    return all;
+}
+
+async function deleteR2KeysChunked(bucket: R2Bucket, keys: string[]): Promise<void> {
+    for (let i = 0; i < keys.length; i += 1000) {
+        const chunk = keys.slice(i, i + 1000);
+        if (chunk.length > 0) {
+            await bucket.delete(chunk);
+        }
+    }
+}
 
 function buf2hex(buffer: ArrayBuffer) {
     return [...new Uint8Array(buffer)]
@@ -54,9 +116,7 @@ export function StorageService(): Hono {
         ));
         const hash = buf2hex(hashArray);
         const hashkey = cleanSuffix ? `${hash}.${cleanSuffix}` : hash;
-        const cleanDir = customDir
-            ? customDir.replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5\/]/g, '').replace(/^\/+|\/+$/g, '')
-            : '';
+        const cleanDir = sanitizeDirName(customDir);
         const finalKey = cleanDir ? `${cleanDir}/${hashkey}` : hashkey;
         
         try {
@@ -121,7 +181,7 @@ export function StorageService(): Hono {
         ));
         const hash = buf2hex(hashArray);
         const fileName = cleanSuffix ? `${hash}.${cleanSuffix}` : hash;
-        const cleanDir = customDir.replace(/[^a-zA-Z0-9_\-\/]/g, "").replace(/^\/+|\/+$/g, "");
+        const cleanDir = sanitizeDirName(customDir);
         const hashkey = cleanDir ? `${cleanDir}/${fileName}` : fileName;
 
         try {
@@ -161,8 +221,10 @@ export function StorageService(): Hono {
         const baseFolder: string = env.S3_FOLDER ?? 'images/';
         let searchPrefix: string = baseFolder;
         if (requestedDir) {
-            const cleanDir = requestedDir.replace(/[^a-zA-Z0-9_\-\/]/g, '').replace(/^\/+|\/+$/g, '');
-            searchPrefix = cleanDir.startsWith(baseFolder) ? `${cleanDir}/` : `${baseFolder}${cleanDir}/`;
+            const cleanDir = sanitizeDirName(requestedDir);
+            if (cleanDir) {
+                searchPrefix = cleanDir.startsWith(baseFolder) ? `${cleanDir}/` : `${baseFolder}${cleanDir}/`;
+            }
         }
 
         const format = c.req.query('type') ?? 'redirect';
@@ -231,8 +293,10 @@ export function StorageService(): Hono {
 
         let prefix = c.req.query('prefix') ?? baseFolder;
         if (rawDir && rawDir !== 'all' && rawDir !== '_root_' && rawDir !== 'root') {
-            const cleanDir = rawDir.replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5\/]/g, '').replace(/^\/+|\/+$/g, '');
-            prefix = baseFolder ? `${baseFolder}${cleanDir}/` : `${cleanDir}/`;
+            const cleanDir = sanitizeDirName(rawDir);
+            if (cleanDir) {
+                prefix = baseFolder ? `${baseFolder}${cleanDir}/` : `${cleanDir}/`;
+            }
         }
 
         try {
@@ -321,26 +385,15 @@ export function StorageService(): Hono {
 
         const baseFolder: string = env.S3_FOLDER ?? 'images/';
         try {
-            const listing = await profileAsync(c, 'storage_list_dirs', () =>
-                env.R2_BUCKET!.list({
-                    prefix: baseFolder,
-                    limit: 1000,
-                })
+            const objects = await profileAsync(c, 'storage_list_dirs', () =>
+                listAllR2Objects(env.R2_BUCKET!, baseFolder)
             );
 
             const dirSet = new Set<string>();
-            for (const obj of listing.objects) {
-                let relativeKey = obj.key;
-                if (baseFolder && relativeKey.startsWith(baseFolder)) {
-                    relativeKey = relativeKey.slice(baseFolder.length);
-                }
-                relativeKey = relativeKey.replace(/^\/+/, '');
-                const segments = relativeKey.split('/');
-                if (segments.length > 1) {
-                    const dir = segments.slice(0, -1).join('/');
-                    if (dir && !dir.includes('..')) {
-                        dirSet.add(dir);
-                    }
+            for (const obj of objects) {
+                const dir = deriveDirectoryFromKey(obj.key, baseFolder);
+                if (dir && isValidDirName(dir)) {
+                    dirSet.add(dir);
                 }
             }
 
@@ -371,10 +424,9 @@ export function StorageService(): Hono {
             return c.text('Invalid JSON', 400);
         }
 
-        const rawName = (body?.name || '').trim();
-        const cleanName = rawName.replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5\/]/g, '').replace(/^\/+|\/+$/g, '');
+        const cleanName = sanitizeDirName(body?.name || '');
 
-        if (!cleanName || cleanName.includes('..')) {
+        if (!isValidDirName(cleanName)) {
             return c.text('Invalid directory name', 400);
         }
 
@@ -390,6 +442,122 @@ export function StorageService(): Hono {
         } catch (e: any) {
             console.error('[StorageService] create directory error:', e?.message);
             return c.text(`Create directory failed: ${e?.message}`, 500);
+        }
+    });
+
+    // POST /storage/directory/rename - Rename an album directory and migrate all objects (Admin only)
+    app.post('/directory/rename', async (c: AppContext) => {
+        const admin = c.get('admin');
+        const env = c.get('env');
+
+        if (!admin) {
+            return c.text('Forbidden', 403);
+        }
+
+        if (!env.R2_BUCKET) {
+            return c.text('R2 bucket is not configured', 400);
+        }
+
+        let body: any;
+        try {
+            body = await c.req.json();
+        } catch {
+            return c.text('Invalid JSON', 400);
+        }
+
+        const cleanOld = sanitizeDirName(body?.oldName || '');
+        const cleanNew = sanitizeDirName(body?.newName || '');
+
+        if (!isValidDirName(cleanOld) || !isValidDirName(cleanNew)) {
+            return c.text('Invalid directory name', 400);
+        }
+
+        if (cleanOld === cleanNew) {
+            return c.text('Target directory name must be different', 400);
+        }
+
+        if (cleanNew.startsWith(`${cleanOld}/`) || cleanOld.startsWith(`${cleanNew}/`)) {
+            return c.text('Cannot rename a directory into its own parent or child path', 400);
+        }
+
+        const baseFolder: string = env.S3_FOLDER ?? 'images/';
+        const oldPrefix = baseFolder ? `${baseFolder}${cleanOld}/` : `${cleanOld}/`;
+        const newPrefix = baseFolder ? `${baseFolder}${cleanNew}/` : `${cleanNew}/`;
+        const origin = new URL(c.req.url).origin;
+
+        try {
+            const oldObjects = await listAllR2Objects(env.R2_BUCKET, oldPrefix);
+            if (oldObjects.length === 0) {
+                return c.text('Directory not found', 404);
+            }
+
+            const existingTarget = await env.R2_BUCKET.list({ prefix: newPrefix, limit: 1 });
+            if (existingTarget.objects.length > 0) {
+                return c.text('Target directory already exists', 409);
+            }
+
+            const movedItems: Array<{ oldKey: string; newKey: string; url: string }> = [];
+            const copiedOldKeys: string[] = [];
+            let failedCount = 0;
+
+            const BATCH_SIZE = 10;
+            for (let i = 0; i < oldObjects.length; i += BATCH_SIZE) {
+                const batch = oldObjects.slice(i, i + BATCH_SIZE);
+                await Promise.all(
+                    batch.map(async (obj) => {
+                        const suffix = obj.key.slice(oldPrefix.length);
+                        const newKey = `${newPrefix}${suffix}`;
+                        try {
+                            const oldObj = await env.R2_BUCKET!.get(obj.key);
+                            if (!oldObj) {
+                                failedCount++;
+                                return;
+                            }
+                            await env.R2_BUCKET!.put(newKey, oldObj.body, {
+                                httpMetadata: oldObj.httpMetadata,
+                                customMetadata: oldObj.customMetadata,
+                            });
+                            copiedOldKeys.push(obj.key);
+                            if (!suffix.endsWith('.keep')) {
+                                movedItems.push({
+                                    oldKey: obj.key,
+                                    newKey,
+                                    url: getStoragePublicUrl(env, newKey, origin),
+                                });
+                            }
+                        } catch (err: any) {
+                            failedCount++;
+                            console.error(`[StorageService] directory rename copy failed (${obj.key} -> ${newKey}):`, err?.message);
+                        }
+                    })
+                );
+            }
+
+            const hasCopiedKeep = copiedOldKeys.some((k) => k.endsWith('/.keep'));
+            if (!hasCopiedKeep && copiedOldKeys.length > 0) {
+                await env.R2_BUCKET.put(`${newPrefix}.keep`, new Uint8Array(0), {
+                    httpMetadata: { contentType: 'application/x-directory' },
+                    customMetadata: { type: 'directory_placeholder' },
+                });
+            }
+
+            await deleteR2KeysChunked(env.R2_BUCKET, copiedOldKeys);
+
+            if (copiedOldKeys.length === 0 && failedCount > 0) {
+                return c.text('Rename directory failed: unable to copy objects', 500);
+            }
+
+            return c.json({
+                success: failedCount === 0,
+                oldName: cleanOld,
+                newName: cleanNew,
+                movedCount: movedItems.length,
+                failedCount,
+                items: movedItems,
+            });
+        } catch (e: any) {
+            console.error('[StorageService] rename directory error:', e?.message);
+            return c.text(`Rename directory failed: ${e?.message}`, 500);
         }
     });
 
@@ -414,8 +582,8 @@ export function StorageService(): Hono {
             name = rawName;
         }
 
-        const cleanName = name.replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5\/]/g, '').replace(/^\/+|\/+$/g, '');
-        if (!cleanName || cleanName.includes('..')) {
+        const cleanName = sanitizeDirName(name);
+        if (!isValidDirName(cleanName)) {
             return c.text('Invalid directory name', 400);
         }
 
@@ -423,15 +591,109 @@ export function StorageService(): Hono {
         const dirPrefix = baseFolder ? `${baseFolder}${cleanName}/` : `${cleanName}/`;
 
         try {
-            const listing = await env.R2_BUCKET.list({ prefix: dirPrefix, limit: 1000 });
-            const keysToDelete = listing.objects.map((o) => o.key);
-            if (keysToDelete.length > 0) {
-                await env.R2_BUCKET.delete(keysToDelete);
-            }
+            const objects = await listAllR2Objects(env.R2_BUCKET, dirPrefix);
+            const keysToDelete = objects.map((o) => o.key);
+            await deleteR2KeysChunked(env.R2_BUCKET, keysToDelete);
             return c.json({ success: true, deleted: keysToDelete.length });
         } catch (e: any) {
             console.error('[StorageService] delete directory error:', e?.message);
             return c.text(`Delete directory failed: ${e?.message}`, 500);
+        }
+    });
+
+    // POST /storage/rename - Rename a single file in-place within its directory (Admin only)
+    app.post('/rename', async (c: AppContext) => {
+        const admin = c.get('admin');
+        const env = c.get('env');
+
+        if (!admin) {
+            return c.text('Forbidden', 403);
+        }
+
+        if (!env.R2_BUCKET) {
+            return c.text('R2 bucket is not configured', 400);
+        }
+
+        let body: any;
+        try {
+            body = await c.req.json();
+        } catch {
+            return c.text('Invalid JSON', 400);
+        }
+
+        const oldKey = typeof body?.key === 'string' ? body.key.trim() : '';
+        if (!oldKey || oldKey.includes('..') || oldKey === '.keep' || oldKey.endsWith('/.keep')) {
+            return c.text('Invalid file key', 400);
+        }
+
+        const sanitizedInputName = sanitizeFileName(body?.newName || '');
+        if (!sanitizedInputName) {
+            return c.text('Invalid new file name', 400);
+        }
+
+        const lastSlash = oldKey.lastIndexOf('/');
+        const parentPrefix = lastSlash >= 0 ? oldKey.slice(0, lastSlash + 1) : '';
+        const oldFileName = lastSlash >= 0 ? oldKey.slice(lastSlash + 1) : oldKey;
+        const oldExt = oldFileName.includes('.') ? oldFileName.split('.').pop() || '' : '';
+
+        let finalName = sanitizedInputName;
+        if (!finalName.includes('.') && oldExt) {
+            finalName = `${finalName}.${oldExt}`;
+        }
+
+        const cleanExt = finalName.includes('.')
+            ? (finalName.split('.').pop() || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase()
+            : '';
+        if (cleanExt && DANGEROUS_EXTENSIONS.has(cleanExt)) {
+            return c.text('Dangerous file extension is not allowed', 400);
+        }
+
+        const newKey = `${parentPrefix}${finalName}`;
+        const baseFolder: string = env.S3_FOLDER ?? 'images/';
+        const origin = new URL(c.req.url).origin;
+        const directory = deriveDirectoryFromKey(newKey, baseFolder);
+
+        if (newKey === oldKey) {
+            return c.json({
+                success: true,
+                oldKey,
+                newKey,
+                url: getStoragePublicUrl(env, newKey, origin),
+                directory,
+                fileName: finalName,
+            });
+        }
+
+        try {
+            const oldObj = await env.R2_BUCKET.get(oldKey);
+            if (!oldObj) {
+                return c.text('File not found', 404);
+            }
+
+            if (typeof env.R2_BUCKET.head === 'function') {
+                const conflict = await env.R2_BUCKET.head(newKey);
+                if (conflict) {
+                    return c.text('Target file name already exists', 409);
+                }
+            }
+
+            await env.R2_BUCKET.put(newKey, oldObj.body, {
+                httpMetadata: oldObj.httpMetadata,
+                customMetadata: oldObj.customMetadata,
+            });
+            await env.R2_BUCKET.delete(oldKey);
+
+            return c.json({
+                success: true,
+                oldKey,
+                newKey,
+                url: getStoragePublicUrl(env, newKey, origin),
+                directory,
+                fileName: finalName,
+            });
+        } catch (e: any) {
+            console.error('[StorageService] rename file error:', e?.message);
+            return c.text(`Rename file failed: ${e?.message}`, 500);
         }
     });
 
@@ -463,7 +725,7 @@ export function StorageService(): Hono {
         const rawTargetDir = (body?.targetDir ?? '').trim();
         const targetDir = (rawTargetDir === '_root_' || rawTargetDir === 'root')
             ? ''
-            : rawTargetDir.replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5\/]/g, '').replace(/^\/+|\/+$/g, '');
+            : sanitizeDirName(rawTargetDir);
 
         const baseFolder: string = env.S3_FOLDER ?? 'images/';
         const origin = new URL(c.req.url).origin;
