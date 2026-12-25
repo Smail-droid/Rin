@@ -1,5 +1,5 @@
-import { t } from "i18next";
 import { useContext, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { ButtonWithLoading } from "../components/button";
 import { client } from "../app/runtime";
@@ -9,6 +9,7 @@ import { ProfileContext } from "../state/profile";
 
 
 export function ProfilePage() {
+    const { t } = useTranslation();
     const profile = useContext(ProfileContext);
     const [, setLocation] = useLocation();
     const [username, setUsername] = useState('');

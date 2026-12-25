@@ -18,6 +18,7 @@ export function AdjacentSection({ id, setError }: AdjacentSectionProps) {
   const [adjacentFeeds, setAdjacentFeeds] = useState<AdjacentFeedResponse>();
 
   useEffect(() => {
+    setAdjacentFeeds(undefined);
     client.feed
       .adjacent(id)
       .then(({ data, error }) => {
@@ -25,16 +26,22 @@ export function AdjacentSection({ id, setError }: AdjacentSectionProps) {
           setError(typeof error === "string" ? error : (error.value as string));
         } else if (data && typeof data !== "string") {
           setAdjacentFeeds(data);
+        } else {
+          setAdjacentFeeds({ previousFeed: null, nextFeed: null });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setAdjacentFeeds({ previousFeed: null, nextFeed: null });
+      });
   }, [id, setError]);
+
+  const isLoading = adjacentFeeds === undefined;
 
   return (
     <section aria-label="前后章节导航" className="mt-8 mb-6 ani-show">
       <div className="rounded-3xl bg-w grid grid-cols-1 sm:grid-cols-2 border border-black/5 dark:border-white/5 overflow-hidden shadow-xs divide-y sm:divide-y-0 sm:divide-x divide-black/5 dark:divide-white/5">
-        <AdjacentCard data={adjacentFeeds?.previousFeed} type="previous" />
-        <AdjacentCard data={adjacentFeeds?.nextFeed} type="next" />
+        <AdjacentCard data={adjacentFeeds?.previousFeed} type="previous" loading={isLoading} />
+        <AdjacentCard data={adjacentFeeds?.nextFeed} type="next" loading={isLoading} />
       </div>
     </section>
   );
@@ -43,13 +50,24 @@ export function AdjacentSection({ id, setError }: AdjacentSectionProps) {
 export function AdjacentCard({
   data,
   type,
+  loading = false,
 }: {
   data: AdjacentFeed | null | undefined;
   type: "previous" | "next";
+  loading?: boolean;
 }) {
   const isPrev = type === "previous";
   const direction = isPrev ? "text-start" : "text-end";
   const { t } = useTranslation();
+
+  if (loading) {
+    return (
+      <div className={`w-full p-5 sm:p-6 select-none animate-pulse ${direction}`}>
+        <div className={`h-3 w-24 rounded bg-black/5 dark:bg-white/10 ${isPrev ? "" : "ml-auto"}`} />
+        <div className={`h-4 w-40 rounded bg-black/10 dark:bg-white/10 mt-2.5 ${isPrev ? "" : "ml-auto"}`} />
+      </div>
+    );
+  }
 
   if (!data) {
     return (

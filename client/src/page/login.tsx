@@ -1,5 +1,5 @@
-import { t } from "i18next";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { ButtonWithLoading } from "../components/button";
 import { Icon } from "../components/icon";
@@ -9,20 +9,23 @@ import { setAuthToken } from "../utils/auth";
 import { getLoginRedirectPath } from "../utils/auth-redirect";
 
 export function LoginPage() {
+    const { t } = useTranslation()
     const [username, setUsername] = useState('')
     const [password, setPassword] = useState('')
-    const [authStatus, setAuthStatus] = useState<{ github: boolean; password: boolean }>({ github: false, password: false });
+    const [authStatus, setAuthStatus] = useState<{ github: boolean; password: boolean } | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [, setLocation] = useLocation();
 
     // Fetch auth status on mount
     useEffect(() => {
-        client.auth.status().then(({ data }) => {
-            if (data) {
-                setAuthStatus(data);
-            }
-        });
+        client.auth.status()
+            .then(({ data }) => {
+                setAuthStatus(data ?? { github: false, password: false });
+            })
+            .catch(() => {
+                setAuthStatus({ github: false, password: false });
+            });
     }, []);
 
     const handleLogin = async () => {
@@ -70,8 +73,15 @@ export function LoginPage() {
                     <p className="text-sm text-red-500">{error}</p>
                 )}
 
+                {/* Loading auth methods */}
+                {authStatus === null && (
+                    <div className="py-4 flex items-center justify-center">
+                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-theme border-t-transparent" />
+                    </div>
+                )}
+
                 {/* Password login form */}
-                {authStatus.password && (
+                {authStatus?.password && (
                     <>
                         <Input
                             value={username}
@@ -99,7 +109,7 @@ export function LoginPage() {
                 )}
 
                 {/* OAuth options */}
-                {authStatus.github && (
+                {authStatus?.github && (
                     <div className="flex flex-col justify-center items-center space-y-2 pt-2">
                         {authStatus.password && <p className="text-xs t-secondary">{t('login.or')}</p>}
                         {!authStatus.password && <p className="text-xs t-secondary">{t('login.oauth_only')}</p>}
@@ -112,7 +122,7 @@ export function LoginPage() {
                 )}
 
                 {/* No auth methods available */}
-                {!authStatus.github && !authStatus.password && (
+                {authStatus !== null && !authStatus.github && !authStatus.password && (
                     <p className="text-sm text-red-500">{t('login.no_methods')}</p>
                 )}
             </div>

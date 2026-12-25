@@ -413,6 +413,14 @@ export function Settings() {
           </div>
         </div>
 
+        {/* 加载骨架：避免配置未水合前先闪出一帧空表单默认值 */}
+        {loading ? (
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 animate-pulse">
+            <div className="col-span-1 lg:col-span-5 h-64 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))]" />
+            <div className="col-span-1 lg:col-span-7 h-64 rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))]" />
+          </div>
+        ) : (
+          <>
         {/* Tab 1: 外观与版式（Bento Grid 模块化卡片） */}
         {activeCategory === "theme" && (
           <SettingsAppearancePanel clientConfig={clientConfig} setConfigValue={setConfigValue} />
@@ -1131,6 +1139,8 @@ export function Settings() {
               </section>
             </div>
           )}
+          </>
+        )}
       </div>
 
       <Modal

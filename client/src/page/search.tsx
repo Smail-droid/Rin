@@ -20,7 +20,7 @@ export function SearchPage({ keyword }: { keyword: string }) {
     const { t } = useTranslation()
     const siteConfig = useSiteConfig();
     const query = new URLSearchParams(useSearch());
-    const [status, setStatus] = useState<'loading' | 'idle'>('idle')
+    const [status, setStatus] = useState<'loading' | 'idle'>(() => (keyword ? 'loading' : 'idle'))
     const [feeds, setFeeds] = useState<FeedsData>()
     const page = tryInt(1, query.get("page"))
     const limit = tryInt(siteConfig.pageSize, query.get("limit"))
@@ -28,15 +28,19 @@ export function SearchPage({ keyword }: { keyword: string }) {
     const feedData = Array.isArray(feeds?.data) ? feeds.data : [];
     const ref = useRef("")
     function fetchFeeds() {
-        if (!keyword) return
+        if (!keyword) {
+            setStatus('idle')
+            return
+        }
         client.search.search(keyword, {
             page,
             limit,
         }).then(({ data }) => {
             if (data) {
                 setFeeds(data)
-                setStatus('idle')
             }
+        }).catch(() => {}).finally(() => {
+            setStatus('idle')
         })
     }
     useEffect(() => {

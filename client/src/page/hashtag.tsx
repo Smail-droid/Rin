@@ -38,7 +38,7 @@ type FeedsData = {
 export function HashtagPage({ name }: { name: string }) {
     const { t } = useTranslation()
     const siteConfig = useSiteConfig();
-    const [status, setStatus] = useState<'loading' | 'idle'>('idle')
+    const [status, setStatus] = useState<'loading' | 'idle'>('loading')
     const [hashtag, setHashtag] = useState<FeedsData>()
     const [isSmartSearch, setIsSmartSearch] = useState(false)
     const feedListClass = siteConfig.feedLayout === "masonry" ? "wauto columns-1 gap-5 md:columns-2" : "wauto flex flex-col";
@@ -108,12 +108,13 @@ export function HashtagPage({ name }: { name: string }) {
     const tagName = hashtag?.name || decodeURI(name);
     const tagTheme = getTagColorTheme(tagName);
 
+    const resolvedTagName = hashtag?.name || decodeURI(name).trim()
     return (
         <>
             <Helmet>
-                <title>{`${hashtag?.name} - ${siteConfig.name}`}</title>
+                <title>{`${resolvedTagName} - ${siteConfig.name}`}</title>
                 <meta property="og:site_name" content={siteName} />
-                <meta property="og:title" content={hashtag?.name} />
+                <meta property="og:title" content={resolvedTagName} />
                 <meta property="og:image" content={siteConfig.avatar} />
                 <meta property="og:type" content="article" />
                 <meta property="og:url" content={document.URL} />

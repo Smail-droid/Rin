@@ -499,11 +499,20 @@ export function FriendsPage() {
     const profile = useContext(ProfileContext);
     const siteConfig = useSiteConfig();
 
+    const remoteCategories = (siteConfig as any).friendsCategories;
+    const remoteCategoriesKey = Array.isArray(remoteCategories) ? JSON.stringify(remoteCategories) : "";
     const [categories, setCategories] = useState<string[]>(() => {
-        return (siteConfig as any).friendsCategories || [
+        return Array.isArray(remoteCategories) && remoteCategories.length > 0 ? remoteCategories : [
             "友邻博客", "主机算力", "探针测速", "极客工具", "技术社区", "漫游灵感"
         ];
     });
+    useEffect(() => {
+        if (!remoteCategoriesKey) return;
+        const parsed = JSON.parse(remoteCategoriesKey) as string[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+            setCategories((prev) => (JSON.stringify(prev) === remoteCategoriesKey ? prev : parsed));
+        }
+    }, [remoteCategoriesKey]);
     const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
 
     const [allFriends, setAllFriends] = useState<FriendItem[]>([]);
@@ -1027,7 +1036,7 @@ export function FriendsPage() {
             <ConfirmUI />
 
             <PageHeader
-                eyebrow={`STARRED GARDEN · ${approvedFriends.length}`}
+                eyebrow={`STARRED GARDEN · ${status === "loading" && allFriends.length === 0 ? "—" : approvedFriends.length}`}
                 title={t("friends.starry_title", { defaultValue: "星标友链" })}
                 subtitle={t("friends.desc", { defaultValue: "山海有朋，见字如晤。与志趣相投的旅人一同漫步星空。" })}
                 mode={siteConfig.pageHeaderMode}

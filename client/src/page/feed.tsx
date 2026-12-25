@@ -367,15 +367,13 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
         if (error) {
           setError(error.value as string);
         } else if (data && typeof data !== "string") {
-          setTimeout(() => {
-            setFeed(data as any);
-            setTop(data.top || 0);
-            const headImageUrl = extractFirstMarkdownImageUrl(data.content);
-            if (headImageUrl) {
-              setHeadImage(headImageUrl);
-            }
-            clean(id);
-          }, 0);
+          setFeed(data as any);
+          setTop(data.top || 0);
+          const headImageUrl = extractFirstMarkdownImageUrl(data.content);
+          if (headImageUrl) {
+            setHeadImage(headImageUrl);
+          }
+          clean(id);
         }
       });
     ref.current = id;
@@ -498,6 +496,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                                     siteConfig.danmakuSpeed === "fast" ? "3.2s" : siteConfig.danmakuSpeed === "slow" ? "6.5s" : dm.duration
                                   } ease-in-out infinite`,
                                   animationDelay: dm.delay,
+                                  animationFillMode: "both",
                                   color: dm.color,
                                   textShadow: "0 1px 6px rgba(0,0,0,0.45)",
                                 }}
@@ -520,6 +519,7 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
                                     siteConfig.danmakuSpeed === "fast" ? "3.4s" : siteConfig.danmakuSpeed === "slow" ? "6.8s" : dm.duration
                                   } ease-in-out infinite`,
                                   animationDelay: dm.delay,
+                                  animationFillMode: "both",
                                   color: dm.color,
                                   textShadow: "0 1px 6px rgba(0,0,0,0.45)",
                                 }}

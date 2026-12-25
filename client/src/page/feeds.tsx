@@ -2305,7 +2305,7 @@ export function FeedsPage() {
                             ? "DRAFT ARCHIVE"
                             : listState === "unlisted"
                             ? "UNLISTED ESSAYS"
-                            : `GALLERY ESSAYS · ${currentFeeds.size}`
+                            : `GALLERY ESSAYS · ${status === "loading" && currentFeeds.size === 0 ? "—" : currentFeeds.size}`
                     }
                     title={
                         listState === "draft"
@@ -2486,7 +2486,7 @@ export function FeedsPage() {
                                 ? { columnGap: `${gapSize}px` }
                                 : undefined
                         }
-                        className={`${
+                        className={
                             siteConfig.feedCardVariant === "compact"
                                 ? "w-full rounded-2xl border border-[rgb(var(--rin-hairline-rgb))] bg-[rgb(var(--rin-surface-rgb))] divide-y divide-[rgb(var(--rin-hairline-rgb)/0.65)] overflow-hidden shadow-2xs"
                                 : siteConfig.feedCardVariant === "editorial"
@@ -2494,7 +2494,7 @@ export function FeedsPage() {
                                 : siteConfig.feedCardVariant === "poster"
                                 ? `${getColumnsClass(siteConfig.galleryColumns)} space-y-5`
                                 : `${getColumnsClass(siteConfig.galleryColumns)} space-y-6`
-                        } ani-show`}
+                        }
                     >
                         {interleavedItems.map((item, idx) => {
                             const currentFirstPageKeys = interleavedItems.map(getItemKey);

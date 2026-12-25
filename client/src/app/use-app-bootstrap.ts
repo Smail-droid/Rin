@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ConfigWrapper } from "@rin/config";
 import type { Profile } from "../state/profile";
 import { defaultClientConfig } from "../state/config";
@@ -106,9 +106,31 @@ function applyDomConfigIncremental(nextConfig: Record<string, unknown>, prev: Ap
   }
 }
 
+function readInitialClientConfigObject(): Record<string, unknown> | null {
+  const bootstrapped = readBootstrappedClientConfig();
+  if (bootstrapped) {
+    return bootstrapped;
+  }
+  try {
+    const cached = sessionStorage.getItem("config");
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (parsed && typeof parsed === "object") {
+        return parsed as Record<string, unknown>;
+      }
+    }
+  } catch {}
+  return null;
+}
+
 export function useAppBootstrap() {
   const initializedRef = useRef(false);
+  const userEditedSessionRef = useRef(false);
   const appliedDomRef = useRef<AppliedDomSnapshot>({});
+  const initialConfigRef = useRef<Record<string, unknown> | null>(null);
+  if (initialConfigRef.current === null) {
+    initialConfigRef.current = readInitialClientConfigObject() || {};
+  }
   const [profile, setProfile] = useState<Profile | undefined | null>(() => {
     try {
       const cached = sessionStorage.getItem("cached_profile") || localStorage.getItem("cached_profile");
@@ -118,7 +140,16 @@ export function useAppBootstrap() {
     } catch {}
     return undefined;
   });
-  const [config, setConfig] = useState<ConfigWrapper>(new ConfigWrapper({}, new Map()));
+  const [config, setConfig] = useState<ConfigWrapper>(
+    () => new ConfigWrapper(initialConfigRef.current || {}, defaultClientConfig)
+  );
+
+  useLayoutEffect(() => {
+    applyViewportScaling();
+    if (initialConfigRef.current) {
+      applyDomConfigIncremental(initialConfigRef.current, appliedDomRef.current);
+    }
+  }, []);
 
   useEffect(() => {
     applyViewportScaling();
@@ -129,7 +160,9 @@ export function useAppBootstrap() {
 
     const updateClientConfig = (nextConfig: Record<string, unknown>, writeSession = true) => {
       if (writeSession) {
-        sessionStorage.setItem("config", JSON.stringify(nextConfig));
+        try {
+          sessionStorage.setItem("config", JSON.stringify(nextConfig));
+        } catch {}
       }
       setConfig(new ConfigWrapper(nextConfig, defaultClientConfig));
       applyDomConfigIncremental(nextConfig, appliedDomRef.current);
@@ -160,37 +193,36 @@ export function useAppBootstrap() {
       }
     });
 
-    const cachedConfig = sessionStorage.getItem("config");
     const bootstrappedConfig = readBootstrappedClientConfig();
-
     if (bootstrappedConfig) {
-      updateClientConfig(bootstrappedConfig, true);
-    } else if (cachedConfig) {
       try {
-        const configObject = JSON.parse(cachedConfig) as Record<string, unknown>;
-        updateClientConfig(configObject, false);
+        sessionStorage.setItem("config", JSON.stringify(bootstrappedConfig));
       } catch {}
+      applyDomConfigIncremental(bootstrappedConfig, appliedDomRef.current);
     }
 
-    // 异步向边缘服务端同步最新的 D1 真实配置
+    // 异步向边缘服务端同步最新的 D1 真实配置（服务端 D1 优先于陈旧 sessionStorage；仅保留本页会期间手动修改）
     client.config
       .get("client")
       .then(({ data }) => {
         if (data && typeof data === "object") {
           let merged = data as Record<string, unknown>;
-          try {
-            const visitorCached = sessionStorage.getItem("config");
-            if (visitorCached) {
-              const parsed = JSON.parse(visitorCached);
-              merged = { ...merged, ...parsed };
-            }
-          } catch {}
+          if (userEditedSessionRef.current) {
+            try {
+              const visitorCached = sessionStorage.getItem("config");
+              if (visitorCached) {
+                const parsed = JSON.parse(visitorCached);
+                merged = { ...merged, ...parsed };
+              }
+            } catch {}
+          }
           updateClientConfig(merged, true);
         }
       })
       .catch(() => {});
 
     const handleConfigEvent = () => {
+      userEditedSessionRef.current = true;
       const cached = sessionStorage.getItem("config");
       if (cached) {
         try {

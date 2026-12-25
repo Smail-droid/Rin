@@ -5,15 +5,17 @@ import { initReactI18next } from "react-i18next";
 import { listenSystemMode } from "../utils/darkModeUtils";
 
 let bootstrapped = false;
+let bootstrapPromise: Promise<void> | null = null;
 
-export function bootstrapApp() {
-  if (bootstrapped) {
-    return;
+export function bootstrapApp(): Promise<void> {
+  if (bootstrapped && bootstrapPromise) {
+    return bootstrapPromise;
   }
 
   listenSystemMode();
 
-  i18n
+  bootstrapped = true;
+  bootstrapPromise = i18n
     .use(Backend)
     .use(LanguageDetector)
     .use(initReactI18next)
@@ -25,7 +27,9 @@ export function bootstrapApp() {
       interpolation: {
         escapeValue: false,
       },
-    });
+    })
+    .then(() => undefined)
+    .catch(() => undefined);
 
-  bootstrapped = true;
+  return bootstrapPromise;
 }

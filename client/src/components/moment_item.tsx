@@ -139,9 +139,10 @@ export function MomentItem({
       {danmakuEnabled && approvedComments.length > 0 ? (
         <div className="absolute top-10 left-0 right-0 overflow-hidden pointer-events-none h-6 z-20">
           <div className="animate-marquee whitespace-nowrap flex items-center gap-6">
-            {approvedComments.map((cm) => (
+            {[...approvedComments, ...approvedComments].map((cm, idx) => (
               <span
-                key={cm.id}
+                key={`${cm.id}-${idx}`}
+                aria-hidden={idx >= approvedComments.length ? true : undefined}
                 className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-theme/90 text-white font-medium shadow-xs backdrop-blur-xs"
               >
                 <i className="ri-chat-voice-line text-[9px]" />

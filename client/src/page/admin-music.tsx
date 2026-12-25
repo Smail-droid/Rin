@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet";
 import { Link } from "wouter";
 import { client } from "../app/runtime";
@@ -101,6 +101,15 @@ export function AdminMusicPage() {
   const [persistingTrackId, setPersistingTrackId] = useState<string | number | null>(null);
   const [customTrackExpanded, setCustomTrackExpanded] = useState<boolean>(false);
 
+  // 仅当 isAdmin 初始还是 undefined 延迟解析到 true 时切换到管理员默认视图，避免闪跳
+  const hasSyncedAdminTabRef = useRef(isAdmin);
+  useEffect(() => {
+    if (!hasSyncedAdminTabRef.current && isAdmin) {
+      hasSyncedAdminTabRef.current = true;
+      setActiveTab("gallery");
+    }
+  }, [isAdmin]);
+
   // 全局设置抽屉
   const [settingsExpanded, setSettingsExpanded] = useState<boolean>(false);
   const [musicEnabled, setMusicEnabled] = useState(() => siteConfig.musicEnabled);
@@ -110,6 +119,20 @@ export function AdminMusicPage() {
   const [gdApi] = useState(() => siteConfig.musicGdApi || "https://music-api.gdstudio.xyz/api.php");
   const [gdSource, setGdSource] = useState(() => siteConfig.musicGdSource || "all");
   const [openlistMusicUrl, setOpenlistMusicUrl] = useState(() => siteConfig.musicOpenlistUrl || "");
+
+  useEffect(() => {
+    setMusicEnabled(siteConfig.musicEnabled);
+    setMusicAutoPlay(siteConfig.musicAutoPlay);
+    setMusicPosition(siteConfig.musicPosition || "bottom-left");
+    setGdSource(siteConfig.musicGdSource || "all");
+    setOpenlistMusicUrl(siteConfig.musicOpenlistUrl || "");
+  }, [
+    siteConfig.musicEnabled,
+    siteConfig.musicAutoPlay,
+    siteConfig.musicPosition,
+    siteConfig.musicGdSource,
+    siteConfig.musicOpenlistUrl,
+  ]);
 
   // 在线搜索状态
   const [searchKeyword, setSearchKeyword] = useState("");
@@ -742,7 +765,9 @@ export function AdminMusicPage() {
               </div>
               <p className="text-[10px] text-neutral-400 font-mono mt-0.5">
                 {isAdmin
-                  ? `${r2Files.length} 首 · ${r2Stats ? (r2Stats.musicBytes / (1024 * 1024)).toFixed(1) : "0"} MB`
+                  ? loadingR2 && r2Stats === null
+                    ? "加载统计中…"
+                    : `${r2Files.length} 首 · ${r2Stats ? (r2Stats.musicBytes / (1024 * 1024)).toFixed(1) : "0"} MB`
                   : `${player.playlist.length} 首曲目 · 公开试听`}
               </p>
             </div>

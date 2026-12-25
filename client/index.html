@@ -31,6 +31,15 @@
       />
     </noscript>
     <script data-cfasync="false" src="/api/config/client/bootstrap.js"></script>
+    <script data-cfasync="false">
+      try {
+        var m = localStorage.getItem("theme");
+        var h = new Date().getHours();
+        var autoDark = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) || h >= 18 || h < 6;
+        var mode = m === "light" || m === "dark" ? m : (autoDark ? "dark" : "light");
+        document.documentElement.setAttribute("data-color-mode", mode);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

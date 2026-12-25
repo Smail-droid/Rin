@@ -21,13 +21,22 @@ window.addEventListener('vite:preloadError', (event) => {
   }
 });
 
-bootstrapApp()
+const rootEl = document.getElementById('root')!;
+let mounted = false;
+const mountApp = () => {
+  if (mounted) return;
+  mounted = true;
+  ReactDOM.createRoot(rootEl).render(
+    <React.StrictMode>
+      <GlobalErrorBoundary>
+        <App />
+      </GlobalErrorBoundary>
+    </React.StrictMode>
+  );
+  configureModalAppElement('#root');
+};
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <GlobalErrorBoundary>
-      <App />
-    </GlobalErrorBoundary>
-  </React.StrictMode>
-)
-configureModalAppElement('#root');
+void Promise.race([
+  bootstrapApp(),
+  new Promise<void>((resolve) => setTimeout(resolve, 600)),
+]).finally(mountApp);

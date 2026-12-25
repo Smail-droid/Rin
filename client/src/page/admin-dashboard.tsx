@@ -607,7 +607,7 @@ export function AdminDashboardPage() {
           </div>
           <div className="flex items-baseline gap-2.5">
             <span className="text-2xl font-bold tracking-tight text-[rgb(var(--rin-ink-rgb))] font-mono">
-              {r2Stats ? r2Stats.imageCount : stats.storageCount}
+              {stats.loading && !r2Stats ? "—" : r2Stats ? r2Stats.imageCount : stats.storageCount}
             </span>
             <span className="text-xs text-[rgb(var(--rin-ink-muted-rgb))]">
               张媒体 {r2Stats ? `(${formatFileSize(r2Stats.imageBytes)})` : ""}
@@ -615,7 +615,7 @@ export function AdminDashboardPage() {
           </div>
           <div className="flex items-center justify-between pt-2 border-t border-[rgb(var(--rin-hairline-rgb)/0.65)] text-xs font-mono">
             <span className="text-[rgb(var(--rin-ink-muted-rgb))]">
-              音廊 {r2Stats ? `${r2Stats.musicCount} 首 (${formatFileSize(r2Stats.musicBytes)})` : "0 首"}
+              音廊 {stats.loading && !r2Stats ? "—" : r2Stats ? `${r2Stats.musicCount} 首 (${formatFileSize(r2Stats.musicBytes)})` : "0 首"}
             </span>
             <Link href="/admin/music" className="text-[11px] font-sans text-theme hover:underline font-medium">
               进入音廊
@@ -635,7 +635,7 @@ export function AdminDashboardPage() {
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-mono">
-              {r2Stats ? `${(r2Stats.remainingBytes / (1024 * 1024 * 1024)).toFixed(2)}` : "10.00"}
+              {r2Stats ? `${(r2Stats.remainingBytes / (1024 * 1024 * 1024)).toFixed(2)}` : stats.loading ? "—" : "10.00"}
             </span>
             <span className="text-xs text-[rgb(var(--rin-ink-muted-rgb))]">GB 剩余可用</span>
           </div>
@@ -670,7 +670,7 @@ export function AdminDashboardPage() {
                 statusFilter === "all" ? "bg-theme text-white shadow-2xs" : "bg-black/5 dark:bg-white/5 text-neutral-500"
               }`}
             >
-              全部 ({allFeeds.length})
+              全部 ({loadingFeeds ? "—" : allFeeds.length})
             </button>
             <button
               type="button"
@@ -679,7 +679,7 @@ export function AdminDashboardPage() {
                 statusFilter === "published" ? "bg-theme text-white shadow-2xs" : "bg-black/5 dark:bg-white/5 text-neutral-500"
               }`}
             >
-              已公开 ({stats.feedsPublished})
+              已公开 ({stats.loading ? "—" : stats.feedsPublished})
             </button>
             <button
               type="button"
@@ -688,7 +688,7 @@ export function AdminDashboardPage() {
                 statusFilter === "draft" ? "bg-theme text-white shadow-2xs" : "bg-black/5 dark:bg-white/5 text-neutral-500"
               }`}
             >
-              草稿箱 ({stats.feedsDraft})
+              草稿箱 ({stats.loading ? "—" : stats.feedsDraft})
             </button>
             <button
               type="button"
@@ -708,7 +708,7 @@ export function AdminDashboardPage() {
               }`}
             >
               <i className="ri-lock-line" />
-              <span>已加锁 ({Object.keys(permissionsMap).length})</span>
+              <span>已加锁 ({loadingFeeds ? "—" : Object.keys(permissionsMap).length})</span>
             </button>
           </div>
 

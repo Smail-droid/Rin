@@ -35,7 +35,7 @@ export function MomentsPage() {
   const [moments, setMoments] = useState<Moment[]>([]);
   const [length, setLength] = useState(0);
   const [content, setContent] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [isPublisherOpen, setIsPublisherOpen] = useState(false);
   const [editingMoment, setEditingMoment] = useState<Moment | null>(null);
   const [activeStatusId, setActiveStatusId] = useState<string>("");
