@@ -1,10 +1,16 @@
 import { and, desc, eq, or } from "drizzle-orm";
 import { Hono } from "hono";
-import type { AppContext, DB } from "../core/hono-types";
+import type { AppContext, CacheImpl, DB } from "../core/hono-types";
 import { feedHashtags, feeds, friends, hashtags, moments } from "../db/schema";
 import { path_join } from "../utils/path";
 import { getStorageObject, putStorageObjectAtKey } from "../utils/storage";
-import { resolveSeoBaseUrl, SEO_INDEXNOW_KEY } from "./seo";
+import {
+  getConfiguredCanonicalOrigin,
+  normalizeSeoOrigin,
+  resolveSeoBaseUrl,
+  SEO_CANONICAL_URL_KEY,
+  SEO_INDEXNOW_KEY,
+} from "./seo";
 
 const SITEMAP_CACHE_FOLDER = "cache/";
 const SITEMAP_CONTENT_TYPE = "application/xml; charset=utf-8";
@@ -28,18 +34,19 @@ function formatLastMod(value: Date | number | null | undefined): string | null {
   return date.toISOString().slice(0, 10);
 }
 
-// 站点根地址：复用 resolveSeoBaseUrl 确保协议完整；未设置 FRONTEND_URL 时回退请求 origin
-function getBaseUrl(env: Env, requestUrl?: string): string {
-  return resolveSeoBaseUrl(env, requestUrl);
-}
-
-function hasConfiguredBaseUrl(env: Env): boolean {
-  return Boolean(env.FRONTEND_URL?.trim());
+// 站点根地址：复用 resolveSeoBaseUrl 确保协议完整；未设置 FRONTEND_URL 或规范域名时回退请求 origin
+function getBaseUrl(env: Env, requestUrl?: string, canonicalUrl?: string | null): string {
+  return resolveSeoBaseUrl(env, requestUrl, canonicalUrl);
 }
 
 // 生成 sitemap.xml 内容（纯函数，供请求实时生成与 cron 预生成复用）
-async function generateSitemapXml(env: Env, db: DB, requestUrl?: string): Promise<string> {
-  const baseUrl = getBaseUrl(env, requestUrl);
+async function generateSitemapXml(
+  env: Env,
+  db: DB,
+  requestUrl?: string,
+  canonicalUrl?: string | null,
+): Promise<string> {
+  const baseUrl = getBaseUrl(env, requestUrl, canonicalUrl);
   if (!baseUrl) {
     throw new Error("A canonical URL or request URL is required to generate a sitemap");
   }
@@ -109,8 +116,8 @@ async function generateSitemapXml(env: Env, db: DB, requestUrl?: string): Promis
 }
 
 // 生成 robots.txt 内容
-function generateRobotsTxt(env: Env, requestUrl?: string): string {
-  const baseUrl = getBaseUrl(env, requestUrl);
+function generateRobotsTxt(env: Env, requestUrl?: string, canonicalUrl?: string | null): string {
+  const baseUrl = getBaseUrl(env, requestUrl, canonicalUrl);
   if (!baseUrl) {
     throw new Error("A canonical URL or request URL is required to generate robots.txt");
   }
@@ -137,8 +144,10 @@ export function SitemapService(): Hono {
   app.get("/sitemap.xml", async (c: AppContext) => {
     const env = c.get("env");
     const db = c.get("db");
+    const serverConfig = c.get("serverConfig");
+    const canonicalInfo = await getConfiguredCanonicalOrigin(env, serverConfig);
     const key = path_join(env.S3_CACHE_FOLDER || SITEMAP_CACHE_FOLDER, "sitemap.xml");
-    const canUsePersistentCache = hasConfiguredBaseUrl(env);
+    const canUsePersistentCache = Boolean(canonicalInfo.origin);
 
     if (canUsePersistentCache) {
       try {
@@ -155,7 +164,7 @@ export function SitemapService(): Hono {
       }
     }
 
-    const xml = await generateSitemapXml(env, db, c.req.url);
+    const xml = await generateSitemapXml(env, db, c.req.url, canonicalInfo.origin);
     if (canUsePersistentCache) {
       try {
         await putStorageObjectAtKey(env, key, xml, "application/xml");
@@ -172,8 +181,10 @@ export function SitemapService(): Hono {
 
   app.get("/robots.txt", async (c: AppContext) => {
     const env = c.get("env");
+    const serverConfig = c.get("serverConfig");
+    const canonicalInfo = await getConfiguredCanonicalOrigin(env, serverConfig);
     const key = path_join(env.S3_CACHE_FOLDER || SITEMAP_CACHE_FOLDER, "robots.txt");
-    const canUsePersistentCache = hasConfiguredBaseUrl(env);
+    const canUsePersistentCache = Boolean(canonicalInfo.origin);
 
     if (canUsePersistentCache) {
       try {
@@ -190,7 +201,7 @@ export function SitemapService(): Hono {
       }
     }
 
-    const robots = generateRobotsTxt(env, c.req.url);
+    const robots = generateRobotsTxt(env, c.req.url, canonicalInfo.origin);
     if (canUsePersistentCache) {
       try {
         await putStorageObjectAtKey(env, key, robots, "text/plain");
@@ -228,16 +239,17 @@ export function SitemapService(): Hono {
 }
 
 // 定时任务：预生成 sitemap.xml 与 robots.txt 并写入存储桶（与 rssCrontab 同构）
-export async function sitemapCrontab(env: Env, db: DB) {
-  if (!hasConfiguredBaseUrl(env)) {
-    console.log("[Sitemap] Skipping pre-generation because FRONTEND_URL is not configured");
+export async function sitemapCrontab(env: Env, db: DB, serverConfig?: CacheImpl) {
+  const canonicalInfo = await getConfiguredCanonicalOrigin(env, serverConfig);
+  if (!canonicalInfo.origin) {
+    console.log("[Sitemap] Skipping pre-generation because FRONTEND_URL / seo.canonical_url is not configured");
     return;
   }
 
   const folder = env.S3_CACHE_FOLDER || SITEMAP_CACHE_FOLDER;
 
   try {
-    const xml = await generateSitemapXml(env, db);
+    const xml = await generateSitemapXml(env, db, undefined, canonicalInfo.origin);
     await putStorageObjectAtKey(env, path_join(folder, "sitemap.xml"), xml, "application/xml");
     console.log("[Sitemap] Saved sitemap.xml to storage");
   } catch (e: any) {
@@ -245,7 +257,7 @@ export async function sitemapCrontab(env: Env, db: DB) {
   }
 
   try {
-    const robots = generateRobotsTxt(env);
+    const robots = generateRobotsTxt(env, undefined, canonicalInfo.origin);
     await putStorageObjectAtKey(env, path_join(folder, "robots.txt"), robots, "text/plain");
     console.log("[Sitemap] Saved robots.txt to storage");
   } catch (e: any) {

@@ -18,6 +18,6 @@ export async function handleScheduled(
   const { sitemapCrontab } = await import("../services/sitemap");
 
   await friendCrontab(env, ctx, db, cache, serverConfig, clientConfig);
-  await rssCrontab(env, db);
-  await sitemapCrontab(env, db);
+  await rssCrontab(env, db, serverConfig);
+  await sitemapCrontab(env, db, serverConfig);
 }

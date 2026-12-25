@@ -134,6 +134,7 @@ export function AdminOpsHubPage({
   const [seoDiagnosing, setSeoDiagnosing] = useState(false);
   const [seoDiagnostics, setSeoDiagnostics] = useState<SeoDiagnosticsPayload | null>(null);
   const [seoSavingConfig, setSeoSavingConfig] = useState(false);
+  const [canonicalUrlDraft, setCanonicalUrlDraft] = useState("");
   const [baiduSiteDraft, setBaiduSiteDraft] = useState("");
   const [baiduTokenDraft, setBaiduTokenDraft] = useState("");
 
@@ -145,6 +146,7 @@ export function AdminOpsHubPage({
       .then(({ data }) => {
         if (data) {
           setSeoStatus(data);
+          setCanonicalUrlDraft(data.canonicalUrl || "");
           setBaiduSiteDraft(data.baiduSite || "");
         }
       })
@@ -195,6 +197,36 @@ export function AdminOpsHubPage({
       if (data) {
         setSeoStatus(data);
         emitToast("已重新生成 IndexNow 验证密钥并同步挂载 /{key}.txt", "success");
+      }
+    } finally {
+      setSeoSavingConfig(false);
+    }
+  };
+
+  const handleSaveCanonicalUrl = async (overrideUrl?: string) => {
+    if (typeof client.config.updateSeoConfig !== "function") return;
+    const targetUrl = (overrideUrl ?? canonicalUrlDraft).trim();
+    setSeoSavingConfig(true);
+    try {
+      const { data, error } = await client.config.updateSeoConfig({
+        canonicalUrl: targetUrl,
+      });
+      if (error) {
+        showAlert(String(error.value));
+        return;
+      }
+      if (data) {
+        setSeoStatus(data);
+        setCanonicalUrlDraft(data.canonicalUrl || "");
+        emitToast(
+          targetUrl
+            ? `规范站点域名已绑定为 ${data.canonicalUrl || targetUrl}`
+            : "已清空站内规范域名覆盖（回退环境变量或当前来源）",
+          "success",
+        );
+        if (seoDiagnostics) {
+          await handleRunSeoDiagnostics();
+        }
       }
     } finally {
       setSeoSavingConfig(false);
@@ -537,8 +569,55 @@ export function AdminOpsHubPage({
                 </div>
               ))}
             </div>
-            <div className="rounded-lg border border-hairline bg-surface px-3 py-2 space-y-1 text-ink-muted leading-relaxed">
-              <p className="font-semibold text-ink">Google Search Console「无法抓取」专项排查建议：</p>
+            <div className="rounded-lg border border-hairline bg-surface px-3 py-2.5 space-y-2 text-ink-muted leading-relaxed">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-ink">快速绑定规范站点域名（消除待查并激活 Cron 预缓存）</span>
+                {seoStatus?.frontendUrlEnvConfigured ? (
+                  <span className="text-xs font-mono text-emerald-700 dark:text-emerald-300">
+                    已由 GitHub/Workers FRONTEND_URL 环境变量接管
+                  </span>
+                ) : null}
+              </div>
+              {!seoStatus?.frontendUrlEnvConfigured ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="url"
+                    value={canonicalUrlDraft}
+                    onChange={(e) => setCanonicalUrlDraft(e.target.value)}
+                    placeholder={`例如 ${siteUrl}`}
+                    aria-label="规范站点域名"
+                    className="rin-field font-mono flex-1 min-w-[200px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const detected =
+                        typeof window !== "undefined" && window.location.origin.startsWith("http")
+                          ? window.location.origin
+                          : siteUrl;
+                      setCanonicalUrlDraft(detected);
+                      void handleSaveCanonicalUrl(detected);
+                    }}
+                    disabled={seoSavingConfig}
+                    className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink hover:border-theme hover:text-theme whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <span>一键绑定当前域名</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveCanonicalUrl()}
+                    disabled={seoSavingConfig}
+                    className="inline-flex items-center gap-1 rounded-lg bg-theme px-3 py-1.5 text-xs font-semibold text-white hover:bg-theme-hover disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <span>保存域名</span>
+                  </button>
+                </div>
+              ) : null}
+              <p>
+                环境变量说明：仓库部署脚本读取 GitHub 仓库的{" "}
+                <span className="font-mono text-ink">Settings → Secrets and variables → Actions → Variables → FRONTEND_URL</span>；若暂未设置 GitHub Variables，可在此直接保存规范域名使 Sitemap/RSS/Cron 即刻统一。
+              </p>
+              <p className="font-semibold text-ink pt-1">Google Search Console「无法抓取」专项排查建议：</p>
               {seoDiagnostics.gscHints.map((hint, idx) => (
                 <p key={idx}>• {hint}</p>
               ))}
@@ -561,6 +640,69 @@ export function AdminOpsHubPage({
           </summary>
 
           <div className="mt-3 pt-3 border-t border-hairline/75 space-y-3">
+            {/* 0. Canonical Domain Binding (Works directly without touching GitHub Secrets/Vars) */}
+            <div className="rounded-xl border border-hairline bg-surface p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-ink">0. 规范站点域名（Sitemap / RSS / Cron 预缓存统一前缀）</span>
+                {seoStatus?.canonicalUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCanonicalUrlDraft("");
+                      void handleSaveCanonicalUrl("");
+                    }}
+                    disabled={seoSavingConfig}
+                    className="text-xs text-rose-500 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    清除站内覆盖
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="url"
+                  value={canonicalUrlDraft}
+                  onChange={(e) => setCanonicalUrlDraft(e.target.value)}
+                  disabled={Boolean(seoStatus?.frontendUrlEnvConfigured) || seoSavingConfig}
+                  placeholder={`例如 ${siteUrl}`}
+                  aria-label="站点规范前缀域名"
+                  className="rin-field font-mono flex-1 min-w-[200px]"
+                />
+                {!seoStatus?.frontendUrlEnvConfigured ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const detected =
+                          typeof window !== "undefined" && window.location.origin.startsWith("http")
+                            ? window.location.origin
+                            : siteUrl;
+                        setCanonicalUrlDraft(detected);
+                        void handleSaveCanonicalUrl(detected);
+                      }}
+                      disabled={seoSavingConfig}
+                      className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-canvas px-2.5 py-2 text-xs font-medium text-ink hover:border-theme hover:text-theme whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>填入并绑定当前源</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveCanonicalUrl()}
+                      disabled={seoSavingConfig}
+                      className="inline-flex items-center gap-1 rounded-lg bg-theme px-3 py-2 text-xs font-semibold text-white hover:bg-theme-hover disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>保存规范域名</span>
+                    </button>
+                  </>
+                ) : null}
+              </div>
+              <p className="text-ink-muted leading-relaxed">
+                {seoStatus?.frontendUrlEnvConfigured
+                  ? `当前已优先采用环境变量 FRONTEND_URL (${seoStatus.baseUrl})。`
+                  : "若未在 GitHub Actions Variables 添加 FRONTEND_URL，绑定此域名同样会激活每小时 Cron R2 预缓存并统一 GSC 资源前缀。"}
+              </p>
+            </div>
+
             {/* 1 & 2: IndexNow & Baidu */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               <div className="rounded-xl border border-hairline bg-surface p-3 space-y-2">

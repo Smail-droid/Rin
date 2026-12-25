@@ -168,6 +168,9 @@ export interface SeoPushSummary {
 
 export interface SeoStatusPayload {
   baseUrl: string;
+  canonicalUrl?: string;
+  frontendUrlConfigured?: boolean;
+  frontendUrlEnvConfigured?: boolean;
   isPublicHost: boolean;
   sitemapUrl: string;
   robotsUrl: string;
@@ -659,6 +662,7 @@ class ConfigAPI {
   // POST /api/config/seo
   async updateSeoConfig(body: {
     autoPushEnabled?: boolean;
+    canonicalUrl?: string;
     regenerateIndexNowKey?: boolean;
     baiduSite?: string;
     baiduToken?: string;

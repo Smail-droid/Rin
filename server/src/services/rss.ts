@@ -1,13 +1,13 @@
 import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import type { AppContext } from "../core/hono-types";
+import type { AppContext, CacheImpl, DB } from "../core/hono-types";
 import { profileAsync } from "../core/server-timing";
 import { feeds, users } from "../db/schema";
 import { extractImage } from "../utils/image";
 import { path_join } from "../utils/path";
 import { getStorageObject, getStoragePublicUrl, headStorageObject, putStorageObjectAtKey } from "../utils/storage";
 import { FAVICON_ALLOWED_TYPES, getFaviconKey } from "./favicon";
-import type { DB } from "../core/hono-types";
+import { getConfiguredCanonicalOrigin } from "./seo";
 
 // Lazy-loaded modules for RSS generation
 let Feed: any;
@@ -97,6 +97,7 @@ export function RSSService(): Hono {
 async function handleFeed(c: AppContext, fileName: string) {
     const env = c.get('env');
     const db = c.get('db');
+    const serverConfig = c.get('serverConfig');
 
     const folder = env.S3_CACHE_FOLDER || 'cache/';
 
@@ -108,7 +109,8 @@ async function handleFeed(c: AppContext, fileName: string) {
         'feed.json': 'application/feed+json; charset=UTF-8',
     };
     const contentType = contentTypeMap[fileName] || 'application/xml';
-    const configuredFrontendUrl = getConfiguredFrontendUrl(env);
+    const canonicalInfo = await getConfiguredCanonicalOrigin(env, serverConfig);
+    const configuredFrontendUrl = canonicalInfo.origin || getConfiguredFrontendUrl(env);
     const canUsePersistentCache = Boolean(configuredFrontendUrl);
 
     // A storage cache has no host dimension. Without a configured canonical URL,
@@ -286,10 +288,11 @@ async function generateFeed(env: Env, db: DB, frontendUrl: string, c?: AppContex
     return feed;
 }
 
-export async function rssCrontab(env: Env, db: DB) {
-    const frontendUrl = getConfiguredFrontendUrl(env);
+export async function rssCrontab(env: Env, db: DB, serverConfig?: CacheImpl) {
+    const canonicalInfo = await getConfiguredCanonicalOrigin(env, serverConfig);
+    const frontendUrl = canonicalInfo.origin || getConfiguredFrontendUrl(env);
     if (!frontendUrl) {
-        console.log('[RSS] Skipping pre-generation because FRONTEND_URL is not configured');
+        console.log('[RSS] Skipping pre-generation because FRONTEND_URL / seo.canonical_url is not configured');
         return;
     }
 

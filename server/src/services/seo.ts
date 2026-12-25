@@ -5,6 +5,7 @@ import { path_join } from "../utils/path";
 import { isSafePublicUrl } from "../utils/security";
 
 export const SEO_AUTO_PUSH_KEY = "seo.auto_push_enabled";
+export const SEO_CANONICAL_URL_KEY = "seo.canonical_url";
 export const SEO_INDEXNOW_KEY = "seo.indexnow_key";
 export const SEO_BAIDU_SITE_KEY = "seo.baidu_site";
 export const SEO_BAIDU_TOKEN_KEY = "seo.baidu_token";
@@ -65,6 +66,9 @@ export interface SeoPushSummary {
 
 export interface SeoStatusPayload {
   baseUrl: string;
+  canonicalUrl?: string;
+  frontendUrlConfigured?: boolean;
+  frontendUrlEnvConfigured?: boolean;
   isPublicHost: boolean;
   sitemapUrl: string;
   robotsUrl: string;
@@ -81,15 +85,57 @@ export interface SeoStatusPayload {
 }
 
 /**
- * Resolves canonical site base URL from `FRONTEND_URL` or current request origin.
+ * Normalizes a canonical domain input into a clean `https://host` origin (no trailing slash/path).
  */
-export function resolveSeoBaseUrl(env: Env, requestUrl?: string): string {
-  const configured = env.FRONTEND_URL?.trim();
-  if (configured) {
-    const withScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(configured)
-      ? configured
-      : `https://${configured}`;
+export function normalizeSeoOrigin(raw?: string | null): string {
+  const configured = typeof raw === "string" ? raw.trim() : "";
+  if (!configured) return "";
+  const withScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(configured)
+    ? configured
+    : `https://${configured}`;
+  try {
+    return new URL(withScheme).origin;
+  } catch {
     return withScheme.replace(/\/+$/, "");
+  }
+}
+
+/**
+ * Resolves configured canonical origin from `FRONTEND_URL` env or persistent `seo.canonical_url` config.
+ */
+export async function getConfiguredCanonicalOrigin(
+  env: Env,
+  serverConfig?: CacheImpl,
+): Promise<{ origin: string; source: "env" | "config" | "none" }> {
+  const envOrigin = normalizeSeoOrigin(env.FRONTEND_URL);
+  if (envOrigin) {
+    return { origin: envOrigin, source: "env" };
+  }
+  if (serverConfig) {
+    const stored = await serverConfig.get(SEO_CANONICAL_URL_KEY);
+    const configOrigin = normalizeSeoOrigin(typeof stored === "string" ? stored : String(stored || ""));
+    if (configOrigin) {
+      return { origin: configOrigin, source: "config" };
+    }
+  }
+  return { origin: "", source: "none" };
+}
+
+/**
+ * Resolves canonical site base URL from `FRONTEND_URL`, saved `seo.canonical_url`, or current request origin.
+ */
+export function resolveSeoBaseUrl(
+  env: Env,
+  requestUrl?: string,
+  canonicalUrl?: string | null,
+): string {
+  const envOrigin = normalizeSeoOrigin(env.FRONTEND_URL);
+  if (envOrigin) {
+    return envOrigin;
+  }
+  const savedOrigin = normalizeSeoOrigin(canonicalUrl);
+  if (savedOrigin) {
+    return savedOrigin;
   }
   if (requestUrl) {
     try {
@@ -157,6 +203,7 @@ export async function collectIndexableSiteUrls(
   db: DB,
   requestUrl?: string,
   maxUrls = 500,
+  canonicalUrl?: string | null,
 ): Promise<{
   baseUrl: string;
   urls: string[];
@@ -165,7 +212,7 @@ export async function collectIndexableSiteUrls(
   friendUpdatedAt?: Date | null;
   hashtagRows: Array<{ name: string; updatedAt: Date | null }>;
 }> {
-  const baseUrl = resolveSeoBaseUrl(env, requestUrl);
+  const baseUrl = resolveSeoBaseUrl(env, requestUrl, canonicalUrl);
   const [feedRows, momentRows, friendRows, hashtagRows] = await Promise.all([
     db
       .select({ id: feeds.id, alias: feeds.alias, updatedAt: feeds.updatedAt })
@@ -310,21 +357,24 @@ export async function buildSeoStatusPayload(
   const [
     indexnowKey,
     autoPushRaw,
+    canonicalUrlRaw,
     baiduSiteRaw,
     baiduTokenRaw,
     lastPushRaw,
     cooldownRaw,
-    indexable,
   ] = await Promise.all([
     ensureIndexNowKey(serverConfig, false),
     serverConfig.getOrDefault<unknown>(SEO_AUTO_PUSH_KEY, true),
+    serverConfig.get(SEO_CANONICAL_URL_KEY),
     serverConfig.get(SEO_BAIDU_SITE_KEY),
     serverConfig.get(SEO_BAIDU_TOKEN_KEY),
     serverConfig.get(SEO_LAST_PUSH_KEY),
     serverConfig.get(SEO_INDEXNOW_COOLDOWN_KEY),
-    collectIndexableSiteUrls(env, db, requestUrl, 500),
   ]);
 
+  const canonicalUrl = normalizeSeoOrigin(typeof canonicalUrlRaw === "string" ? canonicalUrlRaw : String(canonicalUrlRaw || ""));
+  const envConfigured = Boolean(normalizeSeoOrigin(env.FRONTEND_URL));
+  const indexable = await collectIndexableSiteUrls(env, db, requestUrl, 500, canonicalUrl);
   const baseUrl = indexable.baseUrl;
   const isPublic = isPublicIndexableBaseUrl(baseUrl);
   const autoPushEnabled = autoPushRaw !== false && autoPushRaw !== "false";
@@ -336,6 +386,9 @@ export async function buildSeoStatusPayload(
 
   return {
     baseUrl,
+    canonicalUrl,
+    frontendUrlConfigured: envConfigured || Boolean(canonicalUrl),
+    frontendUrlEnvConfigured: envConfigured,
     isPublicHost: isPublic,
     sitemapUrl: baseUrl ? `${baseUrl}/sitemap.xml` : "/sitemap.xml",
     robotsUrl: baseUrl ? `${baseUrl}/robots.txt` : "/robots.txt",
@@ -368,7 +421,9 @@ export async function executeSeoPush(params: {
 }): Promise<SeoPushSummary> {
   const { env, db, serverConfig, trigger, requestUrl } = params;
   const mode: "recent" | "all" = params.mode === "recent" ? "recent" : "all";
-  const collected = await collectIndexableSiteUrls(env, db, requestUrl, 500);
+  const canonicalRaw = await serverConfig.get(SEO_CANONICAL_URL_KEY);
+  const canonicalUrl = normalizeSeoOrigin(typeof canonicalRaw === "string" ? canonicalRaw : String(canonicalRaw || ""));
+  const collected = await collectIndexableSiteUrls(env, db, requestUrl, 500, canonicalUrl);
   const baseUrl = collected.baseUrl;
   const isPublic = isPublicIndexableBaseUrl(baseUrl);
 
@@ -658,7 +713,9 @@ export async function triggerFeedPublishSeoSync(params: {
   const { env, db, serverConfig, feedId, alias, requestUrl } = params;
   await invalidateSitemapAndRssCache(env);
 
-  const baseUrl = resolveSeoBaseUrl(env, requestUrl);
+  const canonicalRaw = await serverConfig.get(SEO_CANONICAL_URL_KEY);
+  const canonicalUrl = normalizeSeoOrigin(typeof canonicalRaw === "string" ? canonicalRaw : String(canonicalRaw || ""));
+  const baseUrl = resolveSeoBaseUrl(env, requestUrl, canonicalUrl);
   if (!isPublicIndexableBaseUrl(baseUrl)) {
     return;
   }
@@ -693,7 +750,10 @@ export async function runSeoDiagnostics(params: {
   requestUrl?: string;
 }): Promise<SeoDiagnosticsPayload> {
   const { env, db, serverConfig, requestUrl } = params;
-  const collected = await collectIndexableSiteUrls(env, db, requestUrl, 500);
+  const canonicalRaw = await serverConfig.get(SEO_CANONICAL_URL_KEY);
+  const canonicalUrl = normalizeSeoOrigin(typeof canonicalRaw === "string" ? canonicalRaw : String(canonicalRaw || ""));
+  const envConfigured = Boolean(normalizeSeoOrigin(env.FRONTEND_URL));
+  const collected = await collectIndexableSiteUrls(env, db, requestUrl, 500, canonicalUrl);
   const baseUrl = collected.baseUrl;
   const isPublic = isPublicIndexableBaseUrl(baseUrl);
   const indexnowKey = await ensureIndexNowKey(serverConfig, false);
@@ -704,7 +764,7 @@ export async function runSeoDiagnostics(params: {
       ? new Date(cooldownMs).toISOString()
       : null;
 
-  const frontendUrlConfigured = Boolean(env.FRONTEND_URL?.trim());
+  const frontendUrlConfigured = envConfigured || Boolean(canonicalUrl);
   let reqOrigin = "";
   if (requestUrl) {
     try {
@@ -729,10 +789,12 @@ export async function runSeoDiagnostics(params: {
       detail: !isPublic
         ? `当前站点地址 (${baseUrl || "未解析"}) 非公网 HTTPS 域名，搜索引擎无法抓取`
         : !frontendUrlConfigured
-        ? `未显式配置 FRONTEND_URL（当前回退为 ${baseUrl}），Cron 预缓存将跳过且可能与 GSC 属性前缀不一致`
+        ? `未显式配置 FRONTEND_URL 或规范域名（当前回退为 ${baseUrl}），Cron 预缓存将跳过；可在下方设置「规范站点域名」或于 GitHub Variables 添加 FRONTEND_URL`
         : !hostMatchesFrontendUrl
-        ? `当前访问来源 (${reqOrigin}) 与 FRONTEND_URL (${baseUrl}) 不一致，GSC 请按 FRONTEND_URL 提交`
-        : `FRONTEND_URL 已对齐当前公网 HTTPS 源站 (${baseUrl})`,
+        ? `当前访问来源 (${reqOrigin}) 与规范域名 (${baseUrl}) 不一致，GSC 请按规范域名提交`
+        : envConfigured
+        ? `FRONTEND_URL 已对齐当前公网 HTTPS 源站 (${baseUrl})`
+        : `已通过站点配置绑定规范域名 (${baseUrl})，Cron 预缓存与 GSC 前缀已就绪（如需覆盖 OAuth 跨域回调，可再于 GitHub Variables 添加 FRONTEND_URL）`,
     },
     {
       id: "sitemap",

@@ -787,4 +787,109 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
       expect(getByText(/检查 Cloudflare 机器人对抗设置是否误拦截 Googlebot/)).toBeDefined();
     });
   });
+
+  it("allows saving canonicalUrl directly inside SEO diagnostics panel when env FRONTEND_URL is not configured", async () => {
+    const updateSeoSpy = spyOn(client.config, "updateSeoConfig").mockResolvedValue({
+      data: {
+        baseUrl: "https://blog.170705.xyz",
+        canonicalUrl: "https://blog.170705.xyz",
+        frontendUrlConfigured: true,
+        frontendUrlEnvConfigured: false,
+        isPublicHost: true,
+        sitemapUrl: "https://blog.170705.xyz/sitemap.xml",
+        robotsUrl: "https://blog.170705.xyz/robots.txt",
+        rssUrl: "https://blog.170705.xyz/rss.xml",
+        indexableCount: 42,
+        indexnowKey: "0123456789abcdef0123456789abcdef",
+        indexnowKeyUrl: "https://blog.170705.xyz/0123456789abcdef0123456789abcdef.txt",
+        autoPushEnabled: true,
+        baiduSite: "",
+        baiduTokenConfigured: false,
+        lastPush: null,
+      },
+      error: null,
+    } as unknown as Awaited<ReturnType<typeof client.config.updateSeoConfig>>);
+
+    activeSpies.push(
+      updateSeoSpy,
+      spyOn(client.config, "getHealth").mockResolvedValue({
+        data: { generatedAt: "2026-12-24T12:00:00Z", summary: { success: 1, warning: 0, danger: 0 }, items: [] },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getHealth>>),
+      spyOn(client.config, "getCompatTasks").mockResolvedValue({
+        data: { generatedAt: "2026-12-24T12:00:00Z", aiSummary: { enabled: true, queueConfigured: true, eligible: 0, forceEligible: 0 }, blurhash: { eligible: 0 } },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getCompatTasks>>),
+      spyOn(client.config, "getSeoStatus").mockResolvedValue({
+        data: {
+          baseUrl: "https://blog.170705.xyz",
+          canonicalUrl: "",
+          frontendUrlConfigured: false,
+          frontendUrlEnvConfigured: false,
+          isPublicHost: true,
+          sitemapUrl: "https://blog.170705.xyz/sitemap.xml",
+          robotsUrl: "https://blog.170705.xyz/robots.txt",
+          rssUrl: "https://blog.170705.xyz/rss.xml",
+          indexableCount: 42,
+          indexnowKey: "0123456789abcdef0123456789abcdef",
+          indexnowKeyUrl: "https://blog.170705.xyz/0123456789abcdef0123456789abcdef.txt",
+          autoPushEnabled: true,
+          baiduSite: "",
+          baiduTokenConfigured: false,
+          lastPush: null,
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.getSeoStatus>>),
+      spyOn(client.config, "diagnoseSeoEndpoints").mockResolvedValue({
+        data: {
+          checkedAt: "2026-12-24T12:10:00Z",
+          baseUrl: "https://blog.170705.xyz",
+          frontendUrlConfigured: false,
+          hostMatchesFrontendUrl: true,
+          indexnowCooldownUntil: null,
+          checks: [
+            {
+              id: "frontend_url",
+              label: "规范域名与环境变量",
+              ok: false,
+              status: "warn",
+              detail: "未显式配置 FRONTEND_URL 或规范域名（当前回退为 https://blog.170705.xyz）",
+            },
+          ],
+          gscHints: [],
+        },
+        error: null,
+      } as unknown as Awaited<ReturnType<typeof client.config.diagnoseSeoEndpoints>>),
+    );
+
+    const { AdminOpsHubPage } = await import("../../../page/admin-ops");
+    const config = new ConfigWrapper({ "site.name": "画廊随想" }, defaultClientConfig);
+    const { getByLabelText, getByRole, getByText } = render(
+      <Router ssrPath="/">
+        <ClientConfigContext.Provider value={config}>
+          <AdminOpsHubPage embeddedInWorkbench />
+        </ClientConfigContext.Provider>
+      </Router>
+    );
+
+    await waitFor(() => {
+      expect(getByText("42 URL")).toBeDefined();
+    });
+
+    fireEvent.click(getByRole("button", { name: /收录体检/ }));
+    await waitFor(() => {
+      expect(getByLabelText("规范站点域名")).toBeDefined();
+    });
+
+    fireEvent.change(getByLabelText("规范站点域名"), {
+      target: { value: "https://blog.170705.xyz" },
+    });
+    fireEvent.click(getByRole("button", { name: "保存域名" }));
+
+    await waitFor(() => {
+      expect(updateSeoSpy).toHaveBeenCalledWith({
+        canonicalUrl: "https://blog.170705.xyz",
+      });
+    });
+  });
 });

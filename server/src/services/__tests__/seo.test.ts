@@ -6,9 +6,10 @@ import { cleanupTestDB, createMockEnv, setupTestApp } from "../../../tests/fixtu
 import { ConfigService } from "../config";
 import { FeedService } from "../feed";
 import { RSSService } from "../rss";
-import { SitemapService } from "../sitemap";
+import { SitemapService, sitemapCrontab } from "../sitemap";
 import { StorageService } from "../storage";
 import { SEO_INDEXNOW_COOLDOWN_KEY, SEO_INDEXNOW_KEY } from "../seo";
+import { rssCrontab } from "../rss";
 import { isMetaRoute } from "../../runtime/fetch-handler";
 
 function createTestR2WithDelete() {
@@ -468,6 +469,76 @@ describe("SEO automation engine (IndexNow, WebSub, Baidu push, cache sync)", () 
         "indexnow_key",
       ]);
       expect(diag.gscHints.length).toBeGreaterThanOrEqual(3);
+    } finally {
+      cleanupTestDB(ctx.sqlite);
+    }
+  });
+
+  it("allows binding seo.canonical_url in config to pass frontend_url diagnostics and enable cron R2 caching without env.FRONTEND_URL", async () => {
+    const r2 = createTestR2WithDelete();
+    const env = createMockEnv({ FRONTEND_URL: "", R2_BUCKET: r2.bucket });
+    const ctx = await setupTestApp(ConfigService, env);
+
+    try {
+      ctx.sqlite.exec(`INSERT INTO users (id, username, openid, permission) VALUES (1, 'admin', 'gh_1', 1)`);
+      ctx.sqlite.exec(`INSERT INTO feeds (id, alias, title, content, uid, draft, listed) VALUES (1, 'canonical-post', 'Canonical Post', '# Hi', 1, 0, 1)`);
+
+      const initialDiagRes = await ctx.app.request(
+        "https://blog.170705.xyz/seo/diagnose",
+        { method: "POST", headers: { Authorization: "Bearer mock_token_1" } },
+        env,
+      );
+      expect(initialDiagRes.status).toBe(200);
+      const initialDiag = (await initialDiagRes.json()) as {
+        frontendUrlConfigured: boolean;
+        checks: Array<{ id: string; ok: boolean; status: string }>;
+      };
+      expect(initialDiag.frontendUrlConfigured).toBe(false);
+      expect(initialDiag.checks.find((c) => c.id === "frontend_url")?.status).toBe("warn");
+
+      const saveRes = await ctx.app.request(
+        "https://blog.170705.xyz/seo",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer mock_token_1",
+          },
+          body: JSON.stringify({ canonicalUrl: "https://blog.170705.xyz/extra-path" }),
+        },
+        env,
+      );
+      expect(saveRes.status).toBe(200);
+      const savedPayload = (await saveRes.json()) as {
+        canonicalUrl?: string;
+        frontendUrlConfigured?: boolean;
+        frontendUrlEnvConfigured?: boolean;
+      };
+      expect(savedPayload.canonicalUrl).toBe("https://blog.170705.xyz");
+      expect(savedPayload.frontendUrlConfigured).toBe(true);
+      expect(savedPayload.frontendUrlEnvConfigured).toBe(false);
+
+      const passedDiagRes = await ctx.app.request(
+        "https://blog.170705.xyz/seo/diagnose",
+        { method: "POST", headers: { Authorization: "Bearer mock_token_1" } },
+        env,
+      );
+      expect(passedDiagRes.status).toBe(200);
+      const passedDiag = (await passedDiagRes.json()) as {
+        frontendUrlConfigured: boolean;
+        checks: Array<{ id: string; ok: boolean; status: string }>;
+      };
+      expect(passedDiag.frontendUrlConfigured).toBe(true);
+      expect(passedDiag.checks.find((c) => c.id === "frontend_url")?.ok).toBe(true);
+      expect(passedDiag.checks.find((c) => c.id === "frontend_url")?.status).toBe("pass");
+
+      await rssCrontab(env, ctx.db, ctx.serverConfig);
+      await sitemapCrontab(env, ctx.db, ctx.serverConfig);
+      expect(r2.objects.has("cache/sitemap.xml")).toBe(true);
+      expect(r2.objects.has("cache/robots.txt")).toBe(true);
+      expect(r2.objects.has("cache/rss.xml")).toBe(true);
+      const sitemapXml = String(r2.objects.get("cache/sitemap.xml")?.body || "");
+      expect(sitemapXml).toContain("https://blog.170705.xyz/canonical-post");
     } finally {
       cleanupTestDB(ctx.sqlite);
     }

@@ -12,6 +12,7 @@ import { getAuthToken } from "../utils/auth";
 import { emitToast } from "../utils/toast";
 import { fetchR2StorageStats, type R2StorageStats } from "../services/music-api";
 import { formatFileSize, formatLocaleDate, parseUtcDate } from "../utils/format";
+import { AdminSwitch } from "../components/admin-switch";
 
 type PermissionMode = "public" | "password" | "token";
 
@@ -591,7 +592,7 @@ export function AdminDashboardPage() {
           ==================================================================== */}
       <div
         data-dashboard-overview="true"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
       >
         {/* Card 1: 作品与随笔 */}
         <div className="px-4 py-3 rounded-xl border border-hairline bg-surface shadow-sm space-y-1 min-w-0">
@@ -828,370 +829,375 @@ export function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* 超级数据表格 (字体升级为 13px/14px，加入 44x44 封面预览与快捷更换、置顶、权限联动) */}
-        <div className="overflow-x-auto rounded-2xl border border-hairline bg-surface">
-          <table className="w-full text-left text-[13px] sm:text-sm border-collapse min-w-[760px]">
-            <thead>
-              <tr className="border-b border-hairline bg-canvas/70 select-none text-ink-muted font-mono text-xs">
-                <th className="py-3 px-3 w-10 text-center">
-                  <input
-                    type="checkbox"
-                    checked={isAllCurrentSelected}
-                    onChange={toggleSelectAll}
-                    aria-label="全选当前页文章"
-                    className="accent-theme cursor-pointer"
-                  />
-                </th>
-                <th
-                  onClick={() => toggleSort("id")}
-                  className="py-3 px-2 w-16 text-center cursor-pointer hover:text-theme transition"
-                  title="点击切换 ID 升降序"
-                >
-                  <span className="inline-flex items-center gap-0.5">
-                    ID
-                    {sortField === "id" ? (
-                      <i className={sortDirection === "asc" ? "ri-arrow-up-s-fill text-theme" : "ri-arrow-down-s-fill text-theme"} />
-                    ) : (
-                      <i className="ri-arrow-up-down-line opacity-45 text-xs" />
-                    )}
-                  </span>
-                </th>
-                <th
-                  onClick={() => toggleSort("title")}
-                  className="py-3 px-3 cursor-pointer hover:text-theme transition"
-                  title="点击按标题字母排序"
-                >
-                  <span className="inline-flex items-center gap-0.5">
-                    文章标题与摘要
-                    {sortField === "title" ? (
-                      <i className={sortDirection === "asc" ? "ri-arrow-up-s-fill text-theme" : "ri-arrow-down-s-fill text-theme"} />
-                    ) : (
-                      <i className="ri-arrow-up-down-line opacity-45 text-xs" />
-                    )}
-                  </span>
-                </th>
-                <th className="py-3 px-3 min-w-[88px] whitespace-nowrap text-center">状态</th>
-                <th className="py-3 px-3 min-w-[88px] whitespace-nowrap text-center">访问权限</th>
-                <th className="py-3 px-3 min-w-[88px] whitespace-nowrap text-center">AI导读</th>
-                <th
-                  onClick={() => toggleSort("createdAt")}
-                  className="py-3 px-3 w-32 whitespace-nowrap cursor-pointer hover:text-theme transition"
-                  title="点击切换时间最新/最旧排序"
-                >
-                  <span className="inline-flex items-center gap-0.5">
-                    更新时间
-                    {sortField === "createdAt" ? (
-                      <i className={sortDirection === "asc" ? "ri-arrow-up-s-fill text-theme" : "ri-arrow-down-s-fill text-theme"} />
-                    ) : (
-                      <i className="ri-arrow-up-down-line opacity-45 text-xs" />
-                    )}
-                  </span>
-                </th>
-                <th className="py-3 px-3 text-right pr-4 whitespace-nowrap w-52">操作</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline/70">
-              {loadingFeeds ? (
-                <tr>
-                  <td colSpan={8} className="py-16 text-center text-[13px] text-ink-muted">
-                    <i className="ri-loader-4-line animate-spin text-xl block mb-1 text-theme" />
-                    <span>正在读取文章数据...</span>
-                  </td>
-                </tr>
-              ) : paginatedFeeds.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-16 text-center text-[13px] text-ink-muted">
-                    未检索到任何符合条件的文章
-                  </td>
-                </tr>
-              ) : (
-                paginatedFeeds.map((feed) => {
-                  const isDraft = feed.draft === 1;
-                  const isTop = (feed.top ?? 0) > 0;
-                  const isSelected = selectedIds.has(feed.id);
-                  const cover = normalizeBlobUrl(feed.avatar || feed.coverImage) || "";
+        {/* 零横向滚动响应式文章清单 (状态灯 + AI 导读开关 + 统筹微操作坞) */}
+        <div
+          data-dashboard-list="true"
+          className="rounded-2xl border border-hairline bg-surface overflow-hidden"
+        >
+          {/* 紧凑列表头：全选 + 排序切换 + 右侧状态语义图例 */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-hairline bg-canvas/65 text-xs text-ink-muted select-none">
+            <div className="flex items-center gap-3 min-w-0">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-ink font-medium whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  checked={isAllCurrentSelected}
+                  onChange={toggleSelectAll}
+                  aria-label="全选当前页文章"
+                  className="accent-theme cursor-pointer"
+                />
+                <span>{selectedIds.size > 0 ? `已选 ${selectedIds.size} 篇` : "全选本页"}</span>
+              </label>
 
+              <div className="flex items-center gap-1 font-mono" role="group" aria-label="排序方式">
+                {(
+                  [
+                    { field: "createdAt", label: "时间" },
+                    { field: "id", label: "ID" },
+                    { field: "title", label: "标题" },
+                  ] as const
+                ).map((item) => {
+                  const active = sortField === item.field;
                   return (
-                    <tr
-                      key={feed.id}
-                      className={`transition ${
-                        isSelected ? "bg-theme/[0.05]" : "hover:bg-canvas/70"
+                    <button
+                      key={item.field}
+                      type="button"
+                      onClick={() => toggleSort(item.field)}
+                      className={`inline-flex items-center gap-0.5 px-2 py-1 rounded-lg transition cursor-pointer whitespace-nowrap ${
+                        active
+                          ? "bg-surface text-theme font-semibold border border-hairline"
+                          : "hover:text-ink"
                       }`}
                     >
-                      {/* 复选框 */}
-                      <td className="py-2.5 px-3 text-center">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          aria-label={`选择文章 ${feed.title || `#${feed.id}`}`}
-                          onChange={() => {
-                            setSelectedIds((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(feed.id)) next.delete(feed.id);
-                              else next.add(feed.id);
-                              return next;
-                            });
-                          }}
-                          className="accent-theme cursor-pointer"
-                        />
-                      </td>
+                      <span>{item.label}</span>
+                      <i
+                        className={
+                          active
+                            ? sortDirection === "asc"
+                              ? "ri-arrow-up-s-fill text-theme"
+                              : "ri-arrow-down-s-fill text-theme"
+                            : "ri-arrow-up-down-line opacity-45"
+                        }
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                      {/* ID */}
-                      <td className="py-2.5 px-2 text-center font-mono font-semibold text-ink-muted text-xs">
-                        #{feed.id}
-                      </td>
+            <span className="hidden md:inline font-mono text-xs text-ink-muted whitespace-nowrap">
+              状态灯 · 权限灯 · AI 导读开关 · 统筹操作
+            </span>
+          </div>
 
-                      {/* 封面 44x44 预览 + 文章标题与摘要 (对齐图 3) */}
-                      <td className="py-2.5 px-3">
-                        <div className="flex items-center gap-3 min-w-0 max-w-xl">
-                          {/* 44x44 圆角封面与快捷更换 */}
-                          <div
-                            onClick={() => {
-                              setCoverTarget(feed);
-                              setNewCoverUrl(cover);
+          <div className="divide-y divide-hairline/70">
+            {loadingFeeds ? (
+              <div className="py-16 text-center text-[13px] text-ink-muted">
+                <i className="ri-loader-4-line animate-spin text-xl block mb-1 text-theme" />
+                <span>正在读取文章数据...</span>
+              </div>
+            ) : paginatedFeeds.length === 0 ? (
+              <div className="py-16 text-center text-[13px] text-ink-muted">
+                未检索到任何符合条件的文章
+              </div>
+            ) : (
+              paginatedFeeds.map((feed) => {
+                const isDraft = feed.draft === 1;
+                const isTop = (feed.top ?? 0) > 0;
+                const isSelected = selectedIds.has(feed.id);
+                const cover = normalizeBlobUrl(feed.avatar || feed.coverImage) || "";
+                const perm = permissionsMap[String(feed.id)];
+                const isGeneratingAi = regeneratingAiFeedId === feed.id;
+                const hasAiSummary =
+                  Boolean(feed.ai_summary?.trim()) ||
+                  feed.ai_summary_status === "done" ||
+                  feed.ai_summary_status === "completed";
+
+                const permConfig =
+                  perm?.mode === "password"
+                    ? {
+                        label: "密码",
+                        dotClass: "bg-theme shadow-[0_0_0_3px_rgb(var(--theme-rgb)/0.16)]",
+                        textClass: "text-theme font-semibold",
+                        title: `密码锁保护（提示：${perm.tip || "无"}），点击调整权限`,
+                      }
+                    : perm?.mode === "token"
+                    ? {
+                        label: "口令",
+                        dotClass: "bg-purple-500 shadow-[0_0_0_3px_rgba(168,85,247,0.18)]",
+                        textClass: "text-purple-700 dark:text-purple-300 font-semibold",
+                        title: `口令通行证（提示：${perm.tip || "无"}），点击调整权限`,
+                      }
+                    : {
+                        label: "开放",
+                        dotClass: "bg-slate-400/70 dark:bg-slate-500/70",
+                        textClass: "text-ink-muted hover:text-ink",
+                        title: "全员开放访问，点击设置密码锁或口令",
+                      };
+
+                return (
+                  <div
+                    key={feed.id}
+                    data-dashboard-row={feed.id}
+                    className={`group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4 px-3.5 py-3 transition ${
+                      isSelected ? "bg-theme/[0.05]" : "hover:bg-canvas/60"
+                    }`}
+                  >
+                    {/* 左侧：勾选框 + 44x44 封面 + 标题 / 摘要 / 时间 */}
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        aria-label={`选择文章 ${feed.title || `#${feed.id}`}`}
+                        onChange={() => {
+                          setSelectedIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(feed.id)) next.delete(feed.id);
+                            else next.add(feed.id);
+                            return next;
+                          });
+                        }}
+                        className="accent-theme cursor-pointer shrink-0"
+                      />
+
+                      {/* 44x44 圆角封面与快捷更换 */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCoverTarget(feed);
+                          setNewCoverUrl(cover);
+                        }}
+                        aria-label={`更换文章 #${feed.id} 封面`}
+                        className="relative h-11 w-11 rounded-xl bg-canvas overflow-hidden shrink-0 border border-hairline group/cover cursor-pointer"
+                        title="点击快捷更换封面"
+                      >
+                        {cover ? (
+                          <img
+                            src={cover}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover group-hover/cover:scale-105 transition-transform"
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
                             }}
-                            className="relative h-11 w-11 rounded-xl bg-canvas overflow-hidden shrink-0 border border-hairline group cursor-pointer"
-                            title="快捷更换此文章封面"
+                          />
+                        ) : (
+                          <span className="h-full w-full flex items-center justify-center text-ink-muted">
+                            <i className="ri-image-line text-lg" aria-hidden="true" />
+                          </span>
+                        )}
+                        <span className="absolute inset-0 bg-black/50 opacity-0 group-hover/cover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs">
+                          <i className="ri-image-edit-line" aria-hidden="true" />
+                        </span>
+                      </button>
+
+                      <div className="min-w-0 flex-1">
+                        {inlineEditingFeedId === feed.id ? (
+                          <div
+                            className="flex items-center gap-1.5 my-0.5"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            {cover ? (
-                              <img
-                                src={cover}
-                                alt=""
-                                referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover group-hover:scale-105 transition-transform"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = "none";
-                                }}
-                              />
-                            ) : (
-                              <div className="h-full w-full flex items-center justify-center text-ink-muted">
-                                <i className="ri-image-line text-lg" />
-                              </div>
-                            )}
-                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs">
-                              <i className="ri-image-edit-line" />
-                            </div>
+                            <input
+                              type="text"
+                              value={inlineTitleValue}
+                              onChange={(e) => setInlineTitleValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") handleSaveInlineTitle(feed.id);
+                                if (e.key === "Escape") setInlineEditingFeedId(null);
+                              }}
+                              autoFocus
+                              aria-label="编辑文章标题"
+                              className="rin-field flex-1 min-w-0 px-2.5 py-1 text-[13px] font-bold"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveInlineTitle(feed.id)}
+                              className="p-1.5 rounded-lg bg-theme text-white text-xs hover:bg-theme-hover shrink-0 transition cursor-pointer"
+                              aria-label="保存标题"
+                              title="保存标题"
+                            >
+                              <i className="ri-check-line" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setInlineEditingFeedId(null)}
+                              className="p-1.5 rounded-lg border border-hairline bg-canvas text-ink-muted hover:text-ink text-xs shrink-0 transition cursor-pointer"
+                              aria-label="取消"
+                              title="取消"
+                            >
+                              <i className="ri-close-line" aria-hidden="true" />
+                            </button>
                           </div>
-
-                          <div className="truncate flex-1 min-w-0">
-                            {inlineEditingFeedId === feed.id ? (
-                              <div className="flex items-center gap-1.5 my-1" onClick={(e) => e.stopPropagation()}>
-                                <input
-                                  type="text"
-                                  value={inlineTitleValue}
-                                  onChange={(e) => setInlineTitleValue(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") handleSaveInlineTitle(feed.id);
-                                    if (e.key === "Escape") setInlineEditingFeedId(null);
-                                  }}
-                                  autoFocus
-                                  aria-label="编辑文章标题"
-                                  className="rin-field flex-1 px-2.5 py-1 text-[13px] font-bold"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => handleSaveInlineTitle(feed.id)}
-                                  className="p-1.5 rounded-lg bg-theme text-white text-xs hover:bg-theme-hover shrink-0 transition"
-                                  aria-label="保存标题"
-                                  title="保存标题"
-                                >
-                                  <i className="ri-check-line" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setInlineEditingFeedId(null)}
-                                  className="p-1.5 rounded-lg border border-hairline bg-canvas text-ink-muted hover:text-ink text-xs shrink-0 transition"
-                                  aria-label="取消"
-                                  title="取消"
-                                >
-                                  <i className="ri-close-line" />
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-1.5 truncate group/title">
-                                {isTop ? (
-                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-bold border border-amber-500/30 whitespace-nowrap shrink-0 select-none">
-                                    <i className="ri-pushpin-2-line text-xs" />
-                                    <span>置顶</span>
-                                  </span>
-                                ) : null}
-                                <Link
-                                  href={`/feed/${feed.id}`}
-                                  className="font-bold text-ink hover:text-theme transition truncate text-[13px] sm:text-sm"
-                                  title={feed.title ?? undefined}
-                                >
-                                  {feed.title || "无标题文章"}
-                                </Link>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setInlineEditingFeedId(feed.id);
-                                    setInlineTitleValue(feed.title || "");
-                                  }}
-                                  className="opacity-0 group-hover/title:opacity-100 focus:opacity-100 text-ink-muted hover:text-theme transition p-0.5 shrink-0"
-                                  aria-label="快速重命名标题"
-                                  title="点击快速重命名标题"
-                                >
-                                  <i className="ri-edit-line text-xs" />
-                                </button>
-                              </div>
-                            )}
-                            <p className="text-xs text-ink-muted truncate mt-0.5">
-                              {feed.summary || "暂无摘要描述"}
-                            </p>
+                        ) : (
+                          <div className="flex items-center gap-1.5 min-w-0 group/title">
+                            <span className="font-mono text-xs text-ink-muted shrink-0">
+                              #{feed.id}
+                            </span>
+                            {isTop ? (
+                              <span
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-semibold border border-amber-500/25 whitespace-nowrap shrink-0 select-none"
+                                title="已置顶显示"
+                              >
+                                <i className="ri-pushpin-2-fill text-xs" aria-hidden="true" />
+                                <span>顶</span>
+                              </span>
+                            ) : null}
+                            <Link
+                              href={`/feed/${feed.id}`}
+                              className="font-semibold text-ink hover:text-theme transition truncate text-[13px] sm:text-sm min-w-0"
+                              title={feed.title ?? undefined}
+                            >
+                              {feed.title || "无标题文章"}
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInlineEditingFeedId(feed.id);
+                                setInlineTitleValue(feed.title || "");
+                              }}
+                              className="opacity-0 group-hover/title:opacity-100 focus:opacity-100 text-ink-muted hover:text-theme transition p-0.5 shrink-0 cursor-pointer"
+                              aria-label="快速重命名标题"
+                              title="快速重命名标题"
+                            >
+                              <i className="ri-edit-line text-xs" aria-hidden="true" />
+                            </button>
                           </div>
+                        )}
+                        <div className="flex items-center gap-1.5 mt-0.5 text-xs text-ink-muted min-w-0">
+                          <span className="font-mono shrink-0 whitespace-nowrap">
+                            {formatLocaleDate(feed.updatedAt || feed.createdAt)}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate min-w-0">
+                            {feed.summary || "暂无摘要描述"}
+                          </span>
                         </div>
-                      </td>
+                      </div>
+                    </div>
 
-                      {/* 状态徽章 (点击原地一键切换 公开 ↔ 草稿) */}
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap min-w-[88px]">
+                    {/* 右侧：极简状态灯 + AI 导读开关 + 统筹分段操作坞 */}
+                    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-3 shrink-0 pl-7 sm:pl-0">
+                      {/* 1. 状态灯组（点击原地切换发布状态 / 打开权限设定） */}
+                      <div className="flex items-center gap-2.5 text-xs whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => handleToggleDraft(feed)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold text-xs whitespace-nowrap shrink-0 transition cursor-pointer select-none hover:scale-105 active:scale-95 ${
+                          data-status-light="publish"
+                          className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-lg hover:bg-canvas transition cursor-pointer whitespace-nowrap"
+                          title={
                             isDraft
-                              ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 border border-amber-500/20"
-                              : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20"
-                          }`}
-                          title={isDraft ? "当前为草稿，点击立即转为公开" : "当前已公开，点击立即下架为草稿"}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isDraft ? "bg-amber-500" : "bg-emerald-500"}`} />
-                          <span>{isDraft ? "草稿" : "已公开"}</span>
-                        </button>
-                      </td>
-
-                      {/* 访问权限微光状态胶囊 (可直接点击呼出抽屉快速配置) */}
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap min-w-[88px]">
-                        {(() => {
-                          const perm = permissionsMap[String(feed.id)];
-                          if (perm?.mode === "password") {
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => openPermissionForFeed(feed)}
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-theme/10 text-theme font-bold text-xs whitespace-nowrap shrink-0 border border-theme/20 hover:bg-theme/20 hover:scale-105 active:scale-95 transition cursor-pointer select-none"
-                                title={`独立密码锁 · 提示: ${perm.tip || "无"}`}
-                              >
-                                <i className="ri-lock-line text-xs" />
-                                <span>密码锁</span>
-                              </button>
-                            );
+                              ? "当前状态：草稿，点击切换为已公开"
+                              : "当前状态：已公开，点击切换为草稿"
                           }
-                          if (perm?.mode === "token") {
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => openPermissionForFeed(feed)}
-                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold text-xs whitespace-nowrap shrink-0 border border-purple-500/20 hover:bg-purple-500/20 hover:scale-105 active:scale-95 transition cursor-pointer select-none"
-                                title={`口令通行证 · 提示: ${perm.tip || "无"}`}
-                              >
-                                <i className="ri-key-2-line text-xs" />
-                                <span>口令证</span>
-                              </button>
-                            );
-                          }
-                          return (
-                            <button
-                              type="button"
-                              onClick={() => openPermissionForFeed(feed)}
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-ink-muted hover:text-theme hover:bg-canvas border border-transparent hover:border-hairline font-medium text-xs whitespace-nowrap shrink-0 transition cursor-pointer select-none"
-                              title="点击为此文章配置密码锁或口令"
-                            >
-                              <i className="ri-global-line text-xs" />
-                              <span>公开</span>
-                            </button>
-                          );
-                        })()}
-                      </td>
-
-                      {/* AI 导读 (点击由 AI 智能重新生成摘要) */}
-                      <td className="py-2.5 px-3 text-center font-mono whitespace-nowrap min-w-[88px]">
-                        <button
-                          type="button"
-                          onClick={() => handleRegenerateAISummary(feed)}
-                          disabled={regeneratingAiFeedId === feed.id}
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer select-none hover:scale-105 active:scale-95 ${
-                            feed.ai_summary || feed.ai_summary_status === "done"
-                              ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 border border-purple-500/20"
-                              : "bg-canvas border border-hairline text-ink-muted hover:text-theme hover:border-theme/40"
-                          }`}
-                          title="点击由 AI 智能重新提炼核心导读摘要"
                         >
-                          {regeneratingAiFeedId === feed.id ? (
-                            <i className="ri-loader-4-line animate-spin text-xs" />
-                          ) : (
-                            <i className="ri-sparkling-fill text-xs" />
-                          )}
-                          <span>
-                            {regeneratingAiFeedId === feed.id
-                              ? "生成中..."
-                              : feed.ai_summary || feed.ai_summary_status === "done"
-                              ? "已就绪"
-                              : "生成导读"}
+                          <span
+                            className={`h-2 w-2 rounded-full shrink-0 ${
+                              isDraft
+                                ? "bg-amber-500 shadow-[0_0_0_3px_rgba(245,158,11,0.18)]"
+                                : "bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.18)]"
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span
+                            className={
+                              isDraft
+                                ? "text-amber-700 dark:text-amber-300 font-semibold"
+                                : "text-ink font-medium"
+                            }
+                          >
+                            {isDraft ? "草稿" : "公开"}
                           </span>
                         </button>
-                      </td>
 
-                      {/* 更新时间 */}
-                      <td className="py-2.5 px-3 text-ink-muted font-mono text-xs whitespace-nowrap">
-                        {formatLocaleDate(feed.updatedAt || feed.createdAt)}
-                      </td>
+                        <button
+                          type="button"
+                          onClick={() => openPermissionForFeed(feed)}
+                          data-status-light="permission"
+                          className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-lg hover:bg-canvas transition cursor-pointer whitespace-nowrap"
+                          title={permConfig.title}
+                        >
+                          <span
+                            className={`h-2 w-2 rounded-full shrink-0 ${permConfig.dotClass}`}
+                            aria-hidden="true"
+                          />
+                          <span className={permConfig.textClass}>{permConfig.label}</span>
+                        </button>
+                      </div>
 
-                      {/* 操作列 (对齐图 3：置顶、编辑弹窗、权限、删除) */}
-                      <td className="py-2.5 px-3 text-right pr-4 whitespace-nowrap">
-                        <div className="inline-flex flex-nowrap items-center gap-1.5 text-xs whitespace-nowrap">
-                          {/* 置顶/取消置顶按钮 */}
-                          <button
-                            type="button"
-                            onClick={() => handleToggleTop(feed)}
-                            className={`px-2 py-1 rounded-lg font-semibold whitespace-nowrap shrink-0 transition ${
-                              isTop
-                                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20"
-                                : "text-ink-muted hover:text-theme hover:bg-canvas"
-                            }`}
-                            title={isTop ? "取消置顶" : "置顶到首页首位"}
-                          >
-                            <span>{isTop ? "取消置顶" : "置顶"}</span>
-                          </button>
+                      {/* 2. AI 导读提炼开关 */}
+                      <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span
+                          className={`text-xs ${
+                            hasAiSummary
+                              ? "text-theme font-medium"
+                              : "text-ink-muted"
+                          }`}
+                        >
+                          {isGeneratingAi ? "提炼中" : "导读"}
+                        </span>
+                        <AdminSwitch
+                          size="sm"
+                          checked={hasAiSummary}
+                          loading={isGeneratingAi}
+                          onChange={() => void handleRegenerateAISummary(feed)}
+                          ariaLabel={`文章 #${feed.id} AI 导读开关`}
+                          title={
+                            isGeneratingAi
+                              ? "正在提炼 AI 导读..."
+                              : hasAiSummary
+                              ? "AI 导读已就绪 · 点击开关重新提炼摘要"
+                              : "开启开关并生成 AI 导读摘要"
+                          }
+                        />
+                      </div>
 
-                          {/* 就地快速编辑弹窗 (Modal) */}
-                          <button
-                            type="button"
-                            onClick={() => openQuickEdit(feed)}
-                            className="px-2 py-1 rounded-lg text-theme hover:bg-theme/10 font-semibold whitespace-nowrap shrink-0 transition"
-                            title="就地编辑此文章"
-                          >
-                            <span>编辑</span>
-                          </button>
-
-                          {/* 权限锁定管理 */}
-                          <button
-                            type="button"
-                            onClick={() => openPermissionForFeed(feed)}
-                            className="px-2 py-1 rounded-lg text-ink-muted hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-500/10 font-semibold whitespace-nowrap shrink-0 transition cursor-pointer"
-                            title="权限与密码锁设置"
-                          >
-                            <span>权限</span>
-                          </button>
-
-                          {/* 删除 */}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteFeed(feed)}
-                            aria-label="删除文章"
-                            className="p-1.5 rounded-lg text-ink-muted hover:text-rose-500 hover:bg-rose-500/10 whitespace-nowrap shrink-0 transition"
-                            title="删除"
-                          >
-                            <i className="ri-delete-bin-line text-sm" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                      {/* 3. 统筹分段操作坞（置顶 / 编辑 / 删除） */}
+                      <div
+                        className="inline-flex items-center rounded-xl border border-hairline bg-canvas/70 p-0.5 text-xs whitespace-nowrap"
+                        role="group"
+                        aria-label={`文章 #${feed.id} 操作`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleToggleTop(feed)}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-medium transition cursor-pointer whitespace-nowrap ${
+                            isTop
+                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              : "text-ink-muted hover:text-ink hover:bg-surface"
+                          }`}
+                          title={isTop ? "取消置顶" : "置顶到列表首位"}
+                        >
+                          <i
+                            className={isTop ? "ri-pushpin-2-fill text-xs" : "ri-pushpin-2-line text-xs"}
+                            aria-hidden="true"
+                          />
+                          <span>{isTop ? "已顶" : "置顶"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openQuickEdit(feed)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg font-medium text-ink hover:text-theme hover:bg-surface transition cursor-pointer whitespace-nowrap"
+                          title="就地编辑标题与正文"
+                        >
+                          <i className="ri-edit-box-line text-xs" aria-hidden="true" />
+                          <span>编辑</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteFeed(feed)}
+                          aria-label={`删除文章 #${feed.id}`}
+                          className="inline-flex items-center justify-center px-2 py-1 rounded-lg text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                          title="永久删除文章"
+                        >
+                          <i className="ri-delete-bin-line text-xs" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
 
         {/* 标准工业级分页控制器 (对齐图 3) */}

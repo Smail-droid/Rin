@@ -22,10 +22,13 @@ import {
     SEO_AUTO_PUSH_KEY,
     SEO_BAIDU_SITE_KEY,
     SEO_BAIDU_TOKEN_KEY,
+    SEO_CANONICAL_URL_KEY,
     buildSeoStatusPayload,
     ensureIndexNowKey,
     executeSeoPush,
     invalidateSitemapAndRssCache,
+    isPublicIndexableBaseUrl,
+    normalizeSeoOrigin,
     runSeoDiagnostics,
 } from "./seo";
 import { profileAsync } from "../core/server-timing";
@@ -394,12 +397,14 @@ export function ConfigService(): Hono {
         const serverConfig = c.get('serverConfig');
         const body: {
             autoPushEnabled?: boolean;
+            canonicalUrl?: string;
             regenerateIndexNowKey?: boolean;
             baiduSite?: string;
             baiduToken?: string;
             clearBaiduToken?: boolean;
         } = await c.req.json<{
             autoPushEnabled?: boolean;
+            canonicalUrl?: string;
             regenerateIndexNowKey?: boolean;
             baiduSite?: string;
             baiduToken?: string;
@@ -408,6 +413,19 @@ export function ConfigService(): Hono {
 
         if (typeof body.autoPushEnabled === "boolean") {
             await serverConfig.set(SEO_AUTO_PUSH_KEY, body.autoPushEnabled, false);
+        }
+        if (typeof body.canonicalUrl === "string") {
+            const rawCanonical = body.canonicalUrl.trim();
+            if (!rawCanonical) {
+                await serverConfig.set(SEO_CANONICAL_URL_KEY, "", false);
+            } else {
+                const normalizedCanonical = normalizeSeoOrigin(rawCanonical);
+                if (!isPublicIndexableBaseUrl(normalizedCanonical)) {
+                    return c.json({ error: "规范站点域名必须为有效公网 https:// 域名" }, 400);
+                }
+                await serverConfig.set(SEO_CANONICAL_URL_KEY, normalizedCanonical, false);
+                await invalidateSitemapAndRssCache(env);
+            }
         }
         if (body.regenerateIndexNowKey) {
             await ensureIndexNowKey(serverConfig, true);
