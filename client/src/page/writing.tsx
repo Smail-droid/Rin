@@ -1,6 +1,5 @@
 import i18n from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Helmet } from "react-helmet";
 import { useTranslation } from "react-i18next";
 import { useSearch } from "wouter";
 import { ShowAlertType, useAlert } from '../components/dialog';
@@ -9,7 +8,7 @@ import { DateTimeInput, FlatPanel, Modal, Spinner } from "@rin/ui";
 import { client } from "../app/runtime";
 import { Cache } from '../utils/cache';
 import { useSiteConfig } from "../hooks/useSiteConfig";
-import { siteName } from "../utils/constants";
+import { SeoHead } from "../components/seo-head";
 import { renderMermaidElements } from "../utils/render-mermaid";
 import { MarkdownEditor } from '../components/markdown_editor';
 import { Markdown } from "../components/markdown";
@@ -593,14 +592,11 @@ export function WritingPage({ id: propId }: { id?: number }) {
 
   return (
     <>
-      <Helmet>
-        <title>{`${t('writing')} - ${siteConfig.name}`}</title>
-        <meta property="og:site_name" content={siteName} />
-        <meta property="og:title" content={t('writing')} />
-        <meta property="og:image" content={siteConfig.avatar} />
-        <meta property="og:type" content="article" />
-        <meta property="og:url" content={document.URL} />
-      </Helmet>
+      <SeoHead
+        title={`${t('writing')} - ${siteConfig.name}`}
+        ogTitle={t('writing')}
+        noindex={true}
+      />
 
       <div className={`mx-auto w-full ${canvasMaxWidthClass} px-2 sm:px-4 pt-2 pb-20 flex flex-col gap-3 text-ink transition-[max-width] duration-200`}>
         {/* Unified Single macOS Studio Top Bar (h-12) */}

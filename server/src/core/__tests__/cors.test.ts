@@ -13,8 +13,43 @@ describe("CORS security middleware", () => {
     const app = new Hono<{ Bindings: Env; Variables: Variables }>();
     registerMiddlewares(app as any);
     app.get("/api/test", (c) => c.text("ok"));
+    app.get("/sitemap.xml", (c) => c.text("<urlset />"));
+    app.get("/robots.txt", (c) => c.text("User-agent: *"));
+    app.get("/rss.xml", (c) => c.text("<rss />"));
+    app.get("/atom.xml", (c) => c.text("<feed />"));
+    app.get("/3cdf54aec3856721ac6b2d7dc310c5a0.txt", (c) => c.text("key"));
     return app;
   }
+
+  it("omits CORS and Vary: Origin headers on public metadata routes", async () => {
+    const app = createTestApp();
+    const routes = [
+      "/sitemap.xml",
+      "/robots.txt",
+      "/rss.xml",
+      "/atom.xml",
+      "/3cdf54aec3856721ac6b2d7dc310c5a0.txt",
+    ];
+
+    for (const route of routes) {
+      for (const method of ["GET", "HEAD"] as const) {
+        const res = await app.request(
+          route,
+          {
+            method,
+            headers: {
+              Origin: "https://myblog.com",
+            },
+          },
+          env,
+        );
+        expect(res.status).toBe(200);
+        expect(res.headers.get("access-control-allow-origin")).toBeNull();
+        expect(res.headers.get("access-control-allow-credentials")).toBeNull();
+        expect(res.headers.get("vary")).toBeNull();
+      }
+    }
+  });
 
   it("allows trusted configured frontend origin", async () => {
     const app = createTestApp();

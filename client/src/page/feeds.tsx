@@ -1,11 +1,10 @@
 import { Suspense, lazy, useContext, useEffect, useMemo, useState } from "react";
-import { Helmet } from "react-helmet";
 import { Link, useSearch } from "wouter";
 import { useTranslation } from "react-i18next";
 import { client } from "../app/runtime";
 import { ProfileContext } from "../state/profile";
 import { useSiteConfig } from "../hooks/useSiteConfig";
-import { siteName } from "../utils/constants";
+import { SeoHead } from "../components/seo-head";
 import { getTagColorTheme } from "../components/hashtag";
 import { PageHeader, GALLERY_CONTAINER_CLASS } from "../components/page-header";
 import { SegmentedTabs } from "../components/segmented-tabs";
@@ -245,14 +244,13 @@ export function FeedsPage() {
 
     return (
         <>
-            <Helmet>
-                <title>{`${siteConfig.name} - ${siteConfig.description || "随性画廊工坊"}`}</title>
-                <meta property="og:site_name" content={siteName} />
-                <meta property="og:title" content={siteConfig.name} />
-                <meta property="og:image" content={siteConfig.avatar} />
-                <meta property="og:type" content="website" />
-                <meta property="og:url" content={typeof document !== "undefined" ? document.URL : ""} />
-            </Helmet>
+            <SeoHead
+                title={`${siteConfig.name} - ${siteConfig.description || "随性画廊工坊"}`}
+                description={siteConfig.description || "随性画廊工坊"}
+                canonicalPath={siteConfig.homepageMode === "articles" ? "/" : "/articles"}
+                ogTitle={siteConfig.name}
+                ogType="website"
+            />
 
             <main
                 style={

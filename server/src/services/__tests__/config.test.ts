@@ -803,4 +803,39 @@ describe("ConfigService", () => {
             expect(requests[0].init?.body).toBe('{"content":"hello webhook"}');
         });
     });
+
+    describe("GET /client & /client/bootstrap.js - SEO canonical URL exposure", () => {
+        it("exposes seo.canonical_url from serverConfig in both /client and /client/bootstrap.js", async () => {
+            const updateRes = await app.request("/server", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: "Bearer mock_token_1",
+                },
+                body: JSON.stringify({
+                    "seo.canonical_url": "https://blog.170705.xyz/",
+                }),
+            });
+            expect(updateRes.status).toBe(200);
+
+            const clientRes = await app.request("/client", { method: "GET" });
+            expect(clientRes.status).toBe(200);
+            const clientData = await clientRes.json() as Record<string, unknown>;
+            expect(clientData["seo.canonical_url"]).toBe("https://blog.170705.xyz");
+
+            const bootstrapRes = await app.request("/client/bootstrap.js", { method: "GET" });
+            expect(bootstrapRes.status).toBe(200);
+            const bootstrapJs = await bootstrapRes.text();
+            expect(bootstrapJs).toContain('"seo.canonical_url":"https://blog.170705.xyz"');
+        });
+
+        it("falls back to env.FRONTEND_URL when serverConfig seo.canonical_url is unset", async () => {
+            env.FRONTEND_URL = "https://custom.example.org/";
+
+            const clientRes = await app.request("/client", { method: "GET" });
+            expect(clientRes.status).toBe(200);
+            const clientData = await clientRes.json() as Record<string, unknown>;
+            expect(clientData["seo.canonical_url"]).toBe("https://custom.example.org");
+        });
+    });
 });

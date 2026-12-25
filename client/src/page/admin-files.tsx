@@ -4,6 +4,7 @@ import { Modal } from "@rin/ui";
 import { client } from "../app/runtime";
 import { useConfirm } from "../components/dialog";
 import { SegmentedTabs, type SegmentedTabItem } from "../components/segmented-tabs";
+import { SeoHead } from "../components/seo-head";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { formatFileSize, parseUtcDate } from "../utils/format";
 import { emitToast } from "../utils/toast";
@@ -1145,6 +1146,11 @@ export function AdminFilesPage({ readOnly = false }: { readOnly?: boolean } = {}
 
     return (
         <div className="relative w-full lg:w-[90%] max-w-[1400px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 ani-show">
+            <SeoHead
+                title={`影集 - ${siteConfig.name}`}
+                description={siteConfig.description || "影集画廊与媒体展示"}
+                canonicalPath="/gallery"
+            />
             <ConfirmUI />
 
             {/* 全功能交互式画廊缩放灯箱（仅在打开预览时按需异步加载） */}

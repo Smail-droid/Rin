@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Helmet } from "react-helmet";
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
 import { FeedCard } from "../components/feed_card";
 import { Waiting } from "../components/loading";
 import { getTagColorTheme } from "../components/hashtag";
 import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header";
+import { SeoHead } from "../components/seo-head";
 import { client } from "../app/runtime";
 import { useSiteConfig } from "../hooks/useSiteConfig";
-import { siteName } from "../utils/constants";
 
 type FeedsData = {
   name: string;
@@ -128,14 +127,13 @@ export function HashtagPage({ name }: { name: string }) {
 
   return (
     <>
-      <Helmet>
-        <title>{`${tagName} - ${siteConfig.name}`}</title>
-        <meta property="og:site_name" content={siteName} />
-        <meta property="og:title" content={tagName} />
-        <meta property="og:image" content={siteConfig.avatar} />
-        <meta property="og:type" content="article" />
-        <meta property="og:url" content={document.URL} />
-      </Helmet>
+      <SeoHead
+        title={`${tagName} - ${siteConfig.name}`}
+        description={`关于 #${tagName} 的手记归档`}
+        canonicalPath={`/hashtag/${encodeURIComponent(tagName)}`}
+        ogTitle={tagName}
+        ogType="article"
+      />
 
       <Waiting for={hashtag || status === "idle"}>
         <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-16 ani-show`}>

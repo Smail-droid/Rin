@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { ClientConfigContext } from '../state/config';
 import { Helmet } from "react-helmet";
-import { siteName } from '../utils/constants';
+import { useSiteConfig } from "../hooks/useSiteConfig";
 import { useTranslation } from "react-i18next";
 import { buildLoginPath, HIDDEN_LOGIN_REDIRECT } from "../utils/auth-redirect";
 import { safeHttpUrl } from "../utils/url";
@@ -78,6 +78,7 @@ export function sanitizeFooterFragment(html: string): DocumentFragment {
 function Footer() {
     const { t } = useTranslation();
     const [, setLocation] = useLocation();
+    const siteConfig = useSiteConfig();
 
     const config = useContext(ClientConfigContext);
     const footerHtml = config.get<string>('footer');
@@ -119,9 +120,9 @@ function Footer() {
     return (
         <footer className="w-full flex flex-col items-center justify-center pt-2 pb-6 text-center select-none overflow-hidden">
             <Helmet>
-                <link rel="alternate" type="application/rss+xml" title={siteName} href="/rss.xml" />
-                <link rel="alternate" type="application/atom+xml" title={siteName} href="/atom.xml" />
-                <link rel="alternate" type="application/json" title={siteName} href="/rss.json" />
+                <link rel="alternate" type="application/rss+xml" title={siteConfig.name} href="/rss.xml" />
+                <link rel="alternate" type="application/atom+xml" title={siteConfig.name} href="/atom.xml" />
+                <link rel="alternate" type="application/json" title={siteConfig.name} href="/rss.json" />
             </Helmet>
             <div className="flex flex-col mb-4 space-y-2 justify-center items-center text-ink ani-show">
                 <div ref={footerHtmlRef} className="text-xs text-ink-muted link-line" />

@@ -1,10 +1,10 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Helmet } from "react-helmet";
 import { useTranslation } from "react-i18next";
 import { client } from "../app/runtime";
 import { useAlert, useConfirm } from "../components/dialog";
 import { Waiting } from "../components/loading";
 import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header";
+import { SeoHead } from "../components/seo-head";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { ProfileContext } from "../state/profile";
 import { emitToast } from "../utils/toast";
@@ -376,9 +376,12 @@ export function FriendsPage() {
 
     return (
         <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-14 ani-show`}>
-            <Helmet>
-                <title>{`${t("friends.starlight_title", { defaultValue: "星邻" })} - ${siteConfig.name}`}</title>
-            </Helmet>
+            <SeoHead
+                title={`${t("friends.starlight_title", { defaultValue: "星邻" })} - ${siteConfig.name}`}
+                description={siteConfig.description || "星邻友链"}
+                canonicalPath="/friends"
+                ogTitle={t("friends.starlight_title", { defaultValue: "星邻" })}
+            />
             <AlertUI />
             <ConfirmUI />
 

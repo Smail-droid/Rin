@@ -1,12 +1,12 @@
 import { Modal, Spinner } from "@rin/ui";
 import { type CSSProperties, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Helmet } from "react-helmet";
 import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { client } from "../app/runtime";
 import { useAlert, useConfirm } from "../components/dialog";
 import { Waiting } from "../components/loading";
 import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header";
+import { SeoHead } from "../components/seo-head";
 import {
   getTagColorTheme,
   setStoredTagCloudStyle,
@@ -16,7 +16,6 @@ import {
 import { SegmentedTabs, type SegmentedTabItem } from "../components/segmented-tabs";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { ProfileContext } from "../state/profile";
-import { siteName } from "../utils/constants";
 import { normalizeTitleFont } from "../utils/theme-color";
 import { emitToast } from "../utils/toast";
 
@@ -797,14 +796,12 @@ export function HashtagsPage({ embeddedInAdmin = false }: { embeddedInAdmin?: bo
 
   return (
     <>
-      <Helmet>
-        <title>{`${t("hashtags.index_title", { defaultValue: "索引" })} - ${siteConfig.name}`}</title>
-        <meta property="og:site_name" content={siteName} />
-        <meta property="og:title" content={t("hashtags.index_title", { defaultValue: "索引" })} />
-        <meta property="og:image" content={siteConfig.avatar} />
-        <meta property="og:type" content="article" />
-        <meta property="og:url" content={document.URL} />
-      </Helmet>
+      <SeoHead
+        title={`${t("hashtags.index_title", { defaultValue: "索引" })} - ${siteConfig.name}`}
+        description={siteConfig.description || "全站话题标签索引"}
+        canonicalPath="/hashtags"
+        ogTitle={t("hashtags.index_title", { defaultValue: "索引" })}
+      />
       <AlertUI />
       <ConfirmUI />
 

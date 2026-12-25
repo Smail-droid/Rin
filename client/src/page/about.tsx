@@ -1,10 +1,10 @@
 import type { Feed } from "@rin/api";
 import { Suspense, lazy, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Helmet } from "react-helmet";
 import { Link } from "wouter";
 import { client } from "../app/runtime";
 import { ImageWithFallback } from "../components/image-with-fallback";
+import { SeoHead } from "../components/seo-head";
 import { GALLERY_CONTAINER_CLASS } from "../components/page-header";
 import { R2MediaPickerModal } from "../components/r2-media-picker-modal";
 import { SegmentedTabs } from "../components/segmented-tabs";
@@ -851,10 +851,12 @@ export function AboutPage() {
 
   return (
     <>
-      <Helmet>
-        <title>{`自述 · ${siteConfig.name}`}</title>
-        <meta name="description" content={aboutProfile.headline || siteConfig.description} />
-      </Helmet>
+      <SeoHead
+        title={`自述 · ${siteConfig.name}`}
+        description={aboutProfile.headline || siteConfig.description}
+        canonicalPath="/about"
+        ogType="website"
+      />
 
       <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-10 text-ink`}>
         <div className="max-w-4xl mx-auto">

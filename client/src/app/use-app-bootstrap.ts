@@ -279,13 +279,13 @@ export function useAppBootstrap() {
       applyDomConfigIncremental(nextConfig, appliedDomRef.current);
     };
 
-    client.user.profile().then(({ data, error }) => {
-      if (data) {
+    client.user.session().then(({ data, error }) => {
+      if (data?.authenticated && data.user) {
         const nextProfile: Profile = {
-          id: data.id,
-          avatar: data.avatar || "",
-          permission: data.permission,
-          name: data.username,
+          id: data.user.id,
+          avatar: data.user.avatar || "",
+          permission: data.user.permission,
+          name: data.user.username,
         };
         try {
           getSafeStorage("sessionStorage")?.setItem("cached_profile", JSON.stringify(nextProfile));
@@ -293,7 +293,7 @@ export function useAppBootstrap() {
           console.warn("[bootstrap] Failed to cache profile:", err);
         }
         setProfile(nextProfile);
-      } else if (error) {
+      } else if (data || error) {
         try {
           getSafeStorage("sessionStorage")?.removeItem("cached_profile");
           getSafeStorage("localStorage")?.removeItem("cached_profile");

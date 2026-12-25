@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Helmet } from "react-helmet";
 import { Link } from "wouter";
 import { Waiting } from "../components/loading";
 import { PageHeader, GALLERY_CONTAINER_CLASS } from "../components/page-header";
 import { SegmentedTabs } from "../components/segmented-tabs";
+import { SeoHead } from "../components/seo-head";
 import { formatFullDatePadded, formatMonthDay, parseUtcDate } from "../utils/format";
 import { client } from "../app/runtime";
 import { useSiteConfig } from "../hooks/useSiteConfig";
-import { siteName } from "../utils/constants";
 import { useTranslation } from "react-i18next";
 
 interface TimelineUnifiedItem {
@@ -218,14 +217,12 @@ export function TimelinePage() {
 
   return (
     <>
-      <Helmet>
-        <title>{`${t("timeline.chronicle_title", { defaultValue: "纪年" })} - ${siteConfig.name}`}</title>
-        <meta property="og:site_name" content={siteName} />
-        <meta property="og:title" content={t("timeline.chronicle_title", { defaultValue: "纪年" })} />
-        <meta property="og:image" content={siteConfig.avatar} />
-        <meta property="og:type" content="article" />
-        <meta property="og:url" content={document.URL} />
-      </Helmet>
+      <SeoHead
+        title={`${t("timeline.chronicle_title", { defaultValue: "纪年" })} - ${siteConfig.name}`}
+        description={t("timeline.chronicle_desc", { defaultValue: "按年月收录手记与片刻" })}
+        canonicalPath="/timeline"
+        ogTitle={t("timeline.chronicle_title", { defaultValue: "纪年" })}
+      />
 
       <Waiting for={!loading}>
         <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-16 ani-show`}>

@@ -1,4 +1,5 @@
 import { getApp } from "./app-instance";
+import { enhanceSpaHtmlWithSeo } from "../services/seo-html";
 
 const ROOT_FEED_PATTERN = /^\/(rss\.xml|atom\.xml|rss\.json|feed\.json|feed\.xml)$/;
 const APP_PUBLIC_ROUTE_PATTERN = /^\/(favicon|favicon\.ico)(?:\/|$)/;
@@ -100,7 +101,7 @@ export async function handleFetch(
 
   const indexResponse = await serveSpaEntry(request, env);
   if (indexResponse) {
-    return indexResponse;
+    return enhanceSpaHtmlWithSeo(request, env, indexResponse);
   }
 
   return new Response("Hi", { status: 200 });

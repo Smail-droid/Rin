@@ -1,6 +1,5 @@
 import type { Feed } from "@rin/api";
 import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Helmet } from "react-helmet";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "wouter";
 import { useAlert, useConfirm } from "../components/dialog";
@@ -8,11 +7,11 @@ import { HashTag, ArticleTagBar } from "../components/hashtag";
 import { ImageWithFallback } from "../components/image-with-fallback";
 import { Waiting } from "../components/loading";
 import { Markdown } from "../components/markdown";
+import { SeoHead, buildSeoDescription } from "../components/seo-head";
 import { client } from "../app/runtime";
 import { ClientConfigContext } from "../state/config";
 import { ProfileContext } from "../state/profile";
 import { useSiteConfig } from "../hooks/useSiteConfig";
-import { siteName } from "../utils/constants";
 import { timeago } from "../utils/timeago";
 import { Button } from "../components/button";
 import { Tips } from "../components/tips";
@@ -381,35 +380,29 @@ export function FeedPage({ id, TOC, clean }: { id: string, TOC: () => JSX.Elemen
   return (
     <Waiting for={feed || error}>
       {feed && (
-        <Helmet>
-          <title>{`${feed.title ?? "Unnamed"} - ${siteConfig.name}`}</title>
-          <meta property="og:site_name" content={siteName} />
-          <meta property="og:title" content={feed.title ?? ""} />
-          <meta property="og:image" content={headImage ?? siteConfig.avatar} />
-          <meta property="og:type" content="article" />
-          <meta property="og:url" content={document.URL} />
-          <meta
-            name="og:description"
-            content={
-              feed.content.length > 200
-                ? feed.content.substring(0, 200)
-                : feed.content
-            }
-          />
-          <meta name="author" content={feed.user.username} />
-          <meta
-            name="keywords"
-            content={hashtags.map(({ name }) => name).join(", ")}
-          />
-          <meta
-            name="description"
-            content={
-              feed.content.length > 200
-                ? feed.content.substring(0, 200)
-                : feed.content
-            }
-          />
-        </Helmet>
+        <SeoHead
+          title={`${feed.title ?? "Unnamed"} - ${siteConfig.name}`}
+          description={
+            feed.isLocked
+              ? "该文章已开启访问保护。"
+              : buildSeoDescription(
+                  feed.summary || feed.ai_summary || feed.content,
+                  siteConfig.description,
+                )
+          }
+          canonicalPath={
+            feed.alias ? `/${encodeURIComponent(feed.alias)}` : `/feed/${feed.id}`
+          }
+          ogTitle={feed.title ?? ""}
+          ogType="article"
+          ogImage={feed.isLocked ? siteConfig.avatar : (headImage ?? siteConfig.avatar)}
+          keywords={hashtags.map(({ name }) => name).join(", ")}
+          noindex={
+            Boolean(feed.draft) ||
+            (feed.listed === 0 && feed.alias !== "about") ||
+            Boolean(feed.isLocked)
+          }
+        />
       )}
 
       <div className="w-full flex flex-row justify-center ani-show">

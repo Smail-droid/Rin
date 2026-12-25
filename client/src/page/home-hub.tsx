@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Helmet } from "react-helmet";
+import { Link } from "wouter";
 import { client } from "../app/runtime";
 import { HairlineIcon } from "../components/hairline-icons";
 import { ImageWithFallback } from "../components/image-with-fallback";
+import { SeoHead } from "../components/seo-head";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import { useColorMode } from "../utils/darkModeUtils";
 import { safeHttpUrl } from "../utils/url";
@@ -678,7 +679,12 @@ export function HomeHubPage() {
       </div>
 
       <h1 className="rin-page-title mt-5 text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-        {siteConfig.name}
+        <Link
+          href="/articles"
+          className="hover:text-theme transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme/60 rounded-lg px-2 py-0.5"
+        >
+          {siteConfig.name}
+        </Link>
       </h1>
 
       {siteConfig.description ? (
@@ -847,10 +853,12 @@ export function HomeHubPage() {
 
   return (
     <>
-      <Helmet>
-        <title>{siteConfig.name}</title>
-        <meta name="description" content={siteConfig.description} />
-      </Helmet>
+      <SeoHead
+        title={siteConfig.name}
+        description={siteConfig.description}
+        canonicalPath="/"
+        ogType="website"
+      />
 
       <section
         ref={stageRef}

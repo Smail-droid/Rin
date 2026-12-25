@@ -493,6 +493,11 @@ class CommentAPI {
 class UserAPI {
   constructor(private http: HttpClient) {}
 
+  // GET /api/user/session
+  async session(): Promise<ApiResponse<{ authenticated: boolean; user: UserProfile | null }>> {
+    return this.http.get<{ authenticated: boolean; user: UserProfile | null }>("/api/user/session");
+  }
+
   // GET /api/user/profile
   async profile(): Promise<ApiResponse<UserProfile>> {
     return this.http.get<UserProfile>("/api/user/profile");

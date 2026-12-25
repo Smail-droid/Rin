@@ -390,4 +390,24 @@ describe('API Client', () => {
       )
     })
   })
+
+  describe('User session probe', () => {
+    it('should request /api/user/session cleanly without throwing on anonymous session', async () => {
+      const mockResponse = { authenticated: false, user: null }
+
+      mockFetch.mockResolvedValueOnce(createMockResponse({
+        ok: true,
+        headers: new Map([['content-type', 'application/json']]),
+        json: async () => mockResponse,
+      }))
+
+      const result = await api.user.session()
+
+      expect(result.data).toEqual(mockResponse)
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://localhost/api/user/session',
+        expect.objectContaining({ method: 'GET' })
+      )
+    })
+  })
 })

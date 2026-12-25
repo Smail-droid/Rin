@@ -205,6 +205,7 @@ export const SITE_CONFIG_KEYS = {
 
     danmakuSpeed: "danmaku.speed",
     aiSummaryEnabled: "ai_summary.enabled",
+    seoCanonicalUrl: "seo.canonical_url",
 } as const;
 
 // Hook to get site configuration (memoized per ConfigWrapper instance to avoid 50+ redundant JSON.parse/allocations per render)
@@ -431,6 +432,9 @@ export function useSiteConfig() {
 
         danmakuSpeed: String(config.get(SITE_CONFIG_KEYS.danmakuSpeed) ?? "normal"),
         aiSummaryEnabled: config.get(SITE_CONFIG_KEYS.aiSummaryEnabled) === true || config.get(SITE_CONFIG_KEYS.aiSummaryEnabled) === "true",
+        seoCanonicalUrl: typeof config.get(SITE_CONFIG_KEYS.seoCanonicalUrl) === "string"
+            ? String(config.get(SITE_CONFIG_KEYS.seoCanonicalUrl)).trim().replace(/\/+$/, "")
+            : "",
 
         friendsCategories: (() => {
             try {

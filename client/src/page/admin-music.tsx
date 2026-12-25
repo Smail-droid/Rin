@@ -1,5 +1,4 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Helmet } from "react-helmet";
 import { client } from "../app/runtime";
 import { ProfileContext } from "../state/profile";
 import { useSiteConfig } from "../hooks/useSiteConfig";
@@ -7,6 +6,7 @@ import { useMusicPlayer } from "../components/music-player/music-player-context"
 import { VinylDiscArt } from "../components/music-player/vinyl-disc-art";
 import { HairlineIcon } from "../components/hairline-icons";
 import { GALLERY_CONTAINER_CLASS } from "../components/page-header";
+import { SeoHead } from "../components/seo-head";
 import { R2MediaPickerModal } from "../components/r2-media-picker-modal";
 import { emitToast } from "../utils/toast";
 import {
@@ -894,9 +894,11 @@ export function AdminMusicPage() {
 
   return (
     <div className={`${GALLERY_CONTAINER_CLASS} flex flex-col gap-6 py-6 sm:py-8 pb-24 ani-show`}>
-      <Helmet>
-        <title>{`音廊 - ${siteConfig.name}`}</title>
-      </Helmet>
+      <SeoHead
+        title={`音廊 - ${siteConfig.name}`}
+        description="站点音乐收藏与电台列表"
+        canonicalPath="/music"
+      />
 
       {/* 隐藏的音频文件与目录选择器（仅管理员使用） */}
       {isAdmin ? (

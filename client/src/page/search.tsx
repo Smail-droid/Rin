@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Helmet } from "react-helmet";
 import { useTranslation } from "react-i18next";
 import { Link, useSearch } from "wouter";
 import { FeedCard } from "../components/feed_card";
 import { Waiting } from "../components/loading";
 import { GALLERY_CONTAINER_CLASS, PageHeader } from "../components/page-header";
+import { SeoHead } from "../components/seo-head";
 import { client } from "../app/runtime";
 import { useSiteConfig } from "../hooks/useSiteConfig";
-import { siteName } from "../utils/constants";
 import { tryInt } from "../utils/int";
 
 type FeedsData = {
@@ -58,14 +57,13 @@ export function SearchPage({ keyword }: { keyword: string }) {
 
   return (
     <>
-      <Helmet>
-        <title>{`${title} - ${siteConfig.name}`}</title>
-        <meta property="og:site_name" content={siteName} />
-        <meta property="og:title" content={title} />
-        <meta property="og:image" content={siteConfig.avatar} />
-        <meta property="og:type" content="article" />
-        <meta property="og:url" content={document.URL} />
-      </Helmet>
+      <SeoHead
+        title={`${title} - ${siteConfig.name}`}
+        description={t("article.total$count", { count: feeds?.size || 0 })}
+        canonicalPath={`/search/${encodeURIComponent(keyword)}`}
+        ogTitle={title}
+        noindex={true}
+      />
       <Waiting for={status === "idle"}>
         <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-16 ani-show`}>
           <PageHeader

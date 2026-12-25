@@ -21,8 +21,13 @@ export interface RequestOptions {
 
 export interface Feed {
   id: number;
+  alias?: string | null;
   title: string | null;
+  summary?: string;
   content: string;
+  listed?: number;
+  draft?: number;
+  isLocked?: boolean;
   uid: number;
   createdAt: string;
   updatedAt: string;

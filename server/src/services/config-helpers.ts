@@ -5,6 +5,7 @@ import {
   WEBHOOK_URL_KEY,
 } from "@rin/config";
 import { getFrontendAIEnabled, readAIConfigFromMap } from "../utils/db-config";
+import { normalizeSeoOrigin, SEO_CANONICAL_URL_KEY } from "./seo";
 
 type ConfigMapLike = {
   all(): Promise<Map<string, unknown>>;
@@ -238,13 +239,21 @@ export async function buildClientConfigResponse(
   const clientConfigData = profile
     ? await profile("client_config_defaults", () => getClientConfigWithDefaults(clientConfig, env, profile))
     : await getClientConfigWithDefaults(clientConfig, env);
-  const aiEnabled = profile
-    ? await profile("client_ai_enabled", () => getFrontendAIEnabled(serverConfig))
-    : await getFrontendAIEnabled(serverConfig);
+  const [aiEnabled, canonicalRaw] = await Promise.all([
+    profile
+      ? profile("client_ai_enabled", () => getFrontendAIEnabled(serverConfig))
+      : getFrontendAIEnabled(serverConfig),
+    serverConfig.get(SEO_CANONICAL_URL_KEY),
+  ]);
+
+  const normalizedCanonical =
+    normalizeSeoOrigin(env?.FRONTEND_URL) ||
+    normalizeSeoOrigin(typeof canonicalRaw === "string" ? canonicalRaw : String(canonicalRaw || ""));
 
   return {
     ...clientConfigData,
     "ai_summary.enabled": aiEnabled,
+    ...(normalizedCanonical ? { [SEO_CANONICAL_URL_KEY]: normalizedCanonical } : {}),
   };
 }
 

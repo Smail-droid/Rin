@@ -13,6 +13,17 @@ import {
 } from "../errors";
 import { getSafeCallbackUrl, isAllowedOrigin } from "../utils/security";
 
+function serializeUserProfile(user: typeof users.$inferSelect) {
+    return {
+        id: user.id,
+        username: user.username,
+        avatar: user.avatar,
+        permission: user.permission === 1,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+    };
+}
+
 export function UserService(): Hono {
     const app = new Hono();
 
@@ -162,6 +173,27 @@ export function UserService(): Hono {
         return c.redirect(redirect_url.toString(), 302);
     });
 
+    // GET /user/session - Non-throwing session probe (returns HTTP 200 even when anonymous)
+    app.get('/session', async (c: AppContext) => {
+        const uid = c.get('uid');
+        const db = c.get('db');
+        c.header('Cache-Control', 'private, no-store');
+
+        if (!uid) {
+            return c.json({ authenticated: false, user: null });
+        }
+
+        const user = await profileAsync(c, 'user_session_lookup', () => db.query.users.findFirst({ where: eq(users.id, uid) }));
+        if (!user) {
+            return c.json({ authenticated: false, user: null });
+        }
+
+        return c.json({
+            authenticated: true,
+            user: serializeUserProfile(user),
+        });
+    });
+
     // GET /user/profile - Get user profile
     app.get('/profile', async (c: AppContext) => {
         const uid = c.get('uid');
@@ -176,14 +208,7 @@ export function UserService(): Hono {
             throw new NotFoundError('User');
         }
 
-        return c.json({
-            id: user.id,
-            username: user.username,
-            avatar: user.avatar,
-            permission: user.permission === 1,
-            createdAt: user.createdAt,
-            updatedAt: user.updatedAt,
-        });
+        return c.json(serializeUserProfile(user));
     });
 
     // POST /user/logout - Logout user

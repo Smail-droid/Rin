@@ -291,6 +291,37 @@ describe('UserService', () => {
         });
     });
 
+    describe('GET /session - Non-throwing session probe', () => {
+        it('should return 200 authenticated: false for anonymous visitors', async () => {
+            const res = await app.request('/session', { method: 'GET' }, env);
+
+            expect(res.status).toBe(200);
+            expect(res.headers.get('cache-control')).toBe('private, no-store');
+            const data = await res.json() as { authenticated: boolean; user: unknown };
+            expect(data).toEqual({ authenticated: false, user: null });
+        });
+
+        it('should return 200 authenticated: true with profile when authenticated', async () => {
+            const res = await app.request('/session', {
+                method: 'GET',
+                headers: {
+                    'Authorization': 'Bearer mock_token_1',
+                },
+            }, env);
+
+            expect(res.status).toBe(200);
+            expect(res.headers.get('cache-control')).toBe('private, no-store');
+            const data = await res.json() as {
+                authenticated: boolean;
+                user: { id: number; username: string; permission: boolean } | null;
+            };
+            expect(data.authenticated).toBe(true);
+            expect(data.user?.id).toBe(1);
+            expect(data.user?.username).toBe('user1');
+            expect(data.user?.permission).toBe(false);
+        });
+    });
+
     describe('POST /logout - Logout', () => {
         it('should clear token cookie', async () => {
             const res = await app.request('/logout', { method: 'POST' }, env);

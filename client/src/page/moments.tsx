@@ -1,8 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Helmet } from "react-helmet";
 import { client } from "../app/runtime";
 import { useSiteConfig } from "../hooks/useSiteConfig";
-import { siteName } from "../utils/constants";
+import { SeoHead } from "../components/seo-head";
 import { useTranslation } from "react-i18next";
 import { ProfileContext } from "../state/profile";
 import { tryInt } from "../utils/int";
@@ -216,14 +215,12 @@ export function MomentsPage() {
 
   return (
     <>
-      <Helmet>
-        <title>{`${t("moments.title")} - ${siteConfig.name}`}</title>
-        <meta property="og:site_name" content={siteName} />
-        <meta property="og:title" content={t("moments.title")} />
-        <meta property="og:image" content={siteConfig.avatar} />
-        <meta property="og:type" content="article" />
-        <meta property="og:url" content={document.URL} />
-      </Helmet>
+      <SeoHead
+        title={`${t("moments.title")} - ${siteConfig.name}`}
+        description={t("moments.desc", { count: length, defaultValue: "日常随想与片刻闪光记录" })}
+        canonicalPath="/moments"
+        ogTitle={t("moments.title")}
+      />
 
       <Waiting for={!loading}>
         <main className={`${GALLERY_CONTAINER_CLASS} py-6 sm:py-8 mb-16 ani-show`}>

@@ -240,6 +240,7 @@ describe("HomeHubPage starlight friend constellation", () => {
     expect(container.querySelector('[data-astrolabe-ticks="true"]')).not.toBeNull();
     expect(container.querySelector('[data-astrolabe-bar]')).toBeNull();
     expect(container.querySelector("nav")).toBeNull();
+    expect(container.querySelector('h1 a[href="/articles"]')).not.toBeNull();
     expect(container.querySelector('[data-active-tether]')).toBeNull();
 
     const triggerLink = container.querySelector<HTMLElement>('a[aria-label="访问星邻：星盘观测站"]');
