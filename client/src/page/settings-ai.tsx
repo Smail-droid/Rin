@@ -1,5 +1,6 @@
 import {
   DEFAULT_PROMPT_FORMAT,
+  DEFAULT_PROMPT_FRIEND_REFINE,
   DEFAULT_PROMPT_SUMMARY,
   DEFAULT_PROMPT_TECH,
 } from "@rin/config";
@@ -30,6 +31,7 @@ export type AISettingsValue = {
   promptTech?: string;
   promptFormat?: string;
   promptSummary?: string;
+  promptFriend?: string;
   promptPresets?: string;
 };
 
@@ -37,11 +39,20 @@ export type AISettingsValue = {
 export interface PromptPresetItem {
   id: string;
   name: string;
-  stage: "tech" | "format" | "summary" | "custom";
+  stage: "tech" | "format" | "summary" | "friend" | "custom";
   stageLabel: string;
   enabled: boolean;
   prompt: string;
 }
+
+const DEFAULT_FRIEND_REFINE_PRESET: PromptPresetItem = {
+  id: "preset_friend_std",
+  name: "星邻友链简介智能提炼 (12~36字中文)",
+  stage: "friend",
+  stageLabel: "04 星邻提炼",
+  enabled: true,
+  prompt: DEFAULT_PROMPT_FRIEND_REFINE,
+};
 
 const DEFAULT_PROMPT_PRESETS: PromptPresetItem[] = [
   {
@@ -68,15 +79,31 @@ const DEFAULT_PROMPT_PRESETS: PromptPresetItem[] = [
     enabled: true,
     prompt: DEFAULT_PROMPT_SUMMARY,
   },
+  DEFAULT_FRIEND_REFINE_PRESET,
   {
     id: "preset_custom_anime",
     name: "二次元随笔风趣评 (画廊美学定制版)",
     stage: "custom",
-    stageLabel: "04 随笔风格",
+    stageLabel: "05 随笔风格",
     enabled: false,
     prompt: "请以充满二次元微光美学的画廊随笔口吻，提炼本文最触动人心的 3 个技术或生活金句，语言灵动幽默。",
   },
 ];
+
+function ensureBuiltInFriendPreset(
+  presets: PromptPresetItem[],
+  savedFriendPrompt?: string,
+): PromptPresetItem[] {
+  const customFriendPrompt = savedFriendPrompt?.trim();
+  const articlePresets = presets.filter((item) => item.stage !== "friend");
+  const existingFriend = presets.find((item) => item.stage === "friend");
+  const friendItem: PromptPresetItem = {
+    ...(existingFriend ?? DEFAULT_FRIEND_REFINE_PRESET),
+    enabled: true,
+    prompt: customFriendPrompt || existingFriend?.prompt?.trim() || DEFAULT_PROMPT_FRIEND_REFINE,
+  };
+  return [...articlePresets, friendItem];
+}
 
 function parsePromptPresetsValue(raw?: string): PromptPresetItem[] | null {
   if (!raw || !raw.trim()) return null;
@@ -150,36 +177,42 @@ export function AISummarySettings({
   // 提示词多版本预设库状态 (优先以服务端 ai_summary.prompt_presets 为准，localStorage 仅作空值兜底种子)
   const [promptPresets, setPromptPresets] = useState<PromptPresetItem[]>(() => {
     const fromServer = parsePromptPresetsValue(value.promptPresets);
-    if (fromServer) return fromServer;
+    if (fromServer) return ensureBuiltInFriendPreset(fromServer, value.promptFriend);
     try {
       const saved = localStorage.getItem("rin_ai_prompt_presets");
       const fromLocal = saved ? parsePromptPresetsValue(saved) : null;
-      if (fromLocal) return fromLocal;
+      if (fromLocal) return ensureBuiltInFriendPreset(fromLocal, value.promptFriend);
     } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
-    return DEFAULT_PROMPT_PRESETS;
+    return ensureBuiltInFriendPreset(DEFAULT_PROMPT_PRESETS, value.promptFriend);
   });
 
   useEffect(() => {
     const fromServer = parsePromptPresetsValue(value.promptPresets);
     if (fromServer) {
-      setPromptPresets(fromServer);
+      const merged = ensureBuiltInFriendPreset(fromServer, value.promptFriend);
+      setPromptPresets(merged);
       try {
-        localStorage.setItem("rin_ai_prompt_presets", JSON.stringify(fromServer));
+        const articleOnly = merged.filter((item) => item.stage !== "friend");
+        localStorage.setItem("rin_ai_prompt_presets", JSON.stringify(articleOnly));
       } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
+    } else if (value.promptFriend && value.promptFriend.trim()) {
+      setPromptPresets((prev) => ensureBuiltInFriendPreset(prev, value.promptFriend));
     }
-  }, [value.promptPresets]);
+  }, [value.promptPresets, value.promptFriend]);
 
   const [editingPresetId, setEditingPresetId] = useState<string>("preset_tech_std");
 
   const savePresets = (next: PromptPresetItem[], extraUpdates: Partial<AISettingsValue> = {}) => {
     setPromptPresets(next);
-    const serialized = JSON.stringify(next);
+    // Keep article pipeline presets separate from the dedicated friend refinement prompt (ai_summary.prompt_friend)
+    const articlePresets = next.filter((p) => p.stage !== "friend");
+    const serialized = JSON.stringify(articlePresets);
     try {
       localStorage.setItem("rin_ai_prompt_presets", serialized);
     } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
 
     // 同步更新启用的阶段与预设序列化值至 value
-    const enabledStagesList = next
+    const enabledStagesList = articlePresets
       .filter((p) => p.enabled && p.stage !== "custom")
       .map((p) => p.stage);
     onChange({
@@ -231,6 +264,8 @@ export function AISummarySettings({
     else if (currentEditingPreset.stage === "summary") {
       extraUpdates.promptSummary = text;
       extraUpdates.systemPrompt = text;
+    } else if (currentEditingPreset.stage === "friend") {
+      extraUpdates.promptFriend = text;
     }
     savePresets(next, extraUpdates);
   };
@@ -625,12 +660,21 @@ export function AISummarySettings({
                     }`}
                   >
                     <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={preset.enabled}
-                        onChange={() => handleTogglePreset(preset.id)}
-                        className="h-4 w-4 rounded accent-theme cursor-pointer"
-                      />
+                      {preset.stage === "friend" ? (
+                        <span
+                          title="星邻 AI 智能提炼专用指令（固定生效）"
+                          className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-theme/10 text-theme"
+                        >
+                          <i className="ri-planet-line text-xs" aria-hidden="true" />
+                        </span>
+                      ) : (
+                        <input
+                          type="checkbox"
+                          checked={preset.enabled}
+                          onChange={() => handleTogglePreset(preset.id)}
+                          className="h-4 w-4 rounded accent-theme cursor-pointer"
+                        />
+                      )}
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       <span className="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-black/5 dark:bg-white/10 text-ink-muted">
@@ -648,12 +692,16 @@ export function AISummarySettings({
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
                       <span
                         className={`text-xs font-mono px-2 py-0.5 rounded-full font-bold ${
-                          preset.enabled
+                          preset.stage === "friend" || preset.enabled
                             ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                             : "bg-black/[0.04] dark:bg-white/[0.06] text-ink-muted"
                         }`}
                       >
-                        {preset.enabled ? "已入流水线" : "未开启"}
+                        {preset.stage === "friend"
+                          ? "星邻提炼生效"
+                          : preset.enabled
+                            ? "已入流水线"
+                            : "未开启"}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-right pr-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>

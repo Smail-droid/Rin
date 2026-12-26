@@ -93,6 +93,9 @@ export const DEFAULT_AI_SYSTEM_PROMPT =
 
 export const DEFAULT_PROMPT_SUMMARY = DEFAULT_AI_SYSTEM_PROMPT;
 
+export const DEFAULT_PROMPT_FRIEND_REFINE =
+  "你是一个专业的画廊博客与站群知识库中文编辑官。请根据提供的网页实时信息与站点资料，为该站点生成一段【12到36个汉字之间】的精炼一句话简体中文简介。\n要求：\n1. 必须 100% 使用简体中文：即使目标站点是英文官网、GitHub 开源项目或海外工具站，也必须翻译并概括为地道自然的简体中文，严禁直接返回英文整句（常见专有名词缩写如 GitHub、Docker、API、VPS 可保留并配中文说明）；\n2. 准确说明该网页/站点的实际作用、提供什么服务或分享什么内容，单行纯文本直接说清核心定位；\n3. 严禁空洞抒情套话（如“欢迎访问”“记录美好生活”），严禁任何引号、星号、前缀（如“简介：”）、感叹号或换行；\n4. 若提供了上一版旧简介或属于第 2 次及以上重新提炼，请务必换一个更清晰、更具体或更能体现页面实际用途的角度重写，严禁原样复读旧简介。";
+
 export const DEFAULT_PIPELINE_STAGES = ["tech", "format", "summary"] as const;
 
 export const SENSITIVE_SERVER_CONFIG_FIELDS = [
@@ -111,6 +114,7 @@ export const AI_CONFIG_KEYS = [
   `${AI_CONFIG_PREFIX}prompt_tech`,
   `${AI_CONFIG_PREFIX}prompt_format`,
   `${AI_CONFIG_PREFIX}prompt_summary`,
+  `${AI_CONFIG_PREFIX}prompt_friend`,
   `${AI_CONFIG_PREFIX}prompt_presets`,
 ] as const;
 
@@ -148,6 +152,7 @@ export const DEFAULT_AI_CONFIG: AIConfig = {
   prompt_tech: DEFAULT_PROMPT_TECH,
   prompt_format: DEFAULT_PROMPT_FORMAT,
   prompt_summary: DEFAULT_PROMPT_SUMMARY,
+  prompt_friend: DEFAULT_PROMPT_FRIEND_REFINE,
   prompt_presets: "",
 };
 

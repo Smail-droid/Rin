@@ -206,12 +206,46 @@ function extractAnthropicText(data: any): string | null {
     if (!data || !Array.isArray(data.content)) {
         return null;
     }
-    const textBlock = data.content.find((block: any) => block?.type === "text" && typeof block.text === "string");
-    if (textBlock) {
-        return textBlock.text.trim() || null;
+    const textBlocks = data.content
+        .filter((block: any) => block?.type === "text" && typeof block.text === "string")
+        .map((block: any) => block.text);
+    if (textBlocks.length > 0) {
+        return textBlocks.join("").trim() || null;
     }
-    const fallbackText = data.content[0]?.text;
+    const fallbackText = data.content.find((block: any) => typeof block?.text === "string" && block?.type !== "thinking")?.text;
     return typeof fallbackText === "string" ? fallbackText.trim() || null : null;
+}
+
+function extractGeminiText(data: any): string | null {
+    const parts = data?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts)) {
+        return null;
+    }
+    const answerParts = parts
+        .filter((part: any) => part && part.thought !== true && typeof part.text === "string")
+        .map((part: any) => part.text);
+    return answerParts.join("").trim() || null;
+}
+
+function extractOpenAIMessageText(data: any): string | null {
+    const content = data?.choices?.[0]?.message?.content;
+    if (typeof content === "string") {
+        return content.trim() || null;
+    }
+    if (Array.isArray(content)) {
+        const joined = content
+            .filter((part: any) => part && part.type !== "thinking" && part.type !== "reasoning" && typeof part.text === "string")
+            .map((part: any) => part.text)
+            .join("")
+            .trim();
+        return joined || null;
+    }
+    return null;
+}
+
+export interface ExternalAIRequestOptions {
+    maxTokens?: number;
+    timeoutMs?: number;
 }
 
 /**
@@ -224,10 +258,13 @@ export async function executeExternalAI(
         api_key: string;
         api_url: string;
     },
-    messages: Array<{ role: "system" | "user" | "assistant"; content: string }>
+    messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+    options: ExternalAIRequestOptions = {},
 ): Promise<string | null> {
     const { provider, model, api_url } = config;
     const api_key = sanitizeApiKey(config.api_key);
+    const maxTokens = options.maxTokens ?? 2048;
+    const timeoutMs = options.timeoutMs ?? 25000;
 
     if (!api_key) {
         throw new Error("API key not configured");
@@ -255,11 +292,12 @@ export async function executeExternalAI(
             },
             body: JSON.stringify({
                 model,
-                max_tokens: 1024,
+                max_tokens: maxTokens,
                 temperature: 0.3,
                 ...(systemParts.length > 0 ? { system: systemParts.join("\n\n") } : {}),
                 messages: payloadMessages,
             }),
+            signal: AbortSignal.timeout(timeoutMs),
         });
 
         if (!response.ok) {
@@ -298,9 +336,10 @@ export async function executeExternalAI(
                 contents,
                 generationConfig: {
                     temperature: 0.3,
-                    maxOutputTokens: 1024,
+                    maxOutputTokens: maxTokens,
                 },
             }),
+            signal: AbortSignal.timeout(timeoutMs),
         });
 
         if (!response.ok) {
@@ -309,11 +348,7 @@ export async function executeExternalAI(
         }
 
         const data = await response.json() as any;
-        const text = data.candidates?.[0]?.content?.parts
-            ?.map((part: any) => (typeof part?.text === "string" ? part.text : ""))
-            .join("")
-            .trim();
-        return text || null;
+        return extractGeminiText(data);
     }
 
     const finalApiUrl = buildExternalAIChatCompletionsUrl(provider, api_url);
@@ -327,9 +362,10 @@ export async function executeExternalAI(
         body: JSON.stringify({
             model: model,
             messages,
-            max_tokens: 1024,
+            max_tokens: maxTokens,
             temperature: 0.3,
         }),
+        signal: AbortSignal.timeout(timeoutMs),
     });
 
     if (!response.ok) {
@@ -338,7 +374,7 @@ export async function executeExternalAI(
     }
 
     const data = await response.json() as any;
-    return data.choices?.[0]?.message?.content?.trim() || null;
+    return extractOpenAIMessageText(data);
 }
 
 /**
@@ -497,7 +533,8 @@ export function getInteractiveAIConfigError(env: Env, config: AIConfig): string 
 export async function executeAIChat(
     env: Env,
     serverConfig: ConfigReader,
-    messages: { role: "system" | "user" | "assistant"; content: string }[]
+    messages: { role: "system" | "user" | "assistant"; content: string }[],
+    options: ExternalAIRequestOptions = {},
 ): Promise<{ success: boolean; reply: string; error?: string }> {
     const config = await getAIConfig(serverConfig);
     const configError = getInteractiveAIConfigError(env, config);
@@ -512,13 +549,17 @@ export async function executeAIChat(
             const fullModelName = getWorkerAIModelId(model);
             result = await executeWorkerAI(env, fullModelName, messages);
         } else {
-            result = await executeExternalAI(config, messages);
+            result = await executeExternalAI(config, messages, options);
         }
-        if (!result || !result.trim()) {
-            return { success: false, reply: "", error: "AI 服务返回为空" };
+        const cleaned = result ? stripReasoningTags(result).trim() : "";
+        if (!cleaned) {
+            return {
+                success: false,
+                reply: "",
+                error: "AI 仅返回了思考过程或空内容，请换用常规对话模型（非纯推理模型）后重试",
+            };
         }
-        const cleaned = stripReasoningTags(result);
-        return { success: true, reply: cleaned.trim() };
+        return { success: true, reply: cleaned };
     } catch (err: any) {
         const processed = processAIError(err, model, provider);
         return {
@@ -636,12 +677,10 @@ export function stripReasoningTags(text: string): string {
     if (!text) return "";
 
     let out = text;
-    out = out.replace(/<think(?:\s[^>]*)?>[\s\S]*?<\/think\s*>/gi, "");
-    out = out.replace(/<think(?:\s[^>]*)?>[\s\S]*$/gi, "");
-    out = out.replace(/<thinking(?:\s[^>]*)?>[\s\S]*?<\/thinking\s*>/gi, "");
-    out = out.replace(/<thinking(?:\s[^>]*)?>[\s\S]*$/gi, "");
-    out = out.replace(/<reasoning(?:\s[^>]*)?>[\s\S]*?<\/reasoning\s*>/gi, "");
-    out = out.replace(/<reasoning(?:\s[^>]*)?>[\s\S]*$/gi, "");
+    for (const tag of ["think", "thinking", "thought", "reasoning"]) {
+        out = out.replace(new RegExp(`<${tag}(?:\\s[^>]*)?>[\\s\\S]*?<\\/${tag}\\s*>`, "gi"), "");
+        out = out.replace(new RegExp(`<${tag}(?:\\s[^>]*)?>[\\s\\S]*$`, "gi"), "");
+    }
 
     return out.trim();
 }

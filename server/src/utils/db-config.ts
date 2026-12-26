@@ -21,6 +21,7 @@ const AI_CONFIG_FIELDS = [
     "prompt_tech",
     "prompt_format",
     "prompt_summary",
+    "prompt_friend",
     "prompt_presets",
 ] as const;
 
@@ -75,6 +76,11 @@ export function readAIConfigFromValues(values: Record<string, unknown>): AIConfi
     const promptSummary = values[AI_CONFIG_PREFIX + "prompt_summary"];
     if (typeof promptSummary === "string") {
         config.prompt_summary = promptSummary;
+    }
+
+    const promptFriend = values[AI_CONFIG_PREFIX + "prompt_friend"];
+    if (typeof promptFriend === "string") {
+        config.prompt_friend = promptFriend;
     }
 
     const promptPresets = values[AI_CONFIG_PREFIX + "prompt_presets"];

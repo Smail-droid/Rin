@@ -583,4 +583,52 @@ describe("Admin AI hub & sidebar restoration", () => {
     fireEvent.click(drawer.getByText("DeepSeek"));
     expect(drawer.queryByText(/已拉取 \(2\)/)).toBeNull();
   });
+
+  it("exposes 星邻提炼 prompt preset even when existing saved promptPresets lack a friend item and syncs edits to promptFriend", () => {
+    const updatesLog: Array<Record<string, unknown>> = [];
+    const legacyServerPresets = JSON.stringify([
+      {
+        id: "preset_tech_std",
+        name: "教程技术命令提炼",
+        stage: "tech",
+        stageLabel: "01 命令提炼",
+        enabled: true,
+        prompt: "tech prompt",
+      },
+    ]);
+
+    const { getByText, container } = render(
+      <AISummarySettings
+        value={{
+          enabled: false,
+          provider: "openai",
+          model: "gpt-4o-mini",
+          apiKey: "",
+          apiKeySet: true,
+          apiUrl: "https://api.openai.com/v1",
+          promptPresets: legacyServerPresets,
+          promptFriend: "旧版星邻提炼指令",
+        }}
+        onChange={(updates) => {
+          updatesLog.push(updates);
+        }}
+      />,
+    );
+
+    // Built-in friend refinement preset is auto-injected without a fake toggle checkbox
+    const friendStageBadge = getByText("04 星邻提炼");
+    expect(friendStageBadge).toBeDefined();
+    const friendRow = friendStageBadge.closest("tr")!;
+    expect(friendRow.querySelector("input[type='checkbox']")).toBeNull();
+    fireEvent.click(friendStageBadge);
+
+    const textarea = container.querySelector("textarea[data-ai-prompt-editor='true']") as HTMLTextAreaElement;
+    expect(textarea.value).toBe("旧版星邻提炼指令");
+
+    fireEvent.change(textarea, { target: { value: "全新星邻提炼指令" } });
+    const lastUpdate = updatesLog[updatesLog.length - 1];
+    expect(lastUpdate.promptFriend).toBe("全新星邻提炼指令");
+    expect(String(lastUpdate.pipelineStages)).not.toContain("friend");
+    expect(String(lastUpdate.promptPresets)).not.toContain('"stage":"friend"');
+  });
 });

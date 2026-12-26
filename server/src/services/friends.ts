@@ -6,7 +6,9 @@ import { notify } from '../utils/webhook';
 import { resolveWebhookConfig } from './config-helpers';
 import { isValidHttpUrl, isValidSafeMediaUrl, isSafePublicUrl } from '../utils/security';
 import { profileAsync } from '../core/server-timing';
+import { DEFAULT_PROMPT_FRIEND_REFINE } from '@rin/config';
 import { executeAIChat } from '../utils/ai';
+import { getAIConfig } from '../utils/db-config';
 import {
     hasMirrorStorageConfigured,
     isLocalMirroredMediaUrl,
@@ -84,8 +86,9 @@ export function hasChineseText(text: string): boolean {
     return /[\u4e00-\u9fa5]/.test(text);
 }
 
-export function cleanAIRefinedDesc(raw: string): string {
-    if (!raw) return "";
+const MAX_FRIEND_DESC_LEN = 36;
+
+function sanitizeSingleRefinedLine(raw: string): string {
     return raw
         .replace(/```[\s\S]*?```/g, (block) => block.replace(/```[a-z]*\s*/gi, "").replace(/```/g, ""))
         .replace(/\*\*|__/g, "")
@@ -95,8 +98,46 @@ export function cleanAIRefinedDesc(raw: string): string {
         .trim()
         .replace(/^(?:站点简介|精炼简介|一句话简介|中文简介|简介|描述|介绍|说明|摘要|desc)\s*[:：]\s*/i, "")
         .replace(/[。；;!！]+$/g, "")
-        .trim()
-        .slice(0, 36);
+        .trim();
+}
+
+function isIntroPreambleLine(line: string): boolean {
+    return /[：:]\s*$/.test(line) || /^(?:好的|以下是|为您提炼|这是|简介如下|输出结果)/i.test(line);
+}
+
+export function cleanAIRefinedDesc(raw: string): string {
+    if (!raw) return "";
+
+    // If the model wrapped its answer in JSON (e.g. {"desc": "..."}), extract desc directly
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+        try {
+            const parsed = JSON.parse(jsonMatch[0]) as { desc?: unknown };
+            if (typeof parsed?.desc === "string" && parsed.desc.trim()) {
+                return sanitizeSingleRefinedLine(parsed.desc).slice(0, MAX_FRIEND_DESC_LEN);
+            }
+        } catch {
+            // Fall through to plain-text line extraction when braces are not valid JSON
+        }
+    }
+
+    const lines = raw
+        .split(/\r?\n/)
+        .map((line) => sanitizeSingleRefinedLine(line.replace(/^[-*•\d.]+\s+/, "")))
+        .filter(Boolean);
+
+    if (lines.length > 1) {
+        const substantiveChineseLine = lines.find((line) => hasChineseText(line) && !isIntroPreambleLine(line));
+        if (substantiveChineseLine) {
+            return substantiveChineseLine.slice(0, MAX_FRIEND_DESC_LEN);
+        }
+        const chineseLine = lines.find((line) => hasChineseText(line));
+        if (chineseLine) {
+            return chineseLine.slice(0, MAX_FRIEND_DESC_LEN);
+        }
+    }
+
+    return sanitizeSingleRefinedLine(raw).slice(0, MAX_FRIEND_DESC_LEN);
 }
 
 export function buildChineseFallbackDesc(params: {
@@ -330,7 +371,7 @@ function classifyFriendCategoryHeuristic(combinedRaw: string, currentCategory: s
     return "博客";
 }
 
-export async function fetchFriendPageContext(rawUrl: string): Promise<FriendPageContext> {
+export async function fetchFriendPageContext(rawUrl: string, timeoutMs = 4000): Promise<FriendPageContext> {
     const parsed = new URL(rawUrl);
     const domain = parsed.hostname;
     const origin = parsed.origin;
@@ -353,7 +394,7 @@ export async function fetchFriendPageContext(rawUrl: string): Promise<FriendPage
     }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
         const resp = await fetch(rawUrl, {
@@ -763,7 +804,7 @@ export function FriendService(): Hono {
                                 `网页正文摘要: ${pageCtx.bodySnippet || "无"}`,
                             ].join("\n")
                         }
-                    ]);
+                    ], { timeoutMs: 12000 });
 
                     if (aiResult.success && aiResult.reply) {
                         try {
@@ -1071,7 +1112,7 @@ export function FriendService(): Hono {
             return c.json({ error: "请先填写站点链接、名称或简介后再使用 AI 精炼" }, 400);
         }
 
-        const pageCtx = isValidHttpUrl(url) ? await fetchFriendPageContext(url) : null;
+        const pageCtx = isValidHttpUrl(url) ? await fetchFriendPageContext(url, 3000) : null;
         const resolvedDomain = pageCtx?.domain || (() => {
             try { return url ? new URL(url).hostname : "site"; } catch { return "site"; }
         })();
@@ -1097,6 +1138,7 @@ export function FriendService(): Hono {
             });
         }
 
+        const aiConfig = await getAIConfig(serverConfig);
         const angleHints = [
             "",
             "请换一个更清晰、侧重说明该页面提供的核心功能或实际服务的视角来表述",
@@ -1107,12 +1149,10 @@ export function FriendService(): Hono {
             ? angleHints[Math.min(attempt - 1, angleHints.length - 1)]
             : "";
 
-        const systemPrompt = `你是一个专业的画廊博客与站群知识库中文编辑官。请根据提供的网页实时信息与站点资料，为该站点生成一段【12到36个汉字之间】的精炼一句话简体中文简介。
-要求：
-1. 必须 100% 使用简体中文：即使目标站点是英文官网、GitHub 开源项目或海外工具站，也必须翻译并概括为地道自然的简体中文，严禁直接返回英文整句（常见专有名词缩写如 GitHub、Docker、API、VPS 可保留并配中文说明）；
-2. 准确说明该网页/站点的实际作用、提供什么服务或分享什么内容，单行纯文本直接说清核心定位；
-3. 严禁空洞抒情套话（如“欢迎访问”“记录美好生活”），严禁任何引号、星号、前缀（如“简介：”）、感叹号或换行；
-4. 若提供了上一版旧简介或属于第 2 次及以上重新提炼，请务必换一个更清晰、更具体或更能体现页面实际用途的角度重写，严禁原样复读旧简介。`;
+        const systemPrompt =
+            aiConfig.prompt_friend && aiConfig.prompt_friend.trim().length > 0
+                ? aiConfig.prompt_friend.trim()
+                : DEFAULT_PROMPT_FRIEND_REFINE;
 
         const userPrompt = [
             `站点网址: ${url || "未提供"}`,
@@ -1136,12 +1176,12 @@ export function FriendService(): Hono {
         ];
 
         try {
-            const aiRes = await executeAIChat(env, serverConfig, baseMessages);
+            const aiRes = await executeAIChat(env, serverConfig, baseMessages, { timeoutMs: 18000 });
             if (!aiRes.success) {
                 return c.json({ error: aiRes.error || "AI 服务调用失败" }, 502);
             }
 
-            let aiRefined = cleanAIRefinedDesc(aiRes.reply).slice(0, 36);
+            let aiRefined = cleanAIRefinedDesc(aiRes.reply);
             const needsRetry =
                 !aiRefined ||
                 !hasChineseText(aiRefined) ||
@@ -1152,13 +1192,22 @@ export function FriendService(): Hono {
                     ? "你上一次输出未使用简体中文。请严格使用简体中文重新概括该网页的实际作用与核心内容（12～36个汉字），仅输出单行纯文本，不带引号和前缀。"
                     : `你上一次输出与旧简介「${previousDesc}」完全相同。请换一个角度（例如具体功能、技术主题或使用场景）用 12～36 个简体汉字重新提炼，绝不重复原句。`;
 
-                const retryRes = await executeAIChat(env, serverConfig, [
-                    ...baseMessages,
-                    { role: "assistant", content: aiRes.reply || aiRefined || "" },
-                    { role: "user", content: retryPrompt },
-                ]);
-                if (retryRes.success && retryRes.reply) {
-                    const retryCleaned = cleanAIRefinedDesc(retryRes.reply).slice(0, 36);
+                const retryRes = await executeAIChat(
+                    env,
+                    serverConfig,
+                    [
+                        ...baseMessages,
+                        { role: "assistant", content: aiRes.reply || aiRefined || "" },
+                        { role: "user", content: retryPrompt },
+                    ],
+                    { timeoutMs: 12000 },
+                );
+                if (!retryRes.success) {
+                    if (!aiRefined || !hasChineseText(aiRefined)) {
+                        return c.json({ error: retryRes.error || "AI 服务调用失败" }, 502);
+                    }
+                } else if (retryRes.reply) {
+                    const retryCleaned = cleanAIRefinedDesc(retryRes.reply);
                     if (retryCleaned && hasChineseText(retryCleaned)) {
                         aiRefined = retryCleaned;
                     }
@@ -1166,7 +1215,7 @@ export function FriendService(): Hono {
             }
 
             if (!aiRefined || !hasChineseText(aiRefined)) {
-                return c.json({ error: "AI 未能生成有效简体中文简介，请检查模型设置或重试" }, 502);
+                return c.json({ error: "AI 未能生成有效简体中文简介（返回不含中文），请检查模型设置或调整「星邻提炼」提示词后重试" }, 502);
             }
 
             return c.json({ success: true, desc: aiRefined, source: "ai", attempt });

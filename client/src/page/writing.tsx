@@ -251,7 +251,12 @@ export function WritingPage({ id: propId }: { id?: number }) {
   const [presetsList] = useState<any[]>(() => {
     try {
       const saved = localStorage.getItem("rin_ai_prompt_presets");
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((item: any) => item?.stage !== "friend");
+        }
+      }
     } catch (err) { console.warn("[app] Suppressed non-fatal error:", err); }
     return [
       { id: "preset_tech_std", stage: "tech", name: "教程提炼", stageLabel: "提炼" },

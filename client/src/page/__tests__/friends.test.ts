@@ -833,6 +833,129 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
             const offSummaryBody = (await offSummaryRes.json()) as any;
             expect(offSummaryBody.source).toBe("ai");
             expect(offSummaryBody.desc).toBe("提供在线 JSON 校验与格式转换的开发者工具站");
+
+            // Custom ai_summary.prompt_friend is honored, multi-line / JSON replies extract Chinese cleanly without retry,
+            // and thinking-only truncated replies fail fast in 1 AI call instead of hanging on a second call
+            await ctx.serverConfig.set("ai_summary.prompt_friend", "自定义星邻简介提炼规则：突出核心功能与受众。");
+            let customAiCallCount = 0;
+            let capturedSystemPrompt = "";
+            globalThis.fetch = (async (input: any, init?: any) => {
+                const urlStr = typeof input === "string" ? input : input.url;
+                if (urlStr === "https://tool.example.org/") {
+                    return new Response("<html><title>JSON Lab</title></html>", { status: 200 });
+                }
+                customAiCallCount += 1;
+                const parsed = JSON.parse(String(init?.body || "{}"));
+                capturedSystemPrompt = parsed.messages?.[0]?.content || "";
+                return new Response(
+                    JSON.stringify({
+                        choices: [
+                            {
+                                message: {
+                                    content: "Here is the concise Chinese bio:\n{\"desc\": \"面向开发者的在线 JSON 校验与转换工具\"}",
+                                },
+                            },
+                        ],
+                    }),
+                    { status: 200 },
+                );
+            }) as unknown as typeof fetch;
+
+            const customPromptRes = await ctx.app.request(
+                "/ai-refine-desc",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        url: "https://tool.example.org/",
+                        title: "JSON Lab",
+                        currentDesc: "",
+                        attempt: 1,
+                    }),
+                },
+                ctx.env,
+            );
+            expect(customPromptRes.status).toBe(200);
+            const customPromptBody = (await customPromptRes.json()) as any;
+            expect(customPromptBody.desc).toBe("面向开发者的在线 JSON 校验与转换工具");
+            expect(capturedSystemPrompt).toContain("自定义星邻简介提炼规则");
+            expect(customAiCallCount).toBe(1);
+
+            // Plain-text multi-line response with Chinese intro preamble extracts the real bio line in 1 call
+            customAiCallCount = 0;
+            globalThis.fetch = (async (input: any) => {
+                const urlStr = typeof input === "string" ? input : input.url;
+                if (urlStr === "https://tool.example.org/") {
+                    return new Response("<html><title>JSON Lab</title></html>", { status: 200 });
+                }
+                customAiCallCount += 1;
+                return new Response(
+                    JSON.stringify({
+                        choices: [
+                            {
+                                message: {
+                                    content: "好的，为您提炼的一句话简介如下：\n提供实时语法校验与格式化服务的在线开发工具",
+                                },
+                            },
+                        ],
+                    }),
+                    { status: 200 },
+                );
+            }) as unknown as typeof fetch;
+
+            const multilineRes = await ctx.app.request(
+                "/ai-refine-desc",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        url: "https://tool.example.org/",
+                        title: "JSON Lab",
+                        currentDesc: "",
+                        attempt: 1,
+                    }),
+                },
+                ctx.env,
+            );
+            expect(multilineRes.status).toBe(200);
+            const multilineBody = (await multilineRes.json()) as any;
+            expect(multilineBody.desc).toBe("提供实时语法校验与格式化服务的在线开发工具");
+            expect(customAiCallCount).toBe(1);
+
+            // Thinking-only truncated reply fails fast without a slow second retry call
+            customAiCallCount = 0;
+            globalThis.fetch = (async (input: any) => {
+                const urlStr = typeof input === "string" ? input : input.url;
+                if (urlStr === "https://tool.example.org/") {
+                    return new Response("<html><title>JSON Lab</title></html>", { status: 200 });
+                }
+                customAiCallCount += 1;
+                return new Response(
+                    JSON.stringify({
+                        choices: [{ message: { content: "<think>Truncated reasoning only" } }],
+                    }),
+                    { status: 200 },
+                );
+            }) as unknown as typeof fetch;
+
+            const fastFailRes = await ctx.app.request(
+                "/ai-refine-desc",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        url: "https://tool.example.org/",
+                        title: "JSON Lab",
+                        currentDesc: "",
+                        attempt: 1,
+                    }),
+                },
+                ctx.env,
+            );
+            expect(fastFailRes.status).toBe(502);
+            const fastFailBody = (await fastFailRes.json()) as any;
+            expect(fastFailBody.error).toContain("思考过程");
+            expect(customAiCallCount).toBe(1);
         } finally {
             cleanupTestDB(ctx.sqlite);
         }

@@ -152,6 +152,9 @@ export function buildAIConfigUpdates(updates: Record<string, unknown>) {
   const promptSummary = updates.promptSummary !== undefined ? updates.promptSummary : updates.prompt_summary;
   if (promptSummary !== undefined) flatUpdates["ai_summary.prompt_summary"] = promptSummary;
 
+  const promptFriend = updates.promptFriend !== undefined ? updates.promptFriend : updates.prompt_friend;
+  if (promptFriend !== undefined) flatUpdates["ai_summary.prompt_friend"] = promptFriend;
+
   const promptPresets = updates.promptPresets !== undefined ? updates.promptPresets : updates.prompt_presets;
   if (promptPresets !== undefined) {
     flatUpdates["ai_summary.prompt_presets"] =
@@ -237,6 +240,7 @@ export function buildAIConfigDraftValue(
     promptTech: String(serverConfig["ai_summary.prompt_tech"] ?? ""),
     promptFormat: String(serverConfig["ai_summary.prompt_format"] ?? ""),
     promptSummary: String(serverConfig["ai_summary.prompt_summary"] ?? ""),
+    promptFriend: String(serverConfig["ai_summary.prompt_friend"] ?? ""),
     promptPresets: normalizePromptPresetsString(serverConfig["ai_summary.prompt_presets"]),
   };
 }

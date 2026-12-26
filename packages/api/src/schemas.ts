@@ -114,6 +114,8 @@ export const aiConfigUpdateSchema = t.Object({
   prompt_tech: t.String({ optional: true }),
   prompt_format: t.String({ optional: true }),
   prompt_summary: t.String({ optional: true }),
+  prompt_friend: t.String({ optional: true }),
+  prompt_presets: t.String({ optional: true }),
 });
 
 // ============================================================================

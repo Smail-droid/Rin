@@ -396,6 +396,136 @@ describe("interactive AI tools (executeAIChat & runAIPipelineProcess)", () => {
     expect(missingBindingRes.error).toContain("Workers AI");
     expect(missingBindingRes.error).toContain("工作台「智能助手」");
   });
+
+  it("ignores Gemini thought parts, extracts OpenAI array text blocks, and rejects thinking-only replies instead of returning empty success", async () => {
+    const { executeAIChat } = await import("../ai");
+    const emptyEnv = {} as unknown as Env;
+
+    // 1. Gemini native endpoint returning English thought:true part before Chinese answer
+    globalThis.fetch = mock(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    thought: true,
+                    text: "Let me analyze the website in English first and formulate a concise Chinese description.",
+                  },
+                  { text: "专注云原生与开源基础设施的技术博客" },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    ) as typeof fetch;
+
+    const geminiConfig = createAIConfigReader({
+      enabled: false,
+      provider: "gemini",
+      model: "gemini-2.5-flash",
+      api_key: "gm-key",
+      api_url: "https://generativelanguage.googleapis.com/v1beta",
+    });
+    const geminiRes = await executeAIChat(emptyEnv, geminiConfig, [{ role: "user", content: "提炼简介" }]);
+    expect(geminiRes.success).toBe(true);
+    expect(geminiRes.reply).toBe("专注云原生与开源基础设施的技术博客");
+
+    // 2. OpenAI-compatible relay returning array content blocks
+    globalThis.fetch = mock(async () =>
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: [
+                  { type: "thinking", text: "internal english reasoning" },
+                  { type: "text", text: "极简开源服务器状态监控与探针面板" },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    ) as typeof fetch;
+
+    const openaiConfig = createAIConfigReader({
+      enabled: false,
+      provider: "openai",
+      model: "gpt-4o-mini",
+      api_key: "sk-key",
+      api_url: "https://relay.example.com/v1",
+    });
+    const arrayRes = await executeAIChat(emptyEnv, openaiConfig, [{ role: "user", content: "提炼简介" }]);
+    expect(arrayRes.success).toBe(true);
+    expect(arrayRes.reply).toBe("极简开源服务器状态监控与探针面板");
+
+    // 3. Unclosed <think> / <thought> reply must return success:false (never success:true with empty reply)
+    globalThis.fetch = mock(async () =>
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: "<think>Long English reasoning truncated at max_tokens before answer",
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    ) as typeof fetch;
+
+    const truncatedRes = await executeAIChat(emptyEnv, openaiConfig, [{ role: "user", content: "提炼简介" }]);
+    expect(truncatedRes.success).toBe(false);
+    expect(truncatedRes.reply).toBe("");
+    expect(truncatedRes.error).toContain("思考过程");
+
+    // 4. Gemini thought-only truncated response must NOT leak raw English thought text
+    globalThis.fetch = mock(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ thought: true, text: "Only English thinking without final text" }],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    ) as typeof fetch;
+
+    const geminiThoughtOnlyRes = await executeAIChat(emptyEnv, geminiConfig, [{ role: "user", content: "提炼简介" }]);
+    expect(geminiThoughtOnlyRes.success).toBe(false);
+    expect(geminiThoughtOnlyRes.reply).toBe("");
+    expect(geminiThoughtOnlyRes.error).toContain("思考过程");
+
+    // 5. <thought>...</thought> tags are stripped cleanly before returning final Chinese text
+    globalThis.fetch = mock(async () =>
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: "<thought>internal plan</thought>面向全栈开发者的云原生实战博客",
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    ) as typeof fetch;
+
+    const thoughtTagRes = await executeAIChat(emptyEnv, openaiConfig, [{ role: "user", content: "提炼简介" }]);
+    expect(thoughtTagRes.success).toBe(true);
+    expect(thoughtTagRes.reply).toBe("面向全栈开发者的云原生实战博客");
+  });
 });
 
 describe("ConfigService AI stored key fallback & prompt_presets persistence", () => {
@@ -478,6 +608,7 @@ describe("ConfigService AI stored key fallback & prompt_presets persistence", ()
         },
         body: JSON.stringify({
           "ai_summary.prompt_presets": presetsJson,
+          "ai_summary.prompt_friend": "自定义星邻简介提炼指令",
         }),
       });
       expect(postRes.status).toBe(200);
@@ -491,6 +622,7 @@ describe("ConfigService AI stored key fallback & prompt_presets persistence", ()
       expect(getRes.status).toBe(200);
       const data = await getRes.json() as Record<string, unknown>;
       expect(data["ai_summary.prompt_presets"]).toBe(presetsJson);
+      expect(data["ai_summary.prompt_friend"]).toBe("自定义星邻简介提炼指令");
     } finally {
       cleanupTestDB(sqlite);
     }
