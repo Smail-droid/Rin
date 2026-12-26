@@ -47,7 +47,7 @@ export interface PromptPresetItem {
 
 const DEFAULT_FRIEND_REFINE_PRESET: PromptPresetItem = {
   id: "preset_friend_std",
-  name: "星邻友链简介智能提炼 (12~36字中文)",
+  name: "星邻友链简介智能提炼 (精髓短句)",
   stage: "friend",
   stageLabel: "04 星邻提炼",
   enabled: true,
@@ -736,17 +736,38 @@ export function AISummarySettings({
         {/* 选中的提示词正文编辑区 */}
         {currentEditingPreset && (
           <div className="pt-2 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="font-bold text-[13px] t-primary whitespace-nowrap">编辑指令内容：</span>
-              <input
-                type="text"
-                value={currentEditingPreset.name}
-                onChange={(e) => {
-                  const next = promptPresets.map((p) => (p.id === currentEditingPreset.id ? { ...p, name: e.target.value } : p));
-                  savePresets(next);
-                }}
-                className="rin-field max-w-sm text-[13px] font-semibold"
-              />
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+                <span className="font-bold text-[13px] t-primary whitespace-nowrap">编辑指令内容：</span>
+                <input
+                  type="text"
+                  value={currentEditingPreset.name}
+                  onChange={(e) => {
+                    const next = promptPresets.map((p) => (p.id === currentEditingPreset.id ? { ...p, name: e.target.value } : p));
+                    savePresets(next);
+                  }}
+                  className="rin-field max-w-sm text-[13px] font-semibold"
+                />
+              </div>
+              {currentEditingPreset.stage !== "custom" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const builtInDefault =
+                      currentEditingPreset.stage === "tech"
+                        ? DEFAULT_PROMPT_TECH
+                        : currentEditingPreset.stage === "format"
+                          ? DEFAULT_PROMPT_FORMAT
+                          : currentEditingPreset.stage === "summary"
+                            ? DEFAULT_PROMPT_SUMMARY
+                            : DEFAULT_PROMPT_FRIEND_REFINE;
+                    handlePromptTextChange(builtInDefault);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-hairline text-xs font-medium text-ink-muted hover:text-theme hover:border-theme/40 transition whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  恢复默认提示词
+                </button>
+              ) : null}
             </div>
 
             <textarea

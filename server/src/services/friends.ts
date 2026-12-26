@@ -86,7 +86,7 @@ export function hasChineseText(text: string): boolean {
     return /[\u4e00-\u9fa5]/.test(text);
 }
 
-const MAX_FRIEND_DESC_LEN = 36;
+const MAX_FRIEND_DESC_LEN = 120;
 
 function sanitizeSingleRefinedLine(raw: string): string {
     return raw
@@ -149,42 +149,46 @@ export function buildChineseFallbackDesc(params: {
     nsMemberName?: string;
 }): string {
     const cleanScraped = params.scrapedDesc.replace(/\s+/g, " ").trim();
-    if (cleanScraped && hasChineseText(cleanScraped)) {
-        return cleanScraped.slice(0, 60);
-    }
+    const resolveRaw = (): string => {
+        if (cleanScraped && hasChineseText(cleanScraped)) {
+            return cleanScraped;
+        }
 
-    const ghRepoMatch = params.url.match(/github\.com\/([^/?#]+)\/([^/?#]+)/i);
-    if (ghRepoMatch && ghRepoMatch[1] && ghRepoMatch[2]) {
-        const repoLabel = `${ghRepoMatch[1]}/${ghRepoMatch[2].replace(/\.git$/i, "")}`;
-        return `GitHub 开源项目 ${repoLabel} 仓库`.slice(0, 36);
-    }
-    if (params.domain.includes("github.com")) {
-        return "GitHub 开源项目与代码协作平台";
-    }
+        const ghRepoMatch = params.url.match(/github\.com\/([^/?#]+)\/([^/?#]+)/i);
+        if (ghRepoMatch && ghRepoMatch[1] && ghRepoMatch[2]) {
+            const repoLabel = `${ghRepoMatch[1]}/${ghRepoMatch[2].replace(/\.git$/i, "")}`;
+            return `GitHub 开源项目 ${repoLabel} 仓库`;
+        }
+        if (params.domain.includes("github.com")) {
+            return "GitHub 开源项目与代码协作平台";
+        }
 
-    const normalizedCategory = normalizeServerFriendCategory(params.category);
-    if (normalizedCategory === "探针") {
-        return `服务器节点状态监控与网络测速面板 (${params.domain})`.slice(0, 36);
-    }
-    if (normalizedCategory === "主机") {
-        return `云服务器与算力基础设施服务 (${params.domain})`.slice(0, 36);
-    }
-    if (normalizedCategory === "工具") {
-        return `实用在线效率工具与开发辅助服务 (${params.domain})`.slice(0, 36);
-    }
-    if (normalizedCategory === "社区") {
-        return `开发者技术交流社区与讨论空间 (${params.domain})`.slice(0, 36);
-    }
-    if (normalizedCategory === "灵感") {
-        return `视觉设计灵感与创意内容画廊 (${params.domain})`.slice(0, 36);
-    }
-    if (params.nsMemberName) {
-        return `${params.nsMemberName} 的个人技术与生活空间`.slice(0, 36);
-    }
-    if (params.title && hasChineseText(params.title)) {
-        return `${params.title.slice(0, 18)} 的个人数字空间`.slice(0, 36);
-    }
-    return `独立技术分享与数字创作空间 (${params.domain})`.slice(0, 36);
+        const normalizedCategory = normalizeServerFriendCategory(params.category);
+        if (normalizedCategory === "探针") {
+            return `服务器节点状态监控与网络测速面板 (${params.domain})`;
+        }
+        if (normalizedCategory === "主机") {
+            return `云服务器与算力基础设施服务 (${params.domain})`;
+        }
+        if (normalizedCategory === "工具") {
+            return `实用在线效率工具与开发辅助服务 (${params.domain})`;
+        }
+        if (normalizedCategory === "社区") {
+            return `开发者技术交流社区与讨论空间 (${params.domain})`;
+        }
+        if (normalizedCategory === "灵感") {
+            return `视觉设计灵感与创意内容画廊 (${params.domain})`;
+        }
+        if (params.nsMemberName) {
+            return `${params.nsMemberName} 的个人技术与生活空间`;
+        }
+        if (params.title && hasChineseText(params.title)) {
+            return `${params.title.slice(0, 28)} 的个人数字空间`;
+        }
+        return `独立技术分享与数字创作空间 (${params.domain})`;
+    };
+
+    return resolveRaw().slice(0, MAX_FRIEND_DESC_LEN);
 }
 
 function inferServerFallbackCategory(url: string, text: string): string {
@@ -789,10 +793,10 @@ export function FriendService(): Hono {
                     const aiResult = await executeAIChat(env, serverConfig, [
                         {
                             role: "system",
-                            content: `你是一个专业的网站信息提炼与中文编辑助手。根据提供的网页标题、Meta描述、页面主标题与正文摘要，输出：
-1. desc：必须严格使用【简体中文】撰写一段 12～32 个汉字的简洁说明，准确介绍【该页面/站点的实际作用、提供的服务或核心内容】（即使站点是英文、GitHub 项目或海外工具站，也必须翻译并概括为自然地道的简体中文，严禁直接返回英文整句；常见缩写如 GitHub、Docker、API、VPS 可保留并配中文说明；严禁引号、星号、前缀及抒情废话）。示例：「开源服务器探针与多节点实时监控面板」「专注前端架构与摄影记录的独立博客」。
+                            content: `你是独立画廊刊物的中文编辑助手。根据提供的网页标题、Meta 描述、主标题与正文摘要，提炼精髓并输出：
+1. desc：全部使用地道【简体中文】撰写 20～65 字（不超过 90 字）的精炼说明，准确概括该站点的【实际作用、核心特色或内容价值】，可采用凝练短句或「核心定位 · 关键亮点」结构；严格保持中英文与数字间的盘古之白空格；英文站点与 GitHub 项目须意译提炼；禁止「这是一个…」「欢迎访问」等啰嗦套话，不加引号、星号、感叹号或前缀。示例：「开源服务器探针 · 支持多节点实时监控与网络路由观测」「专注前端架构与胶片摄影的独立画廊博客」。
 2. category：从以下固定类别中选出最匹配的一项：['博客', '主机', '探针', '工具', '社区', '灵感']。
-请直接返回规范 JSON 格式：{"desc": "简体中文站点作用简介", "category": "分类名称"}`
+请直接返回规范 JSON 格式：{"desc": "精炼简体中文简介", "category": "分类名称"}`
                         },
                         {
                             role: "user",
@@ -812,7 +816,7 @@ export function FriendService(): Hono {
                             if (jsonMatch) {
                                 const parsedAi = JSON.parse(jsonMatch[0]);
                                 if (parsedAi.desc && typeof parsedAi.desc === "string") {
-                                    const candidate = cleanAIRefinedDesc(parsedAi.desc).slice(0, 36);
+                                    const candidate = cleanAIRefinedDesc(parsedAi.desc);
                                     if (candidate && hasChineseText(candidate)) {
                                         aiSummaryDesc = candidate;
                                     }
@@ -824,7 +828,7 @@ export function FriendService(): Hono {
                                     }
                                 }
                             } else {
-                                const fallbackText = cleanAIRefinedDesc(aiResult.reply).slice(0, 36);
+                                const fallbackText = cleanAIRefinedDesc(aiResult.reply);
                                 if (fallbackText && hasChineseText(fallbackText)) {
                                     aiSummaryDesc = fallbackText;
                                 }
@@ -844,7 +848,7 @@ export function FriendService(): Hono {
             );
 
             const siteDesc = aiSummaryDesc
-                ? aiSummaryDesc.slice(0, 36)
+                ? aiSummaryDesc
                 : buildChineseFallbackDesc({
                     url: rawUrl,
                     domain: pageCtx.domain,
@@ -1085,7 +1089,7 @@ export function FriendService(): Hono {
                 inferredName,
                 nsDetail,
                 spaceUrl: nsUid ? (rawUrl.includes("space") ? rawUrl : `https://www.nodeseek.com/space/${nsUid}#/general`) : undefined,
-                suggestedDesc: nsDetail?.bio ? nsDetail.bio.slice(0, 40) : (inferredName ? `${inferredName}的空间` : "个人技术生活随想"),
+                suggestedDesc: nsDetail?.bio ? nsDetail.bio.trim().slice(0, MAX_FRIEND_DESC_LEN) : (inferredName ? `${inferredName}的空间` : "个人技术生活随想"),
                 debug: debugLog,
             });
         } catch (e: any) {
@@ -1093,7 +1097,7 @@ export function FriendService(): Hono {
         }
     });
 
-    // POST /friend/ai-refine-desc - AI 智能精炼简介 (12～36 个汉字，简体中文说明页面实际作用，支持重复多角度提炼)
+    // POST /friend/ai-refine-desc - AI 智能精炼简介（提炼核心精髓与优雅简体中文排版，支持自定义 prompt_friend 与多角度重提）
     app.post('/ai-refine-desc', async (c: AppContext) => {
         const body: any = await c.req.json().catch(() => ({}));
         const url = typeof body?.url === "string" ? body.url.trim() : "";
@@ -1189,8 +1193,8 @@ export function FriendService(): Hono {
 
             if (needsRetry) {
                 const retryPrompt = !hasChineseText(aiRefined)
-                    ? "你上一次输出未使用简体中文。请严格使用简体中文重新概括该网页的实际作用与核心内容（12～36个汉字），仅输出单行纯文本，不带引号和前缀。"
-                    : `你上一次输出与旧简介「${previousDesc}」完全相同。请换一个角度（例如具体功能、技术主题或使用场景）用 12～36 个简体汉字重新提炼，绝不重复原句。`;
+                    ? "你上一次输出未使用简体中文。请严格按照系统提示词要求，使用地道简体中文输出单行精炼简介，不带引号和前缀。"
+                    : `你上一次输出与旧简介「${previousDesc}」完全相同。请换一个更有辨识度的角度，按系统提示词要求用精炼优雅的简体中文重新提炼，绝不复读原句。`;
 
                 const retryRes = await executeAIChat(
                     env,

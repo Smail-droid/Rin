@@ -286,6 +286,7 @@ export function AddFriendModal({
             }
 
             const finalNsDetail = data.nsDetail || clientDetail;
+            let appliedBio = false;
             if (finalNsDetail) {
                 setNsUserData(finalNsDetail);
                 if (finalNsDetail.member_name) {
@@ -294,12 +295,13 @@ export function AddFriendModal({
                 }
                 if (finalNsDetail.bio && !formDesc) {
                     setFormDesc(finalNsDetail.bio.trim().slice(0, 200));
+                    appliedBio = true;
                 }
             } else if (data.inferredName && (!formName || formName.includes("NodeSeek#"))) {
                 setFormName(data.inferredName);
                 setExtractBtnFeedback(`已识别: ${data.inferredName}`);
             }
-            if (data.suggestedDesc && !formDesc) {
+            if (!appliedBio && data.suggestedDesc && !formDesc) {
                 setFormDesc(data.suggestedDesc);
             }
         } catch (err: any) {
@@ -590,7 +592,7 @@ export function AddFriendModal({
                         </button>
                     </div>
                     <textarea
-                        rows={2}
+                        rows={3}
                         maxLength={240}
                         value={formDesc}
                         onChange={(e) => setFormDesc(e.target.value)}
@@ -1049,7 +1051,7 @@ export function EditFriendModal({
                         </button>
                     </div>
                     <textarea
-                        rows={2}
+                        rows={3}
                         maxLength={240}
                         value={desc}
                         onChange={(e) => setDesc(e.target.value)}

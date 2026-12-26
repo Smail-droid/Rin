@@ -584,7 +584,7 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
         expect(publicCtx.bodySnippet).not.toContain("__SECRET");
     });
 
-    it("POST /inspect enforces Simplified Chinese purpose summary (>10 chars up to 36) and clean Chinese fallback on English GitHub sites", async () => {
+    it("POST /inspect enforces Simplified Chinese editorial summary without 36-char chopping and clean Chinese fallback on English GitHub sites", async () => {
         const modPath = "../../../../server/src/services/friends";
         const fixturesPath = "../../../../server/tests/fixtures";
         const { FriendService } = await import(modPath);
@@ -619,7 +619,7 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
                                 {
                                     message: {
                                         content: JSON.stringify({
-                                            desc: "开源服务器探针与多节点实时监控面板",
+                                            desc: "开源服务器探针与监控面板 · 支持多节点实时延迟观测、在线状态告警与 Docker 轻量部署",
                                             category: "探针",
                                         }),
                                     },
@@ -645,9 +645,9 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
             const data = (await res.json()) as any;
             expect(aiSystemPrompt).toContain("简体中文");
             expect(aiSystemPrompt).toContain("实际作用");
-            // Must NOT be chopped at 10 chars like before
-            expect(data.desc).toBe("开源服务器探针与多节点实时监控面板");
-            expect(data.desc.length).toBeGreaterThan(10);
+            // Must NOT be chopped at 10 or 36 chars
+            expect(data.desc).toBe("开源服务器探针与监控面板 · 支持多节点实时延迟观测、在线状态告警与 Docker 轻量部署");
+            expect(data.desc.length).toBeGreaterThan(36);
             expect(data.category).toBe("探针");
 
             // Now test fallback when AI fails on an English GitHub repo (no raw English promo clutter!)
@@ -921,6 +921,47 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
             const multilineBody = (await multilineRes.json()) as any;
             expect(multilineBody.desc).toBe("提供实时语法校验与格式化服务的在线开发工具");
             expect(customAiCallCount).toBe(1);
+
+            // Refined descriptions > 36 chars (e.g., 45-80 chars editorial summary) must NOT be chopped mid-sentence at 36 chars
+            const richEditorialDesc =
+                "独立云原生与全栈工程博客 · 专注 Docker 运维、边缘架构实践与极简工具设计笔记";
+            expect(richEditorialDesc.length).toBeGreaterThan(36);
+            await ctx.serverConfig.set("ai_summary.prompt_friend", "");
+            let defaultFriendPromptUsed = "";
+            globalThis.fetch = (async (input: any, init?: any) => {
+                const urlStr = typeof input === "string" ? input : input.url;
+                if (urlStr === "https://tool.example.org/") {
+                    return new Response("<html><title>Cloud Notes</title></html>", { status: 200 });
+                }
+                const parsed = JSON.parse(String(init?.body || "{}"));
+                defaultFriendPromptUsed = parsed.messages?.[0]?.content || "";
+                return new Response(
+                    JSON.stringify({
+                        choices: [{ message: { content: richEditorialDesc } }],
+                    }),
+                    { status: 200 },
+                );
+            }) as unknown as typeof fetch;
+
+            const richRes = await ctx.app.request(
+                "/ai-refine-desc",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        url: "https://tool.example.org/",
+                        title: "Cloud Notes",
+                        currentDesc: "",
+                        attempt: 1,
+                    }),
+                },
+                ctx.env,
+            );
+            expect(richRes.status).toBe(200);
+            const richBody = (await richRes.json()) as any;
+            expect(richBody.desc).toBe(richEditorialDesc);
+            expect(defaultFriendPromptUsed).toContain("精髓");
+            expect(defaultFriendPromptUsed).toContain("盘古之白");
 
             // Thinking-only truncated reply fails fast without a slow second retry call
             customAiCallCount = 0;
