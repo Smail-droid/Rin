@@ -146,6 +146,118 @@ export function buildChineseFallbackDesc(params: {
     return `独立技术分享与数字创作空间 (${params.domain})`.slice(0, 36);
 }
 
+function inferServerFallbackCategory(url: string, text: string): string {
+    const combined = `${url} ${text}`.toLowerCase();
+    if (
+        combined.includes("vps") ||
+        combined.includes("cloud") ||
+        combined.includes("host") ||
+        combined.includes("server") ||
+        combined.includes("idc") ||
+        combined.includes("机房") ||
+        combined.includes("云服务器") ||
+        combined.includes("主机")
+    ) {
+        return "主机";
+    }
+    if (
+        combined.includes("speedtest") ||
+        combined.includes("looking glass") ||
+        combined.includes("probe") ||
+        combined.includes("ping") ||
+        combined.includes("bgp") ||
+        combined.includes("测速") ||
+        combined.includes("路由") ||
+        combined.includes("回程") ||
+        combined.includes("traceroute") ||
+        combined.includes("探针") ||
+        combined.includes("nezha") ||
+        combined.includes("uptime") ||
+        combined.includes("serverstatus")
+    ) {
+        return "探针";
+    }
+    if (
+        combined.includes("github") ||
+        combined.includes("tool") ||
+        combined.includes("api") ||
+        combined.includes("docker") ||
+        combined.includes("dev") ||
+        combined.includes("toolbox") ||
+        combined.includes("工具") ||
+        combined.includes("转换")
+    ) {
+        return "工具";
+    }
+    if (
+        combined.includes("nodeseek") ||
+        combined.includes("v2ex") ||
+        combined.includes("linux.do") ||
+        combined.includes("hostloc") ||
+        combined.includes("community") ||
+        combined.includes("forum") ||
+        combined.includes("论坛") ||
+        combined.includes("社区")
+    ) {
+        return "社区";
+    }
+    if (
+        combined.includes("design") ||
+        combined.includes("art") ||
+        combined.includes("灵感") ||
+        combined.includes("画廊") ||
+        combined.includes("美学")
+    ) {
+        return "灵感";
+    }
+    return "博客";
+}
+
+/**
+ * Rewrites a friend's stored description prefix according to single-pass category rename rules
+ * while preserving leading HTML metadata comments verbatim.
+ */
+export function renameFriendDescCategories(params: {
+    desc: string | null | undefined;
+    url: string;
+    renameMap: ReadonlyMap<string, string>;
+}): { updated: boolean; nextDesc: string } {
+    const raw = params.desc || "";
+    if (params.renameMap.size === 0) {
+        return { updated: false, nextDesc: raw };
+    }
+
+    const commentMatches = raw.match(/<!--[\s\S]*?-->/g) || [];
+    const commentsPrefix = commentMatches.join(" ").trim();
+    const stripped = raw
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/<!--[\s\S]*$/g, "")
+        .trim();
+
+    const explicitMatch = stripped.match(/^\[([^\]]+)\]\s*([\s\S]*)$/) || stripped.match(/^【([^】]+)】\s*([\s\S]*)$/);
+    if (explicitMatch) {
+        const rawCat = explicitMatch[1].trim();
+        const body = explicitMatch[2].trim();
+        const normalizedCat = normalizeServerFriendCategory(rawCat);
+        const targetCat = params.renameMap.get(rawCat) ?? params.renameMap.get(normalizedCat);
+        if (!targetCat || targetCat === rawCat) {
+            return { updated: false, nextDesc: raw };
+        }
+        const combined = `[${targetCat}]${body ? ` ${body}` : ""}`;
+        const nextDesc = commentsPrefix ? `${commentsPrefix} ${combined}` : combined;
+        return { updated: nextDesc !== raw, nextDesc };
+    }
+
+    const heuristicCat = inferServerFallbackCategory(params.url || "", stripped);
+    const targetCat = params.renameMap.get(heuristicCat);
+    if (!targetCat || targetCat === heuristicCat) {
+        return { updated: false, nextDesc: raw };
+    }
+    const combined = `[${targetCat}]${stripped ? ` ${stripped}` : ""}`;
+    const nextDesc = commentsPrefix ? `${commentsPrefix} ${combined}` : combined;
+    return { updated: nextDesc !== raw, nextDesc };
+}
+
 function classifyFriendCategoryHeuristic(combinedRaw: string, currentCategory: string): string {
     const normalizedCurrent = normalizeServerFriendCategory(currentCategory);
     if (normalizedCurrent !== "博客" && normalizedCurrent !== "灵感") {
@@ -1377,6 +1489,61 @@ export function FriendService(): Hono {
 
         await profileAsync(c, 'friend_delete_exec', () => db.delete(friends).where(eq(friends.id, id_num)));
         return c.text('OK');
+    });
+
+    // POST /friend/rename-categories - 管理员批量重命名或归并现有友链的分组前缀，保持与分类配置同步
+    app.post('/rename-categories', async (c: AppContext) => {
+        const admin = c.get('admin');
+        const db = c.get('db');
+
+        if (!admin) {
+            return c.json({ success: false, error: '仅管理员可批量迁移友链分组' }, 403);
+        }
+
+        const body = await c.req.json<{
+            renames?: Array<{ from?: string; to?: string }>;
+        }>().catch(() => ({ renames: [] }));
+
+        const rawRenames = Array.isArray(body?.renames) ? body.renames : [];
+        const renameMap = new Map<string, string>();
+        for (const item of rawRenames) {
+            const fromName = typeof item?.from === "string" ? item.from.trim() : "";
+            const toName = typeof item?.to === "string" ? item.to.trim() : "";
+            if (!fromName || !toName || fromName === toName || toName === "全部") {
+                continue;
+            }
+            renameMap.set(fromName, toName);
+            const normalizedFrom = normalizeServerFriendCategory(fromName);
+            if (normalizedFrom && normalizedFrom !== fromName && !renameMap.has(normalizedFrom)) {
+                renameMap.set(normalizedFrom, toName);
+            }
+        }
+
+        if (renameMap.size === 0) {
+            return c.json({ success: true, updatedCount: 0, updatedIds: [] });
+        }
+
+        const allFriends = await db.query.friends.findMany();
+        const updatedIds: number[] = [];
+
+        for (const f of allFriends) {
+            const result = renameFriendDescCategories({
+                desc: f.desc,
+                url: f.url,
+                renameMap,
+            });
+            if (!result.updated) {
+                continue;
+            }
+            await db.update(friends).set({ desc: result.nextDesc }).where(eq(friends.id, f.id));
+            updatedIds.push(f.id);
+        }
+
+        return c.json({
+            success: true,
+            updatedCount: updatedIds.length,
+            updatedIds,
+        });
     });
 
     return app;

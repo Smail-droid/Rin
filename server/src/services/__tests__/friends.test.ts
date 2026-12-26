@@ -492,5 +492,57 @@ describe('FriendService', () => {
                 cleanupTestDB(r2Ctx.sqlite);
             }
         });
+
+        it('migrates friend descriptions atomically via POST /rename-categories while preserving HTML metadata', async () => {
+            sqlite.exec(`
+                INSERT INTO friends (id, name, desc, avatar, url, uid, accepted) VALUES
+                (101, 'Copilot Helper', '<!--space:https://www.nodeseek.com/space/2001|ns:{"rank":4,"coin":500}--> [智能副驾驶] AI 编程助手', 'https://example.com/101.png', 'https://copilot.example.com', 1, 1),
+                (102, 'Pending Copilot', '[智能副驾驶] 待审核助手', 'https://example.com/102.png', 'https://pending.example.com', 1, 0),
+                (103, 'Swap A', '[A] 原始 A 分组', 'https://example.com/103.png', 'https://a.example.com', 1, 1),
+                (104, 'Swap B', '[B] 原始 B 分组', 'https://example.com/104.png', 'https://b.example.com', 1, 1)
+            `);
+
+            // Non-admin must be rejected
+            const nonAdminRes = await app.request('/rename-categories', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer mock_token_2',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ renames: [{ from: '智能副驾驶', to: '副驾' }] }),
+            }, env);
+            expect(nonAdminRes.status).toBe(403);
+
+            // Admin performs single-pass renames including simultaneous swap A->B & B->C
+            const res = await app.request('/rename-categories', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer mock_token_1',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    renames: [
+                        { from: '智能副驾驶', to: '副驾' },
+                        { from: 'A', to: 'B' },
+                        { from: 'B', to: 'C' },
+                    ],
+                }),
+            }, env);
+            expect(res.status).toBe(200);
+            const data = (await res.json()) as { success: boolean; updatedCount: number; updatedIds: number[] };
+            expect(data.success).toBe(true);
+            expect(data.updatedCount).toBe(4);
+
+            const row101 = sqlite.prepare('SELECT desc FROM friends WHERE id = 101').get() as { desc: string };
+            expect(row101.desc).toBe('<!--space:https://www.nodeseek.com/space/2001|ns:{"rank":4,"coin":500}--> [副驾] AI 编程助手');
+
+            const row102 = sqlite.prepare('SELECT desc FROM friends WHERE id = 102').get() as { desc: string };
+            expect(row102.desc).toBe('[副驾] 待审核助手');
+
+            const row103 = sqlite.prepare('SELECT desc FROM friends WHERE id = 103').get() as { desc: string };
+            const row104 = sqlite.prepare('SELECT desc FROM friends WHERE id = 104').get() as { desc: string };
+            expect(row103.desc).toBe('[B] 原始 A 分组');
+            expect(row104.desc).toBe('[C] 原始 B 分组');
+        });
     });
 });

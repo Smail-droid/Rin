@@ -248,7 +248,10 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
         "site.avatar": "https://example.com/avatar.png",
         "about.profile_config": JSON.stringify({
           displayName: "画廊主理人",
-          socials: [{ label: "GitHub", url: "https://github.com/octocat" }],
+          socials: [
+            { label: "GitHub", url: "https://github.com/octocat" },
+            { label: "RSS 订阅", url: "/sub/rss.xml" },
+          ],
         }),
       },
       defaultClientConfig,
@@ -265,6 +268,8 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
     expect(ghLink.className).toContain("text-ink");
     expect(ghLink.className).toContain("border-hairline");
     expect(ghLink.querySelector("i.ri-github-line")).not.toBeNull();
+    const rssLink = aboutView.getByRole("link", { name: "RSS 订阅" });
+    expect(rssLink.getAttribute("href")).toBe("/rss.xml");
     aboutView.unmount();
 
     const footerView = render(
@@ -572,6 +577,140 @@ describe("FriendsPage 星邻 naming, segmented categories, drumstick icon, and m
       expect(getByLabelText("关闭弹窗")).toBeDefined();
     } finally {
       unsubscribe();
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it("auto-migrates existing friends on category rename and allows 1-click merge of orphaned categories", async () => {
+    const { ProfileContext } = await import("../../state/profile");
+    const { subscribeToast } = await import("../../utils/toast");
+
+    const origFetch = globalThis.fetch;
+    const origConfigUpdate = client.config.update.bind(client.config);
+    const renameCalls: Array<Array<{ from: string; to: string }>> = [];
+    const configUpdates: Array<Record<string, unknown>> = [];
+    const toasts: Array<{ message: string; tone: string }> = [];
+    const unsubscribe = subscribeToast((payload) => {
+      toasts.push({ message: payload.message, tone: payload.tone });
+    });
+
+    let serverFriends = [
+      {
+        id: 201,
+        name: "Copilot Studio",
+        desc: "[智能副驾驶] 原智能副驾驶站点",
+        avatar: "/api/blob/avatars/copilot.png",
+        url: "https://copilot.example.com",
+        accepted: 1,
+        health: "",
+        sort_order: 1,
+        uid: 1,
+        createdAt: "2026-01-01",
+        updatedAt: "2026-01-01",
+      },
+      {
+        id: 202,
+        name: "Orphan AI",
+        desc: "[旧助手] 改名遗留孤立站点",
+        avatar: "/api/blob/avatars/orphan.png",
+        url: "https://orphan.example.com",
+        accepted: 1,
+        health: "",
+        sort_order: 2,
+        uid: 1,
+        createdAt: "2026-01-01",
+        updatedAt: "2026-01-01",
+      },
+    ];
+
+    client.friend.list = async () => ({
+      data: {
+        friend_list: serverFriends,
+        apply_list: null,
+      },
+    });
+    client.config.update = async (_type, body: Record<string, unknown>) => {
+      configUpdates.push(body);
+      return { data: undefined };
+    };
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (u.includes("/api/friend/rename-categories")) {
+        const body = init?.body ? (JSON.parse(String(init.body)) as { renames: Array<{ from: string; to: string }> }) : { renames: [] };
+        renameCalls.push(body.renames);
+        let updatedCount = 0;
+        serverFriends = serverFriends.map((f) => {
+          const match = body.renames.find((r) => f.desc?.includes(`[${r.from}]`));
+          if (match) {
+            updatedCount += 1;
+            return { ...f, desc: f.desc!.replace(`[${match.from}]`, `[${match.to}]`) };
+          }
+          return f;
+        });
+        return new Response(JSON.stringify({ success: true, updatedCount }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("not found", { status: 404 });
+    }) as unknown as typeof fetch;
+
+    try {
+      const config = new ConfigWrapper(
+        {
+          "site.name": "画廊随想",
+          "friends.categories": JSON.stringify(["博客", "智能副驾驶"]),
+        },
+        defaultClientConfig,
+      );
+
+      const { getByLabelText, getByRole, getByText, queryByText } = render(
+        <Router ssrPath="/friends">
+          <ProfileContext.Provider value={{ id: 1, name: "admin", avatar: "", permission: true }}>
+            <ClientConfigContext.Provider value={config}>
+              <FriendsPage />
+            </ClientConfigContext.Provider>
+          </ProfileContext.Provider>
+        </Router>,
+      );
+
+      await waitFor(() => {
+        expect(getByText("Copilot Studio")).toBeDefined();
+      });
+
+      // Active category starts on 智能副驾驶
+      fireEvent.click(getByRole("button", { name: "智能副驾驶" }));
+      expect(getByText("Copilot Studio")).toBeDefined();
+      expect(queryByText("Orphan AI")).toBeNull();
+
+      // Open category manager: verify orphan notice and rename 智能副驾驶 -> 副驾
+      fireEvent.click(getByRole("button", { name: "+ 管理分类" }));
+      expect(getByText(/发现未在当前分组列表中的历史分组/)).toBeDefined();
+
+      // Merge orphan [旧助手] into 博客 first
+      fireEvent.click(getByRole("button", { name: /旧助手 \(1\)/ }));
+      await waitFor(() => {
+        expect(renameCalls.some((r) => r.some((x) => x.from === "旧助手" && x.to === "博客"))).toBe(true);
+      });
+
+      // Now rename 智能副驾驶 -> 副驾 and click 保存生效
+      const catInput = getByLabelText("分类名称 智能副驾驶") as HTMLInputElement;
+      fireEvent.change(catInput, { target: { value: "副驾" } });
+      expect(getByText(/将自动迁移原有站点：「智能副驾驶」→「副驾」/)).toBeDefined();
+
+      fireEvent.click(getByRole("button", { name: "保存生效" }));
+      await waitFor(() => {
+        expect(configUpdates.length).toBeGreaterThanOrEqual(1);
+        expect(renameCalls.some((r) => r.some((x) => x.from === "智能副驾驶" && x.to === "副驾"))).toBe(true);
+        // Existing friend migrated automatically and active tab shifted to 副驾 seamlessly
+        expect(getByRole("button", { name: "副驾" }).getAttribute("aria-pressed")).toBe("true");
+        expect(getByText("Copilot Studio")).toBeDefined();
+        expect(toasts.some((t) => t.message.includes("自动迁移 1 个星邻站点"))).toBe(true);
+      });
+    } finally {
+      unsubscribe();
+      client.config.update = origConfigUpdate;
       globalThis.fetch = origFetch;
     }
   });

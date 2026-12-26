@@ -15,7 +15,12 @@ import {
     PendingApplicationsBanner,
     PolaroidFriendCard,
 } from "./friends/friend-cards";
-import { AddFriendModal, EditFriendModal, ManageCategoriesModal } from "./friends/friend-modals";
+import {
+    AddFriendModal,
+    type CategoryRenameRule,
+    EditFriendModal,
+    ManageCategoriesModal,
+} from "./friends/friend-modals";
 import {
     DEFAULT_FRIEND_CATEGORIES,
     FRIEND_LIST_STYLE_STORAGE_KEY,
@@ -358,6 +363,59 @@ export function FriendsPage() {
         reloadFriends();
     };
 
+    const applyLocalCategoryRenames = useCallback(
+        (renames: ReadonlyArray<CategoryRenameRule>) => {
+            if (renames.length === 0) return;
+            const renameMap = new Map<string, string>();
+            for (const rule of renames) {
+                const from = rule.from.trim();
+                const to = rule.to.trim();
+                if (!from || !to || from === to || to === "全部") continue;
+                renameMap.set(from, to);
+                const normFrom = normalizeCategory(from);
+                if (normFrom && normFrom !== from && !renameMap.has(normFrom)) {
+                    renameMap.set(normFrom, to);
+                }
+            }
+            if (renameMap.size === 0) return;
+
+            setAllFriends((prev) =>
+                prev.map((friend) => {
+                    const parsed = parseFriendCategory(friend.desc, friend.url, friend.name, friend.avatar);
+                    const targetCat = renameMap.get(parsed.category);
+                    if (!targetCat || targetCat === parsed.category) {
+                        return friend;
+                    }
+                    const nextDesc = formatFriendDesc(targetCat, parsed.cleanDesc, {
+                        spaceUrl: parsed.spaceUrl,
+                        probeUrl: parsed.probeUrl,
+                        nodeCount: parsed.nodeCount,
+                        avatarMode: parsed.avatarMode,
+                        siteAvatar: parsed.siteAvatar,
+                        nsAvatar: parsed.nsAvatar,
+                        nsData: parsed.nsData,
+                    });
+                    return { ...friend, desc: nextDesc };
+                }),
+            );
+
+            setActiveCategory((curr) => renameMap.get(curr) ?? curr);
+        },
+        [],
+    );
+
+    const orphanedCategories = useMemo(() => {
+        const categorySet = new Set(categories);
+        const orphanCounts = new Map<string, number>();
+        for (const friend of allFriends) {
+            const parsed = parseFriendCategory(friend.desc, friend.url, friend.name, friend.avatar);
+            if (parsed.category && parsed.category !== "全部" && !categorySet.has(parsed.category)) {
+                orphanCounts.set(parsed.category, (orphanCounts.get(parsed.category) || 0) + 1);
+            }
+        }
+        return Array.from(orphanCounts.entries()).map(([name, count]) => ({ name, count }));
+    }, [allFriends, categories]);
+
     const sharedCardProps = (friend: FriendItem, index: number) => ({
         friend,
         index,
@@ -532,8 +590,31 @@ export function FriendsPage() {
                     isOpen={isManageCategoriesOpen}
                     onClose={() => setIsManageCategoriesOpen(false)}
                     currentCategories={categories}
-                    onSave={async (newCats) => {
+                    orphanedCategories={orphanedCategories}
+                    onMigrateOrphans={async (renames) => {
+                        const migrateRes = await postFriendApiJson<{
+                            success?: boolean;
+                            updatedCount?: number;
+                            error?: string;
+                        }>("/api/friend/rename-categories", { renames });
+                        if (!migrateRes.ok) {
+                            showAlert(migrateRes.data?.error || `迁移历史分组失败 (${migrateRes.status})`);
+                            return false;
+                        }
+                        applyLocalCategoryRenames(renames);
+                        reloadFriends();
+                        const count = migrateRes.data?.updatedCount ?? 0;
+                        emitToast(
+                            count > 0 ? `已将 ${count} 个星邻站点迁入「${renames[0]?.to}」` : "历史分组已同步完成",
+                            "success",
+                        );
+                        return true;
+                    }}
+                    onSave={async (newCats, renames) => {
                         const normalizedCats = normalizeFriendsCategories(newCats);
+                        const resolvedRenames = renames
+                            .map((r) => ({ from: r.from.trim(), to: normalizeCategory(r.to) }))
+                            .filter((r) => r.from && r.to && r.from !== r.to && r.to !== "全部");
                         const { error } = await client.config.update("client", {
                             "friends.categories": JSON.stringify(normalizedCats),
                         });
@@ -542,7 +623,36 @@ export function FriendsPage() {
                             return false;
                         }
                         setCategories(normalizedCats);
-                        emitToast("星廊分类配置已保存", "success");
+                        if (activeCategory !== "全部" && !normalizedCats.includes(activeCategory)) {
+                            const renamedTarget = resolvedRenames.find((r) => r.from === activeCategory)?.to;
+                            setActiveCategory(renamedTarget && normalizedCats.includes(renamedTarget) ? renamedTarget : "全部");
+                        }
+
+                        if (resolvedRenames.length > 0) {
+                            const migrateRes = await postFriendApiJson<{
+                                success?: boolean;
+                                updatedCount?: number;
+                                error?: string;
+                            }>("/api/friend/rename-categories", { renames: resolvedRenames });
+                            if (!migrateRes.ok) {
+                                showAlert(
+                                    migrateRes.data?.error ||
+                                        `分类配置已保存，但原有站点同步迁移失败 (${migrateRes.status})`,
+                                );
+                                return false;
+                            }
+                            applyLocalCategoryRenames(resolvedRenames);
+                            reloadFriends();
+                            const count = migrateRes.data?.updatedCount ?? 0;
+                            emitToast(
+                                count > 0
+                                    ? `星廊分类已保存，并自动迁移 ${count} 个星邻站点至新分组`
+                                    : "星廊分类配置已保存",
+                                "success",
+                            );
+                        } else {
+                            emitToast("星廊分类配置已保存", "success");
+                        }
                         return true;
                     }}
                 />

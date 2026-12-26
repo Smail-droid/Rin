@@ -1103,76 +1103,144 @@ export function EditFriendModal({
     );
 }
 
+export interface CategoryRenameRule {
+    from: string;
+    to: string;
+}
+
+export interface OrphanedCategoryItem {
+    name: string;
+    count: number;
+}
+
+interface CategoryDraftRow {
+    uid: number;
+    originalName: string | null;
+    name: string;
+}
+
 /**
- * Modal for managing custom directory categories (create, rename, reorder, delete).
+ * Modal for managing custom directory categories (create, rename, reorder, delete, and orphan migration).
  */
 export function ManageCategoriesModal({
     isOpen,
     onClose,
     currentCategories,
+    orphanedCategories = [],
     onSave,
+    onMigrateOrphans,
 }: {
     isOpen: boolean;
     onClose: () => void;
     currentCategories: string[];
-    onSave: (categories: string[]) => Promise<boolean | void>;
+    orphanedCategories?: OrphanedCategoryItem[];
+    onSave: (categories: string[], renames: CategoryRenameRule[]) => Promise<boolean | void>;
+    onMigrateOrphans?: (renames: CategoryRenameRule[]) => Promise<boolean | void>;
 }) {
-    const [categories, setCategories] = useState<string[]>(currentCategories);
+    const nextUidRef = useRef(1);
+    const buildRows = (list: string[]): CategoryDraftRow[] =>
+        list.map((name) => ({
+            uid: nextUidRef.current++,
+            originalName: name,
+            name,
+        }));
+
+    const [rows, setRows] = useState<CategoryDraftRow[]>(() => buildRows(currentCategories));
     const [newCatName, setNewCatName] = useState("");
     const [isSaving, setIsSaving] = useState(false);
+    const [orphanTarget, setOrphanTarget] = useState<string>(currentCategories[0] || "博客");
+    const [isMigratingOrphan, setIsMigratingOrphan] = useState<string | null>(null);
 
     useEffect(() => {
-        setCategories(currentCategories);
-    }, [currentCategories]);
+        if (!isOpen) return;
+        setRows(buildRows(currentCategories));
+        setOrphanTarget((prev) =>
+            currentCategories.includes(prev) ? prev : currentCategories[0] || "博客",
+        );
+    }, [isOpen, currentCategories]);
 
     const handleAdd = () => {
         const trimmed = newCatName.trim();
-        if (!trimmed || categories.includes(trimmed)) return;
-        setCategories([...categories, trimmed]);
+        if (!trimmed || trimmed === "全部") return;
+        if (rows.some((r) => r.name.trim() === trimmed)) return;
+        setRows((prev) => [...prev, { uid: nextUidRef.current++, originalName: null, name: trimmed }]);
         setNewCatName("");
     };
 
     const handleMove = (index: number, direction: "up" | "down") => {
         const targetIndex = direction === "up" ? index - 1 : index + 1;
-        if (targetIndex < 0 || targetIndex >= categories.length) return;
-        const copy = [...categories];
+        if (targetIndex < 0 || targetIndex >= rows.length) return;
+        const copy = [...rows];
         const [moved] = copy.splice(index, 1);
         copy.splice(targetIndex, 0, moved);
-        setCategories(copy);
+        setRows(copy);
     };
 
-    const handleDelete = (cat: string) => {
-        if (categories.length <= 1) return;
-        setCategories(categories.filter((c) => c !== cat));
+    const handleDelete = (uid: number) => {
+        if (rows.length <= 1) return;
+        setRows(rows.filter((r) => r.uid !== uid));
     };
 
-    const handleRename = (index: number, newName: string) => {
-        const copy = [...categories];
-        copy[index] = newName;
-        setCategories(copy);
+    const handleRename = (uid: number, newName: string) => {
+        setRows((prev) => prev.map((r) => (r.uid === uid ? { ...r, name: newName } : r)));
     };
+
+    const computeCleanAndRenames = (): { cleaned: string[]; renames: CategoryRenameRule[] } => {
+        const cleaned: string[] = [];
+        const seen = new Set<string>();
+        const renames: CategoryRenameRule[] = [];
+
+        for (const row of rows) {
+            const trimmed = row.name.trim();
+            if (!trimmed || trimmed === "全部") continue;
+            if (!seen.has(trimmed)) {
+                seen.add(trimmed);
+                cleaned.push(trimmed);
+            }
+            if (row.originalName && row.originalName !== trimmed) {
+                renames.push({ from: row.originalName, to: trimmed });
+            }
+        }
+        return { cleaned, renames };
+    };
+
+    const pendingRenames = computeCleanAndRenames().renames;
 
     const handleConfirmSave = async () => {
-        const cleaned = categories.map((c) => c.trim()).filter(Boolean);
+        const { cleaned, renames } = computeCleanAndRenames();
         if (cleaned.length === 0) {
             emitToast("请至少保留一个有效分类", "info");
             return;
         }
         setIsSaving(true);
         try {
-            const result = await onSave(cleaned);
+            const result = await onSave(cleaned, renames);
             if (result !== false) {
                 onClose();
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error("Save categories failed:", err);
-            emitToast(err?.message || "保存分类失败", "error");
+            emitToast(err instanceof Error ? err.message : "保存分类失败", "error");
         } finally {
             setIsSaving(false);
         }
     };
 
+    const handleSingleOrphanMigrate = async (fromName: string) => {
+        if (!onMigrateOrphans || !orphanTarget || orphanTarget === fromName) return;
+        setIsMigratingOrphan(fromName);
+        try {
+            await onMigrateOrphans([{ from: fromName, to: orphanTarget }]);
+        } finally {
+            setIsMigratingOrphan(null);
+        }
+    };
+
     if (!isOpen) return null;
+
+    const targetOptions = rows
+        .map((r) => r.name.trim())
+        .filter((n, idx, arr) => Boolean(n) && n !== "全部" && arr.indexOf(n) === idx);
 
     return (
         <Modal
@@ -1197,16 +1265,17 @@ export function ManageCategoriesModal({
             </div>
 
             <p className="text-xs text-ink-muted">
-                可自由新建、重命名、上下排序或删除分类，配置立即全局生效。
+                可自由新建、重命名、上下排序或删除分类；重命名后原分组内的星邻站点会自动同步迁移。
             </p>
 
             <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-                {categories.map((cat, idx) => (
-                    <div key={idx} className="flex items-center gap-2 p-1.5 rounded-xl bg-canvas border border-hairline">
+                {rows.map((row, idx) => (
+                    <div key={row.uid} className="flex items-center gap-2 p-1.5 rounded-xl bg-canvas border border-hairline">
                         <input
                             type="text"
-                            value={cat}
-                            onChange={(e) => handleRename(idx, e.target.value)}
+                            value={row.name}
+                            onChange={(e) => handleRename(row.uid, e.target.value)}
+                            aria-label={`分类名称 ${row.originalName || idx + 1}`}
                             className="flex-1 px-2.5 py-1 text-xs rounded-lg bg-surface text-ink border border-hairline outline-none focus:border-theme font-medium"
                         />
                         <button
@@ -1215,33 +1284,80 @@ export function ManageCategoriesModal({
                             disabled={idx === 0}
                             className="p-1 rounded text-ink-muted hover:text-theme disabled:opacity-30 cursor-pointer"
                             title="上移"
-                            aria-label={`上移分类 ${cat}`}
+                            aria-label={`上移分类 ${row.name}`}
                         >
                             <i className="ri-arrow-up-line text-xs" />
                         </button>
                         <button
                             type="button"
                             onClick={() => handleMove(idx, "down")}
-                            disabled={idx === categories.length - 1}
+                            disabled={idx === rows.length - 1}
                             className="p-1 rounded text-ink-muted hover:text-theme disabled:opacity-30 cursor-pointer"
                             title="下移"
-                            aria-label={`下移分类 ${cat}`}
+                            aria-label={`下移分类 ${row.name}`}
                         >
                             <i className="ri-arrow-down-line text-xs" />
                         </button>
                         <button
                             type="button"
-                            onClick={() => handleDelete(cat)}
-                            disabled={categories.length <= 1}
+                            onClick={() => handleDelete(row.uid)}
+                            disabled={rows.length <= 1}
                             className="p-1 rounded text-ink-muted hover:text-rose-500 disabled:opacity-30 cursor-pointer"
                             title="删除分类"
-                            aria-label={`删除分类 ${cat}`}
+                            aria-label={`删除分类 ${row.name}`}
                         >
                             <i className="ri-delete-bin-line text-xs" />
                         </button>
                     </div>
                 ))}
             </div>
+
+            {pendingRenames.length > 0 ? (
+                <div className="rounded-xl border border-theme/30 bg-theme/10 px-3 py-2 text-xs text-theme">
+                    保存生效后将自动迁移原有站点：
+                    {pendingRenames.map((r) => `「${r.from}」→「${r.to}」`).join("、")}
+                </div>
+            ) : null}
+
+            {orphanedCategories.length > 0 && onMigrateOrphans && targetOptions.length > 0 ? (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-amber-700 dark:text-amber-300">
+                            发现未在当前分组列表中的历史分组
+                        </span>
+                        <select
+                            value={targetOptions.includes(orphanTarget) ? orphanTarget : targetOptions[0]}
+                            onChange={(e) => setOrphanTarget(e.target.value)}
+                            aria-label="选择历史分组迁入目标"
+                            className="h-7 rounded-lg border border-hairline bg-surface px-2 text-xs text-ink outline-none focus:border-theme cursor-pointer"
+                        >
+                            {targetOptions.map((opt) => (
+                                <option key={opt} value={opt}>
+                                    迁入：{opt}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                        {orphanedCategories.map((orphan) => (
+                            <button
+                                key={orphan.name}
+                                type="button"
+                                disabled={isMigratingOrphan === orphan.name}
+                                onClick={() => void handleSingleOrphanMigrate(orphan.name)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:border-theme hover:text-theme transition cursor-pointer disabled:opacity-50"
+                            >
+                                <span>
+                                    {orphan.name} ({orphan.count})
+                                </span>
+                                <span className="text-theme font-semibold">
+                                    {isMigratingOrphan === orphan.name ? "迁移中..." : "一键归并"}
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            ) : null}
 
             <div className="flex items-center gap-2 pt-1 border-t border-hairline min-w-0">
                 <input
