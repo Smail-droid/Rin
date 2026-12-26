@@ -472,7 +472,27 @@ export async function generateAISummaryResult(
 }
 
 /**
- * Execute multi-turn AI Chat conversation for the writing assistant drawer
+ * Validates whether interactive on-demand AI tools (friend refinement, writing chat, pipeline)
+ * have usable provider credentials/bindings, independent of automatic publish-time AI summary.
+ */
+export function getInteractiveAIConfigError(env: Env, config: AIConfig): string | null {
+    if (!config.model || !config.model.trim()) {
+        return "尚未配置 AI 模型，请先在工作台「智能助手」中选择模型并保存";
+    }
+    if (config.provider === "worker-ai") {
+        if (!env?.AI || typeof env.AI.run !== "function") {
+            return "Workers AI 绑定未配置，请在工作台「智能助手」切换外部服务商并填写 API Key，或配置 Workers AI 绑定";
+        }
+        return null;
+    }
+    if (!sanitizeApiKey(config.api_key)) {
+        return "AI 密钥尚未配置，请先在工作台「智能助手」填写 API Key 并点击保存";
+    }
+    return null;
+}
+
+/**
+ * Execute multi-turn AI Chat conversation for the writing assistant drawer and friend AI tools
  */
 export async function executeAIChat(
     env: Env,
@@ -480,8 +500,9 @@ export async function executeAIChat(
     messages: { role: "system" | "user" | "assistant"; content: string }[]
 ): Promise<{ success: boolean; reply: string; error?: string }> {
     const config = await getAIConfig(serverConfig);
-    if (!config.enabled) {
-        return { success: false, reply: "", error: "AI 服务尚未开启，请先在后台 AI 助手开启并配置" };
+    const configError = getInteractiveAIConfigError(env, config);
+    if (configError) {
+        return { success: false, reply: "", error: configError };
     }
 
     const { provider, model } = config;
@@ -549,8 +570,9 @@ export async function runAIPipelineProcess(
     requestedStages?: string[]
 ): Promise<{ success: boolean; result: string; summary?: string; error?: string }> {
     const config = await getAIConfig(serverConfig);
-    if (!config.enabled) {
-        return { success: false, result: content, error: "AI 服务尚未开启，请先在后台 AI 助手开启并配置" };
+    const configError = getInteractiveAIConfigError(env, config);
+    if (configError) {
+        return { success: false, result: content, error: configError };
     }
 
     const stages = requestedStages && requestedStages.length > 0

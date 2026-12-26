@@ -309,6 +309,95 @@ describe("fetchExternalAIModels", () => {
   });
 });
 
+describe("interactive AI tools (executeAIChat & runAIPipelineProcess)", () => {
+  it("runs when auto-summary is disabled if external or worker-ai credentials are ready, while keeping generateAISummaryResult skipped", async () => {
+    globalThis.fetch = mock(async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "精炼后的简体中文结果" } }],
+        }),
+        { status: 200 },
+      ),
+    ) as typeof fetch;
+
+    const { executeAIChat, generateAISummaryResult, runAIPipelineProcess } = await import("../ai");
+    const externalConfigured = createAIConfigReader({
+      enabled: false,
+      provider: "openai",
+      model: "gpt-4o-mini",
+      api_key: "sk-configured-key",
+      api_url: "https://api.openai.com/v1",
+    });
+    const emptyEnv = {} as unknown as Env;
+
+    // 1. Automatic publish summary remains skipped when ai_summary.enabled=false
+    const summaryRes = await generateAISummaryResult(emptyEnv, externalConfigured, "测试文章内容");
+    expect(summaryRes.skipped).toBe(true);
+    expect(summaryRes.summary).toBeNull();
+
+    // 2. Manual interactive AI chat & pipeline work immediately with external provider
+    const chatRes = await executeAIChat(emptyEnv, externalConfigured, [{ role: "user", content: "提炼简介" }]);
+    expect(chatRes.success).toBe(true);
+    expect(chatRes.reply).toBe("精炼后的简体中文结果");
+
+    const pipelineRes = await runAIPipelineProcess(emptyEnv, externalConfigured, "原始文章内容", ["summary"]);
+    expect(pipelineRes.success).toBe(true);
+    expect(pipelineRes.summary).toBe("精炼后的简体中文结果");
+
+    // 3. Workers AI with valid env.AI binding also works when auto-summary is disabled
+    const workerAiConfigured = createAIConfigReader({
+      enabled: false,
+      provider: "worker-ai",
+      model: "llama-3-8b",
+      api_key: "",
+      api_url: "",
+    });
+    const workerEnv = {
+      AI: {
+        run: mock(async () => ({ response: "Workers AI 提炼结果" })),
+      },
+    } as unknown as Env;
+    const workerChatRes = await executeAIChat(workerEnv, workerAiConfigured, [{ role: "user", content: "hi" }]);
+    expect(workerChatRes.success).toBe(true);
+    expect(workerChatRes.reply).toBe("Workers AI 提炼结果");
+
+    // 4. Unconfigured external provider (empty api_key) gives clear guidance for both chat & pipeline
+    const missingKeyConfig = createAIConfigReader({
+      enabled: false,
+      provider: "openai",
+      model: "gpt-4o-mini",
+      api_key: "",
+      api_url: "https://api.openai.com/v1",
+    });
+    const missingKeyChat = await executeAIChat(emptyEnv, missingKeyConfig, [{ role: "user", content: "hi" }]);
+    expect(missingKeyChat.success).toBe(false);
+    expect(missingKeyChat.error).toContain("API Key");
+    expect(missingKeyChat.error).toContain("工作台「智能助手」");
+
+    const missingKeyPipeline = await runAIPipelineProcess(emptyEnv, missingKeyConfig, "正文", ["summary"]);
+    expect(missingKeyPipeline.success).toBe(false);
+    expect(missingKeyPipeline.error).toContain("工作台「智能助手」");
+
+    // 5. Missing model & missing Workers AI binding produce clear actionable errors
+    const missingModelConfig = createAIConfigReader({
+      enabled: false,
+      provider: "openai",
+      model: "  ",
+      api_key: "sk-configured-key",
+      api_url: "https://api.openai.com/v1",
+    });
+    const missingModelRes = await executeAIChat(emptyEnv, missingModelConfig, [{ role: "user", content: "hi" }]);
+    expect(missingModelRes.success).toBe(false);
+    expect(missingModelRes.error).toContain("模型");
+    expect(missingModelRes.error).toContain("工作台「智能助手」");
+
+    const missingBindingRes = await executeAIChat(emptyEnv, workerAiConfigured, [{ role: "user", content: "hi" }]);
+    expect(missingBindingRes.success).toBe(false);
+    expect(missingBindingRes.error).toContain("Workers AI");
+    expect(missingBindingRes.error).toContain("工作台「智能助手」");
+  });
+});
+
 describe("ConfigService AI stored key fallback & prompt_presets persistence", () => {
   it("reuses stored dbConfig api_key when /test-ai or /ai/models receives omitted, empty, or masked key", async () => {
     const { app, sqlite, serverConfig } = await setupTestApp(ConfigService);

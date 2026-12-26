@@ -799,6 +799,40 @@ describe("AI Friend Recognition: /inspect & /ai-refine-desc + modal interactions
             expect(errRes.status).toBe(502);
             const errBody = (await errRes.json()) as any;
             expect(errBody.error).toBeDefined();
+
+            // Even when automatic publish summary (ai_summary.enabled) is OFF, manual 星邻 AI 提炼 still works once model & API key are configured
+            await ctx.serverConfig.set("ai_summary.enabled", "false");
+            globalThis.fetch = (async (input: any) => {
+                const urlStr = typeof input === "string" ? input : input.url;
+                if (urlStr === "https://tool.example.org/") {
+                    return new Response("<html><title>JSON Lab</title></html>", { status: 200 });
+                }
+                return new Response(
+                    JSON.stringify({
+                        choices: [{ message: { content: "提供在线 JSON 校验与格式转换的开发者工具站" } }],
+                    }),
+                    { status: 200 },
+                );
+            }) as unknown as typeof fetch;
+
+            const offSummaryRes = await ctx.app.request(
+                "/ai-refine-desc",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        url: "https://tool.example.org/",
+                        title: "JSON Lab",
+                        currentDesc: "",
+                        attempt: 1,
+                    }),
+                },
+                ctx.env,
+            );
+            expect(offSummaryRes.status).toBe(200);
+            const offSummaryBody = (await offSummaryRes.json()) as any;
+            expect(offSummaryBody.source).toBe("ai");
+            expect(offSummaryBody.desc).toBe("提供在线 JSON 校验与格式转换的开发者工具站");
         } finally {
             cleanupTestDB(ctx.sqlite);
         }

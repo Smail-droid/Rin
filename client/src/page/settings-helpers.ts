@@ -35,9 +35,20 @@ export const AI_MODEL_PRESETS: Record<string, string[]> = {
 };
 
 export function mergeSessionConfig(updates: Record<string, unknown>) {
-  const currentConfig = sessionStorage.getItem("config");
-  const parsedConfig = currentConfig ? JSON.parse(currentConfig) : {};
-  sessionStorage.setItem("config", JSON.stringify({ ...parsedConfig, ...updates }));
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      const currentConfig = sessionStorage.getItem("config");
+      const rawParsed = currentConfig ? JSON.parse(currentConfig) : {};
+      const parsedConfig =
+        rawParsed && typeof rawParsed === "object" && !Array.isArray(rawParsed) ? rawParsed : {};
+      sessionStorage.setItem("config", JSON.stringify({ ...parsedConfig, ...updates }));
+    }
+  } catch (err) {
+    console.warn("[settings] Failed to update cached session config:", err);
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("rin:config-updated"));
+  }
 }
 
 export async function loadSettingsConfigState() {

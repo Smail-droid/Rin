@@ -76,9 +76,16 @@ describe("Admin AI hub & sidebar restoration", () => {
 
   it("AdminAIPage saves non-blockingly with inline 已保存 ✓ and triggers modal only on error", async () => {
     let savedDraft: any = null;
+    let configEventCount = 0;
+    const onConfigUpdated = () => {
+      configEventCount += 1;
+    };
+    window.addEventListener("rin:config-updated", onConfigUpdated);
+    sessionStorage.removeItem("config");
+
     client.config.getAll = async () => ({
       data: {
-        clientConfig: {},
+        clientConfig: { "site.name": "画廊随想" },
         serverConfig: {
           "ai_summary.enabled": "true",
           "ai_summary.provider": "openai",
@@ -102,28 +109,38 @@ describe("Admin AI hub & sidebar restoration", () => {
       };
     };
 
-    const config = new ConfigWrapper({}, defaultClientConfig);
-    const { getByRole, queryByRole, findByText } = render(
-      <Router ssrPath="/admin/ai">
-        <ClientConfigContext.Provider value={config}>
-          <AdminAIPage />
-        </ClientConfigContext.Provider>
-      </Router>,
-    );
+    try {
+      const config = new ConfigWrapper({}, defaultClientConfig);
+      const { getByRole, queryByRole, findByText } = render(
+        <Router ssrPath="/admin/ai">
+          <ClientConfigContext.Provider value={config}>
+            <AdminAIPage />
+          </ClientConfigContext.Provider>
+        </Router>,
+      );
 
-    await findByText("发布时自动生成导读");
-    const saveBtn = getByRole("button", { name: "保存" });
-    fireEvent.click(saveBtn);
+      await findByText("发布时自动生成导读");
+      const saveBtn = getByRole("button", { name: "保存" });
+      fireEvent.click(saveBtn);
 
-    await waitFor(() => {
-      expect(savedDraft).not.toBeNull();
-    });
+      await waitFor(() => {
+        expect(savedDraft).not.toBeNull();
+      });
 
-    // Inline feedback without blocking Alert Modal
-    const savedButton = await waitFor(() => getByRole("button", { name: /已保存/ }));
-    expect(savedButton).toBeDefined();
-    expect(queryByRole("dialog")).toBeNull();
-    expect(savedDraft.serverConfig["ai_summary.provider"]).toBe("openai");
+      // Inline feedback without blocking Alert Modal
+      const savedButton = await waitFor(() => getByRole("button", { name: /已保存/ }));
+      expect(savedButton).toBeDefined();
+      expect(queryByRole("dialog")).toBeNull();
+      expect(savedDraft.serverConfig["ai_summary.provider"]).toBe("openai");
+
+      // Syncs full clientConfig + ai_summary.enabled into sessionStorage and dispatches rin:config-updated
+      expect(configEventCount).toBeGreaterThanOrEqual(1);
+      const cached = JSON.parse(sessionStorage.getItem("config") || "{}") as Record<string, unknown>;
+      expect(cached["site.name"]).toBe("画廊随想");
+      expect(cached["ai_summary.enabled"]).toBe(true);
+    } finally {
+      window.removeEventListener("rin:config-updated", onConfigUpdated);
+    }
   });
 
   it("AdminAIPage displays alert modal only when save fails", async () => {

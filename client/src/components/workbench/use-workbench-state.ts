@@ -522,6 +522,19 @@ export function useWorkbenchState({
     };
   }, [open, colorMode, siteConfig, rawClientConfig]);
 
+  // Keep Workbench aiSummaryEnabled in sync when AdminAIPage saves inside the same modal
+  useEffect(() => {
+    if (!open) return;
+    if (SITE_CONFIG_KEYS.aiSummaryEnabled in pendingClientChanges) return;
+    setAiSummaryEnabled(siteConfig.aiSummaryEnabled);
+    if (snapshotRef.current) {
+      snapshotRef.current = {
+        ...snapshotRef.current,
+        aiSummaryEnabled: siteConfig.aiSummaryEnabled,
+      };
+    }
+  }, [open, siteConfig.aiSummaryEnabled, pendingClientChanges]);
+
   // Lazily fetch server config when admin opens the Site tab (uses getAll with fallback to get("server"))
   useEffect(() => {
     if (!open || !isAdmin || activeSection !== "site" || serverConfigLoaded) return;
@@ -1578,7 +1591,6 @@ export function useWorkbenchState({
       "comment.enabled": commentEnabled,
       "counter.enabled": counterEnabled,
       friend_apply_enable: friendApplyEnabled,
-      [SITE_CONFIG_KEYS.aiSummaryEnabled]: aiSummaryEnabled,
       [SITE_CONFIG_KEYS.storageAllowPublicUpload]: allowPublicUpload,
       [SITE_CONFIG_KEYS.openlistWorkerUrl]: openlistWorkerUrl.trim(),
       [SITE_CONFIG_KEYS.openlistShowInNav]: openlistShowInNav,
@@ -1596,7 +1608,6 @@ export function useWorkbenchState({
           "webhook.content_type": webhookContentType.trim(),
           "webhook.headers": webhookHeaders.trim(),
           "webhook.body_template": webhookBodyTemplate,
-          "ai_summary.enabled": String(aiSummaryEnabled),
           friend_apply_auto_accept: friendAutoAccept,
           friend_crontab: friendCrontab,
           ...pendingServerChanges,

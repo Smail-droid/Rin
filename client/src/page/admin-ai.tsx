@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet";
 import { useAlert } from "../components/dialog";
-import { useSiteConfig } from "../hooks/useSiteConfig";
+import { SITE_CONFIG_KEYS, useSiteConfig } from "../hooks/useSiteConfig";
 import { emitToast } from "../utils/toast";
 import { AISummarySettings, type AISettingsValue } from "./settings-ai";
 import {
@@ -10,6 +10,7 @@ import {
   buildAIConfigDraftValue,
   buildAIConfigUpdates,
   loadSettingsConfigState,
+  mergeSessionConfig,
   saveSettingsConfigState,
   type SettingsDraft,
   updateDraftConfig,
@@ -71,6 +72,11 @@ export function AdminAIPage() {
     setSaveStatus("saving");
     try {
       const state = await saveSettingsConfigState(draft);
+      const savedAiValue = buildAIConfigDraftValue(state.draft, state.hasStoredAiApiKey);
+      mergeSessionConfig({
+        ...state.draft.clientConfig,
+        [SITE_CONFIG_KEYS.aiSummaryEnabled]: savedAiValue.enabled,
+      });
       setDraft(state.draft);
       setInitialDraft(state.draft);
       setHasStoredAiApiKey(Boolean(state.hasStoredAiApiKey || (aiValue.apiKey && aiValue.apiKey.trim().length > 0)));

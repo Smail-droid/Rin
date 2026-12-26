@@ -892,4 +892,64 @@ describe("Task 3 & Task 4: Modular Workbench, 5 Navigation Color Presets, and Sc
       });
     });
   });
+
+  it("does not overwrite ai_summary.enabled when saving unrelated site/appearance settings, but saves it when explicitly toggled in Workbench", async () => {
+    const updateCalls: Array<{ type: string; body: Record<string, unknown> }> = [];
+    activeSpies.push(
+      spyOn(client.config, "getAll").mockResolvedValue({
+        data: {
+          clientConfig: { "site.name": "画廊随想" },
+          serverConfig: {
+            webhook_url: "https://hooks.example.com/rin",
+            "ai_summary.enabled": "false",
+          },
+        },
+      } as unknown as Awaited<ReturnType<typeof client.config.getAll>>),
+      spyOn(client.config, "update").mockImplementation(async (type, body) => {
+        updateCalls.push({ type, body });
+        return { data: undefined };
+      }),
+    );
+
+    const { WorkbenchModal } = await import("../workbench-modal");
+    const config = new ConfigWrapper(
+      { "site.name": "画廊随想", "ai_summary.enabled": false },
+      defaultClientConfig,
+    );
+    const { getByRole } = render(
+      <Router ssrPath="/">
+        <ClientConfigContext.Provider value={config}>
+          <ProfileContext.Provider value={{ id: 1, name: "Admin", avatar: "", permission: true }}>
+            <WorkbenchModal open initialSection="site" onClose={() => {}} />
+          </ProfileContext.Provider>
+        </ClientConfigContext.Provider>
+      </Router>,
+    );
+
+    // Wait for Site tab server config hydration (serverConfigLoaded = true)
+    const aiSummarySwitch = await waitFor(() =>
+      getByRole("switch", { name: "发布时自动生成 AI 导读" }),
+    );
+    expect(aiSummarySwitch.getAttribute("aria-checked")).toBe("false");
+
+    // 1. Save without touching ai_summary.enabled -> neither client nor server update sends ai_summary.enabled
+    fireEvent.click(getByRole("button", { name: /保存到全站/ }));
+    await waitFor(() => {
+      expect(updateCalls.some((c) => c.type === "server")).toBe(true);
+    });
+    const firstClientCall = updateCalls.find((c) => c.type === "client");
+    const firstServerCall = updateCalls.find((c) => c.type === "server");
+    expect(firstClientCall?.body["ai_summary.enabled"]).toBeUndefined();
+    expect(firstServerCall?.body["ai_summary.enabled"]).toBeUndefined();
+
+    // 2. Explicitly toggle ai_summary.enabled -> server payload sends "ai_summary.enabled": "true"
+    updateCalls.length = 0;
+    fireEvent.click(aiSummarySwitch);
+    fireEvent.click(getByRole("button", { name: /保存到全站/ }));
+    await waitFor(() => {
+      expect(updateCalls.some((c) => c.type === "server")).toBe(true);
+    });
+    const secondServerCall = updateCalls.find((c) => c.type === "server");
+    expect(secondServerCall?.body["ai_summary.enabled"]).toBe("true");
+  });
 });
