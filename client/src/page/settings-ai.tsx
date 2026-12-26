@@ -116,8 +116,12 @@ export function AISummarySettings({
 
   const [promptSaveState, setPromptSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const promptSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [fetchedModelList, setFetchedModelList] = useState<string[]>([]);
+  const [fetchingModels, setFetchingModels] = useState(false);
   const [fetchModelsNotice, setFetchModelsNotice] = useState<string | null>(null);
   const [fetchModelsError, setFetchModelsError] = useState<string | null>(null);
+  const prevProviderRef = useRef(value.provider);
+  const fetchModelsRequestIdRef = useRef(0);
   const savedProviderRef = useRef(value.provider);
   const effectiveSavedProvider = savedProvider ?? savedProviderRef.current;
   const isProviderSwitched = value.provider !== effectiveSavedProvider;
@@ -131,6 +135,17 @@ export function AISummarySettings({
       if (promptSaveTimerRef.current) clearTimeout(promptSaveTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (prevProviderRef.current !== value.provider) {
+      prevProviderRef.current = value.provider;
+      fetchModelsRequestIdRef.current += 1;
+      setFetchingModels(false);
+      setFetchedModelList([]);
+      setFetchModelsNotice(null);
+      setFetchModelsError(null);
+    }
+  }, [value.provider]);
 
   // 提示词多版本预设库状态 (优先以服务端 ai_summary.prompt_presets 为准，localStorage 仅作空值兜底种子)
   const [promptPresets, setPromptPresets] = useState<PromptPresetItem[]>(() => {
@@ -274,14 +289,12 @@ export function AISummarySettings({
     }
   };
 
-  const [fetchedModelList, setFetchedModelList] = useState<string[]>([]);
-  const [fetchingModels, setFetchingModels] = useState(false);
-
   const handleFetchRemoteModels = async () => {
     if (providerFields.requiresApiKey && !hasEffectiveApiKey) {
       setFetchModelsError(`已切换服务商为 ${value.provider}，请先填写该服务商的 API Key 后再拉取模型`);
       return;
     }
+    const requestId = ++fetchModelsRequestIdRef.current;
     setFetchingModels(true);
     setFetchModelsNotice(null);
     setFetchModelsError(null);
@@ -291,6 +304,9 @@ export function AISummarySettings({
         api_url: value.apiUrl,
         ...(value.apiKey.trim() ? { api_key: value.apiKey.trim() } : {}),
       });
+      if (requestId !== fetchModelsRequestIdRef.current) {
+        return;
+      }
       if (data?.success && Array.isArray(data.models)) {
         setFetchedModelList(data.models);
         setFetchModelsNotice(`已从端点拉取 ${data.models.length} 个可用模型`);
@@ -298,9 +314,14 @@ export function AISummarySettings({
         setFetchModelsError(`拉取失败：${data?.error || error?.value || "请检查接口地址与密钥"}`);
       }
     } catch (e: unknown) {
+      if (requestId !== fetchModelsRequestIdRef.current) {
+        return;
+      }
       setFetchModelsError(`拉取异常：${e instanceof Error ? e.message : String(e)}`);
     } finally {
-      setFetchingModels(false);
+      if (requestId === fetchModelsRequestIdRef.current) {
+        setFetchingModels(false);
+      }
     }
   };
 
@@ -469,7 +490,11 @@ export function AISummarySettings({
                   value: option,
                 }))}
                 placeholder="选择或自定义模型名称"
-                searchPlaceholder="搜索模型..."
+                searchPlaceholder={
+                  fetchedModelList.length > 0
+                    ? `搜索模型（共 ${modelOptions.length} 个）...`
+                    : "搜索模型..."
+                }
                 emptyLabel={t("no_more")}
                 allowCustomValue
                 customValueLabel={(nextValue) => `使用自定义: ${nextValue}`}

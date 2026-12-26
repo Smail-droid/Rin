@@ -784,16 +784,27 @@ export async function fetchExternalAIModels(
 
     const json = (await res.json()) as any;
     const rawList = Array.isArray(json.data) ? json.data : Array.isArray(json.models) ? json.models : [];
-    const models = rawList
-        .map((item: any) => {
-            const rawId = typeof item === "string" ? item : item.id || item.name;
-            if (typeof rawId !== "string") return "";
-            return ((useGeminiNativeHeaders && !usedRelayBearerFallback) || usedGeminiNativeFallback)
-                ? rawId.replace(/^models\//, "")
-                : rawId;
-        })
-        .filter(Boolean)
-        .sort((a: string, b: string) => a.localeCompare(b));
+    const models: string[] = Array.from(
+        new Set<string>(
+            rawList
+                .map((item: any): string => {
+                    const candidate =
+                        typeof item === "string"
+                            ? item
+                            : typeof item?.id === "string" && item.id.trim()
+                                ? item.id
+                                : typeof item?.name === "string"
+                                    ? item.name
+                                    : "";
+                    const trimmed = candidate.trim();
+                    if (!trimmed) return "";
+                    return ((useGeminiNativeHeaders && !usedRelayBearerFallback) || usedGeminiNativeFallback)
+                        ? trimmed.replace(/^models\//, "").trim()
+                        : trimmed;
+                })
+                .filter(Boolean)
+        )
+    ).sort((a, b) => a.localeCompare(b));
 
     if (models.length === 0) {
         throw new Error("接口未返回任何可用模型");

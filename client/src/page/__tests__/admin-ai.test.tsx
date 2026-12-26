@@ -408,4 +408,162 @@ describe("Admin AI hub & sidebar restoration", () => {
     expect(promptTextarea!.rows).toBeGreaterThanOrEqual(6);
     expect(promptTextarea!.className).toContain("text-sm");
   });
+
+  it("shows all 70+ fetched remote models immediately when opening model dropdown and supports search, clear, custom value, Escape, and outside-click close", async () => {
+    const remoteModels = [
+      "gpt-4o-mini",
+      ...Array.from({ length: 71 }, (_, idx) => `relay-model-${String(idx + 1).padStart(2, "0")}`),
+    ];
+    const changes: Array<Record<string, unknown>> = [];
+
+    client.config.fetchAIModels = async () => ({
+      data: {
+        success: true,
+        models: remoteModels,
+      },
+    });
+
+    const { getByText, findByText, getByPlaceholderText, getByRole, queryByRole, getByLabelText, queryByText } = render(
+      <AISummarySettings
+        value={{
+          enabled: true,
+          provider: "openai",
+          model: "gpt-4o-mini",
+          apiKey: "",
+          apiKeySet: true,
+          apiUrl: "https://relay.example.com/v1",
+        }}
+        onChange={(updates) => {
+          changes.push(updates);
+        }}
+      />,
+    );
+
+    // Fetch 72 models from the remote endpoint
+    fireEvent.click(getByText("从端点拉取模型"));
+    expect(await findByText(/已拉取 \(72\)/)).toBeDefined();
+
+    // Open the model dropdown trigger
+    const modelTrigger = getByText("gpt-4o-mini").closest("button")!;
+    fireEvent.click(modelTrigger);
+
+    // Search box must start empty so all 72+ models are immediately visible (not filtered to 1)
+    const searchInput = getByPlaceholderText(/搜索模型/) as HTMLInputElement;
+    expect(searchInput.value).toBe("");
+
+    const listbox = getByRole("listbox");
+    expect(listbox.parentElement).toBe(document.body);
+    const optionButtons = listbox.querySelectorAll("[role='option']");
+    expect(optionButtons.length).toBeGreaterThanOrEqual(72);
+    expect(getByText("relay-model-01")).toBeDefined();
+    expect(getByText("relay-model-71")).toBeDefined();
+
+    // Filtering + clear button restores full list
+    fireEvent.change(searchInput, { target: { value: "relay-model-71" } });
+    expect(queryByText("relay-model-01")).toBeNull();
+    fireEvent.click(getByLabelText("清空搜索"));
+    expect(searchInput.value).toBe("");
+    expect(getByText("relay-model-01")).toBeDefined();
+
+    // Custom value entry works and closes menu
+    fireEvent.change(searchInput, { target: { value: "custom-pro-model" } });
+    fireEvent.click(getByText("使用自定义: custom-pro-model"));
+    expect(changes.some((c) => c.model === "custom-pro-model")).toBe(true);
+    expect(queryByRole("listbox")).toBeNull();
+
+    // Escape closes dropdown
+    fireEvent.click(modelTrigger);
+    expect(getByRole("listbox")).toBeDefined();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(queryByRole("listbox")).toBeNull();
+
+    // Outside mousedown closes dropdown
+    fireEvent.click(modelTrigger);
+    expect(getByRole("listbox")).toBeDefined();
+    fireEvent.mouseDown(document.body);
+    expect(queryByRole("listbox")).toBeNull();
+
+    // Selecting a fetched model updates model & closes dropdown
+    fireEvent.click(modelTrigger);
+    fireEvent.change(getByPlaceholderText(/搜索模型/), { target: { value: "relay-model-71" } });
+    fireEvent.click(getByText("relay-model-71"));
+    expect(changes.some((c) => c.model === "relay-model-71")).toBe(true);
+    expect(queryByRole("listbox")).toBeNull();
+  });
+
+  it("clears stale fetched models and notices when switching AI provider in both AISummarySettings and WritingAICopilotDrawer", async () => {
+    client.config.fetchAIModels = async () => ({
+      data: {
+        success: true,
+        models: ["openai-only-model-1", "openai-only-model-2"],
+      },
+    });
+
+    const { getByText, findByText, queryByText, rerender, unmount } = render(
+      <AISummarySettings
+        value={{
+          enabled: true,
+          provider: "openai",
+          model: "gpt-4o-mini",
+          apiKey: "sk-test",
+          apiKeySet: true,
+          apiUrl: "https://api.openai.com/v1",
+        }}
+        onChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(getByText("从端点拉取模型"));
+    expect(await findByText(/已拉取 \(2\)/)).toBeDefined();
+
+    rerender(
+      <AISummarySettings
+        value={{
+          enabled: true,
+          provider: "claude",
+          model: "claude-sonnet-4-5",
+          apiKey: "",
+          apiKeySet: true,
+          apiUrl: "https://api.anthropic.com/v1",
+        }}
+        onChange={() => {}}
+      />,
+    );
+
+    expect(queryByText(/已拉取 \(2\)/)).toBeNull();
+    expect(queryByText(/已从端点拉取 2 个可用模型/)).toBeNull();
+    unmount();
+
+    // WritingAICopilotDrawer clears fetched models and stale status on provider switch
+    client.config.get = async () => ({
+      data: {
+        "ai_summary.enabled": "true",
+        "ai_summary.provider": "openai",
+        "ai_summary.model": "gpt-4o-mini",
+        "ai_summary.api_key": "••••••••",
+        "ai_summary.api_url": "https://api.openai.com/v1",
+      },
+    });
+    const config = new ConfigWrapper({}, defaultClientConfig);
+    const drawer = render(
+      <ClientConfigContext.Provider value={config}>
+        <WritingAICopilotDrawer
+          isOpen
+          onClose={() => {}}
+          articleContent="hello"
+          onInsertText={() => {}}
+          onReplaceContent={() => {}}
+          onApplySummary={() => {}}
+        />
+      </ClientConfigContext.Provider>,
+    );
+
+    fireEvent.click(drawer.getByTitle("AI 模型与服务商就地配置"));
+    fireEvent.click(await drawer.findByText("从端点拉取模型"));
+    expect(await drawer.findByText(/已拉取 \(2\)/)).toBeDefined();
+
+    // Switch to another provider -> stale fetched models cleared
+    fireEvent.click(drawer.getByText("DeepSeek"));
+    expect(drawer.queryByText(/已拉取 \(2\)/)).toBeNull();
+  });
 });

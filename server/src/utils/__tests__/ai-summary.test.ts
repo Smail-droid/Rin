@@ -285,6 +285,28 @@ describe("fetchExternalAIModels", () => {
     expect(captured[3].url).toBe("https://generativelanguage.googleapis.com/v1beta/models");
     expect(captured[3].headers["x-goog-api-key"]).toBe("AIzaSyTestKey");
   });
+
+  it("trims, deduplicates, tolerates null/blank entries, and cleans models/ prefix in fetchExternalAIModels", async () => {
+    globalThis.fetch = mock(async () =>
+      new Response(
+        JSON.stringify({
+          data: [
+            null,
+            { id: "  " , name: " fallback-model " },
+            { id: " gpt-4o-mini " },
+            { id: "gpt-4o-mini" },
+            " claude-sonnet-4-5 ",
+            { id: "" },
+          ],
+        }),
+        { status: 200 },
+      ),
+    ) as typeof fetch;
+
+    const { fetchExternalAIModels } = await import("../ai");
+    const models = await fetchExternalAIModels("openai", "https://relay.example.com/v1", "sk-test");
+    expect(models).toEqual(["claude-sonnet-4-5", "fallback-model", "gpt-4o-mini"]);
+  });
 });
 
 describe("ConfigService AI stored key fallback & prompt_presets persistence", () => {

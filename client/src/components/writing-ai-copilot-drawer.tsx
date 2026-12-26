@@ -119,6 +119,7 @@ export function WritingAICopilotDrawer({
   const [aiTestResult, setAiTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [fetchingModels, setFetchingModels] = useState(false);
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
+  const fetchModelsRequestIdRef = useRef(0);
   const [savedProvider, setSavedProvider] = useState<string>("worker-ai");
   const isProviderSwitched = aiConfig.provider !== savedProvider;
   const hasEffectiveApiKey = Boolean(aiConfig.apiKey.trim()) || (aiConfig.apiKeySet && !isProviderSwitched);
@@ -131,6 +132,7 @@ export function WritingAICopilotDrawer({
       });
       return;
     }
+    const requestId = ++fetchModelsRequestIdRef.current;
     setFetchingModels(true);
     setAiTestResult(null);
     try {
@@ -139,6 +141,9 @@ export function WritingAICopilotDrawer({
         api_url: aiConfig.apiUrl,
         ...(aiConfig.apiKey.trim() ? { api_key: aiConfig.apiKey.trim() } : {}),
       });
+      if (requestId !== fetchModelsRequestIdRef.current) {
+        return;
+      }
       if (data?.success && Array.isArray(data.models)) {
         setFetchedModels(data.models);
         if (data.models.length > 0 && !data.models.includes(aiConfig.model)) {
@@ -151,14 +156,23 @@ export function WritingAICopilotDrawer({
         });
       }
     } catch (e: any) {
+      if (requestId !== fetchModelsRequestIdRef.current) {
+        return;
+      }
       setAiTestResult({ success: false, message: `拉取模型异常: ${e.message}` });
     } finally {
-      setFetchingModels(false);
+      if (requestId === fetchModelsRequestIdRef.current) {
+        setFetchingModels(false);
+      }
     }
   };
 
   useEffect(() => {
     if (isOpen) {
+      fetchModelsRequestIdRef.current += 1;
+      setFetchingModels(false);
+      setFetchedModels([]);
+      setAiTestResult(null);
       client.config.get("server").then(({ data }) => {
         if (data) {
           const s = data as Record<string, any>;
@@ -591,6 +605,12 @@ export function WritingAICopilotDrawer({
                           gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
                           zhipu: "https://open.bigmodel.cn/api/paas/v4",
                         };
+                        if (aiConfig.provider !== p.id) {
+                          fetchModelsRequestIdRef.current += 1;
+                          setFetchingModels(false);
+                          setFetchedModels([]);
+                          setAiTestResult(null);
+                        }
                         setAiConfig((prev) => ({
                           ...prev,
                           provider: p.id,
