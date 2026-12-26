@@ -944,15 +944,13 @@ export function injectSeoPayloadIntoHtml(baseHtml: string, payload: EdgeSeoPaylo
     .replace(/<meta\s+name=["']robots["'][^>]*>/gi, "")
     .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, "");
 
-  if (/<\/head>/i.test(html)) {
-    html = html.replace(/<\/head>/i, `    ${headTags}\n  </head>`);
-  }
+  html = html.replace(/<\/head>/i, () => `    ${headTags}\n  </head>`);
 
-  if (payload.ssrBodyHtml && /<div\s+id=["']root["']\s*>\s*<\/div>/i.test(html)) {
-    html = html.replace(
-      /<div\s+id=["']root["']\s*>\s*<\/div>/i,
-      `<div id="root">${payload.ssrBodyHtml}</div>`,
-    );
+  if (payload.ssrBodyHtml) {
+    html = html.replace(/<div\s+id=["']root["']\s*>\s*<\/div>/i, () => {
+      const safeNoScriptBody = payload.ssrBodyHtml.replace(/<\/noscript/gi, "&lt;/noscript");
+      return `<div id="root"></div>\n    <noscript id="rin-ssr-seo">${safeNoScriptBody}</noscript>`;
+    });
   }
 
   return html;
@@ -990,6 +988,10 @@ export async function enhanceSpaHtmlWithSeo(
     const baseHtml = await indexResponse.text();
     const enhancedHtml = injectSeoPayloadIntoHtml(baseHtml, payload);
     const headers = new Headers(indexResponse.headers);
+    headers.delete("content-length");
+    headers.delete("content-encoding");
+    headers.delete("etag");
+    headers.delete("last-modified");
     headers.set("content-type", "text/html; charset=utf-8");
     if (payload.noindex) {
       headers.set("x-robots-tag", "noindex, nofollow");

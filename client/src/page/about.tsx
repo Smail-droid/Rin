@@ -131,7 +131,7 @@ function buildDefaultAboutProfile(siteName: string, siteDesc: string): AboutProf
       "极简排版",
     ],
     socials: [
-      { label: "RSS 订阅", url: "/sub/rss.xml", icon: "ri-rss-line" },
+      { label: "RSS 订阅", url: "/rss.xml", icon: "ri-rss-line" },
       { label: "星邻", url: "/friends", icon: "ri-compass-3-line" },
     ],
     avatarMode: "site",
@@ -167,7 +167,7 @@ function parseAboutProfileConfig(
           )
           .map((item) => ({
             label: item.label.trim(),
-            url: item.url.trim(),
+            url: item.url.trim() === "/sub/rss.xml" ? "/rss.xml" : item.url.trim(),
             icon: typeof item.icon === "string" ? item.icon.trim() : undefined,
           }))
       : defaults.socials;
@@ -796,7 +796,7 @@ export function AboutPage() {
                               )
                             )
                           }
-                          placeholder="https://... 或 mailto:... 或 /sub/rss.xml"
+                          placeholder="https://... 或 mailto:... 或 /rss.xml"
                           className="rin-field text-xs flex-1 min-w-0"
                         />
                         <button

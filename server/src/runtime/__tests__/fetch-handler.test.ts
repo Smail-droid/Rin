@@ -56,4 +56,58 @@ describe("handleFetch", () => {
     expect(new URL(getAppFetch.mock.calls[0][0].url).pathname).toBe("/blob/images/test.txt");
     expect(getAppFetch.mock.calls[0][2]).toBe(executionContext);
   });
+
+  it("routes /rss.xml and /sub/rss.xml to the app before static fallback", async () => {
+    getAppFetch.mockResolvedValue(new Response("", { status: 301, headers: { Location: "/rss.xml" } }));
+
+    const { handleFetch } = await import("../fetch-handler");
+    const assetFetch = mock(async () => new Response("spa-html", { status: 200 }));
+
+    const response = await handleFetch(
+      new Request("http://localhost/sub/rss.xml"),
+      {
+        ASSETS: {
+          fetch: assetFetch,
+        },
+      } as unknown as Env,
+    );
+
+    expect(response.status).toBe(301);
+    expect(getAppFetch).toHaveBeenCalledTimes(1);
+    expect(assetFetch).toHaveBeenCalledTimes(0);
+  });
+
+  it("strips conditional cache headers before fetching SPA index.html so 304 never bypasses edge SEO rewriting", async () => {
+    const { handleFetch } = await import("../fetch-handler");
+    const assetFetch = mock(async (req: Request) => {
+      if (req.headers.has("if-none-match") || req.headers.has("if-modified-since")) {
+        return new Response(null, { status: 304 });
+      }
+      return new Response('<!doctype html><html><head></head><body><div id="root"></div></body></html>', {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    });
+
+    const response = await handleFetch(
+      new Request("https://blog.170705.xyz/articles", {
+        headers: {
+          "if-none-match": '"stale-static-etag"',
+          "if-modified-since": "Fri, 25 Dec 2026 00:00:00 GMT",
+        },
+      }),
+      {
+        ASSETS: {
+          fetch: assetFetch,
+        },
+      } as unknown as Env,
+    );
+
+    expect(response.status).toBe(200);
+    expect(assetFetch).toHaveBeenCalledTimes(1);
+    const forwardedRequest = assetFetch.mock.calls[0][0] as Request;
+    expect(new URL(forwardedRequest.url).pathname).toBe("/");
+    expect(forwardedRequest.headers.get("if-none-match")).toBeNull();
+    expect(forwardedRequest.headers.get("if-modified-since")).toBeNull();
+  });
 });

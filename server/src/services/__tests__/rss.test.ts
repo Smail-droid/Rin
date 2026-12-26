@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'bun:test';
 import { RSSService, rssCrontab } from '../rss';
+import { FeedService } from '../feed';
 import { Hono } from "hono";
 import type { Variables } from "../../core/hono-types";
 import { createMockDB, createMockEnv, setupTestApp, cleanupTestDB } from '../../../tests/fixtures';
@@ -244,6 +245,78 @@ describe('RSSService', () => {
             expect(getCalls).toBe(0);
 
             cleanupTestDB(ctx.sqlite);
+        });
+
+        it('masks article_lock feeds across rss.xml, atom.xml, and rss.json while using alias canonical links', async () => {
+            const localEnv = createMockEnv({
+                FRONTEND_URL: 'https://blog.example',
+                R2_BUCKET: {
+                    get: async () => null,
+                    head: async () => null,
+                } as unknown as R2Bucket,
+            });
+            const localCtx = await setupTestApp(RSSService, localEnv);
+            localCtx.sqlite.exec(`INSERT INTO users (id, username, openid) VALUES (1, 'testuser', 'gh_test')`);
+            localCtx.sqlite.exec(`
+                INSERT INTO feeds (id, alias, title, content, summary, uid, draft, listed, created_at) VALUES
+                (10, 'secret-post', '上锁文章', '![private](https://secret.example/pic.png)\n\n绝密正文绝不能泄露', '绝密摘要也不能泄露', 1, 0, 1, unixepoch()),
+                (11, 'public-alias', '公开别名文章', '![cover](https://cdn.example/cover.png)\n\n公开 **Markdown** [正文](/articles)', '', 1, 0, 1, unixepoch())
+            `);
+            localCtx.sqlite.exec(`
+                INSERT INTO cache (key, value, type) VALUES
+                ('10', '{"mode":"password","password":"123"}', 'article_lock')
+            `);
+
+            try {
+                for (const endpoint of ['/rss.xml', '/atom.xml', '/rss.json']) {
+                    const res = await localCtx.app.request(endpoint, { method: 'GET' }, localEnv);
+                    expect(res.status).toBe(200);
+                    const body = await res.text();
+                    expect(body).toContain('https://blog.example/secret-post');
+                    expect(body).toContain('https://blog.example/public-alias');
+                    expect(body).toContain('该文章已开启访问保护');
+                    expect(body).not.toContain('绝密正文绝不能泄露');
+                    expect(body).not.toContain('绝密摘要也不能泄露');
+                    expect(body).not.toContain('https://secret.example/pic.png');
+                    expect(body).not.toContain('![cover]');
+                }
+            } finally {
+                cleanupTestDB(localCtx.sqlite);
+            }
+        });
+
+        it('redirects legacy /sub/rss.xml to /rss.xml and invalidates RSS cache on article permission update', async () => {
+            const redirRes = await app.request('/sub/rss.xml', { method: 'GET' }, env);
+            expect(redirRes.status).toBe(301);
+            expect(redirRes.headers.get('Location')).toBe('/rss.xml');
+
+            const deletedKeys: string[] = [];
+            const r2Env = createMockEnv({
+                R2_BUCKET: {
+                    delete: async (keys: string | string[]) => {
+                        if (Array.isArray(keys)) deletedKeys.push(...keys);
+                        else deletedKeys.push(keys);
+                    },
+                } as unknown as R2Bucket,
+            });
+            const feedCtx = await setupTestApp(FeedService, r2Env);
+            feedCtx.sqlite.exec(`INSERT INTO users (id, username, openid, permission) VALUES (1, 'admin', 'gh_1', 1)`);
+            feedCtx.sqlite.exec(`INSERT INTO feeds (id, title, content, uid, draft, listed) VALUES (5, 'Lock Target', 'Secret', 1, 0, 1)`);
+
+            const lockRes = await feedCtx.app.request('/permission/5', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer mock_token_1',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ mode: 'password', password: 'abc' }),
+            }, r2Env);
+
+            expect(lockRes.status).toBe(200);
+            expect(deletedKeys).toContain('cache/rss.xml');
+            expect(deletedKeys).toContain('cache/atom.xml');
+            expect(deletedKeys).toContain('cache/rss.json');
+            cleanupTestDB(feedCtx.sqlite);
         });
     });
 });

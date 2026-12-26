@@ -415,8 +415,11 @@ export function FeedService(): Hono<{
             }
         }
 
-        // 清理文章缓存以保证权限策略即时生效
-        await clearFeedCache(cache, id_num, feed.alias, feed.alias);
+        // 清理文章缓存与预生成的 sitemap/RSS 缓存，确保权限策略即时生效
+        await Promise.all([
+            clearFeedCache(cache, id_num, feed.alias, feed.alias),
+            invalidateSitemapAndRssCache(c.get('env')),
+        ]);
 
         return c.json({
             success: true,

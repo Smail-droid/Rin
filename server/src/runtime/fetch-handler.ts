@@ -1,7 +1,7 @@
 import { getApp } from "./app-instance";
 import { enhanceSpaHtmlWithSeo } from "../services/seo-html";
 
-const ROOT_FEED_PATTERN = /^\/(rss\.xml|atom\.xml|rss\.json|feed\.json|feed\.xml)$/;
+const ROOT_FEED_PATTERN = /^\/(?:rss\.xml|atom\.xml|rss\.json|feed\.json|feed\.xml|sub\/rss\.xml)$/;
 const APP_PUBLIC_ROUTE_PATTERN = /^\/(favicon|favicon\.ico)(?:\/|$)/;
 // 由 Worker 直接处理的元数据路由（sitemap / robots / IndexNow 密钥验证），需在静态资源分支之前路由到 Hono 应用
 const APP_META_ROUTE_PATTERN = /^\/(sitemap\.xml|robots\.txt|[a-f0-9]{16,64}\.txt)$/i;
@@ -56,7 +56,13 @@ async function serveSpaEntry(request: Request, env: Env) {
 
   try {
     const url = new URL(request.url);
-    const indexRequest = new Request(new URL("/", url.origin), request);
+    const headers = new Headers(request.headers);
+    headers.delete("if-none-match");
+    headers.delete("if-modified-since");
+    const indexRequest =
+      request.method === "GET" || request.method === "HEAD"
+        ? new Request(new URL("/", url.origin), { method: request.method, headers })
+        : new Request(new URL("/", url.origin), request);
     const indexResponse = await env.ASSETS.fetch(indexRequest);
     if (indexResponse.status === 200 || (indexResponse.status >= 300 && indexResponse.status < 400)) {
       return indexResponse;

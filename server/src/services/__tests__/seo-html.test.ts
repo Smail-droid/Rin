@@ -119,6 +119,8 @@ describe("Edge SEO HTML Injection Service", () => {
     expect(payload?.jsonLd?.["@type"]).toBe("WebSite");
 
     const html = injectSeoPayloadIntoHtml(BASE_HTML, payload!);
+    expect(html).toContain('<div id="root"></div>');
+    expect(html).toContain('<noscript id="rin-ssr-seo"><main>');
     expect(html).toContain('<link rel="canonical" href="https://blog.170705.xyz/" />');
     expect(html).toContain('<meta property="og:site_name" content="画廊随想" />');
     expect(html).toContain('<nav aria-label="站点导航">');
@@ -340,5 +342,67 @@ describe("Edge SEO HTML Injection Service", () => {
     );
     expect(noDbRes).toBe(htmlOrig);
     expect(sqlite).toBeDefined();
+  });
+
+  it("keeps #root empty, prevents </noscript> breakout, and preserves $ replacement sequences in injectSeoPayloadIntoHtml", () => {
+    const breakoutHtml = injectSeoPayloadIntoHtml(BASE_HTML, {
+      title: "正则 $& 与 $$ 安全测试",
+      description: "测试 $& 描述",
+      canonicalUrl: "https://blog.170705.xyz/safe",
+      ogType: "website",
+      ogTitle: "安全测试",
+      ogImage: "",
+      siteName: "画廊随想",
+      noindex: false,
+      ssrBodyHtml: "<main><p>hello</noscript><p>leaked $& $' $$ text</p></main>",
+    });
+
+    expect(breakoutHtml).toMatch(/<div id="root"><\/div>\s*<noscript id="rin-ssr-seo">/);
+    expect(breakoutHtml.match(/<\/head>/gi)?.length).toBe(1);
+    expect(breakoutHtml.match(/<\/noscript>/gi)?.length).toBe(1);
+    expect(breakoutHtml).toContain("<title>正则 $&amp; 与 $$ 安全测试</title>");
+    expect(breakoutHtml).toContain("&lt;/noscript><p>leaked $& $' $$ text</p></main></noscript>");
+  });
+
+  it("strips stale static asset headers and preserves literal $ sequences in enhanceSpaHtmlWithSeo", async () => {
+    await db.insert(schema.feeds).values({
+      id: 40,
+      alias: "dollar-notes",
+      title: "正则 $& 与 $$ 替换笔记",
+      summary: "单行说明 $& 不会破坏 head",
+      content: "正文包含 $& 占位符，确保替换时不被展开为挂载点。",
+      draft: 0,
+      listed: 1,
+      top: 0,
+      uid: 1,
+    });
+
+    const res = await enhanceSpaHtmlWithSeo(
+      new Request("https://blog.170705.xyz/dollar-notes"),
+      env,
+      new Response(BASE_HTML, {
+        status: 200,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "content-length": String(BASE_HTML.length),
+          "content-encoding": "gzip",
+          etag: '"static-index-v1"',
+          "last-modified": "Fri, 25 Dec 2026 00:00:00 GMT",
+        },
+      }),
+      db as unknown as SeoHtmlDb,
+    );
+
+    expect(res.headers.get("content-length")).toBeNull();
+    expect(res.headers.get("content-encoding")).toBeNull();
+    expect(res.headers.get("etag")).toBeNull();
+    expect(res.headers.get("last-modified")).toBeNull();
+
+    const html = await res.text();
+    expect(html).toMatch(/<div id="root"><\/div>\s*<noscript id="rin-ssr-seo">/);
+    expect(html.match(/<\/head>/gi)?.length).toBe(1);
+    expect(html).toContain("<title>正则 $&amp; 与 $$ 替换笔记 - 画廊随想</title>");
+    expect(html).toContain('<meta name="description" content="单行说明 $&amp; 不会破坏 head" />');
+    expect(html).toContain("<p>正文包含 $&amp; 占位符，确保替换时不被展开为挂载点。</p>");
   });
 });

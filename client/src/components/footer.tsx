@@ -192,6 +192,9 @@ function Footer() {
                               JSON
                           </a>
                       </p>
+                      <p className="mt-1.5 text-xs text-ink-muted/80">
+                          供 RSS 阅读器订阅使用
+                      </p>
                   </div>,
                   document.body
               )

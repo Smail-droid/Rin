@@ -2,8 +2,9 @@ import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AppContext, CacheImpl, DB } from "../core/hono-types";
 import { profileAsync } from "../core/server-timing";
-import { feeds, users } from "../db/schema";
+import { cache, feeds, users } from "../db/schema";
 import { extractImage } from "../utils/image";
+import { stripMarkdown } from "../utils/markdown";
 import { path_join } from "../utils/path";
 import { getStorageObject, getStoragePublicUrl, headStorageObject, putStorageObjectAtKey } from "../utils/storage";
 import { FAVICON_ALLOWED_TYPES, getFaviconKey } from "./favicon";
@@ -86,8 +87,12 @@ export function RSSService(): Hono {
         return handleFeed(c, 'feed.json');
     });
 
-    // Support legacy feed.xml - redirect to rss.xml
+    // Support legacy feed.xml and misconfigured /sub/rss.xml - redirect to rss.xml
     app.get('/feed.xml', async (c: AppContext) => {
+        return c.redirect('/rss.xml', 301);
+    });
+
+    app.get('/sub/rss.xml', async (c: AppContext) => {
         return c.redirect('/rss.xml', 301);
     });
 
@@ -230,6 +235,36 @@ async function generateFeed(env: Env, db: DB, frontendUrl: string, c?: AppContex
 
     const feed = new Feed(feedConfig);
 
+    // Query active article locks so password/restricted feeds never leak body or summary
+    const lockRows = await (c
+        ? profileAsync(c, "rss_lock_lookup", () =>
+              db
+                  .select({ key: cache.key, value: cache.value })
+                  .from(cache)
+                  .where(eq(cache.type, "article_lock"))
+          )
+        : db
+              .select({ key: cache.key, value: cache.value })
+              .from(cache)
+              .where(eq(cache.type, "article_lock")));
+
+    const lockedIds = new Set<number>();
+    for (const row of lockRows) {
+        const feedId = Number.parseInt(row.key, 10);
+        if (!Number.isInteger(feedId) || feedId <= 0) continue;
+        try {
+            const parsed = JSON.parse(row.value) as { mode?: string } | null;
+            if (parsed?.mode && parsed.mode !== "public") {
+                lockedIds.add(feedId);
+            }
+        } catch (err) {
+            console.warn(
+                `[rss] Failed to parse article_lock for feed ${row.key}:`,
+                err instanceof Error ? err.message : String(err)
+            );
+        }
+    }
+
     // Get published feeds
     const feed_list = c
         ? await profileAsync(c, 'rss_feed_list', () => db.query.feeds.findMany({
@@ -251,7 +286,23 @@ async function generateFeed(env: Env, db: DB, frontendUrl: string, c?: AppContex
 
     for (const f of feed_list) {
         const { summary, content, user, ...other } = f;
-        
+        const itemPath = other.alias ? `/${encodeURIComponent(other.alias)}` : `/feed/${other.id}`;
+        const itemUrl = `${frontendUrl}${itemPath}`;
+
+        if (lockedIds.has(other.id)) {
+            const lockedNotice = "该文章已开启访问保护，请前往原站点输入口令阅读。";
+            feed.addItem({
+                title: other.title || "No title",
+                id: other.id?.toString() || "0",
+                link: itemUrl,
+                date: other.createdAt,
+                description: lockedNotice,
+                content: `<p>${lockedNotice}</p>`,
+                author: user ? [{ name: user.username }] : undefined,
+            });
+            continue;
+        }
+
         // Convert markdown to HTML
         let contentHtml = '';
         if (content) {
@@ -269,16 +320,15 @@ async function generateFeed(env: Env, db: DB, frontendUrl: string, c?: AppContex
             }
         }
 
+        const plainSource = stripMarkdown(summary?.trim() ? summary : content || "").replace(/\s+/g, " ").trim();
+        const plainDesc = plainSource.length > 140 ? `${plainSource.slice(0, 139).trimEnd()}…` : plainSource;
+
         feed.addItem({
             title: other.title || "No title",
             id: other.id?.toString() || "0",
-            link: `${frontendUrl}/feed/${other.id}`,
+            link: itemUrl,
             date: other.createdAt,
-            description: summary.length > 0
-                ? summary
-                : content.length > 100
-                    ? content.slice(0, 100)
-                    : content,
+            description: plainDesc,
             content: contentHtml,
             author: user ? [{ name: user.username }] : undefined,
             image: extractImage(content),
